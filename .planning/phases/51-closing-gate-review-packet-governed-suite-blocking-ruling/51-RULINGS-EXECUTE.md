@@ -236,3 +236,43 @@ uncommitted SUMMARY).
 **Option selected (verbatim):** "Accept as built (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-18..R51-19, headers "Sweep narrow", "51-06 rest"
+
+**The report.** The 51-06 executor completed all three tasks (8c11414d7f, 2202c7d75b, d502c3d524)
+with no stop trigger and reported eleven deviations from the plan text. The two questions were
+asked in one `AskUserQuestion` call.
+
+**Orchestrator reproduction at d502c3d524.** Numstat from a22606e51e: `51-ITEMS-CHECK.py.txt`
+169/0, ledger 182/0, `tests/test_v61_closing_packet.py` 231/0, `tests/v61_closing_packet.py` 650/0;
+`git diff --quiet a22606e51e HEAD -- src scripts tests/v6_closing_gate.py tests/v6_closing_packet.py
+tests/suite_shards.json tests/suite_estimates.json` gives `EXIT=0`; porcelain 269 (N0 268 plus the
+uncommitted SUMMARY). The `tests/test_v61_closing_packet.py` estimate row still reads `1.29`;
+`51-08-PLAN.md:70` permits that plan to refresh the two Phase 51 rows.
+
+### R51-18, header "Sweep narrow"
+
+**Question as asked:** 51-06 is committed (8c11414d7f, 2202c7d75b, d502c3d524). All 216 ids now have an outcome row with a quoted source: 150 recorded, 55 fixed, 11 developer-accepted. The items check prints PROBLEMS 0, the packet file passes 12 tests, and 44 pass across lint, partition and the consumption-record sweep. No line was removed; src, scripts, the v6 modules and both suite manifests are unchanged. Main deviation (1): the plan's own pinned texts failed two 51-05 sweeps. `## Section G_V60_GATE` and `fixed in Phase 51 (51-01)` failed the number sweep; `developer-accepted` and `accepted by developer ruling` failed the no-ruling sweep. The executor now blanks lines of exactly those pinned forms before those two sweeps only, behind a new PINNED_FORMS_ARMED flag with a load-bearing test. This narrows a guard: any line in a pinned form skips those two sweeps. Accept it?
+
+**Options offered, in order:**
+
+- `Accept, carry to review (Recommended)` -- "Keep it as built. Name it as a review target for the 51-08 code review, which must close at 0 Critical, so a reviewer checks the exact-form match for escapes. I record this as R51-18."
+- `Accept as built` -- "Keep it with no extra review target."
+- `Hold for me` -- "Nothing more runs until you have looked at d502c3d524."
+
+**Option selected (verbatim):** "Accept, carry to review (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-19, header "51-06 rest"
+
+**Question as asked:** 51-06's other deviations: (2) lines added, none removed, inside three 51-05 functions; no 51-05 assertion changed. (3) The R51-17 need is met with a `gate` derived kind (TITLE, COVERS, QUESTION) behind DERIVED_ARMED; Phase 46's agent-quote sweep is not added, because no quote lies under the Phase 51 directory. (4) Title and Covers lines are derived blocks. (5) 61 DEBT_ALL ids carry a second quote from the record that states their outcome. (6) Qualifiers beyond the plan's list, such as 'open, carried to this gate by its source record'. (8) Some Task 2 checks live in the Task 3 test file. (9) The R44-118 quote has no R44-95 label (the heading is not unique). (10) The packet file now takes about 100 s, but its estimate row still says 1.29 s; 51-08 refreshes the two Phase 51 rows, so this is left to it. (7, 11) Two wrong test expectations fixed before commit; heredoc edits on new lines only. 34 rows are marked 'agent reading, not confirmed by the developer' and reach you at the gate. How should these stand?
+
+**Options offered, in order:**
+
+- `Accept as built (Recommended)` -- "Keep all of them. I record this as R51-19 and continue to 51-07."
+- `Hold for me` -- "Nothing more runs until you have looked at the commits."
+
+**Option selected (verbatim):** "Accept as built (Recommended)"
+
+**Free-text notes (verbatim):** none

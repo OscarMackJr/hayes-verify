@@ -390,3 +390,25 @@ module. No repository file was edited.
 **Option selected (verbatim):** "Fix I2-I6, I1 to 51-08 (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-26, header "Classifier"
+
+**The event.** Plan-check round 1 of the gap plans 51-12..15 (committed at 08b49bcfa3) returned 4
+blockers and 9 warnings. B1: the C1 rules R5 and R5b leave the `gi_frame.f_builtins` route open
+when it is written with `.get(...)` calls or with one name per step. The planner was asked to
+revise the plans. While it was writing a scratch probe to re-measure those two variants and
+candidate allowlists, the auto-mode safety classifier interrupted it. It applied no revision; HEAD
+stayed 08b49bcfa3 and porcelain 268. The partly written probe was never run.
+
+**Question as asked:** The safety classifier interrupted the planner's revision. It was writing a scratch probe to measure, in memory, the checker's two CR51-C1 variants (both reach builtins through gi_frame.f_builtins) and candidate allowlists against the real store. The planner stopped and applied no revision; HEAD is still 08b49bcfa3 and porcelain is 268. A partly written probe, never run, is at C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\f6058899-1779-42f5-a858-6f2c94399c59\scratchpad\p51-plan-gap-b1.py. I will not route around a denial myself or through another agent. B1 cannot be settled without those measurements; B2-B4 and W1-W8 need none. How do you want to proceed?
+
+**Options offered, in order:**
+
+- `Split: edits now, B1 to me (Recommended)` -- "A fresh planner applies B2-B4 and W1-W8 now, with no escape-shaped probes. B1 waits: I write the measurement script for you to read, and you run it yourself with `! ./.venv/Scripts/python.exe <path>`. Its output then sets the C1-reach options."
+- `You run all the probes` -- "Same as the split, but every measurement that plants an escape string goes through your `!` runs, including the must-fail plants' pre-registered figures."
+- `Re-plan C1 without probes` -- "Write the C1 options from static reasoning only, with no measurements, and mark the figures unmeasured. 51-12's executor measures them under rule 14."
+- `Hold for me` -- "Nothing more runs until you have looked."
+
+**Option selected (verbatim):** "Split: edits now, B1 to me (Recommended)"
+
+**Free-text notes (verbatim):** none

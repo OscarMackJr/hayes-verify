@@ -2280,7 +2280,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-04-PLAN.md -- CLAUDE.md pinned over committed trees, no-run rule, ruling committed alone, unruled skeleton record, EMS record skeleton and check (HGATE-04, HGATE-02)
 - [x] 51-05-PLAN.md -- packet machinery: Phase 46 primitives, FIG lines, sweeps, pure suite-figure judge (OD51-02) (HGATE-01, HGATE-02)
 - [x] 51-06-PLAN.md -- per-id outcomes and sources (ID_OUTCOMES), per-item packet sections (HGATE-01, HGATE-03)
-- [ ] 51-07-PLAN.md -- the whole review packet rendered, committed and bound byte for byte (HGATE-01, HGATE-02, HGATE-03)
+- [x] 51-07-PLAN.md -- the whole review packet rendered, committed and bound byte for byte (HGATE-01, HGATE-02, HGATE-03)
 - [ ] 51-08-PLAN.md -- ready to freeze: review closed at 0 Critical, HTST-04 ticked by hand (D51-03), pre-F facts (HTST-04, HGATE-02)
 - [ ] 51-09-PLAN.md -- freeze and measure: the developer's EMS record 1 is F, six serial shards, union-check, mismatch as measured (HGATE-02) -- not autonomous
 - [ ] 51-10-PLAN.md -- the developer's EMS record 2, the one records commit, D51-06 stop only on a failed-id mismatch (HGATE-02, HGATE-01) -- not autonomous
@@ -2343,7 +2343,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 6/11 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 7/11 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

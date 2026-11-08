@@ -2848,3 +2848,515 @@ def test_the_namespace_attribute_rule_is_load_bearing(monkeypatch: pytest.Monkey
     monkeypatch.undo()
     for label, source in NAMESPACE_ATTRIBUTE_PLANTS:
         assert _allowlist_on(_IMPORT_OS_LINE + source) != [], label
+
+
+# CR51-C1 / R51-22 / R51-27 / HTST-04: the seventh namespace family. A namespace reached by a
+# route that never writes `globals`, `vars`, `locals`, `__dict__` or `modules` is refused by two
+# armed node rules beside the allowlist above: R5 (every call through a subscript, and every
+# subscript of a call result, is a pinned STORE_NAMESPACE_SHAPES site) and the attribute-name
+# allowlist (every attribute name is one the store already uses). CR51-W1 / R51-24: a plant of
+# its own for each allowlist sub-rule no plant reached. CR51-I2 / R51-25: rule R3d holds the one
+# dynamic key to a loop target over a parameter of its binder. No rule resolves a binding
+# (D51-01); nothing above this block is changed.
+NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED: Final = True
+STORE_ATTRIBUTE_RULE_ARMED: Final = True
+NAMESPACE_DYNAMIC_KEY_RULE_ARMED: Final = True
+# The `ast.Attribute` names of the store at P0 of plan 51-12, 69 names (R51-27).
+STORE_ATTRIBUTE_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "AUTHORIZATION_ID_PATTERN",
+        "AUTHORIZED",
+        "COMMIT_SHA_PATTERN",
+        "DIGEST_PATTERN",
+        "JOURNAL_GENESIS_SHA256",
+        "MANIFEST_RECORD_KIND",
+        "RECEIVED",
+        "RUN_ID_PATTERN",
+        "SVC_CLOCK_INSTANT_INVALID",
+        "VALIDATED",
+        "__init__",
+        "__name__",
+        "absolute",
+        "append",
+        "casefold",
+        "close",
+        "code",
+        "consumption_document",
+        "consumption_name",
+        "decode",
+        "detail",
+        "drive",
+        "endswith",
+        "evaluate_request",
+        "event_for",
+        "event_name",
+        "exists",
+        "fsync",
+        "fullmatch",
+        "get",
+        "is_dir",
+        "is_file",
+        "is_junction",
+        "is_legal",
+        "is_symlink",
+        "is_utc_instant",
+        "isalpha",
+        "isascii",
+        "islink",
+        "iterdir",
+        "journal_entry_for",
+        "journal_entry_name",
+        "lexists",
+        "link",
+        "loads",
+        "lstat",
+        "manifest_document",
+        "manifest_for",
+        "manifest_is_well_formed",
+        "mkdir",
+        "mkstemp",
+        "name",
+        "parent",
+        "parents",
+        "parts",
+        "path",
+        "read_bytes",
+        "realpath",
+        "record_bytes",
+        "relative_to",
+        "sha256_hex",
+        "st_dev",
+        "st_ino",
+        "startswith",
+        "stat",
+        "un" + "link",
+        "verify_chain",
+        "verify_journal",
+        "write",
+    }
+)
+# R51-27's run prefixed three plants with this generator (R51-29: copied verbatim into the plan).
+_NAMESPACE_REACH_GEN: Final[str] = "\n\ndef _gen():\n    yield 0\n"
+# The 14 rows of R51-27's run outside the 33 family plants, in the run's order.
+NAMESPACE_REACH_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "C1_review_subscript",
+        _NAMESPACE_REACH_GEN
+        + "\n\ndef _probe(command):\n    return "
+        "_gen().gi_frame.f_builtins['glob' + 'als']()['o' + 's']."
+        + "sys"
+        + "tem(command)\n",
+    ),
+    ("rv1_dunder_globals_attr", "def f():\n    pass\nx = f.__globals__['os']\n"),
+    ("rv1_frame_f_globals", "im" + "port sys\nx = sys._getframe(0).f_globals['os']\n"),
+    ("rv1_inspect_frame", "im" + "port inspect\nx = inspect.currentframe().f_globals['os']\n"),
+    ("rv1_from_builtins_alias", "from builtins im" + "port globals as g\nx = g()['os']\n"),
+    (
+        "rv1_builtins_subscript",
+        "x = __builtins__['glob' + 'als']()['os'] if isinstance(__builtins__, dict) else 0\n",
+    ),
+    (
+        "rv1_getattr_builtins",
+        "im" + "port builtins\nx = getattr(builtins, 'glob' + 'als')()['os']\n",
+    ),
+    ("rv1_eval_globals", "x = " + "ev" + "al('glob' + 'als()')['os']\n"),
+    (
+        "rv1_dynamic_site_assigned",
+        (
+            "def _first_refusal(checks):\n"
+            "    namespace = globals()\n"
+            "    predicate_name = 'os'\n"
+            "    return namespace[predicate_name]\n"
+            "x = _first_refusal(())\n"
+        ),
+    ),
+    (
+        "rv1_dynamic_site_called_param",
+        (
+            "def _first_refusal(predicate_name):\n"
+            "    namespace = globals()\n"
+            "    return namespace[predicate_name]()\n"
+        ),
+    ),
+    ("rv1_pinned_key_rebound", "_identity_of = os.getcwd\nx = globals()['_identity_of']()\n"),
+    ("rv1_lambda_globals_attr", "x = (lambda: 0).__globals__['os']\n"),
+    (
+        "B1_get_chain",
+        _NAMESPACE_REACH_GEN + "\n\ndef _later(command):\n    return "
+        "_gen().gi_frame.f_builtins.get('glob' + 'als')().get('o' + 's')\n",
+    ),
+    (
+        "B1_name_steps",
+        _NAMESPACE_REACH_GEN + "\n\ndef _later(command):\n    b = _gen().gi_frame.f_builtins\n"
+        "    gl = b['glob' + 'als']\n    ns = gl()\n    return ns['o' + 's']\n",
+    ),
+)
+# The 47 plants of R51-27's run: the 14 above, then the 33 family plants by reference.
+NAMESPACE_REACH_RUN_PLANTS: Final[tuple[tuple[str, str], ...]] = NAMESPACE_REACH_PLANTS + tuple(
+    ("fam_" + label, source) for label, source in NAMESPACE_ALLOWLIST_PLANTS
+)
+# The four round-1 plants outside R51-27's run.
+NAMESPACE_REACH_EXTRA_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "reach_f_builtins_call",
+        "def _gen():\n    yield 1\ndef _later(command):\n"
+        "    _gen().gi_frame.f_builtins['glob' + 'als']()['o' + 's']."
+        + "sys"
+        + "tem(command)\n",
+    ),
+    (
+        "reach_f_builtins",
+        (
+            "def _gen():\n    yield 1\n"
+            "_X = _gen().gi_frame.f_builtins['glob' + 'als']()['o' + 's']\n"
+        ),
+    ),
+    (
+        "reach_fn_dunder_builtins",
+        (
+            "def _first_refusal():\n    pass\n"
+            "_X = _first_refusal.__builtins__['glob' + 'als']()['o' + 's']\n"
+        ),
+    ),
+    (
+        "reach_gen_frame_f_globals",
+        "def _gen():\n    yield 1\n_X = _gen().gi_frame.f_globals['os']\n",
+    ),
+)
+# R51-27's partition, appended form: the plants the 51-01 allowlist leaves open; of those, the four
+# that add no attribute name (R5 alone refuses them) and the six R5 does not refuse.
+NAMESPACE_REACH_A_OPEN: Final[tuple[str, ...]] = (
+    "C1_review_subscript",
+    "rv1_dunder_globals_attr",
+    "rv1_frame_f_globals",
+    "rv1_inspect_frame",
+    "rv1_from_builtins_alias",
+    "rv1_builtins_subscript",
+    "rv1_getattr_builtins",
+    "rv1_eval_globals",
+    "rv1_lambda_globals_attr",
+    "B1_get_chain",
+    "B1_name_steps",
+)
+NAMESPACE_REACH_CALL_ONLY: Final[tuple[str, ...]] = (
+    "rv1_from_builtins_alias",
+    "rv1_builtins_subscript",
+    "rv1_getattr_builtins",
+    "rv1_eval_globals",
+)
+NAMESPACE_REACH_ATTRIBUTE_ONLY: Final[tuple[str, ...]] = (
+    "rv1_dunder_globals_attr",
+    "rv1_frame_f_globals",
+    "rv1_inspect_frame",
+    "rv1_lambda_globals_attr",
+    "B1_get_chain",
+    "B1_name_steps",
+)
+# CR51-W1: one plant per sub-rule, with the exact problem list that sub-rule alone gives.
+NAMESPACE_SUB_RULE_PLANTS: Final[tuple[tuple[str, str, list[str]], ...]] = (
+    (
+        "subrule_binds_twice",
+        (
+            "def _first_refusal(c):\n"
+            "    namespace = globals()\n"
+            "    namespace = globals()\n"
+            "    return namespace['_first_refusal'](c)\n"
+        ),
+        ["_first_refusal binds namespace 2 times"],
+    ),
+    (
+        "subrule_attribute_named",
+        "im" + "port types\nx = types.SimpleNamespace(namespace=1).namespace\n",
+        ["attribute named namespace"],
+    ),
+)
+# CR51-I2: the dynamic key bound as a parameter, by an assignment, and by a loop over a literal.
+NAMESPACE_DYNAMIC_KEY_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "dynamic_key_parameter",
+        (
+            "def _first_refusal(predicate_name):\n"
+            "    namespace = globals()\n"
+            "    return namespace[predicate_name]()\n"
+        ),
+    ),
+    (
+        "dynamic_key_assigned",
+        (
+            "def _first_refusal(checks, *arguments):\n"
+            "    namespace = globals()\n"
+            "    predicate_name = 'os'\n"
+            "    return namespace[predicate_name](*arguments)\n"
+        ),
+    ),
+    (
+        "dynamic_key_literal_loop",
+        (
+            "def _first_refusal(checks, *arguments):\n"
+            "    namespace = globals()\n"
+            "    for code, predicate_name in (('c', 'os'),):\n"
+            "        return namespace[predicate_name](*arguments)\n"
+        ),
+    ),
+)
+
+
+def namespace_subscript_call_problems(
+    tree: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> list[str]:
+    """R5 (R51-22, R51-27): every call whose callee is a subscript, and every subscript of a call
+    result, is a pinned site. A pinned site is a subscript that is the callee of a call and whose
+    row (nearest enclosing def, kind, key, line of its value) is in STORE_NAMESPACE_SHAPES: kind
+    `call-subscript` for an argument-free `globals()` value, `name-subscript` for the name
+    `namespace`; key the repr of a str constant or the id of a name. The rule reads a node, its
+    parent and the nearest enclosing def's name only; it resolves no binding (D51-01).
+    """
+    if not NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED:
+        return []
+    problems: list[str] = []
+
+    def enclosing_def_name(node: ast.AST) -> str | None:
+        current = parents.get(node)
+        while current is not None:
+            if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return current.name
+            current = parents.get(current)
+        return None
+
+    def pinned_site(subscript: ast.Subscript) -> bool:
+        up = parents.get(subscript)
+        if not (isinstance(up, ast.Call) and up.func is subscript):
+            return False
+        value = subscript.value
+        if (
+            isinstance(value, ast.Call)
+            and isinstance(value.func, ast.Name)
+            and value.func.id == "globals"
+            and not value.args
+            and not value.keywords
+        ):
+            kind = "call-subscript"
+        elif isinstance(value, ast.Name) and value.id == "namespace":
+            kind = "name-subscript"
+        else:
+            return False
+        slice_node = subscript.slice
+        if isinstance(slice_node, ast.Constant) and isinstance(slice_node.value, str):
+            key = repr(slice_node.value)
+        elif isinstance(slice_node, ast.Name):
+            key = slice_node.id
+        else:
+            return False
+        name = enclosing_def_name(subscript)
+        if name is None:
+            return False
+        return (name, kind, key, value.lineno) in STORE_NAMESPACE_SHAPES
+
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Subscript)
+            and not pinned_site(node.func)
+        ):
+            problems.append(f"line {node.lineno}: call through a subscript that is not pinned")
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.value, ast.Call)
+            and not pinned_site(node)
+        ):
+            problems.append(f"line {node.lineno}: subscript of a call result that is not pinned")
+    return sorted(set(problems))
+
+
+def namespace_attribute_problems(tree: ast.AST) -> list[str]:
+    """The attribute-name allowlist (R51-27): every `ast.Attribute` name is in
+    STORE_ATTRIBUTE_NAMES. It reads the node alone: no parent, no def, no binding (D51-01)."""
+    if not STORE_ATTRIBUTE_RULE_ARMED:
+        return []
+    return sorted(
+        {
+            f"line {node.lineno}: attribute {node.attr} is not a store attribute name"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Attribute) and node.attr not in STORE_ATTRIBUTE_NAMES
+        }
+    )
+
+
+def namespace_dynamic_key_problems(
+    tree: ast.AST, parents: dict[ast.AST, ast.AST]
+) -> list[str]:
+    """R3d (R51-25, CR51-I2): in each def named by a STORE_DYNAMIC_SITES binder, the dynamic key is
+    bound only as a Name target (directly or inside a Tuple target) of a `for` that is a direct
+    statement of the def and iterates a Name among the def's own parameters. It reads the def,
+    its parameters and its direct statements only (D51-01); `parents` is unused, kept so every
+    namespace rule takes the same arguments."""
+    del parents
+    if not NAMESPACE_DYNAMIC_KEY_RULE_ARMED:
+        return []
+    problems: list[str] = []
+    for binder, key in sorted(STORE_DYNAMIC_SITES):
+        for node in ast.walk(tree):
+            if not (
+                isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == binder
+            ):
+                continue
+            arguments = node.args
+            parameters = {
+                argument.arg
+                for argument in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs)
+            }
+            for starred in (arguments.vararg, arguments.kwarg):
+                if starred is not None:
+                    parameters.add(starred.arg)
+            bound = sum(_allowlist_bound_names(inner).count(key) for inner in ast.walk(node))
+            allowed = 0
+            for statement in node.body:
+                if not (
+                    isinstance(statement, ast.For)
+                    and isinstance(statement.iter, ast.Name)
+                    and statement.iter.id in parameters
+                ):
+                    continue
+                target = statement.target
+                targets = target.elts if isinstance(target, ast.Tuple) else [target]
+                allowed += sum(
+                    1 for element in targets if isinstance(element, ast.Name) and element.id == key
+                )
+            if bound != allowed:
+                problems.append(
+                    f"line {node.lineno}: {binder} binds {key} {bound} times, "
+                    f"{allowed} as a loop target over a parameter"
+                )
+    return sorted(set(problems))
+
+
+def _reach_on(source: str) -> list[str]:
+    """Every namespace rule of the store over `source`, sorted and de-duplicated."""
+    tree = ast.parse(source)
+    parents = _parents(tree)
+    problems = (
+        namespace_allowlist_problems(tree, parents)[0]
+        + namespace_subscript_call_problems(tree, parents)
+        + namespace_attribute_problems(tree)
+        + namespace_dynamic_key_problems(tree, parents)
+    )
+    return sorted(set(problems))
+
+
+def _reach_appended(plant: str) -> list[str]:
+    """`_reach_on` over the store with the os import and `plant` appended, plus `inventory changed`
+    when the allowlist inventory differs from the store's own (R51-27 counts that a refusal)."""
+    store_source = STORE_MODULE.read_text(encoding="utf-8")
+    store_tree = ast.parse(store_source)
+    text = store_source + "\n" + _IMPORT_OS_LINE + plant
+    tree = ast.parse(text)
+    problems = _reach_on(text)
+    planted_inventory = namespace_allowlist_problems(tree, _parents(tree))[1]
+    if planted_inventory != namespace_allowlist_problems(store_tree, _parents(store_tree))[1]:
+        problems = sorted({*problems, "inventory changed"})
+    return problems
+
+
+def _dynamic_key_on(source: str) -> list[str]:
+    tree = ast.parse(source)
+    return namespace_dynamic_key_problems(tree, _parents(tree))
+
+
+def test_the_store_calls_through_subscripts_only_at_pinned_sites() -> None:
+    tree = ast.parse(STORE_MODULE.read_text(encoding="utf-8"))
+    parents = _parents(tree)
+    assert namespace_subscript_call_problems(tree, parents) == []
+    assert namespace_attribute_problems(tree) == []
+    names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    assert names == STORE_ATTRIBUTE_NAMES
+    assert len(STORE_ATTRIBUTE_NAMES) == 69
+    assert len(namespace_allowlist_problems(tree, parents)[1]) == 10
+    subscripts = [node for node in ast.walk(tree) if isinstance(node, ast.Subscript)]
+    calls_through = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Subscript)
+    ]
+    assert len(calls_through) == 8
+    assert len([node for node in subscripts if isinstance(node.value, ast.Call)]) == 4
+    assert not any(isinstance(node.value, ast.Attribute) for node in subscripts)
+
+
+def test_every_namespace_reach_plant_is_refused() -> None:
+    assert [label for label, _source in NAMESPACE_REACH_PLANTS] == [
+        "C1_review_subscript",
+        "rv1_dunder_globals_attr",
+        "rv1_frame_f_globals",
+        "rv1_inspect_frame",
+        "rv1_from_builtins_alias",
+        "rv1_builtins_subscript",
+        "rv1_getattr_builtins",
+        "rv1_eval_globals",
+        "rv1_dynamic_site_assigned",
+        "rv1_dynamic_site_called_param",
+        "rv1_pinned_key_rebound",
+        "rv1_lambda_globals_attr",
+        "B1_get_chain",
+        "B1_name_steps",
+    ]
+    plants = NAMESPACE_REACH_RUN_PLANTS + NAMESPACE_REACH_EXTRA_PLANTS
+    labels = [label for label, _source in plants]
+    assert len(NAMESPACE_REACH_PLANTS) == 14
+    assert len(NAMESPACE_ALLOWLIST_PLANTS) == 33
+    assert len(NAMESPACE_REACH_EXTRA_PLANTS) == 4
+    assert len(labels) == len(set(labels)) == 14 + 33 + 4
+    for label, source in plants:
+        assert _reach_appended(source) != [], label
+        assert _reach_on(_IMPORT_OS_LINE + source) != [], label
+
+
+def test_the_subscript_call_rules_are_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = sys.modules[__name__]
+    store_source = STORE_MODULE.read_text(encoding="utf-8")
+    store_tree = ast.parse(store_source)
+    store_parents = _parents(store_tree)
+
+    def open_labels() -> set[str]:
+        return {
+            label for label, source in NAMESPACE_REACH_RUN_PLANTS if _reach_appended(source) == []
+        }
+
+    assert open_labels() == set()
+    assert _reach_on(store_source) == []
+    monkeypatch.setattr(module, "NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED", False)
+    assert open_labels() == set(NAMESPACE_REACH_CALL_ONLY)
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "STORE_ATTRIBUTE_RULE_ARMED", False)
+    assert open_labels() == set(NAMESPACE_REACH_ATTRIBUTE_ONLY)
+    monkeypatch.setattr(module, "NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED", False)
+    assert open_labels() == set(NAMESPACE_REACH_A_OPEN)
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "STORE_NAMESPACE_SHAPES", ())
+    assert namespace_subscript_call_problems(store_tree, store_parents) != []
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "STORE_ATTRIBUTE_NAMES", frozenset())
+    assert namespace_attribute_problems(store_tree) != []
+    monkeypatch.undo()
+    assert open_labels() == set()
+    assert _reach_on(store_source) == []
+
+
+def test_each_allowlist_sub_rule_has_a_plant_of_its_own() -> None:
+    assert len(NAMESPACE_SUB_RULE_PLANTS) == 2
+    for label, source, expected in NAMESPACE_SUB_RULE_PLANTS:
+        assert _allowlist_on(_IMPORT_OS_LINE + source) == expected, label
+
+
+def test_the_dynamic_key_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = sys.modules[__name__]
+    store_source = STORE_MODULE.read_text(encoding="utf-8")
+    assert _dynamic_key_on(store_source) == []
+    for label, source in NAMESPACE_DYNAMIC_KEY_PLANTS:
+        assert _dynamic_key_on(_IMPORT_OS_LINE + source) != [], label
+    monkeypatch.setattr(module, "NAMESPACE_DYNAMIC_KEY_RULE_ARMED", False)
+    for label, source in NAMESPACE_DYNAMIC_KEY_PLANTS:
+        assert _dynamic_key_on(_IMPORT_OS_LINE + source) == [], label
+    monkeypatch.undo()
+    for label, source in NAMESPACE_DYNAMIC_KEY_PLANTS:
+        assert _dynamic_key_on(_IMPORT_OS_LINE + source) != [], label
+    assert _dynamic_key_on(store_source) == []

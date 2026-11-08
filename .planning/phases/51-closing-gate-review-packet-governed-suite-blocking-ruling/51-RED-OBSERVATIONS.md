@@ -1175,3 +1175,177 @@ has seven headings besides the 25 item sections). It was corrected to 7 before t
 One process before the commit, `tests/test_v61_closing_packet.py tests/test_v61_closing_gate.py
 tests/test_demo1b_consumption_record.py tests/test_lint_line_length_regression.py`:
 `82 passed in 231.79s (0:03:51)`.
+
+## 51-12 Task 1 -- RED against the stubs
+
+Written by the 51-12 executor. It records observations only and states no ruling; rulings are
+cited by id.
+
+- P0 `55fcc9277c`; N0 `268` (`git status --porcelain | wc -l`), equal to the registered figure.
+- C1-reach check (T-51-98, the header-scoped `awk ... | grep -cxF` of the R51-27 selection line in
+  `51-RULINGS-EXECUTE.md`) printed `1`.
+- S1: `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. S7 held (CLAUDE.md
+  `0555b210...a7d3ee2`, both developer paths ` M`, HEAD blob `615e609a...0e433da9cb1`, `SC4=0`).
+- Backup `p51-12-gates.bak`, sha256
+  `422eaeac1644a8639a17eadc6e2d39930667b4774ef17674ed3c13a796e9f4be` (2850 lines, 29 `def test_`).
+- Registered store figures reproduced at P0 (static `ast.parse` only): 904 lines; 69 attribute
+  names; Subscript value kinds `{'Name': 96, 'Call': 4, 'Subscript': 3}`; calls through a subscript
+  8 at `[210, 217, 219, 249, 251, 272, 327, 334]`; subscripts of a call result 4 at
+  `[249, 251, 272, 334]`.
+- `BLOCK-MATCH 3/3` (the plan's fenced R51-29 block read by `ast.parse` only, each `GEN + ...`
+  folded from its string constants, equal to the three test constants; block sha256
+  `dda86bde38c71a42d686dffe7f42caba5d3126df67623c3ee668c9daf5768722`, bytes 536). The rv1 values
+  equal the `PLANTS` dict of `p51-rv1-allowlist.py` read by `ast.parse` (`RV1-MATCH 11 / 11`, order
+  equal); the extras, W1 and I2 values equal the plan's listings (`LISTED-MATCH 9 / 9`).
+
+RED, the three new functions as stubs returning `[]`, the five node ids run in the foreground:
+
+- `test_every_namespace_reach_plant_is_refused` FAILED at `assert _reach_appended(source) != [],
+  label` (`AssertionError: C1_review_subscript`, `assert [] != []`);
+- `test_the_subscript_call_rules_are_load_bearing` FAILED at `assert open_labels() == set()`;
+- `test_the_dynamic_key_rule_is_load_bearing` FAILED at `assert _dynamic_key_on(_IMPORT_OS_LINE +
+  source) != [], label` (`AssertionError: dynamic_key_parameter`, `assert [] != []`);
+- `test_the_store_calls_through_subscripts_only_at_pinned_sites` and
+  `test_each_allowlist_sub_rule_has_a_plant_of_its_own` PASSED (by construction: stubs give `[]`,
+  and the W1 plants exercise existing sub-rules).
+- pytest's final line: `3 failed, 2 passed in 3.13s`. No ImportError, no collection error.
+
+Per plant under the stubs (`p51-12-red.py`; `_reach_appended` for the 51 reach plants,
+`namespace_dynamic_key_problems` with the os import prepended for the I2 plants):
+
+```text
+C1_review_subscript: EMPTY
+rv1_dunder_globals_attr: EMPTY
+rv1_frame_f_globals: EMPTY
+rv1_inspect_frame: EMPTY
+rv1_from_builtins_alias: EMPTY
+rv1_builtins_subscript: EMPTY
+rv1_getattr_builtins: EMPTY
+rv1_eval_globals: EMPTY
+rv1_lambda_globals_attr: EMPTY
+B1_get_chain: EMPTY
+B1_name_steps: EMPTY
+reach_f_builtins_call: EMPTY
+reach_f_builtins: EMPTY
+reach_fn_dunder_builtins: EMPTY
+reach_gen_frame_f_globals: EMPTY
+dynamic_key_parameter: EMPTY
+dynamic_key_assigned: EMPTY
+dynamic_key_literal_loop: EMPTY
+EMPTY total 18
+```
+
+The 18 labels are the 11 A-open, the four extras and the three I2 plants, as registered.
+
+W1 deletion RED (each plant with its offending line removed, os import prepended):
+
+```text
+W1 subrule_binds_twice: pinned True ['_first_refusal binds namespace 2 times']; line removed [] differs True
+W1 subrule_attribute_named: pinned True ['attribute named namespace']; line removed [] differs True
+```
+
+## 51-12 Task 1 -- GREEN
+
+R5 (`namespace_subscript_call_problems`), the attribute-name allowlist
+(`namespace_attribute_problems` over `STORE_ATTRIBUTE_NAMES`) and R3d
+(`namespace_dynamic_key_problems`) implemented in the appended block.
+
+- `len(STORE_ATTRIBUTE_NAMES)` is 69 and equals the store's attribute-name set (the test asserts
+  both).
+- The store gives `(0, 0, 0, 0)` for allowlist, R5, attribute rule and R3d, `_reach_on(store)` is
+  `[]`, and the allowlist inventory has 10 rows.
+
+Per plant, appended to the store and alone (os import prepended), problem counts for A
+(allowlist), R5, attribute rule, R3d, then the `_reach_appended` / `_reach_on` length:
+
+```text
+label | appended A R5 attr R3d reach | alone A R5 attr R3d reach
+C1_review_subscript | 0 2 3 0 5 | 0 2 3 0 5
+rv1_dunder_globals_attr | 0 0 1 0 1 | 0 0 1 0 1
+rv1_frame_f_globals | 0 0 2 0 2 | 0 0 2 0 2
+rv1_inspect_frame | 0 0 2 0 2 | 0 0 2 0 2
+rv1_from_builtins_alias | 0 1 0 0 1 | 0 1 0 0 1
+rv1_builtins_subscript | 0 2 0 0 2 | 0 2 0 0 2
+rv1_getattr_builtins | 0 1 0 0 1 | 0 1 0 0 1
+rv1_eval_globals | 0 1 0 0 1 | 0 1 0 0 1
+rv1_dynamic_site_assigned | 2 0 0 1 4 | 1 0 0 1 2
+rv1_dynamic_site_called_param | 1 1 0 1 4 | 0 1 0 1 2
+rv1_pinned_key_rebound | 0 2 1 0 4 | 0 2 1 0 3
+rv1_lambda_globals_attr | 0 0 1 0 1 | 0 0 1 0 1
+B1_get_chain | 0 0 2 0 2 | 0 0 2 0 2
+B1_name_steps | 0 0 2 0 2 | 0 0 2 0 2
+fam_c1_default | 3 0 0 0 3 | 3 0 0 0 3
+fam_c1_lambda | 3 0 0 0 3 | 3 0 0 0 3
+fam_c1_decorator | 3 0 1 0 4 | 3 0 1 0 4
+fam_c1_global | 3 0 1 0 4 | 3 0 1 0 4
+fam_c1_nonlocal | 3 0 0 0 3 | 3 0 0 0 3
+fam_r2_lambda_default | 3 0 0 0 3 | 3 0 0 0 3
+fam_r2_lambda_decorator | 3 0 0 0 3 | 3 0 0 0 3
+fam_r2_lambda_kw_default | 3 0 1 0 4 | 3 0 1 0 4
+fam_r2_lambda_beside_param | 3 0 0 0 3 | 3 0 0 0 3
+fam_r2_lambda_own_default | 3 0 0 0 3 | 3 0 0 0 3
+fam_r2_type_param_bound | 3 0 0 0 3 | 3 0 0 0 3
+fam_comp_in_body | 3 0 0 0 3 | 3 0 0 0 3
+fam_comp_in_nested_default | 3 0 0 0 3 | 3 0 0 0 3
+fam_comp_in_type_param_bound | 3 0 0 0 3 | 3 0 0 0 3
+fam_comp_reads_through_its_target | 3 0 0 0 3 | 3 0 0 0 3
+fam_class_in_f_binds | 3 0 0 0 3 | 3 0 0 0 3
+fam_class_in_f_method | 3 0 1 0 4 | 3 0 1 0 4
+fam_class_in_f_for_loop | 3 0 0 0 3 | 3 0 0 0 3
+fam_class_in_f_import | 3 0 0 0 3 | 3 0 0 0 3
+fam_class_load_name | 3 0 1 0 4 | 3 0 1 0 4
+fam_class_with_comp_in_f | 3 0 0 0 3 | 3 0 0 0 3
+fam_class_attr_folded | 3 0 1 0 4 | 3 0 1 0 4
+fam_class_attr_literal | 3 0 1 0 4 | 3 0 1 0 4
+fam_class_attr_in_function | 3 0 1 0 4 | 3 0 1 0 4
+fam_class_attr_via_self | 3 0 1 0 4 | 3 0 1 0 4
+fam_class_attr_values | 3 0 2 0 5 | 3 0 2 0 5
+fam_selfkey_globals | 2 1 0 0 3 | 2 1 0 0 3
+fam_selfkey_globals_folded | 2 1 0 0 3 | 2 1 0 0 3
+fam_selfkey_locals | 2 1 0 0 3 | 2 1 0 0 3
+fam_selfkey_vars | 2 1 0 0 3 | 2 1 0 0 3
+fam_selfkey_name | 3 0 0 0 3 | 3 0 0 0 3
+fam_selfkey_in_binder | 2 0 0 0 3 | 1 0 0 0 1
+fam_selfkey_in_binder_os_key | 2 0 0 0 3 | 1 0 0 0 1
+reach_f_builtins_call | 0 2 3 0 5 | 0 2 3 0 5
+reach_f_builtins | 0 2 2 0 4 | 0 2 2 0 4
+reach_fn_dunder_builtins | 0 2 1 0 3 | 0 2 1 0 3
+reach_gen_frame_f_globals | 0 0 2 0 2 | 0 0 2 0 2
+```
+
+No plant is open alone or appended. The A column reproduces R51-27's A-open 11 (A 0 and the
+inventory unchanged). R5 refuses `reach_f_builtins_call`, `reach_f_builtins`,
+`reach_fn_dunder_builtins` and the four CALL_ONLY plants, and does not refuse the four
+attribute-subscript plants nor `reach_gen_frame_f_globals` (the planner's 08b49bcfa3 R5 figure,
+reproduced). `C1_review_subscript` is refused by both rules (R5 2, attribute 3).
+
+The three leg sets, measured in memory (flags rebound on the imported module, restored in
+`finally`), over the 47 appended:
+
+```text
+armed: open [] extras open []
+R5 disarmed: open ['rv1_from_builtins_alias', 'rv1_builtins_subscript', 'rv1_getattr_builtins', 'rv1_eval_globals'] extras open []
+attr disarmed: open ['rv1_dunder_globals_attr', 'rv1_frame_f_globals', 'rv1_inspect_frame', 'rv1_lambda_globals_attr', 'B1_get_chain', 'B1_name_steps'] extras open ['reach_gen_frame_f_globals']
+both disarmed: open ['C1_review_subscript', 'rv1_dunder_globals_attr', 'rv1_frame_f_globals', 'rv1_inspect_frame', 'rv1_from_builtins_alias', 'rv1_builtins_subscript', 'rv1_getattr_builtins', 'rv1_eval_globals', 'rv1_lambda_globals_attr', 'B1_get_chain', 'B1_name_steps'] extras open ['reach_f_builtins_call', 'reach_f_builtins', 'reach_fn_dunder_builtins', 'reach_gen_frame_f_globals']
+restored: open [] extras open []
+```
+
+They equal NAMESPACE_REACH_CALL_ONLY (4), NAMESPACE_REACH_ATTRIBUTE_ONLY (6) and
+NAMESPACE_REACH_A_OPEN (11). I2 plants under R3d, each `['line 2: _first_refusal binds
+predicate_name 1 times, 0 as a loop target over a parameter']`; the store `[]`.
+
+GREEN lines:
+
+- the five node ids: `5 passed in 15.40s`;
+- the whole file `tests/test_run_service_store_gates.py`, rerun after the lint fix:
+  `118 passed in 16.95s` (the first whole-file run, before the lint fix, read
+  `118 passed in 18.73s`).
+
+Ruff (`./.venv/Scripts/python.exe -m ruff check tests/test_run_service_store_gates.py`): first
+run 2 x `ISC004 Unparenthesized implicit string concatenation in collection` (the
+`reach_f_builtins` and `reach_fn_dunder_builtins` rows); both rows parenthesized, values unchanged
+(`LISTED-MATCH 9 / 9`, `BLOCK-MATCH 3/3` re-run); second run `All checks passed!`.
+
+Byte prefix (the acceptance command, P0 `55fcc9277c` substituted): `True 0`. The file is 3358
+lines; `grep -c '^def test_'` prints `34`. Floor probe: shard-6 `recorded 1735 floor 1711 margin
+24`, `['shard-6']`.

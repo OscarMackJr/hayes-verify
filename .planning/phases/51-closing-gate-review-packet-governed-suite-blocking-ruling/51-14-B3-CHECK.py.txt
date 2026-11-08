@@ -1,0 +1,52 @@
+"""51-14 Task 1 B3 proof, in memory: the B3 plant renders without SuiteStateError and differs
+from the HEAD packet blob, both now (PRE) and against a rehearsed post-record state (POST); the
+round-1 plant raises SuiteStateError (CONTROL). Reads only; writes nothing."""
+
+from __future__ import annotations
+
+import copy
+import sys
+from pathlib import Path
+
+ROOT = Path(r"C:\temp\standars\hayes-verify")
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT)]
+
+import test_v61_closing_packet as t  # noqa: E402
+import v61_closing_gate as g  # noqa: E402
+import v61_closing_packet as p  # noqa: E402
+
+_json, _record, SYNTHETIC_MISMATCH = t._json, t._record, t.SYNTHETIC_MISMATCH
+
+ems = p.ems_check()
+taken = ems._taken([ems.SIM_HEAD, ems.SIM_BRANCH, ems.SIM_COUNT])
+equal = ems._text(taken, copy.copy(taken))
+plant = dict(p.head_inputs(), record_json=None, mismatch_text=SYNTHETIC_MISMATCH,
+             ems_record=equal)
+
+
+def attempt(against: bytes) -> tuple[bool | None, str]:
+    try:
+        text = p.render_packet_from(**plant)
+    except Exception as error:  # noqa: BLE001 - the proof names any raise
+        return None, type(error).__name__
+    return text.encode("utf-8") != against, "none"
+
+
+head_blob = g._committed_blob("HEAD", p.PACKET_RELATIVE_PATH)
+assert head_blob is not None
+differs, raised = attempt(head_blob)
+print(f"PRE differs {differs} raises {raised}")
+
+post_inputs = dict(p.head_inputs(), record_json=_json(_record()), mismatch_text=None,
+                   ems_record=equal)
+post = p.render_packet_from(**post_inputs).encode("utf-8")
+differs, raised = attempt(post)
+print(f"POST differs {differs} raises {raised}")
+
+control = dict(p.head_inputs(), record_json=_json(_record()), mismatch_text=SYNTHETIC_MISMATCH)
+try:
+    p.render_packet_from(**control)
+    name = "none"
+except Exception as error:  # noqa: BLE001
+    name = type(error).__name__
+print(f"CONTROL raises {name}")

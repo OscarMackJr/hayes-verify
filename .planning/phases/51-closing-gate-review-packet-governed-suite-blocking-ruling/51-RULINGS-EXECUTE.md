@@ -616,3 +616,82 @@ the committed `$PH/51-13-B2-CHECK.py.txt`. The plan's threat row text is not edi
 comparison in `committed_ruling_problems`. 51-11's dispatch must carry `g.open_after_ruling(text)`
 beside `closed_ids` (W6). 51-08 must re-measure T; 51-13 measured 142.96 s, which projects shard-3
 to 3217.69 s.
+
+## R51-35..R51-36, headers "51-14 stop", "T-51-117"
+
+**The report.** 51-14's executor stopped before Task 2's commit (template rule 14 / S11) because a
+registered figure did not hold. The whole packet test file printed `1 failed, 24 passed in 189.54s`
+against the registered `25 passed`. The failing test was Task 1's
+`test_the_committed_packet_is_the_render_of_the_committed_inputs`. Task 1 was committed at
+5a6a035950, with 0 removed lines. The orchestrator re-ran the executor's read-only
+`p51-14-stopcheck.py` and got:
+- every input printed `equal`;
+- `HEAD-INPUTS RENDER == disk packet True`;
+- `HEAD-INPUTS RENDER == HEAD packet False`;
+- `render_packet() == disk packet True`.
+
+No command was denied or interrupted. The two questions were asked in one `AskUserQuestion` call.
+
+### R51-35, header "51-14 stop"
+
+**Question as asked:** 51-14 stopped before Task 2's commit, as it should on a figure mismatch. The whole packet test file measured '1 failed, 24 passed' where the plan registered '25 passed'. The one failure is Task 1's new W3 test, which checks that the packet committed at HEAD equals the render of HEAD's inputs. The plan runs that test before Task 2's commit, so HEAD still holds the old packet while the module on disk already renders 4 more lines. I re-ran the executor's read-only check myself: every HEAD input equals its disk input; the render of those inputs equals the packet on disk (True) but not the packet at HEAD (False); render_packet() equals the disk packet (True). So the failure comes from the plan's ordering, not a code defect, and by design this test can only pass once a re-rendered packet is committed. Task 1 is committed (5a6a035950, nothing removed). Task 2's three files and the SUMMARY are uncommitted, so porcelain is 272. The new sentences pass every sweep, the items check prints PROBLEMS 0, and src/scripts, CLAUDE.md and SC4 are unchanged. How should Task 2 finish?
+
+**Options offered, in order:**
+
+- `Commit, then re-run after (Recommended)` -- "The executor appends Task 2's ledger section, re-renders the packet and confirms it still differs from HEAD by '4 0' only. It commits the four files, then re-runs the whole packet test file in the background against the commit. 25 passed is GREEN; anything else is another stop, reported to you. The changed order is recorded as a deviation."
+- `Revert Task 2, re-plan` -- "Restore the three files by hand from the executor's backups and send 51-14's ordering back to the planner."
+- `Hold for me` -- "Nothing more until you have looked."
+
+**Option selected (verbatim):** "Commit, then re-run after (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-36, header "T-51-117"
+
+**Question as asked:** Threat row T-51-117 in 51-14 names the scratch script p51-14-b3.py (the B3 proof; it prints PRE/POST 'True none' and CONTROL 'raises SuiteStateError') as its enforcing check. Under S14 a scratchpad path does not count, which is the same case as T-51-107 under R51-33. Should I treat it the same way?
+
+**Options offered, in order:**
+
+- `I commit it as .py.txt (Recommended)` -- "Once Task 2 is committed, I read p51-14-b3.py in full, commit it unchanged as $PH/51-14-B3-CHECK.py.txt, re-run it from there and confirm it prints the same three lines. Only that one file is committed."
+- `Carry to review` -- "Leave it as it is; code review round 2 rules on it."
+
+**Option selected (verbatim):** "I commit it as .py.txt (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**R51-35 applied.** The executor appended the ledger, re-rendered the packet (numstat `4	0`) and
+committed the four files at 08081ced24. It then ran the whole packet file against that commit and
+got `25 passed in 186.17s (0:03:06)`. The orchestrator re-checked from P0 263ad8aa0e: every file has
+0 removed lines, the packet sha256 is
+`0e5919be24efd2de67264afe21e42e449874b1fab6db2bb06b8d7ac170339909`, the render equals the disk
+packet (`True`), and the items check prints `PROBLEMS 0`.
+
+**R51-36 applied.** The orchestrator read `p51-14-b3.py` in full. It reads only, and every rebinding
+is in memory. It was copied byte for byte (`cmp` equal) to `51-14-B3-CHECK.py.txt`. Run as
+`./.venv/Scripts/python.exe -B
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-14-B3-CHECK.py.txt`,
+it printed `PRE differs True raises none`, `POST differs True raises none` and `CONTROL raises
+SuiteStateError` (exit 0). T-51-117's B3 proof is now that committed path. The plan text is not
+edited.
+
+## R51-37, header "51-14 devs"
+
+**Question as asked:** 51-14 is done, and I re-checked it myself. Commits 5a6a035950 and 08081ced24 remove 0 lines from every file. The post-commit packet file run was '25 passed in 186.17s'. The packet (sha256 0e5919be, 3721 lines) renders equal to its committed text. The items check prints PROBLEMS 0. src, scripts, the gate files, the shard files, CLAUDE.md and SC4 are unchanged, and porcelain is 269 with the uncommitted SUMMARY. Under R51-36 the B3 proof, copied byte for byte, prints the same three lines; I commit it with this record. The remaining deviations: (1) The R51-35 order is applied, and the five-node verify is covered by the post-commit 25 passed instead of a separate run. (2) It added names the plan does not list: module _head_text, _git_lines, _FRONT_SEVERITY_KEYS; test file W3_ABSENT_PATH, _ems_equal_record, STRICT_TICK/ADDED/CLEAN, _strict; and repository_root in the input dicts. (3) _git_lines uses the uncached _run_git, because the cached helper is limited to fixed objects and these calls name HEAD. (4) strict_freeze_problems takes the tick from tick_ancestry[0]. (5) The plan requires freeze_fact_problems' final 'return problems' to stay, and it is now unreachable. (6) It parenthesized two rows for ISC004. (7) It added one extra assertion in test_the_ems_count_is_disclosed. (8) It ran the line-length regression after Task 1 as well. One consequence for later plans: the new W3 test fails whenever a packet input or the packet is changed but not yet committed. So 51-15 and 51-08 must commit before any whole-packet-file run. How do you rule?
+
+**Options offered, in order:**
+
+- `Accept, (2)(5) to review (Recommended)` -- "Accept all as built. Code review round 2 also examines the unnamed names in (2) and the unreachable return in (5). The commit-before-whole-file-run order goes into the 51-15 and 51-08 dispatch prompts as an instruction."
+- `Accept all as built` -- "Accept with nothing carried to review. The ordering note still goes into the dispatches."
+- `Hold for me` -- "Nothing more until you have looked."
+
+**Option selected (verbatim):** "Accept, (2)(5) to review (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Carried.**
+- Code review round 2 must also examine 51-14 deviation (2) (`_head_text`, `_git_lines`,
+  `_FRONT_SEVERITY_KEYS`, `W3_ABSENT_PATH`, `_ems_equal_record`, `STRICT_TICK`, `STRICT_ADDED`,
+  `STRICT_CLEAN`, `_strict`, and `repository_root` in the input dicts) and deviation (5) (the
+  unreachable final `return problems` of `freeze_fact_problems`).
+- The 51-15 and 51-08 dispatch prompts must say: commit before any whole-packet-file run.
+- 51-08 must re-measure T. 51-14 measured 186.17 s, which projects shard-3 to 3260.90 s.

@@ -322,3 +322,71 @@ and the working-tree reads of the ledger and the suite and EMS records.
 **Option selected (verbatim):** "Accept, (4) to review (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-22..R51-25, headers "C1 fix", "C2/C3 fix", "Warnings", "Info"
+
+**The review.** Code review round 1 (`51-REVIEW.md`, f541477995) found 3 Critical, 5 Warning and
+6 Info (CR51-C1..C3, CR51-W1..W5, CR51-I1..I6). The four questions were asked in one
+`AskUserQuestion` call.
+
+**Orchestrator reproduction of CR51-C1 at f541477995.** A scratch probe appended
+`def _gen(): yield 0` and `def _probe(command): return
+_gen().gi_frame.f_builtins['glob' + 'als']()['o' + 's'].system(command)` to the real
+`src/hayes_verify/run_service_store.py` text in memory and ran `namespace_allowlist_problems`:
+`planted problems [] inventory_equal True`, `planted inventory_len 10`, the same as the real
+module. No repository file was edited.
+
+### R51-22, header "C1 fix"
+
+**Question as asked:** CR51-C1 (I reproduced it): the 51-01 namespace allowlist admits a seventh escape family. Appended to the real store, `_gen().gi_frame.f_builtins['glob'+'als']()['o'+'s'].system(cmd)` gives allowlist problems [] and leaves the ten-row inventory unchanged. Every other gate run on it also returns []. On its own, the allowlist also admits `f.__globals__`, `sys._getframe().f_globals`, `inspect.currentframe().f_globals`, `from builtins import globals as g`, `eval(...)` and `fn.__builtins__[...]`. Today only other gates catch those. Which fix design should the gap plan use?
+
+**Options offered, in order:**
+
+- `Subscript-call allowlist (Recommended)` -- "Close the class, not the spelling: every subscript of a call result, and every call through a subscript, must be one of the inventoried sites. Add an armed rule with a load-bearing leg, with every reviewer plant as a must-fail plant. No scope logic, per D51-01."
+- `Reach-attribute rule R1c` -- "An armed rule that refuses the reach attributes (f_builtins, f_globals, gi_frame, __globals__, __builtins__, and the like) and the builtins names, beside R1b. Smaller, but it lists spellings, like the denylist that kept leaking in Phase 50."
+- `Both` -- "The subscript-call allowlist plus the R1c spelling rule as a second layer."
+
+**Option selected (verbatim):** "Subscript-call allowlist (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-23, header "C2/C3 fix"
+
+**Question as asked:** CR51-C2 and CR51-C3 are both regressions from Phase 46. C2: the test of the on-disk record accepts a rehearsal, including one dated 2026-01-01 or carrying the TEST INPUT tag, which undoes CR46-01. The test test_the_committed_record_check_holds_over_a_rehearsed_form pins that wrong behaviour, and it reads the working tree. C3: ruling_commit_problems checks only the first commit after F that touches the record, so a later commit that rewrites the ruled record with STATE.md or CLAUDE.md passes. The test at :998-999 pins that this passes. Both fixes change assertions in Phase 51 tests, not pre-Phase-51 tests, and the named assertions are the ones that pin the wrong behaviour. Authorize the gap plan to change them?
+
+**Options offered, in order:**
+
+- `Authorize, restore Phase 46 (Recommended)` -- "The gap plan may change exactly those two Phase 51 assertions: refuse REHEARSAL_TEXT and out-of-window dates on the record read at HEAD, and check every commit after R that touches the record. Each fix gets a must-fail plant. No other existing assertion may change."
+- `Additive only` -- "Add new stricter tests beside the existing ones and leave those two assertions as they are. They would then contradict the new tests, so the plan must show how both hold."
+- `Hold for me` -- "No gap plan until you have read 51-REVIEW.md."
+
+**Option selected (verbatim):** "Authorize, restore Phase 46 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-24, header "Warnings"
+
+**Question as asked:** The 5 Warnings: W1, two allowlist sub-rules that no plant exercises. W2, 87 unused pinned outcome forms, and ruling-claim lines that skip the sweep while 26 of 45 sources have no 'Option selected' line. W3, no test reads the packet at HEAD (this answers your R51-21 target: yes, tests can pass on bytes never committed). W4, loose freeze-fact checks: newest round, non-zero blocker, tick reachability, Pending at F. W5, the SELFKEY outcome is hard-coded as 'fixed'. Fix them in the same gap plan, or carry them to the gate?
+
+**Options offered, in order:**
+
+- `Fix all five (Recommended)` -- "Fix them in the gap plan, additively, each with a must-fail plant. W3 and W4 sit next to C2's HEAD reads, and W5 must follow C1's outcome. Nothing is carried."
+- `Fix W3-W5, carry W1-W2` -- "Fix the HEAD-binding, freeze-fact and SELFKEY issues. Add W1 and W2 to the gate as a P51_REVIEW family question."
+- `Carry all to the gate` -- "Fix only the Criticals. A gap plan adds a P51_REVIEW family that names W1-W5, with its own question."
+
+**Option selected (verbatim):** "Fix all five (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-25, header "Info"
+
+**Question as asked:** The 6 Info findings: I1, stale estimate rows (51-08 already refreshes them). I2, a dynamic-key comment overstates what is checked. I3, a narrow word list for run actions. I4, two unpinned readers of F. I5, the EMS count covers all porcelain lines, not only untracked ones. I6, closed_ids counts Reopen and Fix-later as closed. What should happen to them?
+
+**Options offered, in order:**
+
+- `Fix I2-I6, I1 to 51-08 (Recommended)` -- "Fix them in the gap plan where it is cheap and additive. I1 stays with 51-08. If a fix of I6 would change what a ruling closes, I bring it back to you first."
+- `Carry all to the gate` -- "Name I1-I6 in a P51_REVIEW family question."
+
+**Option selected (verbatim):** "Fix I2-I6, I1 to 51-08 (Recommended)"
+
+**Free-text notes (verbatim):** none

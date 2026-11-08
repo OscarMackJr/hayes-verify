@@ -534,3 +534,85 @@ were unchanged against 55fcc9277c. No command was denied or interrupted.
 **Carried.** Code review round 2 must examine deviation (4), the helpers `NAMESPACE_REACH_RUN_PLANTS`,
 `_NAMESPACE_REACH_GEN` and `_dynamic_key_on` and the unprefixed family labels, and deviation (5),
 R3d's unused `parents` argument.
+
+## R51-32..R51-34, headers "51-13 devs", "T-51-107", ".pytest-temp"
+
+**The report.** Gap plan 51-13 returned PLAN COMPLETE with commit 6bda261a9c. The orchestrator
+re-checked it independently against P0 f6fd7b8566:
+- Numstat: `tests/test_v61_closing_gate.py` 195/2, `tests/v61_closing_gate.py` 159/0, the ledger 92/0,
+  the packet 101/101.
+- The two removed lines equal the plan's Edit A and Edit B "before" lines verbatim.
+- `tests/test_v61_closing_gate.py` printed `34 passed in 12.75s`.
+- `render_packet()` equals the committed packet (`True`), and the packet sha256 is
+  `198577e6c7234fcf23f8d55ce0f979cbf29bafe98d2db7f46a1a7b646ade722f`.
+- The items check and the reach check each printed `PROBLEMS 0`.
+- src, scripts and the shard files are unchanged. The CLAUDE.md sha256 is `0555b210...`, and SC4 is 0.
+
+The three questions were asked in one `AskUserQuestion` call.
+
+### R51-32, header "51-13 devs"
+
+**Question as asked:** 51-13 is done, and I re-checked it myself. Commit 6bda261a9c removes exactly two lines from tests/test_v61_closing_gate.py, and they are the plan's Edit A and Edit B 'before' lines verbatim. It removes nothing from the gate module or the ledger. The gate file passes (34 tests). The packet changed only its 101 blob citations, renders equal to its committed text, and has new sha256 198577e6. The items and reach checks print PROBLEMS 0. src, scripts, the shard files, CLAUDE.md and SC4 are unchanged. Deviations: (1) It added a helper and four constants the plan does not name (_all_accept_at_today, SIM_EXTRA_2, RECORD_COMMIT, PLANTED_WIDER_DESCRIPTION, CLOSED_ID_COUNTS). (2) It took Task 2's RED in memory with a scratch script, though the plan named none. (3) The question plant uses monkeypatch.setitem on g.QUESTIONS, in memory. (4) The I6 check covers all 25 items, not one. (5) The ledger now holds 5 tab characters, from verbatim numstat output. (6) ruff format --check fails only on lines already there at P0, and ruff check is clean. (8) committed_ruling_problems now compares against the skeleton twice, once in the new armed branch and once in the original line it left untouched. How do you rule on these?
+
+**Options offered, in order:**
+
+- `Accept, (1)(8) to review (Recommended)` -- "Accept all as built. Code review round 2 also examines the unnamed helpers in (1) and the duplicate skeleton comparison in (8)."
+- `Accept all as built` -- "Accept with nothing carried to review."
+- `Hold for me` -- "Nothing more until you have looked."
+
+**Option selected (verbatim):** "Accept, (1)(8) to review (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-33, header "T-51-107"
+
+**Question as asked:** Deviation (7) of 51-13: threat row T-51-107 names the scratch script p51-13-b2.py as its enforcing check. Standing rule S14 says a scratchpad path never counts as a mitigation, and committing the script as a .py.txt is outside 51-13's permitted paths. The executor therefore left the B2, render and RED2 scripts uncommitted, with their outputs in the ledger. As it stands, T-51-107 names no committed check, which breaks the CLAUDE.md rule. What should happen?
+
+**Options offered, in order:**
+
+- `I commit it as .py.txt (Recommended)` -- "I read p51-13-b2.py, commit it unchanged as $PH/51-13-B2-CHECK.py.txt, re-run it from there and confirm it prints the same two lines as the ledger. Then I record that T-51-107 now cites that path. I commit only that one file; the render and RED2 scripts stay as scratch."
+- `Commit all three` -- "Commit the B2, render and RED2 scripts as $PH/*.py.txt."
+- `Carry to review` -- "Leave it as it is and have code review round 2 rule on it."
+
+**Option selected (verbatim):** "I commit it as .py.txt (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Applied.** The orchestrator read `p51-13-b2.py` in full. It is in-memory only: it rebinds through
+`pytest.MonkeyPatch()` and undoes the rebinding in `finally`, and it writes nothing. It was copied
+byte for byte to `51-13-B2-CHECK.py.txt` (`cmp` equal). Run from the repository root as
+`./.venv/Scripts/python.exe -B
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-13-B2-CHECK.py.txt`,
+it printed `SKELETON armed-names-4863889d0d True disarmed []` and `RULED armed-names-4863889d0d
+True disarmed []` (exit 0). These are the same as ledger lines 1509-1510. T-51-107's B2 proof is now
+the committed `$PH/51-13-B2-CHECK.py.txt`. The plan's threat row text is not edited.
+
+### R51-34, header ".pytest-temp"
+
+**Question as asked:** 51-13 reported leftover entries in .pytest-temp, such as test_a_namespace_bound_in_a_cl0. In Phase 31, a leftover in .pytest-temp (a dangling junction) failed six gap-matrix tests, but only in the full suite. 51-09 runs that governed suite later. What should be done about the leftovers?
+
+**Options offered, in order:**
+
+- `List now, decide before 51-09 (Recommended)` -- "I list .pytest-temp read-only now (entries, junctions, and whether .gitignore covers it) and report. Nothing is deleted. The cleanup decision comes to you before 51-09."
+- `Ignore` -- "Take no action."
+- `Hold for me` -- "I will look myself."
+
+**Option selected (verbatim):** "List now, decide before 51-09 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Listed, read only.**
+- `.pytest-temp` holds 121 entries, all dated 2026-11-08 13:17, which is the orchestrator's
+  re-run of the store gate tests. 18 of them are `*current` links.
+- None of the links is dangling. Each `[ -e ]` check passed (dangling=0).
+- `.gitignore:9` covers the directory (`.pytest-temp/`).
+- `pyproject.toml:28` sets `addopts = "--basetemp=.pytest-temp"`, so the directory is pytest's
+  configured basetemp, and every pytest session re-creates it.
+- Nothing was deleted. The cleanup decision comes to the developer before 51-09.
+
+**Carried.** Code review round 2 must also examine 51-13 deviation (1), the unnamed helper
+`_all_accept_at_today` and the constants `SIM_EXTRA_2`, `RECORD_COMMIT`,
+`PLANTED_WIDER_DESCRIPTION` and `CLOSED_ID_COUNTS`, and deviation (8), the duplicate skeleton
+comparison in `committed_ruling_problems`. 51-11's dispatch must carry `g.open_after_ruling(text)`
+beside `closed_ids` (W6). 51-08 must re-measure T; 51-13 measured 142.96 s, which projects shard-3
+to 3217.69 s.

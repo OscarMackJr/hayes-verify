@@ -1,0 +1,55 @@
+"""51-13 B2 proof, in memory: the git leg of
+test_a_ruled_record_reverted_to_the_skeleton_is_refused, armed then disarmed, (a) as the tree is
+(skeleton at HEAD) and (b) with the HEAD-record read rebound to a rehearsed ruled record."""
+
+import sys
+
+sys.path.insert(0, "tests")
+
+import pytest  # noqa: E402
+import v6_closing_packet as packet  # noqa: E402
+import v61_closing_gate as g  # noqa: E402
+
+RECORD_COMMIT = "4863889d0dfc4c9c19c999c0960b2f3c09e4fc65"
+
+
+def leg():
+    real = g._committed_blob
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+
+    def blob(commit, path):
+        return skeleton if path == g.CHECKPOINT_RELATIVE_PATH else real(commit, path)
+
+    parent = packet._git_out(g.REPO_ROOT, "rev-parse", f"{RECORD_COMMIT}^").decode().strip()
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(g, "_committed_blob", blob)
+        mp.setattr(g, "freeze_commit", lambda: parent)
+        armed = g.committed_ruling_problems()
+        mp.setattr(g, "SKELETON_REVERT_RULE_ARMED", False)
+        disarmed = g.committed_ruling_problems()
+    finally:
+        mp.undo()
+    return any(line.startswith(RECORD_COMMIT[:10]) for line in armed), disarmed
+
+
+names, disarmed = leg()
+print(f"SKELETON armed-names-4863889d0d {names} disarmed {disarmed}")
+
+ruled = g.apply_answers(
+    g.render_checkpoint_skeleton(), g.rehearsal_answers("all-accept"), asked_on=g._today()
+).encode("utf-8")
+outer = pytest.MonkeyPatch()
+try:
+    real_outer = g._committed_blob
+
+    def ruled_blob(commit, path):
+        return ruled if path == g.CHECKPOINT_RELATIVE_PATH else real_outer(commit, path)
+
+    outer.setattr(g, "_committed_blob", ruled_blob)
+    head = packet.head_commit(g.REPO_ROOT)
+    assert g._committed_blob(head, g.CHECKPOINT_RELATIVE_PATH) == ruled
+    names, disarmed = leg()
+finally:
+    outer.undo()
+print(f"RULED armed-names-4863889d0d {names} disarmed {disarmed}")

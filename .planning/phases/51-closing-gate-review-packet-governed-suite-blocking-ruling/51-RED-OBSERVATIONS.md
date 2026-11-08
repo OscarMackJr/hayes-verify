@@ -1349,3 +1349,83 @@ run 2 x `ISC004 Unparenthesized implicit string concatenation in collection` (th
 Byte prefix (the acceptance command, P0 `55fcc9277c` substituted): `True 0`. The file is 3358
 lines; `grep -c '^def test_'` prints `34`. Floor probe: shard-6 `recorded 1735 floor 1711 margin
 24`, `['shard-6']`.
+
+## 51-12 Task 2 -- cross-gate check
+
+Written by the 51-12 executor after the Task 1 commit `2e14f34eec`. It records observations
+only and states no ruling.
+
+After the Task 1 commit (S8): `tests/test_lint_line_length_regression.py` with
+`tests/test_suite_shard_partition.py::test_the_recorded_collected_counts_sum_and_clear_the_ast_floor`,
+one process: `9 passed in 6.84s`.
+
+`51-REACH-CHECK.py.txt`, plain run (`./.venv/Scripts/python.exe -B`, unpiped), exit 0. The 33
+family rows print their `NAMESPACE_ALLOWLIST_PLANTS` labels (the test file names them `fam_<label>`).
+`crash_new` is recorded, not pinned:
+
+```text
+C1_review_subscript record_mutation 0 allowlist 0 attribute 3 reach 5 closure 0 env 0 clock 0 crash_new 0
+rv1_dunder_globals_attr record_mutation 0 allowlist 0 attribute 1 reach 1 closure 0 env 0 clock 0 crash_new 1
+rv1_frame_f_globals record_mutation 0 allowlist 0 attribute 2 reach 2 closure 1 env 0 clock 0 crash_new 1
+rv1_inspect_frame record_mutation 0 allowlist 0 attribute 2 reach 2 closure 1 env 0 clock 0 crash_new 1
+rv1_from_builtins_alias record_mutation 0 allowlist 0 attribute 0 reach 1 closure 1 env 0 clock 0 crash_new 0
+rv1_builtins_subscript record_mutation 0 allowlist 0 attribute 0 reach 2 closure 0 env 0 clock 0 crash_new 1
+rv1_getattr_builtins record_mutation 1 allowlist 0 attribute 0 reach 1 closure 1 env 0 clock 0 crash_new 2
+rv1_eval_globals record_mutation 0 allowlist 0 attribute 0 reach 1 closure 1 env 0 clock 0 crash_new 1
+rv1_dynamic_site_assigned record_mutation 2 allowlist 2 attribute 0 reach 4 closure 0 env 0 clock 0 crash_new 0
+rv1_dynamic_site_called_param record_mutation 1 allowlist 1 attribute 0 reach 4 closure 0 env 0 clock 0 crash_new 0
+rv1_pinned_key_rebound record_mutation 1 allowlist 0 attribute 1 reach 4 closure 0 env 1 clock 0 crash_new 0
+rv1_lambda_globals_attr record_mutation 0 allowlist 0 attribute 1 reach 1 closure 0 env 0 clock 0 crash_new 1
+B1_get_chain record_mutation 0 allowlist 0 attribute 2 reach 2 closure 0 env 0 clock 0 crash_new 0
+B1_name_steps record_mutation 0 allowlist 0 attribute 2 reach 2 closure 0 env 0 clock 0 crash_new 0
+c1_default record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+c1_lambda record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+c1_decorator record_mutation 3 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+c1_global record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+c1_nonlocal record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_default record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_decorator record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_kw_default record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_beside_param record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_own_default record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_type_param_bound record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_in_body record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_in_nested_default record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_in_type_param_bound record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_reads_through_its_target record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_in_f_binds record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_in_f_method record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_in_f_for_loop record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_in_f_import record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_load_name record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_with_comp_in_f record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_attr_folded record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_literal record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_in_function record_mutation 1 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_via_self record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_values record_mutation 2 allowlist 3 attribute 2 reach 5 closure 0 env 0 clock 0 crash_new 1
+selfkey_globals record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_globals_folded record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_locals record_mutation 0 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_vars record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_name record_mutation 1 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_in_binder record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 0
+selfkey_in_binder_os_key record_mutation 2 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 0
+reach_f_builtins_call record_mutation 0 allowlist 0 attribute 3 reach 5 closure 0 env 0 clock 0 crash_new 0
+reach_f_builtins record_mutation 0 allowlist 0 attribute 2 reach 4 closure 0 env 0 clock 0 crash_new 0
+reach_fn_dunder_builtins record_mutation 1 allowlist 0 attribute 1 reach 3 closure 0 env 0 clock 0 crash_new 1
+reach_gen_frame_f_globals record_mutation 0 allowlist 0 attribute 2 reach 2 closure 0 env 0 clock 0 crash_new 1
+PROBLEMS 0
+```
+
+`--self-test`, exit 0:
+
+```text
+case disarmed: open ['B1_get_chain', 'B1_name_steps', 'C1_review_subscript', 'rv1_builtins_subscript', 'rv1_dunder_globals_attr', 'rv1_eval_globals', 'rv1_frame_f_globals', 'rv1_from_builtins_alias', 'rv1_getattr_builtins', 'rv1_inspect_frame', 'rv1_lambda_globals_attr'] expected A_OPEN ok
+case armed: open [] ok
+SELF-TEST 2/2
+```
+
+Packet check (`PACKET_PATH.read_bytes() == render_packet().encode('utf-8')`): `True`.
+`git diff --quiet 55fcc9277c HEAD -- $PH/51-REVIEW-PACKET.md; echo EXIT=$?`: `EXIT=0`. The check
+has 0 CR bytes, is ASCII, holds no tab, and its longest line is 97 columns.

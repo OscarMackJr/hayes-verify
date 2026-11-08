@@ -1,0 +1,118 @@
+"""51-REACH-CHECK: the CR51-C1 plants run through every store gate (R50-30, R51-22, R51-27).
+
+Plan 51-12 Task 2. For each of the 47 plants of R51-27's run (NAMESPACE_REACH_PLANTS, then the
+33 NAMESPACE_ALLOWLIST_PLANTS) and the four NAMESPACE_REACH_EXTRA_PLANTS, the text
+`store + "\\n" + _IMPORT_OS_LINE + plant` is written to
+`<tempfile.mkdtemp()>/pkg/hayes_verify/run_service_store.py`, outside the repository and removed
+afterwards, and every store gate is run on it. The gates parse the file; nothing written here is
+imported or executed. One line per plant gives the problem counts of `record_mutation`,
+`allowlist`, `attribute` (namespace_attribute_problems), `reach` (_reach_appended), `closure`,
+`env`, `clock` and `crash_new` (crash-matrix `_dynamic_name_access` rows not in the store's own;
+recorded, not pinned). A problem is a plant whose `reach` is 0. It prints `PROBLEMS <n>`.
+
+`--self-test` clears NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED and STORE_ATTRIBUTE_RULE_ARMED on the
+imported module (restored in `finally`) and expects the problem labels among the 47 to be exactly
+NAMESPACE_REACH_A_OPEN; then, armed, it expects none. It prints `SELF-TEST <p>/2`.
+
+Run from the repository root:
+
+    ./.venv/Scripts/python.exe -B <phase dir>/51-REACH-CHECK.py.txt
+    ./.venv/Scripts/python.exe -B <phase dir>/51-REACH-CHECK.py.txt --self-test
+"""
+
+from __future__ import annotations
+
+import ast
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[3]
+for entry in (ROOT / "tests", ROOT / "src", ROOT):
+    sys.path.insert(0, str(entry))
+
+import tests.test_run_service_crash_matrix as crash  # noqa: E402
+import tests.test_run_service_store_gates as gates  # noqa: E402
+
+
+def plant_rows() -> list[tuple[str, str, bool]]:
+    """(label, source, in R51-27's run) for the 47 run plants, then the four extras."""
+    rows = [(label, source, True) for label, source in gates.NAMESPACE_REACH_PLANTS]
+    rows += [(label, source, True) for label, source in gates.NAMESPACE_ALLOWLIST_PLANTS]
+    rows += [(label, source, False) for label, source in gates.NAMESPACE_REACH_EXTRA_PLANTS]
+    return rows
+
+
+def run(quiet: bool) -> list[tuple[str, bool]]:
+    """Every plant through every store gate; returns (label, in run) for each plant whose reach
+    is 0."""
+    store = gates.STORE_MODULE.read_text(encoding="utf-8")
+    base = set(crash._dynamic_name_access(ast.parse(store)))
+    problems: list[tuple[str, bool]] = []
+    scratch = Path(tempfile.mkdtemp())
+    try:
+        package = scratch / "pkg" / "hayes_verify"
+        package.mkdir(parents=True)
+        path = package / "run_service_store.py"
+        for label, source, in_run in plant_rows():
+            text = store + "\n" + gates._IMPORT_OS_LINE + source
+            path.write_bytes(text.encode("utf-8"))
+            tree = ast.parse(text)
+            parents = gates._parents(tree)
+            reach = len(gates._reach_appended(source))
+            counts = {
+                "record_mutation": len(gates.record_mutation_problems(path)),
+                "allowlist": len(gates.namespace_allowlist_problems(tree, parents)[0]),
+                "attribute": len(gates.namespace_attribute_problems(tree)),
+                "reach": reach,
+                "closure": len(
+                    gates.closure_problems(path, gates.STORE_MODULE_NAME, gates.STORE_TOPS)
+                ),
+                "env": len(gates.environment_reads(path)),
+                "clock": len(gates.clock_reads(path)),
+                "crash_new": len(set(crash._dynamic_name_access(tree)) - base),
+            }
+            if not quiet:
+                print(label, " ".join(f"{name} {value}" for name, value in counts.items()))
+            if reach == 0:
+                problems.append((label, in_run))
+    finally:
+        shutil.rmtree(scratch)
+    return problems
+
+
+def self_test() -> int:
+    passed = 0
+    saved = (gates.NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED, gates.STORE_ATTRIBUTE_RULE_ARMED)
+    try:
+        gates.NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED = False
+        gates.STORE_ATTRIBUTE_RULE_ARMED = False
+        disarmed = sorted(label for label, in_run in run(quiet=True) if in_run)
+    finally:
+        gates.NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED, gates.STORE_ATTRIBUTE_RULE_ARMED = saved
+    expected = sorted(gates.NAMESPACE_REACH_A_OPEN)
+    ok = disarmed == expected
+    passed += ok
+    print(f"case disarmed: open {disarmed} expected A_OPEN {'ok' if ok else 'FAIL'}")
+    armed = sorted(label for label, _in_run in run(quiet=True))
+    ok = armed == []
+    passed += ok
+    print(f"case armed: open {armed} {'ok' if ok else 'FAIL'}")
+    print(f"SELF-TEST {passed}/2")
+    return 0 if passed == 2 else 1
+
+
+def main() -> int:
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
+    problems = run(quiet=False)
+    for label, _in_run in problems:
+        print(f"PROBLEM {label}: reach 0")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

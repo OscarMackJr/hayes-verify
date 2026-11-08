@@ -731,3 +731,37 @@ written.
 **Option selected (verbatim):** "Bind by test (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-40, header "51-15 devs"
+
+**The report.** Gap plan 51-15 returned PLAN COMPLETE with commits f26fa33a3f and df0ca4ce08. The
+orchestrator re-checked it independently against P0 9c6f7f90e9:
+- Numstat: the ledger 128/0, the packet 2/0, `tests/test_v61_closing_packet.py` 220/0 and
+  `tests/v61_closing_packet.py` 71/0.
+- The packet sha256 is `7852f4edbcd66bd433aa98d907f94ebbf2aab7df94cd400d352e3000de077099`, and the
+  render equals the disk packet (`True`).
+- The items check prints `PROBLEMS 0`.
+- The gate files, the store-gate file, src, scripts and the shard files are unchanged (exit 0).
+- The CLAUDE.md sha256 is `0555b210...`, and SC4 is 0.
+
+The executor's post-commit whole packet file run gave `29 passed in 176.37s (0:02:56)`.
+
+**Question as asked:** 51-15 is done, and I re-checked it myself. Commits f26fa33a3f and df0ca4ce08 remove 0 lines from every file. The full packet test file, run after the commit, gave 29 passed in 176 s. The packet (3723 lines, sha256 7852f4ed) renders equal to its committed text, and the items check prints PROBLEMS 0. The gate files, store-gate file, src, scripts, shard files, CLAUDE.md and SC4 are unchanged. No threat row cites a scratchpad path. Deviations: (1) It used the R51-37 order, each whole-file run after its commit. (2) Task 1's four-node verify, 104 s, ran in the foreground, against the one-minute background rule; it completed, and every later long run was backgrounded. (3) Task 1's first test went RED on its count assertion, before reaching its plant; the plant failure was shown separately in scratch. (4) The ledger cites R51-38 and R51-39 by id, not with the selection lines the plan asked for, following template rule 10. (5) It added helpers the plan does not name: _store_gates, _head_names, _quote_body, claim_bindings, CLAIM_QUALIFIERS, CLAIM_RULING_ID_RE, SELECTION_LINE_MARK, SELFKEY_RULE_MARKER, SELFKEY_RULE_PLAN, and _qualifier_word in the module. (6) It inserted two lines in render_disclosures_section, a comment and the code. Also noted: the packet test file now imports the store-gate test module at function level, so renaming a 51-12 name turns the SELFKEY test red. How do you rule?
+
+**Options offered, in order:**
+
+- `Accept, (3)(5) to review (Recommended)` -- "Accept all as built. Code review round 2 also examines the RED in (3) to confirm the plant assertion can fail by itself, the helpers in (5), and the coupling between the packet tests and the store-gate test module. Then I commit the SUMMARY, track 11/15, and start code review round 2."
+- `Accept all as built` -- "Accept with nothing carried. Commit, track, start review round 2."
+- `Hold for me` -- "Nothing more until you have looked."
+
+**Option selected (verbatim):** "Accept, (3)(5) to review (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Carried to review round 2.**
+- 51-15 deviation (3): confirm the plant assertion can fail on its own.
+- 51-15 deviation (5): the unnamed helpers.
+- The function-level coupling from `tests/test_v61_closing_packet.py` to
+  `tests/test_run_service_store_gates.py`.
+
+**For 51-08.** It must re-measure T. 51-15 measured 176.37 s, which projects shard-3 to 3251.10 s.

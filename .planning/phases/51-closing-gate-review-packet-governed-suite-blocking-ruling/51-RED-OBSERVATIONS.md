@@ -1688,3 +1688,81 @@ The packet is byte-unchanged (scratch `p51-15-bytecheck.py`): `disk == render_pa
 `All checks passed!`
 
 The whole-file run follows the commit (R51-37) and is recorded in the Task 2 section.
+
+## 51-15 Task 2 -- W2 part 3 and W5
+
+Plan 51-15 Task 2, under R51-24 (CR51-W2 part 3, CR51-W5), R51-38 and R51-39. Task 1 committed
+at `f26fa33a3f`; the whole packet test file, run in the background against that commit:
+
+```text
+27 passed in 192.78s (0:03:12)
+```
+
+### The two rulings read first (T-51-133)
+
+The two header-scoped commands of T-51-133 over `$PH/51-RULINGS-EXECUTE.md` at `9c6f7f90e9`,
+the first scoped to header `W2 claims` (R51-38), the second to header `W5 render` (R51-39), each
+matching its section's selection line exactly; outputs, in order:
+
+```text
+1
+1
+```
+
+### Changes
+
+Appended to `tests/v61_closing_packet.py`: `UNBOUND_RULING_CLAIMS` (16 ids, ID_OUTCOMES order) and
+`RULING_CLAIM_DISCLOSURE`. Two lines inserted in `render_disclosures_section` before its return,
+after 51-14's insertion: a comment naming CR51-W2 and the line adding `""` and the disclosure.
+Appended to `tests/test_v61_closing_packet.py`: `CLAIM_QUALIFIERS`, `CLAIM_RULING_ID_RE`,
+`SELECTION_LINE_MARK`, `SELFKEY_RULE_MARKER`, `SELFKEY_RULE_PLAN`, `_store_gates` (the
+function-level import of the store-gate test module), `_head_names`,
+`_ruling_block_has_selection`, `claim_binding`, `_quote_body`, `claim_bindings`,
+`ruling_claim_problems`, `selfkey_outcome_problems` and the two tests below. No existing line of
+either file is edited or removed.
+
+Pre-registered figures, reproduced at P0 (scratch `p51-15-measure.py`, `p51-15-selfkey-probe.py`):
+45 claim rows, 19 selection, 10 named (R50-17 through R50-15 and R50-17; R50-18; R50-25;
+CR50R2-W1 and CR50R2-I2 through R50-20; CR50R3-W1 through R50-26; CR50R3-I3 through R50-21;
+T-50-114, T-50-115, T-50-122 through R50-30), 16 unbound; NAMESPACE_REACH_PLANTS 14,
+NAMESPACE_ALLOWLIST_PLANTS 33, NAMESPACE_REACH_A_OPEN 11; all 47 refused when armed; with R5 and
+the attribute-name allowlist disarmed in memory, exactly the 11 A_OPEN plants open; the store
+clean; the earliest commit holding `def namespace_subscript_call_problems` is `2e14f34eec`,
+subject starting `test(51-12): `.
+
+### RED, against stubs (`ruling_claim_problems` and `selfkey_outcome_problems` returning `[]`)
+
+```text
+>       assert ruling_claim_problems() == [
+E       AssertionError: assert [] == ['CR49-W1: a ..., not pinned']
+>       assert selfkey_outcome_problems() == [
+E       AssertionError: assert [] == ['SELFKEY: th...refused', ...]
+2 failed in 7.24s
+```
+
+Each fails on its leg assertion; the count assertions before it passed.
+
+### GREEN (the two new node ids, before the commit)
+
+```text
+2 passed in 14.07s
+```
+
+### Packet
+
+`p.write_packet()`, then `git diff --numstat -- $PH/51-REVIEW-PACKET.md`:
+`2	0	.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-PACKET.md`;
+`disk == render_packet() True`; 3723 lines; sha256
+`7852f4edbcd66bd433aa98d907f94ebbf2aab7df94cd400d352e3000de077099`. The disclosure sentence as
+committed:
+
+Some outcome lines carry a claim that their quoted source does not tie to a selection line or to a named ruling block; the packet tests list each such id, so no further claim of that kind can be added unseen.
+
+### Items check and ruff
+
+`51-ITEMS-CHECK.py.txt` in the default, `--packet-table` and `--packet` modes: `PROBLEMS 0`
+each, exit 0. `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py
+tests/test_v61_closing_packet.py`: `All checks passed!`
+
+The verify, the whole-file run, the line-length test and the floor probe follow the commit
+(R51-37); they are recorded in the plan SUMMARY.

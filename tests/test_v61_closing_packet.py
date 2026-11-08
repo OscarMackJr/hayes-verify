@@ -1433,3 +1433,179 @@ def test_each_qualifier_pins_its_outcome_word(monkeypatch: pytest.MonkeyPatch) -
     assert p.qualifier_word_problems([fixed]) == []
     monkeypatch.undo()
     assert len(p.qualifier_word_problems([accepted, fixed])) == 2
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-15 Task 2 (CR51-W2 part 3, CR51-W5; R51-24, R51-38 "Pin and disclose", R51-39 "Bind by
+# test"): every outcome line claiming a developer ruling is bound to a selection line or a named
+# ruling block, or pinned by id and disclosed; the SELFKEY outcome `fixed` follows the C1 fix.
+# Every planted body below is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+CLAIM_QUALIFIERS: Final[tuple[str, ...]] = (
+    p.ACCEPTED_BY_RULING, p.CARRIED_BY_RULING, p.OPEN_UNDER_R50_30
+)
+CLAIM_RULING_ID_RE: Final[re.Pattern[str]] = re.compile(r"R(?:4[4-9]|5[01])-[0-9]{2,3}")
+SELECTION_LINE_MARK: Final[str] = "**Option selected (verbatim):**"
+SELFKEY_RULE_MARKER: Final[str] = "def namespace_subscript_call_problems"
+SELFKEY_RULE_PLAN: Final[str] = "51-12"
+
+
+def _store_gates() -> Any:
+    """The store-gate test module, imported here so that collection of this file is unchanged."""
+    import test_run_service_store_gates as store_gates
+
+    return store_gates
+
+
+def _head_names(directory: str) -> list[str]:
+    out = packet46._git_out(p.REPO_ROOT, "ls-tree", "--name-only", "HEAD", "--", f"{directory}/")
+    return out.decode("utf-8").split()
+
+
+@functools.cache
+def _ruling_block_has_selection(rid: str) -> bool:
+    """`R<NN>-<MM>`: a `## ` line of a `<NN>-RULINGS-*.md` committed at HEAD in the phase
+    directory starting `<NN>-` holds `rid` as a whole word, and its block up to the next `## `
+    line holds a selection line."""
+    match = re.fullmatch(r"R([0-9]{2})-[0-9]{2,3}", rid)
+    if match is None:
+        return False
+    number = match.group(1)
+    word = re.compile(rf"\b{re.escape(rid)}\b")
+    for directory in _head_names(".planning/phases"):
+        if not directory.rsplit("/", 1)[-1].startswith(f"{number}-"):
+            continue
+        for path in _head_names(directory):
+            if not re.fullmatch(rf"{number}-RULINGS-.*\.md", path.rsplit("/", 1)[-1]):
+                continue
+            data = g._committed_blob("HEAD", path)
+            lines = [] if data is None else data.decode("utf-8").split("\n")
+            for index, line in enumerate(lines):
+                if not (line.startswith("## ") and word.search(line)):
+                    continue
+                block: list[str] = []
+                for following in lines[index + 1:]:
+                    if following.startswith("## "):
+                        break
+                    block.append(following)
+                if any(SELECTION_LINE_MARK in text for text in block):
+                    return True
+    return False
+
+
+def claim_binding(body: str) -> str:
+    """`selection` when `body` holds a selection line; `named` when it names a ruling id of
+    Phases 44-51 whose block holds one; `unbound` otherwise."""
+    if "Option selected" in body or "Options selected" in body:
+        return "selection"
+    if any(_ruling_block_has_selection(rid) for rid in CLAIM_RULING_ID_RE.findall(body)):
+        return "named"
+    return "unbound"
+
+
+def _quote_body(quote: str) -> str:
+    path, start, end = p.ITEM_QUOTES[quote]
+    commit = p._first_commit_holding(path, start)
+    return p.slice_quote(p._text_at(commit, path), start, end)
+
+
+@functools.cache
+def claim_bindings() -> dict[str, str]:
+    """id -> binding, for each ID_OUTCOMES row that claims a developer ruling."""
+    bindings: dict[str, str] = {}
+    for ident, word, qualifier, _, _, _ in p.ID_OUTCOMES:
+        if qualifier not in CLAIM_QUALIFIERS and word != "developer-accepted":
+            continue
+        bodies = [_quote_body(p.quote_id(ident))]
+        if ident in p.OUTCOME_RECORD_QUOTES:
+            bodies.append(_quote_body(p.quote_id(ident, "OUT")))
+        bindings[ident] = claim_binding("\n".join(bodies))
+    return bindings
+
+
+def ruling_claim_problems() -> list[str]:
+    """One problem per unbound claim not in UNBOUND_RULING_CLAIMS, and one per pinned id that is
+    now bound."""
+    problems: list[str] = []
+    for ident, binding in claim_bindings().items():
+        pinned = ident in p.UNBOUND_RULING_CLAIMS
+        if binding == "unbound" and not pinned:
+            problems.append(f"{ident}: a ruling claim bound to no selection line, not pinned")
+        if binding != "unbound" and pinned:
+            problems.append(f"{ident}: pinned as unbound, but bound ({binding})")
+    return problems
+
+
+def selfkey_outcome_problems() -> list[str]:
+    """[] unless SELFKEY is `fixed`; then one problem each when the 51-12 rule is not committed
+    under a `test(51-12): ` subject, when an R51-27 plant is not refused, when the store is not
+    clean, or when recorded freeze facts do not verify."""
+    if p.OUTCOME_ROWS["R50-27"][1] != "fixed":
+        return []
+    store_gates = _store_gates()
+    problems: list[str] = []
+    try:
+        commit: str | None = p._first_commit_holding(p.SELFKEY_FIX_PATH, SELFKEY_RULE_MARKER)
+    except p.QuoteMarkerError:
+        commit = None
+    if commit is None:
+        problems.append(f"SELFKEY: no commit holds {SELFKEY_RULE_MARKER!r}")
+    else:
+        subject = packet46._git_out(p.REPO_ROOT, "log", "-1", "--format=%s", commit)
+        if not subject.decode("utf-8").startswith(f"test({SELFKEY_RULE_PLAN}): "):
+            problems.append(f"SELFKEY: {commit} is not a test({SELFKEY_RULE_PLAN}) commit")
+    plants = (*store_gates.NAMESPACE_REACH_PLANTS, *store_gates.NAMESPACE_ALLOWLIST_PLANTS)
+    for label, source in plants:
+        if store_gates._reach_appended(source) == []:
+            problems.append(f"SELFKEY: the plant {label} is not refused")
+    if store_gates._reach_on(store_gates.STORE_MODULE.read_text(encoding="utf-8")) != []:
+        problems.append("SELFKEY: the store is not clean under the namespace rules")
+    ticks, rounds = p.freeze_facts()
+    if (ticks or rounds) and p.freeze_fact_problems() != []:
+        problems.append("SELFKEY: the recorded freeze facts do not verify")
+    return problems
+
+
+def test_every_ruling_claim_is_bound_or_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert ruling_claim_problems() == []
+    bindings = claim_bindings()
+    assert len(bindings) == 45
+    counts = {kind: list(bindings.values()).count(kind) for kind in ("selection", "named")}
+    assert counts == {"selection": 19, "named": 10}
+    assert list(bindings.values()).count("unbound") == 16
+    assert [ident for ident, kind in bindings.items() if kind == "unbound"] == list(
+        p.UNBOUND_RULING_CLAIMS
+    )
+    # Planted bodies.
+    assert claim_binding("a body with no selection line and no ruling id") == "unbound"
+    assert claim_binding("carried under R50-99") == "unbound"
+    assert claim_binding("carried under R50-30") == "named"
+    # Leg: a pin dropped in memory names the id.
+    first = p.UNBOUND_RULING_CLAIMS[0]
+    monkeypatch.setattr(p, "UNBOUND_RULING_CLAIMS", p.UNBOUND_RULING_CLAIMS[1:])
+    assert ruling_claim_problems() == [
+        f"{first}: a ruling claim bound to no selection line, not pinned"
+    ]
+    monkeypatch.undo()
+    assert ruling_claim_problems() == []
+    # The disclosure, once in the packet's Disclosures section, and swept clean.
+    section = _part(_packet_text(), p.DISCLOSURES_HEADING)
+    assert section.split("\n").count(p.RULING_CLAIM_DISCLOSURE) == 1
+    assert _problems(p.RULING_CLAIM_DISCLOSURE) == []
+
+
+def test_the_selfkey_outcome_follows_the_c1_fix(monkeypatch: pytest.MonkeyPatch) -> None:
+    store_gates = _store_gates()
+    plants = (*store_gates.NAMESPACE_REACH_PLANTS, *store_gates.NAMESPACE_ALLOWLIST_PLANTS)
+    assert len(plants) == 47 and len(store_gates.NAMESPACE_REACH_A_OPEN) == 11
+    assert selfkey_outcome_problems() == []
+    # Leg: R5 and the attribute-name allowlist disarmed on the imported module, in memory.
+    monkeypatch.setattr(store_gates, "NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED", False)
+    monkeypatch.setattr(store_gates, "STORE_ATTRIBUTE_RULE_ARMED", False)
+    assert selfkey_outcome_problems() == [
+        f"SELFKEY: the plant {label} is not refused"
+        for label in store_gates.NAMESPACE_REACH_A_OPEN
+    ]
+    monkeypatch.undo()
+    assert selfkey_outcome_problems() == []

@@ -295,6 +295,8 @@ Three reference copies in the phase directory are research or planner probes: `.
 
 The EMS records count every line that git status prints for the EMS tree, so modified, staged and untracked paths are counted together, not untracked paths alone.
 
+Some outcome lines carry a claim that their quoted source does not tie to a selection line or to a named ruling block; the packet tests list each such id, so no further claim of that kind can be added unseen.
+
 ## Q11
 
 The delegation R44-95, quoted from the Phase 44 review rulings:

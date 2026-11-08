@@ -1578,6 +1578,8 @@ def render_disclosures_section() -> str:
     ]
     # CR51-I5 (R51-25): the EMS count's scope, disclosed.
     lines += ["", EMS_COUNT_DISCLOSURE]
+    # CR51-W2 (R51-24, R51-38): the ruling claims no selection line binds, disclosed.
+    lines += ["", RULING_CLAIM_DISCLOSURE]
     return "\n".join(lines)
 
 
@@ -2104,3 +2106,21 @@ def qualifier_word_problems(rows: tuple[OutcomeRow, ...] | list[OutcomeRow]) -> 
                 f"({QUALIFIER_WORDS[qualifier]})"
             )
     return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-15 Task 2 (CR51-W2 part 3; R51-24, R51-38): the outcome rows whose ruling claim no quoted
+# source binds to a selection line or to a named ruling block, pinned by id in ID_OUTCOMES order,
+# and the sentence that discloses them in the Disclosures section.
+# ---------------------------------------------------------------------------------------------
+
+UNBOUND_RULING_CLAIMS: Final[tuple[str, ...]] = (
+    "CR49-W1", "CR49-W2", "CR49-W3", "CR49-W4", "CR49-W5", "CR49-I1", "CR49-I2", "CR49-I3",
+    "CR50-I1", "CR50-I2", "CR50-I3", "CR50-I4", "CR50-I5", "CR50R3-I1", "CR50R3-I2",
+    "The 13 known failing ids are pre-existing and unchanged",
+)
+RULING_CLAIM_DISCLOSURE: Final[str] = (
+    "Some outcome lines carry a claim that their quoted source does not tie to a selection line "
+    "or to a named ruling block; the packet tests list each such id, so no further claim of that "
+    "kind can be added unseen."
+)

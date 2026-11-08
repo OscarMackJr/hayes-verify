@@ -482,3 +482,30 @@ plant strings (no code ran); per R51-26 it did not retry. The two questions were
 **Option selected (verbatim):** "Fix all (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-30, header "Guard deny"
+
+**The event.** The gap planner's command applying the round-2 plan fixes (R51-29) was denied by
+the guard hook: `DENIED: Use ./.venv/Scripts/python.exe, never bare python (T-1-28).` Every
+interpreter call in it was the venv path; the planner's untested inference is that a search string
+holding the W2 block's fence tag (three backticks then the language word) tripped it. Nothing ran.
+
+**Question as asked:** The planner's command applying the round-2 fixes was denied by the guard hook with 'Use ./.venv/Scripts/python.exe, never bare python (T-1-28)'. Every interpreter call in it was the venv path. The likely trigger is a search string containing the literal ```python, the language tag on the fence of the W2 block I added, which the guard reads as bare python. That is the planner's inference and is untested. Nothing ran. The two edit specs are drafted and contain plan text only. How should they be applied?
+
+**Options offered, in order:**
+
+- `I apply them, block check in a file (Recommended)` -- "I run the planner's applier with the two specs through the venv interpreter. The before/after check of your fenced block lives in a script file written with the Write tool, so no command line carries the ```python tag. I then run the threat audit. If the guard denies anything else, I stop and bring it to you."
+- `Retag the fence` -- "First change the W2 block's fence tag from ```python to a plain ``` (one line, recorded), so no plan text trips the guard. Then the planner applies the specs."
+- `You run the applier` -- "I give you the two `!` commands to run yourself."
+- `Hold for me` -- "Nothing more until you have looked."
+
+**Option selected (verbatim):** "I apply them, block check in a file (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Applied.** The orchestrator ran `p51-rev-apply-ranges.py` with `p51-rev3-spec-12.py` and
+`p51-rev3-spec-15.py` (`APPLIED to 51-12-PLAN.md; lines 425`, `APPLIED to 51-15-PLAN.md; lines
+313`). The W2 block body printed `BLOCK sha256
+dda86bde38c71a42d686dffe7f42caba5d3126df67623c3ee668c9daf5768722 bytes 536` before and after, equal
+to the digest of the copied source bytes. The threat audit printed rows 17/14/14/12 as expected and
+`PROBLEMS 0`. No denial occurred.

@@ -1389,3 +1389,47 @@ def test_the_ems_count_is_disclosed() -> None:
     dropped = "\n".join(line for line in section.split("\n") if line != p.EMS_COUNT_DISCLOSURE)
     assert dropped != section
     assert p.EMS_COUNT_DISCLOSURE not in dropped
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-15 Task 1 (CR51-W2 parts 1 and 2; R51-24): only the outcome forms in use are blanked, and
+# each qualifier pins its outcome word. Every planted line and row is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_only_the_outcome_forms_in_use_are_blanked(monkeypatch: pytest.MonkeyPatch) -> None:
+    used = p.used_form_lines()
+    assert len(used) == 58
+    assert used <= p.pinned_form_lines()
+    # Planted: a pinned but unused, contradictory outcome line is swept again.
+    plant = p.outcome_line("developer-accepted", p.AGENT_READING)
+    assert plant in p.pinned_form_lines() and plant not in used
+    assert _problems(plant) != []
+    monkeypatch.setattr(p, "USED_FORMS_ARMED", False)
+    assert _problems(plant) == []
+    monkeypatch.undo()
+    assert _problems(plant) != []
+    # The three used lines of the pinned-form test are still blanked.
+    pinned = "\n".join(
+        [
+            p.SECTION_HEADING_PREFIX + "G_V60_GATE",
+            p.outcome_line("developer-accepted", "accepted by developer ruling"),
+            p.outcome_line("fixed", "fixed in Phase 51 (51-01)"),
+        ]
+    )
+    assert _problems(pinned) == []
+
+
+def test_each_qualifier_pins_its_outcome_word(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert set(p.QUALIFIER_WORDS) == set(p.OUTCOME_QUALIFIERS)
+    assert p.qualifier_word_problems(p.ID_OUTCOMES) == []
+    # Planted: two rows pairing a word with a qualifier that contradicts it.
+    accepted = ("X-1", "developer-accepted", p.AGENT_READING, "", "", None)
+    fixed = ("X-2", "fixed", p.CARRIED_BY_RULING, "", "", None)
+    assert len(p.qualifier_word_problems([accepted])) == 1
+    assert len(p.qualifier_word_problems([fixed])) == 1
+    monkeypatch.setattr(p, "QUALIFIER_WORDS_ARMED", False)
+    assert p.qualifier_word_problems([accepted]) == []
+    assert p.qualifier_word_problems([fixed]) == []
+    monkeypatch.undo()
+    assert len(p.qualifier_word_problems([accepted, fixed])) == 2

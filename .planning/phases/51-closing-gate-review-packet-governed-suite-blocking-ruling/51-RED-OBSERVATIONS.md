@@ -1638,3 +1638,53 @@ HEAD inputs equals the packet on disk `True` and the packet at HEAD `False`. The
 stopped (template rule 14). Ruling R51-35 orders: commit, then re-run the whole file after
 the commit. The post-commit run is recorded by the orchestrator's next ledger entry or the
 plan SUMMARY.
+
+## 51-15 Task 1 -- W2 parts 1-2
+
+Plan 51-15 Task 1, under R51-24 (CR51-W2 parts 1 and 2). P0 `9c6f7f90e9`, N0 `268`. One line
+inserted in `blank_pinned_forms` of `tests/v61_closing_packet.py`, after
+`forms = pinned_form_lines()`: the intersection with `used_form_lines()` when `USED_FORMS_ARMED`.
+Appended to the module: `USED_FORMS_ARMED`, `QUALIFIER_WORDS_ARMED`, `used_form_lines`,
+`_qualifier_word`, `QUALIFIER_WORDS`, `qualifier_word_problems`. Appended to
+`tests/test_v61_closing_packet.py`: the two tests below. No existing line of either file is edited
+or removed.
+
+Pre-registered figures, reproduced at P0 (scratch `p51-15-measure.py`): ID_OUTCOMES 216 rows
+(recorded 150, fixed 55, developer-accepted 11); `pinned_form_lines()` 145 lines (25 headings,
+120 outcome forms); `used_form_lines()` 58 (33 outcome lines); the packet's pinned-form lines are
+58 distinct lines, all in use; each used qualifier appears with one word; seven qualifiers unused
+(`fixed in v6.1 under` HGOV-02, HSEAL-07, HTST-02, HTST-05, HXF-01, HXF-02, HNYQ-01).
+
+### RED, against stubs (`used_form_lines` returning `pinned_form_lines()`, `qualifier_word_problems` returning `[]`)
+
+```text
+>       assert len(used) == 58
+E       AssertionError: assert 145 == 58
+>       assert len(p.qualifier_word_problems([accepted])) == 1
+E       AssertionError: assert 0 == 1
+2 failed in 0.71s
+```
+
+The first test fails on its count assertion, before its plant. Its plant assertion against the
+same stub, in memory (scratch `p51-15-t1-plant-red.py`):
+
+```text
+stub used == pinned True
+plant problems under stub []
+```
+
+### GREEN (the verify, four node ids)
+
+```text
+4 passed in 104.37s (0:01:44)
+```
+
+The packet is byte-unchanged (scratch `p51-15-bytecheck.py`): `disk == render_packet() True`,
+`HEAD == render_packet() True`; `git diff --quiet -- $PH/51-REVIEW-PACKET.md` gives `EXIT=0`.
+
+### ruff
+
+`./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py tests/test_v61_closing_packet.py`:
+`All checks passed!`
+
+The whole-file run follows the commit (R51-37) and is recorded in the Task 2 section.

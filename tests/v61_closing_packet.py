@@ -1251,6 +1251,7 @@ def blank_pinned_forms(text: str) -> str:
     if not PINNED_FORMS_ARMED:
         return text
     forms = pinned_form_lines()
+    forms = forms & used_form_lines() if USED_FORMS_ARMED else forms  # CR51-W2: forms in use
     forms = forms | PACKET_PINNED_LINES  # 51-07 Task 1: the packet's own two pinned lines
     return "\n".join("" if line in forms else line for line in text.split("\n"))
 
@@ -2053,3 +2054,53 @@ def freeze_due_problems(
             f"{len(ticks)} tick lines and {len(rounds)} round lines, not one each"
         )]
     return []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-15 Task 1 (CR51-W2 parts 1 and 2; R51-24): only the outcome forms the packet uses are
+# blanked before the number and no-ruling sweeps, and each qualifier pins the one outcome word
+# it allows. Nothing above this block is changed but the one line inserted in blank_pinned_forms.
+# ---------------------------------------------------------------------------------------------
+
+USED_FORMS_ARMED: bool = True
+QUALIFIER_WORDS_ARMED: bool = True
+
+
+@functools.cache
+def used_form_lines() -> frozenset[str]:
+    """The section headings and the outcome line of each ID_OUTCOMES row: the forms in use."""
+    return frozenset(
+        {SECTION_HEADING_PREFIX + item for item in g.ITEM_IDS}
+        | {outcome_line(row[1], row[2]) for row in ID_OUTCOMES}
+    )
+
+
+def _qualifier_word(qualifier: str) -> str:
+    if qualifier.startswith("fixed in "):
+        return "fixed"
+    if qualifier == ACCEPTED_BY_RULING:
+        return "developer-accepted"
+    return "recorded"
+
+
+QUALIFIER_WORDS: Final[dict[str, str]] = {
+    qualifier: _qualifier_word(qualifier) for qualifier in OUTCOME_QUALIFIERS
+}
+
+
+def qualifier_word_problems(rows: tuple[OutcomeRow, ...] | list[OutcomeRow]) -> list[str]:
+    """[] when disarmed; otherwise one problem per row whose outcome word is not the one its
+    qualifier allows, or whose qualifier has no entry in QUALIFIER_WORDS."""
+    if not QUALIFIER_WORDS_ARMED:
+        return []
+    problems: list[str] = []
+    for row in rows:
+        ident, word, qualifier = row[0], row[1], row[2]
+        if qualifier not in QUALIFIER_WORDS:
+            problems.append(f"{ident}: the qualifier {qualifier!r} pins no outcome word")
+        elif word != QUALIFIER_WORDS[qualifier]:
+            problems.append(
+                f"{ident}: {word} is not the word {qualifier!r} allows "
+                f"({QUALIFIER_WORDS[qualifier]})"
+            )
+    return problems

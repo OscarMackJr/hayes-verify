@@ -509,3 +509,28 @@ holding the W2 block's fence tag (three backticks then the language word) trippe
 dda86bde38c71a42d686dffe7f42caba5d3126df67623c3ee668c9daf5768722 bytes 536` before and after, equal
 to the digest of the copied source bytes. The threat audit printed rows 17/14/14/12 as expected and
 `PROBLEMS 0`. No denial occurred.
+
+## R51-31, header "51-12 devs"
+
+**The report.** Gap plan 51-12 returned PLAN COMPLETE with commits 2e14f34eec and 964c729494. The
+orchestrator re-checked it independently. The numstat removed column was 0 for all three paths.
+`tests/test_run_service_store_gates.py` printed `118 passed in 17.38s`. `51-REACH-CHECK.py.txt`
+printed `PROBLEMS 0` (exit 0), and `--self-test` printed `SELF-TEST 2/2`. Porcelain was 269. The
+CLAUDE.md sha256 was `0555b210...`, the HEAD blob was `615e609a...`, and SC4 was 0. src and scripts
+were unchanged against 55fcc9277c. No command was denied or interrupted.
+
+**Question as asked:** 51-12 is done, and I re-checked it myself. Commits 2e14f34eec and 964c729494 add lines and remove none. The store gate file passes (118 tests). The reach check prints PROBLEMS 0 and SELF-TEST 2/2. Porcelain is 269, the extra path being the uncommitted SUMMARY. CLAUDE.md, the two developer paths, SC4 and src/scripts are all unchanged. Of the store's 69 attribute names and 51 plants, every plant is refused. The executor reported 8 deviations: (1) `unlink` is written as "un"+"link" in the 69-name set. (2) The ledger cites R51-27 by id rather than quoting the option text. (3) The GREEN run took 15.4 s, against the plan's 'under 10 s', which was written for the RED run (3.1 s). (4) It added three helper names the plan does not list, so the check prints family labels without the fam_ prefix. (5) R3d takes a `parents` argument it does not use. (6) Ruff ISC004 led it to parenthesize two rows, with their values unchanged. ruff format --check fails only on lines already there at P0, and it did not apply the formatter. (7) One STATE.md check printed EXIT=1 transiently, and the file's bytes equal HEAD's. (8) It converted the ledger section from CRLF to LF. How do you rule?
+
+**Options offered, in order:**
+
+- `Accept, (4)(5) to review (Recommended)` -- "Accept all 8 as built. Code review round 2 also examines the extra names in (4) and the unused argument in (5). I commit the SUMMARY, track 51-12 as 8/15, then dispatch 51-13."
+- `Accept all as built` -- "Accept all 8 with nothing carried. Commit, track, dispatch 51-13."
+- `Hold for me` -- "Nothing more until you have looked at the commits."
+
+**Option selected (verbatim):** "Accept, (4)(5) to review (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Carried.** Code review round 2 must examine deviation (4), the helpers `NAMESPACE_REACH_RUN_PLANTS`,
+`_NAMESPACE_REACH_GEN` and `_dynamic_key_on` and the unprefixed family labels, and deviation (5),
+R3d's unused `parents` argument.

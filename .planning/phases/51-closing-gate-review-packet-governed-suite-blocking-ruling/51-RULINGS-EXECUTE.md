@@ -695,3 +695,39 @@ edited.
   unreachable final `return problems` of `freeze_fact_problems`).
 - The 51-15 and 51-08 dispatch prompts must say: commit before any whole-packet-file run.
 - 51-08 must re-measure T. 51-14 measured 186.17 s, which projects shard-3 to 3260.90 s.
+
+## R51-38..R51-39, 51-15's two questions before dispatch
+
+**The report.** 51-15-PLAN.md section "Before this plan starts" requires the orchestrator to ask two
+questions in one `AskUserQuestion` call before dispatch. The plan is written for the two
+`(Recommended)` options. Both were asked with the plan's option labels and descriptions exactly as
+written.
+
+### R51-38, header "W2 claims"
+
+**Question as asked:** 51-15, before dispatch (W2 from review round 1). 45 packet outcome rows claim a developer ruling. 19 of them quote a selection line. 10 quote a source naming a ruling id whose block holds a selection line (R50-15/17, R50-18, R50-20 twice, R50-21, R50-25, R50-26, R50-30 three times). 16 name no ruling: CR49-W1..W5, CR49-I1..I3, CR50-I1..I5, CR50R3-I1, CR50R3-I2, and 'The 13 known failing ids are pre-existing and unchanged'. The CR49 source opens 'Standing rule (developer ruling 2026-09-17, unattended runs)'. Existing assertions forbid new quote blocks in the item sections. How should these claims be handled?
+
+**Options offered, in order:**
+
+- `Pin and disclose (Recommended)` -- "A new test binds the 29 that can be bound and pins the 16 by id, so any new unbound claim turns red. The packet's Disclosures section says these claims are not bound to a selection line. No outcome row changes."
+- `Requalify the 16` -- "Those 16 rows change to 'open, carried to this gate by its source record' (the developer-accepted one to recorded). 16 existing outcome rows change by name and the packet is re-rendered."
+- `Hold for me` -- "Nothing is dispatched until you have read 51-REVIEW.md."
+
+**Option selected (verbatim):** "Pin and disclose (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-39, header "W5 render"
+
+**Question as asked:** 51-15, before dispatch (W5 from review round 1). The reviewer's fix would render SELFKEY open until the freeze facts verify. Two existing assertions pin it as 'fixed': tests/test_v61_closing_packet.py:666 (rows["R50-27"][1:3] == ("fixed", "fixed in Phase 51 (51-01)")) and the outcome-line check in section_coverage_problems. So that render would be a forced assertion change. The SELFKEY qualifier still reads 'fixed in Phase 51 (51-01)', even though the C1 fix is now also made in 51-12. How should SELFKEY be bound?
+
+**Options offered, in order:**
+
+- `Bind by test (Recommended)` -- "The row stays 'fixed'. The suite goes red unless the 51-12 rules are committed, refuse all 47 R51-27 plants, and the recorded freeze facts verify."
+- `Bind by test, qualifier cites 51-12` -- "As Bind by test, and the qualifier becomes 'fixed in Phase 51 (51-01, 51-12)'. That edits the existing constant FIXED_IN_PHASE_51 (tests/v61_closing_packet.py:687) and authorizes changing three existing assertions by name in tests/test_v61_closing_packet.py: PLAN_QUALIFIERS (:485), the R50-27 row (:667) and the pinned-form line (:682). The packet's SELFKEY outcome line changes when it is re-rendered."
+- `Render open until verified` -- "SELFKEY renders open until 51-08 records verified freeze facts; this authorizes changing those two assertions by name."
+- `Hold for me` -- "Nothing is dispatched until you have read 51-REVIEW.md."
+
+**Option selected (verbatim):** "Bind by test (Recommended)"
+
+**Free-text notes (verbatim):** none

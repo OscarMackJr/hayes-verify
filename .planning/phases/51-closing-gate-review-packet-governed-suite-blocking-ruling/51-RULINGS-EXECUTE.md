@@ -844,3 +844,70 @@ the findings as follows:
 
 CR51R2-I1, I2, I3 and I5 are accepted as recorded (R51-44). Code review round 3 follows the gap
 plans.
+
+## R51-45..R51-48, plan-check round 1 of gap plans 51-16..18 and the pre-dispatch questions
+
+**The report.** Plan-check round 1 of 51-16..18, at 9c5d2cac67, returned 1 blocker, 6 warnings and
+3 info. The threat rows are 15/13/15, every `mitigate` row names an existing or plan-created
+check, and none cites `$SP`. The orchestrator measured merge 25d92e4717 independently:
+- `git diff --name-only 25d92e4717^1 25d92e4717` gives 5 paths;
+- `git diff-tree --no-commit-id --name-only -r -m --first-parent` gives 22 distinct paths;
+- against `^2` the merge gives 21 paths.
+
+The "28" in R51-42's question was 26 file lines plus 2 commit-id lines, as the question below
+discloses. The four questions were asked in one `AskUserQuestion` call.
+
+### R51-45, header "R2 plans"
+
+**Question as asked:** The plan check of gap plans 51-16..18 found 1 blocker and 6 warnings. (B1) 51-18 Task 1 runs GREEN before it re-renders the packet, so GREEN must fail, the same class as the 51-14 stop. (W1) The optional SELFKEY question has no plan carrying it, and 51-17 refers to questions the other plans don't have. (W2) 51-17's simulated merge-row plant is refused by the existing rule whatever _commit_row does, so it proves nothing about the fix; the real merge 25d92e4717 is what bears the weight. (W3) record_ruled_in_history uses git log without --full-history, so history simplification could hide a merge-side ruled blob. (W4) 51-17's permitted paths say four anchors but its tasks name five. (W5) 51-18 Task 2's RED is simulated, not a failure of the named test. (W6) 51-18 Task 1's runs, about 100 s, are not backgrounded. How should the plans be revised?
+
+**Options offered, in order:**
+
+- `Fix all (Recommended)` -- "The planner revises the plan text. B1: write_packet() moves before GREEN. W1: your SELFKEY answer below is written into 51-16. W2: the simulated row is built through _commit_row with a rebound git reader. W3: add --full-history. W4: 'five anchors'. W5: a real failure of the named test. W6: run them in the background. Then a second plan-check round."
+- `Fix B1 only` -- "Reorder 51-18; record W1-W6 as accepted."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Fix all (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-46, header "Merge files"
+
+**Question as asked:** 51-17, header 'Merge files'. R51-42 said 'list merge files against the first parent (diff-tree -m --first-parent)', but on this git version (2.54) the two disagree. For merge 25d92e4717, the first parent alone gives 5 paths, while `diff-tree -m --first-parent` gives 22 distinct paths, which is both parents combined. A correction to my earlier question: the '28' I gave you was 26 file lines plus 2 commit-id lines, not a first-parent count. Which should 51-17 implement?
+
+**Options offered, in order:**
+
+- `First parent by its words (Recommended)` -- "A two-tree diff of the merge against its parent 1 (5 paths for 25d92e4717). The blob pin backs it either way."
+- `The command as written` -- "The union over both parents (22 paths for 25d92e4717): wider, and it flags paths the merge only brought in from the side branch."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "First parent by its words (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-47, header "Revert F"
+
+**Question as asked:** 51-17, header 'Revert F'. R51-43's option for W2 named two cases: an unreadable F and an absent F become problems once the record is ruled. The question also named a third case, where F has moved past the commit that touched the record, and the option did not cover it. Should 51-17 close it?
+
+**Options offered, in order:**
+
+- `Close the third case too (Recommended)` -- "Once the record is ruled, an F read from after the touch is also a problem. One more armed check, with its own plant and in-memory leg."
+- `Two cases as ruled` -- "Only the unreadable and absent cases. The third is recorded as a residual."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Close the third case too (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-48, header "SELFKEY"
+
+**Question as asked:** SELFKEY binding. R51-39 bound SELFKEY's 'fixed' outcome to the 47 R51-27 plants. 51-16 adds 9 more plants from round 2, which its new rule refuses, but SELFKEY's test does not name them. The packet line 'fixed -- fixed in Phase 51 (51-01)' claims no wider binding. Should SELFKEY also be bound to the 9?
+
+**Options offered, in order:**
+
+- `Extend SELFKEY to the R2 plants (Recommended)` -- "51-16 adds an appended test so the SELFKEY outcome also requires the 9 round-2 plants to be refused through the new composite. The existing SELFKEY test is unchanged; the binding is wider, not altered."
+- `Leave as R51-39 ruled` -- "No change. 51-16's SUMMARY records it as a residual."
+
+**Option selected (verbatim):** "Extend SELFKEY to the R2 plants (Recommended)"
+
+**Free-text notes (verbatim):** none

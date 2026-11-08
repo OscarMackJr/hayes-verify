@@ -3360,3 +3360,247 @@ def test_the_dynamic_key_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -
     for label, source in NAMESPACE_DYNAMIC_KEY_PLANTS:
         assert _dynamic_key_on(_IMPORT_OS_LINE + source) != [], label
     assert _dynamic_key_on(store_source) == []
+
+
+# CR51R2-C1 / R51-41 / HTST-04: the eighth namespace family. An attribute read with no
+# `ast.Attribute` node (a literal `getattr`/`hasattr` key, a class-pattern keyword) is held to
+# the store's pins by one armed node rule. It is not added to `_reach_on` or `_reach_appended`
+# (that would change three pinned results); `_reach_r2_on` and `_reach_r2_appended` carry it.
+# R51-48 / R51-49: `attribute_read_refusers` is the four-gate check the SELFKEY binding reads.
+# No rule resolves a binding (D51-01); nothing above this block is changed.
+STORE_ATTRIBUTE_READ_RULE_ARMED: Final = True
+# The one literal getattr/hasattr key of the store: run_service_store.py:178 (`st_reparse_tag`).
+STORE_GETATTR_NAMES: Final[frozenset[str]] = frozenset({"st_reparse_tag"})
+_R2_GLOBALS: Final[str] = "__glob" + "als__"
+_R2_SYSTEM: Final[str] = "sys" + "tem"
+_R2_REMOVE: Final[str] = "re" + "move"
+_R2_IMPORT: Final[str] = "im" + "port"
+# The nine round-2 plants (R51-41): the reviewer's three of Block R, then the six of Block S in
+# its key order, each equal to the plan block's folded value (51-16-BLOCK-CHECK.py.txt).
+ATTRIBUTE_READ_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "getattr_literal_dunder_globals",
+        "def _later(command):\n"
+        "    table = getattr(_later, '" + _R2_GLOBALS + "')\n"
+        "    return getattr(table.get('o' + 's'), '" + _R2_SYSTEM + "')(command)\n",
+    ),
+    (
+        "match_class_dunder_globals",
+        "def _later(command):\n"
+        "    match _later:\n"
+        "        case object(" + _R2_GLOBALS + "=table):\n"
+        "            match table.get('o' + 's'):\n"
+        "                case object(" + _R2_SYSTEM + "=run):\n"
+        "                    return run(command)\n",
+    ),
+    (
+        "match_class_globals_remove",
+        "def _later(path):\n"
+        "    match _later:\n"
+        "        case object(" + _R2_GLOBALS + "=table):\n"
+        "            match table.get('o' + 's'):\n"
+        "                case object(" + _R2_REMOVE + "=rm):\n"
+        "                    rm(path)\n",
+    ),
+    (
+        "sweep_hasattr_literal",
+        "def _later(command):\n    return hasattr(_later, '" + _R2_GLOBALS + "')\n",
+    ),
+    (
+        "sweep_getattr_default",
+        "def _later(command):\n    table = getattr(_later, '" + _R2_GLOBALS + "', None)\n"
+        "    return table.get('o' + 's')\n",
+    ),
+    (
+        "sweep_getattr_alias",
+        "_read = getattr\n\n\ndef _later(command):\n"
+        "    return _read(_later, '" + _R2_GLOBALS + "').get('o' + 's')\n",
+    ),
+    (
+        "sweep_vars_get",
+        "def _later(path):\n    return vars(os).get('" + _R2_REMOVE + "')(path)\n",
+    ),
+    (
+        "sweep_attrgetter_from_import",
+        "from operator " + _R2_IMPORT + " attrgetter\n\n\ndef _later(command):\n"
+        "    return attrgetter('" + _R2_GLOBALS + "')(_later).get('o' + 's')\n",
+    ),
+    (
+        "sweep_attrgetter_attribute",
+        _R2_IMPORT + " operator\n\n\ndef _later(command):\n"
+        "    return operator.attrgetter('" + _R2_GLOBALS + "')(_later).get('o' + 's')\n",
+    ),
+)
+# The five plants no gate refused before this rule (51-16, Pre-registered ground truth).
+ATTRIBUTE_READ_RULE_ONLY: Final[tuple[str, ...]] = (
+    "getattr_literal_dunder_globals",
+    "match_class_dunder_globals",
+    "match_class_globals_remove",
+    "sweep_hasattr_literal",
+    "sweep_getattr_default",
+)
+# The exact refusers of each plant among `rule`, `reach51`, `crash` and `file` (pre-registered).
+ATTRIBUTE_READ_REFUSERS: Final[dict[str, frozenset[str]]] = {
+    "getattr_literal_dunder_globals": frozenset({"rule"}),
+    "match_class_dunder_globals": frozenset({"rule"}),
+    "match_class_globals_remove": frozenset({"rule"}),
+    "sweep_hasattr_literal": frozenset({"rule"}),
+    "sweep_getattr_default": frozenset({"rule"}),
+    "sweep_getattr_alias": frozenset({"crash", "file"}),
+    "sweep_vars_get": frozenset({"reach51", "crash", "file"}),
+    "sweep_attrgetter_from_import": frozenset({"file"}),
+    "sweep_attrgetter_attribute": frozenset({"reach51", "file"}),
+}
+
+
+def namespace_attribute_read_problems(tree: ast.AST) -> list[str]:
+    """The attribute-read rule (R51-41, CR51R2-C1): every class-pattern keyword attribute is in
+    STORE_ATTRIBUTE_NAMES, and every `getattr`/`hasattr` call by that bare name has a second
+    positional argument, no starred argument among its first two, and a folded literal key in
+    STORE_GETATTR_NAMES. It reads the node alone: no parent, no def, no binding (D51-01)."""
+    if not STORE_ATTRIBUTE_READ_RULE_ARMED:
+        return []
+    problems: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.MatchClass):
+            for name in node.kwd_attrs:
+                if name not in STORE_ATTRIBUTE_NAMES:
+                    problems.add(
+                        f"line {node.lineno}: class-pattern attribute {name} "
+                        "is not a store attribute name"
+                    )
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in ("getattr", "hasattr")
+        ):
+            arguments = node.args
+            key = None
+            if len(arguments) >= 2 and not any(
+                isinstance(argument, ast.Starred) for argument in arguments[:2]
+            ):
+                key = _folded_string(arguments[1])
+            if key is None or key not in STORE_GETATTR_NAMES:
+                problems.add(f"line {node.lineno}: {node.func.id} name {key!r} is not pinned")
+    return sorted(problems)
+
+
+def _reach_r2_on(source: str) -> list[str]:
+    """`_reach_on` plus the attribute-read rule over `source`, sorted and de-duplicated."""
+    problems = _reach_on(source) + namespace_attribute_read_problems(ast.parse(source))
+    return sorted(set(problems))
+
+
+def _r2_appended_text(plant: str) -> str:
+    return STORE_MODULE.read_text(encoding="utf-8") + "\n" + _IMPORT_OS_LINE + plant
+
+
+def _reach_r2_appended(plant: str) -> list[str]:
+    """`_reach_appended` plus the attribute-read rule over the store with the os import and
+    `plant` appended, sorted and de-duplicated."""
+    text = _r2_appended_text(plant)
+    problems = _reach_appended(plant) + namespace_attribute_read_problems(ast.parse(text))
+    return sorted(set(problems))
+
+
+def _planted_store(tmp_path: Path, plant: str) -> Path:
+    """The appended store text written, UTF-8, as a planted store file; nothing is imported."""
+    path = tmp_path / "pkg" / "hayes_verify" / "run_service_store.py"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_r2_appended_text(plant).encode("utf-8"))
+    return path
+
+
+def attribute_read_refusers(source: str, directory: Path) -> frozenset[str]:
+    """The four-gate check (R51-41, R51-49): the names among `rule` (the attribute-read rule on
+    the appended text), `reach51` (`_reach_appended`), `crash` (crash-matrix
+    `_dynamic_name_access` rows not in the store's own) and `file` (`record_mutation_problems`
+    or `closure_problems` of the planted store file) whose result is non-empty for `source`."""
+    import test_run_service_crash_matrix as crash
+
+    store_tree = ast.parse(STORE_MODULE.read_text(encoding="utf-8"))
+    tree = ast.parse(_r2_appended_text(source))
+    path = _planted_store(directory, source)
+    base = set(crash._dynamic_name_access(store_tree))
+    results = {
+        "rule": namespace_attribute_read_problems(tree),
+        "reach51": _reach_appended(source),
+        "crash": sorted(set(crash._dynamic_name_access(tree)) - base),
+        "file": record_mutation_problems(path)
+        + closure_problems(path, STORE_MODULE_NAME, STORE_TOPS),
+    }
+    return frozenset(name for name, found in results.items() if found)
+
+
+def test_the_store_reads_attributes_only_through_pinned_forms() -> None:
+    store_source = STORE_MODULE.read_text(encoding="utf-8")
+    tree = ast.parse(store_source)
+    assert namespace_attribute_read_problems(tree) == []
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id in ("getattr", "hasattr")
+    ]
+    assert len(calls) == 1
+    assert {_folded_string(call.args[1]) for call in calls} == STORE_GETATTR_NAMES
+    assert not any(isinstance(node, ast.MatchClass) for node in ast.walk(tree))
+    assert _reach_r2_on(store_source) == []
+
+
+def test_every_attribute_read_plant_is_refused(tmp_path: Path) -> None:
+    labels = [label for label, _source in ATTRIBUTE_READ_PLANTS]
+    assert labels == [
+        "getattr_literal_dunder_globals",
+        "match_class_dunder_globals",
+        "match_class_globals_remove",
+        "sweep_hasattr_literal",
+        "sweep_getattr_default",
+        "sweep_getattr_alias",
+        "sweep_vars_get",
+        "sweep_attrgetter_from_import",
+        "sweep_attrgetter_attribute",
+    ]
+    assert len(labels) == len(set(labels)) == 9
+    assert set(ATTRIBUTE_READ_REFUSERS) == set(labels)
+    assert ATTRIBUTE_READ_RULE_ONLY == tuple(labels[:5])
+    for label, source in ATTRIBUTE_READ_PLANTS:
+        found = attribute_read_refusers(source, tmp_path)
+        assert found == ATTRIBUTE_READ_REFUSERS[label], (label, sorted(found))
+        assert found, label
+    for label, source in ATTRIBUTE_READ_PLANTS:
+        if label not in ATTRIBUTE_READ_RULE_ONLY:
+            continue
+        assert _reach_r2_appended(source) != [], label
+        alone = namespace_attribute_read_problems(ast.parse(_IMPORT_OS_LINE + source))
+        assert alone != [], label
+
+
+def test_the_attribute_read_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = sys.modules[__name__]
+    store_tree = ast.parse(STORE_MODULE.read_text(encoding="utf-8"))
+    outside = {"sweep_getattr_alias", "sweep_attrgetter_from_import"}
+
+    def open_labels() -> set[str]:
+        return {
+            label for label, source in ATTRIBUTE_READ_PLANTS if _reach_r2_appended(source) == []
+        }
+
+    assert open_labels() == outside
+    assert namespace_attribute_read_problems(store_tree) == []
+    monkeypatch.setattr(module, "STORE_ATTRIBUTE_READ_RULE_ARMED", False)
+    assert open_labels() == outside | set(ATTRIBUTE_READ_RULE_ONLY)
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "STORE_GETATTR_NAMES", frozenset())
+    assert namespace_attribute_read_problems(store_tree) != []
+    monkeypatch.undo()
+    plant = dict(ATTRIBUTE_READ_PLANTS)["match_class_dunder_globals"]
+    appended = ast.parse(_r2_appended_text(plant))
+    widened = STORE_ATTRIBUTE_NAMES | {"__glob" + "als__", "sys" + "tem"}
+    monkeypatch.setattr(module, "STORE_ATTRIBUTE_NAMES", widened)
+    assert namespace_attribute_read_problems(appended) == []
+    monkeypatch.undo()
+    assert namespace_attribute_read_problems(appended) != []
+    assert open_labels() == outside
+    assert namespace_attribute_read_problems(store_tree) == []

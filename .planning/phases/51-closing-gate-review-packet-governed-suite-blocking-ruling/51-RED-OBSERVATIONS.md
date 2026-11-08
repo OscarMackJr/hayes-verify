@@ -1766,3 +1766,102 @@ tests/test_v61_closing_packet.py`: `All checks passed!`
 
 The verify, the whole-file run, the line-length test and the floor probe follow the commit
 (R51-37); they are recorded in the plan SUMMARY.
+
+## 51-16 Task 1 -- RED against the stub
+
+Gap plan 51-16 (CR51R2-C1), per R51-41, R51-28 and D51-01. P0 `3874638a6c`; N0 `268` (full
+porcelain count, as pre-registered). The session was out of auto mode for this plan, as the
+orchestrator's dispatch stated (R51-41, R51-28 model). S1 printed
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+
+Ruling line (T-51-143), `awk '/^##+ R51-[0-9]+, header "R2 C1"$/{f=1;next} /^##/{f=0} f'
+$PH/51-RULINGS-EXECUTE.md | grep -cxF` on R51-41's selection line: `1`.
+
+Plan blocks, folded statically by a scratch script before any edit: Block R sha256
+`aa636739da2564fe05920fb6c08ecef75408b4249e57a4d8218978622c2d4b3d`, 2261 bytes; Block S
+`3b67065d618acee0dcbfadcdfed41d97009fdc3a46296a9f57e5441d7280ff6b`, 944 bytes; each equal to
+its scratchpad source lines (17-76, 58-80). The committed binding is Task 2's block check.
+
+### RED (`namespace_attribute_read_problems` a stub returning `[]`)
+
+Node ids `test_the_store_reads_attributes_only_through_pinned_forms`,
+`test_every_attribute_read_plant_is_refused`, `test_the_attribute_read_rule_is_load_bearing`:
+
+```text
+E           AssertionError: ('getattr_literal_dunder_globals', [])
+E           assert frozenset() == frozenset({'rule'})
+E       AssertionError: assert {'getattr_lit...default', ...} == {'sweep_attrg...etattr_alias'}
+E         Extra items in the left set:
+E         'sweep_hasattr_literal'
+E         'match_class_globals_remove'
+E         'getattr_literal_dunder_globals'
+E         'sweep_getattr_default'
+E         'match_class_dunder_globals'
+FAILED tests/test_run_service_store_gates.py::test_every_attribute_read_plant_is_refused
+FAILED tests/test_run_service_store_gates.py::test_the_attribute_read_rule_is_load_bearing
+2 failed, 1 passed in 1.62s
+```
+
+The reach test fails on its refuser-set equality, the leg test on its armed open-set equality;
+the store test passes on the stub by construction. No ImportError, no collection error.
+
+Per plant, under the stub (`_reach_r2_appended` empty), then the rule count on the appended
+text, the rule alone on the os line plus the plant, and the four-gate refuser set:
+
+```text
+getattr_literal_dunder_globals: EMPTY
+match_class_dunder_globals: EMPTY
+match_class_globals_remove: EMPTY
+sweep_hasattr_literal: EMPTY
+sweep_getattr_default: EMPTY
+sweep_getattr_alias: EMPTY
+sweep_attrgetter_from_import: EMPTY
+---
+getattr_literal_dunder_globals: rule 0 alone 0 refusers []
+match_class_dunder_globals: rule 0 alone 0 refusers []
+match_class_globals_remove: rule 0 alone 0 refusers []
+sweep_hasattr_literal: rule 0 alone 0 refusers []
+sweep_getattr_default: rule 0 alone 0 refusers []
+sweep_getattr_alias: rule 0 alone 0 refusers ['crash', 'file']
+sweep_vars_get: rule 0 alone 0 refusers ['crash', 'file', 'reach51']
+sweep_attrgetter_from_import: rule 0 alone 0 refusers ['file']
+sweep_attrgetter_attribute: rule 0 alone 0 refusers ['file', 'reach51']
+```
+
+The seven EMPTY labels are the five RULE_ONLY labels, `sweep_getattr_alias` and
+`sweep_attrgetter_from_import`, as registered; the five RULE_ONLY plants are refused by none of
+the four predicates.
+
+## 51-16 Task 1 -- GREEN
+
+The rule implemented. Per plant, as measured:
+
+```text
+sweep_getattr_alias: EMPTY
+sweep_attrgetter_from_import: EMPTY
+---
+getattr_literal_dunder_globals: rule 2 alone 2 refusers ['rule']
+match_class_dunder_globals: rule 2 alone 2 refusers ['rule']
+match_class_globals_remove: rule 2 alone 2 refusers ['rule']
+sweep_hasattr_literal: rule 1 alone 1 refusers ['rule']
+sweep_getattr_default: rule 1 alone 1 refusers ['rule']
+sweep_getattr_alias: rule 0 alone 0 refusers ['crash', 'file']
+sweep_vars_get: rule 0 alone 0 refusers ['crash', 'file', 'reach51']
+sweep_attrgetter_from_import: rule 0 alone 0 refusers ['file']
+sweep_attrgetter_attribute: rule 0 alone 0 refusers ['file', 'reach51']
+```
+
+Rule counts and refuser sets equal the pre-registered table and ATTRIBUTE_READ_REFUSERS.
+
+The three new node ids: `3 passed in 4.08s`. The whole file: `121 passed in 22.70s`.
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_run_service_store_gates.py`:
+`All checks passed!`
+
+Byte prefix against P0 (`new.startswith(old), new.count(b'\r')`): `True 0`. Longest line 100
+columns; ASCII only; no tab. `grep -c '^def test_'`: `37`.
+
+Floor probe: `shard-6 recorded 1735 floor 1720 margin 15`.
+
+The five-node verify and `tests/test_lint_line_length_regression.py` follow the commit (S8);
+they are recorded in the plan SUMMARY.

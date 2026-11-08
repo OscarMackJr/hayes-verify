@@ -911,3 +911,47 @@ discloses. The four questions were asked in one `AskUserQuestion` call.
 **Option selected (verbatim):** "Extend SELFKEY to the R2 plants (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-49..R51-50, plan-check round 2 of gap plans 51-16..18
+
+**The report.** Plan-check round 2, at 6c1955d182, returned 1 blocker, 3 warnings and 2 info.
+
+The blocker is that R51-48's question rested on a false premise. It said the 9 round-2 plants are
+ones "its new rule refuses". The static measurement, which the checker reproduced, is different:
+- the new rule refuses 5;
+- reach51 refuses 2 more;
+- 2 are refused only by the file and crash gates;
+- so `_reach_r2_appended` refuses 7 of the 9.
+
+The revised plan widened "the new composite" to `attribute_read_refusers`, which runs the rule,
+reach51, crash and file predicates. That was an agent's choice, so the question was asked again with
+the premise corrected. R51-49 states the binding that applies; R51-48's recorded selection stands as
+asked. Both questions were asked in one `AskUserQuestion` call.
+
+### R51-49, header "SELFKEY 2"
+
+**Question as asked:** I need to correct R51-48's question. I told you the 9 round-2 plants are ones '51-16's new rule refuses', and that was wrong. Measured statically: the new rule refuses 5. The existing reach51 composite refuses 2 more (vars().get, attrgetter as an attribute). The last 2 (a getattr alias, and attrgetter imported from operator) are refused only by the existing file and crash-matrix gates. So the new composite _reach_r2_appended, which is what 'through the new composite' meant when I asked, refuses 7 of 9. The planner then widened 'composite' to a new check, attribute_read_refusers, that runs the rule, reach51, the crash gate and the file gate, so all 9 are covered. The plan checker says that is an agent's choice and that the question must come back to you. How should SELFKEY bind the 9?
+
+**Options offered, in order:**
+
+- `All 9 via the four-gate check (Recommended)` -- "SELFKEY's 'fixed' requires all 9 to be refused by attribute_read_refusers (the new rule plus reach51, crash and file gates), as the revised plan is written. Removing any of those gates' refusal turns the test red."
+- `7 via the composite, 2 recorded` -- "SELFKEY binds the 7 that _reach_r2_appended refuses. The 2 held only by the file and crash gates are recorded as bound by those gates, not by SELFKEY."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "All 9 via the four-gate check (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-50, header "R2c warns"
+
+**Question as asked:** Plan-check round 2's warnings are plain plan-text fixes. (W1) 51-17's fake git reader returns str for rev-list, so _commit_row's .decode would raise AttributeError instead of failing an assertion; both fake answers become bytes. (W2) 51-16 Task 3's first command splits across a line break inside its backticks, so copied as written it prints 0 and stops the plan for no reason; it goes on one line. (W3) 51-16's objective still says all packet-test edits stay in 51-18, which Task 3 contradicts. Fix them?
+
+**Options offered, in order:**
+
+- `Fix all three (Recommended)` -- "The planner makes the three text edits, and I run a short third check round on the changed lines only."
+- `Fix, no re-check` -- "Make the three edits and dispatch without another check round."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Fix all three (Recommended)"
+
+**Free-text notes (verbatim):** none

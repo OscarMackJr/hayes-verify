@@ -293,6 +293,8 @@ R51-05, quoted from the planning rulings, and the five exempt members as the gat
 
 Three reference copies in the phase directory are research or planner probes: `.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-ALLOWLIST-PROBE.py.txt`, `.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-SHARD-FLOOR-PROBE.py.txt` and `.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-Q11-SWEEP-PROBE.py.txt`. No threat row with a `mitigate` disposition relies on the first.
 
+The EMS records count every line that git status prints for the EMS tree, so modified, staged and untracked paths are counted together, not untracked paths alone.
+
 ## Q11
 
 The delegation R44-95, quoted from the Phase 44 review rulings:
@@ -318,6 +320,8 @@ Each is asked singly, as its own question (D51-12), in the last two calls under 
 ## Self-key fix and HTST-04
 
 Item SELFKEY quotes R50-27 with its outcome line. Two facts exist only once review closes, and each is read from its own ledger line: the commit that ticks HTST-04, and the newest review round.
+
+The two facts are recorded only once the newest review round reports no finding of the top severity (D51-03).
 
 Pending: recorded in 51-08 after review closes (D51-03).
 

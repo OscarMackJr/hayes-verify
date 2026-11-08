@@ -1560,3 +1560,81 @@ CONTROL raises SuiteStateError
 
 `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py tests/test_v61_closing_packet.py`:
 `All checks passed!`
+
+## 51-14 Task 2 -- W4 and I5
+
+Plan 51-14 Task 2, under R51-24 (CR51-W4, with its named target 2) and R51-25 (CR51-I5).
+Inserted in `tests/v61_closing_packet.py`, no existing line edited or removed: in
+`freeze_fact_problems`, before its final `return problems`, the call of `strict_freeze_problems`
+once the loose checks hold (STRICT_FREEZE_ARMED); in `render_disclosures_section`, before its
+`return`, `""` and EMS_COUNT_DISCLOSURE; in `render_freeze_section`, after the `lines`
+initialiser, FREEZE_CONDITION_LINE and `""` when FREEZE_CONDITION_ARMED. Appended: the three
+constants and flags, `_review_round`, `_git_lines`, `_strict_freeze_inputs`,
+`strict_freeze_problems`, `freeze_due_problems`. Appended to `tests/test_v61_closing_packet.py`:
+the two tests below.
+
+### RED, against stubs (`strict_freeze_problems` and `freeze_due_problems` returning `[]`), before `write_packet()`
+
+```text
+>       assert _strict(0, "51-REVIEW-PACKET.md") == [
+E       AssertionError: assert [] == ['freeze: 51-...<n>).md file']
+>       assert section.split("\n").count(p.EMS_COUNT_DISCLOSURE) == 1
+E       assert 0 == 1
+FAILED tests/test_v61_closing_packet.py::test_the_freeze_facts_are_strict_and_due_at_f
+FAILED tests/test_v61_closing_packet.py::test_the_ems_count_is_disclosed - as...
+2 failed in 1.00s
+```
+
+### GREEN
+
+```text
+Whole file, background, before the commit, in the plan's order:
+>       assert packet_blob == p.render_packet_from(**inputs).encode("utf-8")
+E         At index 21036 diff: b'#' != b'T'
+FAILED tests/test_v61_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs
+1 failed, 24 passed in 189.54s (0:03:09)
+```
+
+### Packet
+
+`git diff --numstat -- $PH/51-REVIEW-PACKET.md` after `p.write_packet()`: `4	0`; 3721 lines;
+sha256 `0e5919be24efd2de67264afe21e42e449874b1fab6db2bb06b8d7ac170339909`.
+
+The disclosure sentence, as committed:
+
+```text
+The EMS records count every line that git status prints for the EMS tree, so modified, staged and untracked paths are counted together, not untracked paths alone.
+```
+
+FREEZE_CONDITION_LINE, as committed:
+
+```text
+The two facts are recorded only once the newest review round reports no finding of the top severity (D51-03).
+```
+
+Both sentences through `p.packet_problems` in memory (`p51-14-sweep.py`, scratch): alone `[]`
+each; the whole rendered packet `[]`.
+
+### ruff
+
+`./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py tests/test_v61_closing_packet.py`:
+`All checks passed!` (after wrapping two implicit concatenations in parentheses, ISC004).
+
+### Items check
+
+```text
+default: PROBLEMS 0
+--packet-table: PROBLEMS 0
+--packet: PROBLEMS 0
+```
+
+### The stop and R51-35
+
+The whole-file run above read `1 failed, 24 passed`, not the registered `25 passed`: the
+HEAD-only test of Task 1 compares the packet at HEAD with a render of the HEAD inputs by the
+working-tree module, so it cannot pass before this commit. Read-only check
+(`p51-14-stopcheck.py`, scratch): every HEAD input equals its disk input; the render of the
+HEAD inputs equals the packet on disk `True` and the packet at HEAD `False`. The executor
+stopped (template rule 14). Ruling R51-35 orders: commit, then re-run the whole file after
+the commit. The post-commit run is recorded by the orchestrator's next ledger entry or the
+plan SUMMARY.

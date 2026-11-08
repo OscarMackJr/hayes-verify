@@ -1575,6 +1575,8 @@ def render_disclosures_section() -> str:
             "the first."
         ),
     ]
+    # CR51-I5 (R51-25): the EMS count's scope, disclosed.
+    lines += ["", EMS_COUNT_DISCLOSURE]
     return "\n".join(lines)
 
 
@@ -1690,6 +1692,11 @@ def freeze_fact_problems(
     front = _frontmatter(data.decode("utf-8", "replace"))
     if front is None or front.count(CRITICAL_ZERO_LINE) != 1:
         problems.append(f"freeze: {review} has no single `{CRITICAL_ZERO_LINE.strip()}` line")
+    # CR51-W4 (R51-24): once the loose checks hold, the strict facts: a review file that is
+    # the newest round, no non-zero critical or blocker line, a reachable tick after it.
+    if problems or not STRICT_FREEZE_ARMED:
+        return problems
+    return strict_freeze_problems(*_strict_freeze_inputs(tick, review, root))
     return problems
 
 
@@ -1703,6 +1710,9 @@ def render_freeze_section(
         raise QuoteMarkerError("; ".join(problems))
     ticks, rounds = freeze_facts(text)
     lines = [FREEZE_HEADING, "", FREEZE_INTRO, ""]
+    # CR51-W4 named target 2 (R51-24): the review-close condition the pending line dropped,
+    # restored in words.
+    lines += [FREEZE_CONDITION_LINE, ""] if FREEZE_CONDITION_ARMED else []
     if not ticks:
         return "\n".join([*lines, FREEZE_PENDING_LINE])
     tick, review = ticks[0], f"{g.PHASE_RELATIVE_DIR}/{rounds[0]}"
@@ -1934,4 +1944,112 @@ def freeze_reader_problems(measure: bytes | None) -> list[str]:
         packet = None
     if gate != packet:
         return [f"F readers disagree: {gate} != {packet}"]
+    return []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-14 Task 2 (CR51-W4 with its named target 2, CR51-I5; R51-24, R51-25): the freeze facts made
+# strict once the loose checks hold, due once F is read from the committed records, the
+# review-close condition stated in words while Pending, and the EMS count's scope disclosed.
+# ---------------------------------------------------------------------------------------------
+
+STRICT_FREEZE_ARMED: bool = True
+FREEZE_CONDITION_ARMED: bool = True
+FREEZE_CONDITION_LINE: Final[str] = (
+    "The two facts are recorded only once the newest review round reports no finding of the "
+    "top severity (D51-03)."
+)
+EMS_COUNT_DISCLOSURE: Final[str] = (
+    "The EMS records count every line that git status prints for the EMS tree, so modified, "
+    "staged and untracked paths are counted together, not untracked paths alone."
+)
+_FRONT_SEVERITY_KEYS: Final[tuple[str, ...]] = ("critical", "blocker")
+
+
+def _review_round(name: str, prefix: str) -> int | None:
+    """`<prefix>-REVIEW.md` is round 1, `<prefix>-REVIEW-R<n>.md` round n, anything else None."""
+    if name == f"{prefix}-REVIEW.md":
+        return 1
+    match = re.fullmatch(rf"{re.escape(prefix)}-REVIEW-R([0-9]+)\.md", name)
+    return int(match.group(1)) if match else None
+
+
+def _git_lines(root: Path, *args: str) -> list[str]:
+    """The non-empty output lines of an uncached git call (HEAD moves, so it is never cached)."""
+    code, out = packet46._run_git(str(root), *args)
+    if code != 0:
+        raise QuoteMarkerError(f"git {args[0]} exited {code}")
+    return [line for line in out.decode("utf-8", "replace").split("\n") if line]
+
+
+def _strict_freeze_inputs(
+    tick: str, review: str, root: Path
+) -> tuple[str, str, tuple[str, ...], tuple[str, ...], bool, str | None, tuple[str, ...]]:
+    """The inputs of strict_freeze_problems, read from git: the review, the phase prefix, the
+    base names committed in the phase directory at HEAD, the review's frontmatter lines at HEAD,
+    whether the tick is reachable from HEAD, the oldest commit that added the review, and the
+    tick's ancestry (`git rev-list <tick>`, the tick first; no merge-base, the guard denies it)."""
+    directory = g.PHASE_RELATIVE_DIR
+    prefix = directory.rsplit("/", 1)[-1].split("-", 1)[0]
+    listed = _git_lines(root, "ls-tree", "--name-only", "HEAD", "--", f"{directory}/")
+    names = tuple(line.rsplit("/", 1)[-1] for line in listed)
+    data = g._committed_blob("HEAD", f"{directory}/{review}")
+    front = None if data is None else _frontmatter(data.decode("utf-8", "replace"))
+    reachable = tick in _git_lines(root, "rev-list", "HEAD")
+    added = _git_lines(
+        root, "log", "--diff-filter=A", "--format=%H", "HEAD", "--", f"{directory}/{review}"
+    )
+    ancestry = tuple(_git_lines(root, "rev-list", tick))
+    return (review, prefix, names, tuple(front or ()), reachable, added[-1] if added else None,
+            ancestry)
+
+
+def strict_freeze_problems(
+    review: str,
+    prefix: str,
+    committed_names: tuple[str, ...] | list[str],
+    front_lines: tuple[str, ...] | list[str],
+    tick_reachable: bool,
+    added_in: str | None,
+    tick_ancestry: tuple[str, ...] | list[str],
+) -> list[str]:
+    """Pure: the review is a `<prefix>-REVIEW(-R<n>)?.md` file and the highest round among the
+    committed names; no frontmatter `critical:` or `blocker:` line has a value other than 0; the
+    tick is reachable; and the commit that added the review is in the tick's ancestry and is not
+    the tick (the first line of `git rev-list <tick>`). One problem per failed check."""
+    problems: list[str] = []
+    number = _review_round(review, prefix)
+    if number is None:
+        problems.append(f"freeze: {review} is not a {prefix}-REVIEW(-R<n>).md file")
+    else:
+        rounds = [_review_round(name, prefix) for name in committed_names]
+        newest = max((found for found in rounds if found is not None), default=None)
+        if number != newest:
+            problems.append(f"freeze: {review} is not the newest review round committed")
+    for line in front_lines:
+        key, colon, value = line.strip().partition(":")
+        if colon and key in _FRONT_SEVERITY_KEYS and value.strip() != "0":
+            problems.append(f"freeze: {review} has the frontmatter line {line.strip()!r}")
+    if not tick_reachable:
+        problems.append("freeze: the tick commit is not reachable from HEAD")
+    tick = tick_ancestry[0] if tick_ancestry else None
+    if added_in is None:
+        problems.append(f"freeze: no commit at HEAD adds {review}")
+    elif added_in == tick:
+        problems.append(f"freeze: the tick commit is the commit that added {review}")
+    elif added_in not in tick_ancestry:
+        problems.append(f"freeze: the tick commit does not follow the commit that added {review}")
+    return problems
+
+
+def freeze_due_problems(
+    freeze: str | None, ticks: list[str], rounds: list[str]
+) -> list[str]:
+    """Pure: once F is read from the committed records, the ledger holds one tick and one round,
+    so the packet cannot stay Pending at F or at the gate."""
+    if freeze is not None and (len(ticks), len(rounds)) != (1, 1):
+        return [(
+            f"freeze: F {freeze} is read from the committed records, but the ledger holds "
+            f"{len(ticks)} tick lines and {len(rounds)} round lines, not one each"
+        )]
     return []

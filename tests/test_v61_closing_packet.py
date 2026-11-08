@@ -1293,3 +1293,99 @@ def test_the_two_readers_of_f_agree(monkeypatch: pytest.MonkeyPatch) -> None:
     assert p.freeze_reader_problems(planted) == []
     monkeypatch.undo()
     assert len(p.freeze_reader_problems(planted)) == 1
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-14 Task 2 (CR51-W4 with its named target 2, CR51-I5; R51-24, R51-25): the freeze facts are
+# strict once the loose checks hold and due once F is read; the review-close condition is stated
+# while Pending; the EMS count's scope is disclosed. Every plant is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+STRICT_TICK: Final[str] = "a1" * 20
+STRICT_ADDED: Final[str] = "b2" * 20
+STRICT_CLEAN: Final[tuple[Any, ...]] = (
+    "51-REVIEW-R3.md",
+    "51",
+    ("51-REVIEW.md", "51-REVIEW-R2.md", "51-REVIEW-R3.md", "51-REVIEW-PACKET.md"),
+    ("  critical: 0", "  warning: 2"),
+    True,
+    STRICT_ADDED,
+    (STRICT_TICK, STRICT_ADDED),
+)
+
+
+def _strict(index: int, value: Any) -> list[str]:
+    """strict_freeze_problems over STRICT_CLEAN with the input at `index` replaced."""
+    inputs = list(STRICT_CLEAN)
+    inputs[index] = value
+    return p.strict_freeze_problems(*inputs)
+
+
+def test_the_freeze_facts_are_strict_and_due_at_f(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert p.STRICT_FREEZE_ARMED is True and p.FREEZE_CONDITION_ARMED is True
+    assert p.freeze_due_problems(g.freeze_commit(), *p.freeze_facts()) == []
+    # Pure plants, each exactly one problem.
+    assert p.strict_freeze_problems(*STRICT_CLEAN) == []
+    assert _strict(0, "51-REVIEW-PACKET.md") == [
+        "freeze: 51-REVIEW-PACKET.md is not a 51-REVIEW(-R<n>).md file"
+    ]
+    names = ("51-REVIEW.md", "51-REVIEW-R2.md", "51-REVIEW-R3.md")
+    assert p.strict_freeze_problems("51-REVIEW-R2.md", "51", names, *STRICT_CLEAN[3:]) == [
+        "freeze: 51-REVIEW-R2.md is not the newest review round committed"
+    ]
+    assert _strict(3, ["  critical: 0", "  blocker: 1"]) == [
+        "freeze: 51-REVIEW-R3.md has the frontmatter line 'blocker: 1'"
+    ]
+    assert _strict(4, False) == ["freeze: the tick commit is not reachable from HEAD"]
+    assert _strict(5, STRICT_TICK) == [
+        "freeze: the tick commit is the commit that added 51-REVIEW-R3.md"
+    ]
+    assert p.freeze_due_problems("a1" * 20, [], []) == [(
+        f"freeze: F {'a1' * 20} is read from the committed records, but the ledger holds 0 tick "
+        "lines and 0 round lines, not one each"
+    )]
+    assert p.freeze_due_problems(None, [], []) == []
+    # The git leg: the Phase 50 freeze facts of the existing positive leg pass the strict checks;
+    # a newer round planted among the committed names is refused; disarmed, it is not.
+    tick = packet46._git_out(p.REPO_ROOT, "rev-parse", HTST_03_TICK).decode("ascii").strip()
+    both = _ledger(p.HTST_TICK_LABEL + tick, p.REVIEW_ROUND_LABEL + P50_REVIEW)
+    real_inputs = p._strict_freeze_inputs
+    monkeypatch.setattr(p, "HTST_TICK_ADDED", "+- [x] **HTST-03**")
+    monkeypatch.setattr(p, "_REVIEW_NAME_RE", re.compile(r"50-[A-Za-z0-9-]+\.md"))
+    monkeypatch.setattr(g, "PHASE_RELATIVE_DIR", P50_DIR)
+    assert p.freeze_fact_problems(both) == []
+
+    def with_r4(*args: Any) -> tuple[Any, ...]:
+        inputs = list(real_inputs(*args))
+        inputs[2] = (*inputs[2], "50-REVIEW-R4.md")
+        return tuple(inputs)
+
+    monkeypatch.setattr(p, "_strict_freeze_inputs", with_r4)
+    assert p.freeze_fact_problems(both) == [
+        f"freeze: {P50_REVIEW} is not the newest review round committed"
+    ]
+    monkeypatch.setattr(p, "STRICT_FREEZE_ARMED", False)
+    assert p.freeze_fact_problems(both) == []
+    monkeypatch.undo()
+    assert p.STRICT_FREEZE_ARMED is True and p._strict_freeze_inputs is real_inputs
+    assert p.freeze_fact_problems(both) != []
+    # The W5 leg: the review-close condition is stated once in the freeze section, swept and
+    # not blanked; disarmed in memory, the rendered section does not hold it.
+    freeze = _part(_packet_text(), p.FREEZE_HEADING)
+    assert freeze.split("\n").count(p.FREEZE_CONDITION_LINE) == 1
+    assert _problems(p.FREEZE_CONDITION_LINE) == []
+    assert p.FREEZE_CONDITION_LINE not in p.PACKET_PINNED_LINES
+    monkeypatch.setattr(p, "FREEZE_CONDITION_ARMED", False)
+    assert p.FREEZE_CONDITION_LINE not in p.render_freeze_section()
+    monkeypatch.undo()
+    assert p.render_freeze_section().split("\n").count(p.FREEZE_CONDITION_LINE) == 1
+
+
+def test_the_ems_count_is_disclosed() -> None:
+    section = _part(_packet_text(), p.DISCLOSURES_HEADING)
+    assert section.split("\n").count(p.EMS_COUNT_DISCLOSURE) == 1
+    assert _problems(p.EMS_COUNT_DISCLOSURE) == []
+    # Planted: the section with the insertion removed in memory does not hold it.
+    dropped = "\n".join(line for line in section.split("\n") if line != p.EMS_COUNT_DISCLOSURE)
+    assert dropped != section
+    assert p.EMS_COUNT_DISCLOSURE not in dropped

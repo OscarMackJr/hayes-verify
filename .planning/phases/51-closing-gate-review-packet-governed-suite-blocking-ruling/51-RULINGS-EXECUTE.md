@@ -412,3 +412,36 @@ stayed 08b49bcfa3 and porcelain 268. The partly written probe was never run.
 **Option selected (verbatim):** "Split: edits now, B1 to me (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-27, header "C1 reach"
+
+**The measurement (developer's own `!` run, under R51-26).** The orchestrator wrote
+`p51-b1-measure.py` in the session scratchpad. It is static only: every plant goes to `ast.parse`
+and is never compiled or executed. The developer ran
+`./.venv/Scripts/python.exe "<scratchpad>\p51-b1-measure.py"` in the main session. Printed lines
+relied on (verbatim):
+
+- `STORE attrs 69 callees 44 inventory 10`
+- `TOTAL 47 plants; left open by A 11, by B 29, by C 39`
+- `left open by B+C 25`
+
+Per the printed rows, the 11 plants left open by A (`A_problems=0 A_inv_same=True`) are
+`C1_review_subscript`, `rv1_dunder_globals_attr`, `rv1_frame_f_globals`, `rv1_inspect_frame`,
+`rv1_from_builtins_alias`, `rv1_builtins_subscript`, `rv1_getattr_builtins`, `rv1_eval_globals`,
+`rv1_lambda_globals_attr`, `B1_get_chain` and `B1_name_steps`. Seven of them print a non-empty
+`B_new_attrs`; the four with `B_new_attrs=[]` are `rv1_from_builtins_alias`,
+`rv1_builtins_subscript`, `rv1_getattr_builtins` and `rv1_eval_globals`. That R5 refuses those four
+is the gap planner's figure at 08b49bcfa3, not this run.
+
+**Question as asked:** Your B1 measurement covered 47 plants appended to the real store: the C1 review plant, the reviewer's 11 plants, the 2 B1 variants, and the 33 family plants. The current allowlist leaves 11 open. An attribute-name allowlist (every ast.Attribute.attr must be one of the 69 names the store already uses) refuses 7 of those 11, including both B1 variants. The other 4 (builtins alias, builtins subscript, getattr(builtins, ...), eval) add no new attribute. By the planner's earlier measurement at 08b49bcfa3, not your run, 51-12's R5 rule refuses exactly those 4. R5b, as now planned, does not refuse the B1 variants. Which rule set should 51-12 build for CR51-C1?
+
+**Options offered, in order:**
+
+- `R5 + attribute allowlist (Recommended)` -- "Keep R5 and add the attribute-name allowlist pinned to the store's 69 names, each armed with an in-memory leg. All 47 plants are must-fail; by your run plus the planner's R5 figure, none stays open. R5b is dropped as redundant. The 51-12 executor re-measures every figure under rule 14."
+- `R5 + attribute + callee lists` -- "As above, plus a third allowlist pinned to the store's 44 bare-name callees, which also refuses eval, locals, vars and new aliases. Run alone it leaves 39 of 47 open, so it is defence in depth, not a closure."
+- `R5 + R5b only, as planned` -- "Keep 51-12's current two rules. Both B1 variants stay open; this is recorded as a known gap and carried to the gate."
+- `Hold for me` -- "Nothing more is planned for C1 until you have looked at the output."
+
+**Option selected (verbatim):** "R5 + attribute allowlist (Recommended)"
+
+**Free-text notes (verbatim):** none

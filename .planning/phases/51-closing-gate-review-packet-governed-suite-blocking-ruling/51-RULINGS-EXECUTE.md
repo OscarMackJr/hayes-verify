@@ -276,3 +276,49 @@ uncommitted SUMMARY). The `tests/test_v61_closing_packet.py` estimate row still 
 **Option selected (verbatim):** "Accept as built (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-20..R51-21, headers "51-07 sweeps", "51-07 rest"
+
+**The report.** The 51-07 executor completed both tasks (a3c483a5a5, 61c7f70301) with no stop
+trigger and reported nine deviations from the plan text. The two questions were asked in one
+`AskUserQuestion` call.
+
+**Orchestrator reproduction at 61c7f70301.** Numstat from 4995dea756: items check 100/0, ledger
+125/0, `51-REVIEW-PACKET.md` 3717/0, `tests/test_v61_closing_packet.py` 482/0,
+`tests/v61_closing_packet.py` 540/0; `git diff --quiet 4995dea756 HEAD -- src scripts
+tests/v6_closing_gate.py tests/v6_closing_packet.py tests/v61_closing_gate.py tests/suite_shards.json
+tests/suite_estimates.json .planning/REQUIREMENTS.md` gives `EXIT=0`; the packet's sha256 is
+`9616483c1de979afc4d97ce16ed7bf8a690b7bdc443eb020820ac3274135a21a`; porcelain 269 (N0 268 plus the
+uncommitted SUMMARY).
+
+**Review targets carried to 51-08 (R51-18, R51-20, R51-21).** The pinned-form blanking
+(`PINNED_FORMS_ARMED`, `blank_pinned_forms`), `PACKET_PINNED_LINES` with the reworded pending line,
+and the working-tree reads of the ledger and the suite and EMS records.
+
+### R51-20, header "51-07 sweeps"
+
+**Question as asked:** 51-07 is committed (a3c483a5a5, 61c7f70301). The review packet, 51-REVIEW-PACKET.md, is 3717 lines with sha256 9616483c..., rendered by code and bound byte for byte. The --packet, default, --packet-table and --self-test (22/22) checks are all clean, and 82 passed across the packet, gate, consumption-record and lint files. No line was removed; src, scripts, the v6 and v61 gate modules, the suite manifests and REQUIREMENTS.md are unchanged. Two deviations touch the sweeps. (1) Two more plan-pinned lines, the `## Q11` heading and the pending line, are blanked before the number and no-ruling sweeps, through a new PACKET_PINNED_LINES. This is the same kind of narrowing you carried to review under R51-18. (2) To pass those sweeps, the plan's pinned pending line was reworded: '...after review closes at 0 Critical (D51-03).' became '...after review closes (D51-03).' How should these stand?
+
+**Options offered, in order:**
+
+- `Accept, carry to review (Recommended)` -- "Keep both. Add PACKET_PINNED_LINES and the reworded line to the 51-08 review targets next to R51-18. The 0-Critical condition stays enforced by 51-08 itself, not by the packet wording. I record this as R51-20."
+- `Accept as built` -- "Keep both with no extra review target."
+- `Hold for me` -- "Nothing more runs until you have looked at the packet."
+
+**Option selected (verbatim):** "Accept, carry to review (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-21, header "51-07 rest"
+
+**Question as asked:** 51-07's other deviations: (3) a new ASK derived field, two lines added inside derived_problems. (4) The renderer and the new tests read the ledger and the suite and EMS records from the working tree, not HEAD, because 51-08 and 51-10 render and test before they commit. The F-suite freeze forbids edits during the shards. (5) How the R51-04 picks and B18 rows are quoted; CR45R2-W2 and W3 share one quote. (6) The CLAUDE Scope quote cites its earliest holding commit, 862e1fe61b, and the renderer refuses to render unless it equals the opening slice. (7) Freeze-value forms, FIG names, a through() anchor, #### ITEM headings dropped. (8) The packet test file now takes about 170 s, and 51-08 refreshes its estimate row. (9) cat/printf on scratch text files. How should these stand?
+
+**Options offered, in order:**
+
+- `Accept, (4) to review (Recommended)` -- "Keep all of them, and add the working-tree reads (4) to the 51-08 review targets. A test that reads uncommitted bytes could pass on content that is never committed. I record this as R51-21."
+- `Accept as built` -- "Keep all of them with no extra review target."
+- `Hold for me` -- "Nothing more runs until you have looked at the commits."
+
+**Option selected (verbatim):** "Accept, (4) to review (Recommended)"
+
+**Free-text notes (verbatim):** none

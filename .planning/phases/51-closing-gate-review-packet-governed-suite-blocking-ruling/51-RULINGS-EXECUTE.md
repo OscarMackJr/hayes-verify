@@ -1016,3 +1016,54 @@ The three questions were asked in one `AskUserQuestion` call.
 **Disposition.** 51-16 deviations 1-5 and 7 are accepted (R51-51). Deviation 6 is recorded with
 no effect (R51-52). The packet test file's time of 333.31s goes to 51-08's re-measurement. Review
 round 3 carries the positional class pattern and the aliased getattr (R51-53). 51-17 follows.
+
+## R51-54..R51-55, 51-17's interruption stop and its deviations
+
+**The report.** 51-17's executor stopped partway through Task 2. Its output stream was cut off,
+and its brief's hard rule 10 makes any interruption a stop. Task 1 was committed at 79e919910a.
+The orchestrator checked the tree read-only before asking: the gate module sha256 was
+f53f8d21...4956 (the RED stub), the gate test file sha256 7abd0bbd...616e, and the scratch backup
+sha256 2b8b7848...35d7, which only adds lines against HEAD. Porcelain was 270, with no pytest
+running. R51-54 was asked alone. After the resume, the executor committed 6d3dd632da. The
+orchestrator re-ran the following independently at 6d3dd632da:
+- `git diff --numstat e9b78be7b4 HEAD` shows 0 removed except the packet, which shows 101 101;
+- `src`, `scripts`, the packet renderer and test files and the store-gate file are unchanged
+  (exit 0);
+- packet sha256 8a28d041...4c0f, 3723 lines, `render_packet()` equal True;
+- `51-ITEMS-CHECK.py.txt` prints PROBLEMS 0 in three modes;
+- the B2 check prints both lines unchanged;
+- the gate file plus the line-length test gave 45 passed in 42.02s;
+- `tests/test_v61_closing_packet.py` gave 30 passed in 357.10s (the executor measured 367.88s);
+- SC4 exit 0 and porcelain 269.
+R51-55 was asked alone.
+
+### R51-54, header "51-17 stop"
+
+**Question as asked:** 51-17 stopped partway through. Its output stream was cut off mid-Task 2, which is a harness interruption, not a denial, and the hard rule I gave it says to stop on any interruption. Task 1 is committed at 79e919910a and covers the first-parent merge files and the HEAD-equals-R blob pin. I checked that commit: no line removed, the packet shows exactly 101 lines changed, and the gate file had 36 passed. Task 2 is left uncommitted in the tree, and I confirmed its fingerprints (sha256): the gate module is in its RED stub state (21 lines added, 0 removed), the gate test file has the full Task 2 edits (53 added, 0 removed), and the implemented module is saved in the scratchpad as p51-17-gate-t2-impl.bak (adds lines only, removes none against HEAD). No pytest is running; porcelain is 270. How should it continue?
+
+**Options offered, in order:**
+
+- `Resume the same executor (Recommended)` -- "I message the stopped executor with its own resume steps: restore the implemented module from the backup and compare sha256, then GREEN, the whole gate file (37 passed), the B2 proof, the re-render (101/101), lint, the ledger, the commit, and the post-commit checks. Same hard rules, including stop on any denial."
+- `Fresh executor for Task 2` -- "A new executor redoes Task 2 from the committed Task 1. Before it starts, I hand-revert the two uncommitted files to HEAD by re-writing the HEAD bytes."
+- `Hold for me` -- "Nothing changes until you have looked at the tree."
+
+**Option selected (verbatim):** "Resume the same executor (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-55, header "51-17 devs"
+
+**Question as asked:** 51-17 is done (79e919910a, 6d3dd632da), and I re-checked it myself: no line removed except the 101 packet lines, packet 8a28d041 at 3723 lines and equal to a fresh render, items check PROBLEMS 0 in all three modes, B2 proof unchanged, gate file plus the line-length test 45 passed, packet file 30 passed in 357 s (the executor measured 368 s). The executor reported 12 deviations: (1) the blob-pin test's first RED failure was on its pure plant, not the git leg the plan names; (2) in Task 2 it wrote the implementation first, backed it up, then hand-edited back to a stub for RED; (3) extra assertions the plan doesn't name (pin disarmed gives [], and separate parents/files assertions); (4) the I4 comment was shortened to 100 columns; (5) the Task 1 packet re-render (a git-reading script, not pytest) ran while a background gate-file pytest was running; (6, 7, 8) the interruption stop, no SUMMARY at the stop, and the resume you ruled, with the restored module's sha256 confirmed; (9) the line-length test ran both before and after the commit; (10) packet file time 368 s; (11) a piped tail exit code was printed, but the result was read from the PROBLEMS line; (12) the ledger records the resume without quoting ruling text. How should these be handled?
+
+**Options offered, in order:**
+
+- `Accept all twelve (Recommended)` -- "Record all 12 as accepted. The packet-file time (176 s, then 333 s, now 357-368 s) goes to 51-08, which re-measures T and projects it against the 3600 s ceiling."
+- `Accept, (2)(5) to review` -- "Accept all; review round 3 also examines the stub-after-implementation RED (2) and the overlapping git read (5)."
+- `Hold for me` -- "Nothing more until you have read 51-17-SUMMARY.md."
+
+**Option selected (verbatim):** "Accept all twelve (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-17 was resumed by the same executor (R51-54), and all 12 deviations are
+accepted (R51-55). The packet-file time goes to 51-08's re-measurement. 51-18 follows.

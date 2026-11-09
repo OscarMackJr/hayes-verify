@@ -1544,3 +1544,38 @@ of that kind stops and goes to the developer.
 CR51R5-I1 is accepted as recorded, because the new C1 clause covers the PERFORMED case. I3 (Q1)
 needs a developer ruling and is carried to the 51-11 packet. I4 and I5 are accepted as recorded.
 Plan-check, execution and code review round 6 follow, all before 51-08.
+
+## R51-73, plan-check of gap plan 51-21 (agent pick under the unattended instruction)
+
+**The report.** Gap plan 51-21 was committed at 715e91901a. It is the planner's LIST reading of R51-72's "names no second ruling id": a second id joined by `,` or `and`, outside double quotes. The planner rejected a BROAD reading, because it would drop the only block of R43-21, R43-27 and R51-05. R51-72 is the orchestrator's own pick, and the LIST reading is what it meant.
+
+Plan-check round 1 ran as a general-purpose agent with the plan-checker's brief (R51-69, R51-68). It was stopped twice by the stream watchdog (600 s with no output) and returned no report. After each stop the orchestrator confirmed read-only that HEAD was 715e91901a, porcelain was 268 and no venv interpreter was running. After the first stop it resumed the same agent. After the second, the checker's probe files were in the scratchpad (`p51-21-chk-*`). Their outputs held these results:
+- **C1:**
+  - F1/F2/F3 are MALFORMED with 0 selections and 75/75/3 ruling lines;
+  - each pinned plant gives `[]` under the current check and exactly the PINNED_RULED problem under the planned check, at HEAD and under the 51-19 SIM, and `[]` with the flag disarmed;
+  - the older, crlf and extra pins give `[]`, and so does the real tree.
+- **W1:**
+  - unit cases as stated;
+  - 308 ids, with R45-05, R45-07, R48-08 and R48-11 changed and lost `[]`;
+  - 51-20's openings unchanged;
+  - the sibling bindings are True at HEAD, False armed and True disarmed;
+  - the split is 19/8/18 at HEAD, armed and disarmed, with problems `[]`;
+  - 51-20's W2 test passes with the clause.
+
+The orchestrator read the checker's two remaining scripts before running them. Both are read-only, and every rebinding goes through MonkeyPatch with undo. It ran them itself:
+- **Threat audit:** 17 rows, 15 mitigate and 2 accept. Its one flag (`test_suite_shard_partition`) is a module name taken from an existing file path, so it is a false positive and there are 0 real problems. No row cites a scratchpad path.
+- **Test replica:**
+  - the C1 and W1 tests pass at HEAD;
+  - the C1 test fails with the elif removed, and the W1 test fails with the clause removed;
+  - the existing B, A and W2 tests pass;
+  - SIM C1 and SIM B pass, and RULED W1 passes;
+  - the GROWN line matches the plan, and GROWN W1 and W2 pass;
+  - state is restored, exit 0.
+
+The P0 anchors match HEAD: packet test 1930/1931, gate test 1548/1549 and gate 2034/2035.
+
+**Agent pick (not a developer selection), under "keep going unattended":**
+- resuming after the first stall follows R51-57;
+- completing the check from the checker's own probe files follows the method of R51-70;
+- plan-check is complete, with no blocker;
+- the 51-21 executor is dispatched next.

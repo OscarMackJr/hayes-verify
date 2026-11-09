@@ -2119,8 +2119,10 @@ UNBOUND_RULING_CLAIMS: Final[tuple[str, ...]] = (
     "CR50-I1", "CR50-I2", "CR50-I3", "CR50-I4", "CR50-I5", "CR50R3-I1", "CR50R3-I2",
     "The 13 known failing ids are pre-existing and unchanged",
 )
+# CR51R2-W1 (R51-43): reworded to state what the tests check.
 RULING_CLAIM_DISCLOSURE: Final[str] = (
-    "Some outcome lines carry a claim that their quoted source does not tie to a selection line "
-    "or to a named ruling block; the packet tests list each such id, so no further claim of that "
-    "kind can be added unseen."
+    "Some outcome lines carry a ruling claim that their quoted source does not tie to a selection "
+    "line or to a named ruling block. The packet tests pin each such id by name, check any row "
+    "whose qualifier or outcome line reads as a ruling claim, and count a selection only where a "
+    "quoted line opens with the selection mark."
 )

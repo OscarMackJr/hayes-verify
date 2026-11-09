@@ -2121,3 +2121,41 @@ Packet re-rendered as in Task 1: numstat from P0 `101	101`; the 101 lines cite
 `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py tests/test_v61_closing_gate.py`:
 `All checks passed!`. Both files: 0 CR bytes, ASCII, no tab, longest line 100.
 `tests/test_lint_line_length_regression.py` before the commit: `8 passed in 8.17s`.
+
+## 51-18 Task 1 -- W1 and I7
+
+P0 `a570d29e06` (after R51-56 "Accept, resume same executor (Recommended)"; the first start at
+`00adfe14b7` stopped on the 3.37 s per-call timing before any edit). N0 `268`.
+
+Ruling lines, header-scoped (T-51-172), each printed `1`:
+`**Option selected (verbatim):** "Fix all three (Recommended)"` under `R2 warns` (R51-43), and
+`**Option selected (verbatim):** "Fix I4, I6, I7; accept rest (Recommended)"` under `R2 info`
+(R51-44).
+
+The forced change (R51-43, "the disclosure is reworded to match"): `tests/v61_closing_packet.py`
+P0 lines 2123-2125, the three string lines of RULING_CLAIM_DISCLOSURE, replaced, and one comment
+line inserted above the constant. `git diff --numstat` for the file: 5 added, 3 removed. The
+new value as committed:
+
+    "Some outcome lines carry a ruling claim that their quoted source does not tie to a selection "
+    "line or to a named ruling block. The packet tests pin each such id by name, check any row "
+    "whose qualifier or outcome line reads as a ruling claim, and count a selection only where a "
+    "quoted line opens with the selection mark."
+
+Order (R51-45 B1): `p.write_packet()` ran straight after the constant edit, before RED and GREEN.
+Packet numstat 1 added, 1 removed; sha256
+`88ece0a58d7b0fcc89d47e5503f6751286dc774ea470b17326da632a4dfcbef6`; 3723 lines; `render_packet()`
+equal `True`.
+
+RED (stubs: `claim_row_selected` without the RULING_CLAIM_RE clause, `strict_claim_binding`
+returning `claim_binding(body)`), the two new node ids, in the background: `2 failed in 14.88s`.
+- `test_every_swept_ruling_claim_is_bound_or_pinned`, at the plant assertion
+  `swept_ruling_claim_problems() == [...]`: `AssertionError: assert [] == ['X-9: a ruli..., not
+  pinned']` (the stale-cache and `ruling_claim_problems() == []` assertions before it held).
+- `test_a_selection_is_a_quoted_selection_line`, at `strict_claim_binding(not_ruled) ==
+  "unbound"`: `AssertionError: assert 'selection' == 'unbound'`.
+
+GREEN, the four verify node ids, in the background: `4 passed in 49.95s`.
+Lint: `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py
+tests/test_v61_closing_packet.py`: `All checks passed!`. Both files: 0 CR bytes, no tab, ASCII,
+longest line 100.

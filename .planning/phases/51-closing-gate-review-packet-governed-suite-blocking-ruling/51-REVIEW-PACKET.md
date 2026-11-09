@@ -295,7 +295,7 @@ Three reference copies in the phase directory are research or planner probes: `.
 
 The EMS records count every line that git status prints for the EMS tree, so modified, staged and untracked paths are counted together, not untracked paths alone.
 
-Some outcome lines carry a claim that their quoted source does not tie to a selection line or to a named ruling block; the packet tests list each such id, so no further claim of that kind can be added unseen.
+Some outcome lines carry a ruling claim that their quoted source does not tie to a selection line or to a named ruling block. The packet tests pin each such id by name, check any row whose qualifier or outcome line reads as a ruling claim, and count a selection only where a quoted line opens with the selection mark.
 
 ## Q11
 

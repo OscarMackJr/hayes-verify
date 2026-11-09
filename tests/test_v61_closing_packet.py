@@ -1653,3 +1653,145 @@ def test_the_selfkey_outcome_also_needs_the_round_two_plants(
     ]
     monkeypatch.undo()
     assert selfkey_round_two_problems(tmp_path) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-18 Task 1 (CR51R2-W1, CR51R2-I7; R51-43 "Fix all three (Recommended)", R51-44 "Fix I4, I6,
+# I7; accept rest (Recommended)"): a row is checked as a ruling claim when its qualifier, its
+# word or its outcome line reads as one; a selection is a line that starts with the selection
+# mark; every test that rebinds an input of a cached reader clears the caches. Every planted row
+# and body below is a synthetic test input. Nothing above this block is edited.
+# ---------------------------------------------------------------------------------------------
+
+CLAIM_SWEEP_ARMED: bool = True
+STRICT_SELECTION_ARMED: bool = True
+
+
+def claim_row_selected(word: str, qualifier: str) -> bool:
+    """True when the row's qualifier or word claims a developer ruling, or, armed, when its
+    outcome line matches the ruling-claim sweep RULING_CLAIM_RE."""
+    if qualifier in CLAIM_QUALIFIERS or word == "developer-accepted":
+        return True
+    if not CLAIM_SWEEP_ARMED:
+        return False
+    return packet46.RULING_CLAIM_RE.search(p.outcome_line(word, qualifier)) is not None
+
+
+def strict_claim_binding(body: str) -> str:
+    """Armed: `selection` only when a line of `body` starts with SELECTION_LINE_MARK, then
+    `named` by the ruling-id test of claim_binding, else `unbound`. Disarmed: claim_binding."""
+    if not STRICT_SELECTION_ARMED:
+        return claim_binding(body)
+    if any(line.startswith(SELECTION_LINE_MARK) for line in body.split("\n")):
+        return "selection"
+    if any(_ruling_block_has_selection(rid) for rid in CLAIM_RULING_ID_RE.findall(body)):
+        return "named"
+    return "unbound"
+
+
+def swept_claim_bindings() -> dict[str, str]:
+    """id -> strict binding, for each ID_OUTCOMES row that claim_row_selected selects; uncached,
+    so that an in-memory rebinding is seen."""
+    bindings: dict[str, str] = {}
+    for ident, word, qualifier, _, _, _ in p.ID_OUTCOMES:
+        if not claim_row_selected(word, qualifier):
+            continue
+        bodies = [_quote_body(p.quote_id(ident))]
+        if ident in p.OUTCOME_RECORD_QUOTES:
+            bodies.append(_quote_body(p.quote_id(ident, "OUT")))
+        bindings[ident] = strict_claim_binding("\n".join(bodies))
+    return bindings
+
+
+def swept_ruling_claim_problems() -> list[str]:
+    """ruling_claim_problems' two messages, over swept_claim_bindings and UNBOUND_RULING_CLAIMS."""
+    problems: list[str] = []
+    for ident, binding in swept_claim_bindings().items():
+        pinned = ident in p.UNBOUND_RULING_CLAIMS
+        if binding == "unbound" and not pinned:
+            problems.append(f"{ident}: a ruling claim bound to no selection line, not pinned")
+        if binding != "unbound" and pinned:
+            problems.append(f"{ident}: pinned as unbound, but bound ({binding})")
+    return problems
+
+
+def _clear_claim_caches() -> None:
+    p.used_form_lines.cache_clear()
+    claim_bindings.cache_clear()
+    _ruling_block_has_selection.cache_clear()
+
+
+def test_every_swept_ruling_claim_is_bound_or_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    module = sys.modules[__name__]
+    assert swept_ruling_claim_problems() == []
+    swept = swept_claim_bindings()
+    assert len(swept) == 45
+    regex_ids = {
+        row[0] for row in p.ID_OUTCOMES
+        if packet46.RULING_CLAIM_RE.search(p.outcome_line(row[1], row[2])) is not None
+    }
+    assert len(regex_ids) == 11
+    assert regex_ids <= set(swept)
+    assert swept == claim_bindings()
+    # Plant: a row with a new ruling-claim qualifier, quoting CR49-W1's unbound source.
+    planted = p.outcome_line("recorded", "accepted by the developer")
+    source = p.ITEM_QUOTES[p.quote_id("CR49-W1")]
+    p.used_form_lines()
+    claim_bindings()
+    try:
+        monkeypatch.setattr(
+            p, "ID_OUTCOMES",
+            (*p.ID_OUTCOMES, ("X-9", "recorded", "accepted by the developer", *source)),
+        )
+        monkeypatch.setitem(p.ITEM_QUOTES, p.quote_id("X-9"), source)
+        # I7: the filled cache does not see the rebinding until it is cleared.
+        assert planted not in p.used_form_lines()
+        _clear_claim_caches()
+        assert planted in p.used_form_lines()
+        # The fixed-tuple selection misses the planted row (the R2 escape); the sweep does not.
+        assert ruling_claim_problems() == []
+        assert swept_ruling_claim_problems() == [
+            "X-9: a ruling claim bound to no selection line, not pinned"
+        ]
+        # Leg: the sweep clause disarmed in memory.
+        monkeypatch.setattr(module, "CLAIM_SWEEP_ARMED", False)
+        _clear_claim_caches()
+        assert swept_ruling_claim_problems() == []
+    finally:
+        monkeypatch.undo()
+        _clear_claim_caches()
+    assert len(p.used_form_lines()) == 58
+    assert len(claim_bindings()) == 45
+    assert swept_ruling_claim_problems() == []
+    # The reworded disclosure, once in the packet's Disclosures section, and swept clean.
+    section = _part(_packet_text(), p.DISCLOSURES_HEADING)
+    assert section.split("\n").count(p.RULING_CLAIM_DISCLOSURE) == 1
+    assert _problems(p.RULING_CLAIM_DISCLOSURE) == []
+    assert "added unseen" not in p.RULING_CLAIM_DISCLOSURE
+    assert "added unseen" not in section
+
+
+def test_a_selection_is_a_quoted_selection_line(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+
+    module = sys.modules[__name__]
+    not_ruled = "No Option selected yet; the developer has not ruled."
+    assert claim_binding(not_ruled) == "selection"
+    assert strict_claim_binding(not_ruled) == "unbound"
+    assert strict_claim_binding(SELECTION_LINE_MARK + ' "x"') == "selection"
+    assert strict_claim_binding("carried under R50-30") == "named"
+    assert strict_claim_binding("carried under R50-99") == "unbound"
+    swept = swept_claim_bindings()
+    values = list(swept.values())
+    counts = {kind: values.count(kind) for kind in ("selection", "named", "unbound")}
+    assert counts == {"selection": 19, "named": 10, "unbound": 16}
+    assert [ident for ident, kind in swept.items() if kind == "unbound"] == list(
+        p.UNBOUND_RULING_CLAIMS
+    )
+    # Leg: strict selection disarmed in memory.
+    monkeypatch.setattr(module, "STRICT_SELECTION_ARMED", False)
+    assert strict_claim_binding(not_ruled) == "selection"
+    monkeypatch.undo()
+    assert strict_claim_binding(not_ruled) == "unbound"

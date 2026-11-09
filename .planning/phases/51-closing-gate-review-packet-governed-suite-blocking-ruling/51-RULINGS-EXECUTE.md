@@ -1338,3 +1338,39 @@ recommended option:
 
 None removes a line or changes an assertion beyond the authorized four. The executor measured
 T = 222.19 s for the packet file; 51-08 re-measures T.
+
+## R51-67, code review round 4 dispositions (agent pick under the unattended instruction)
+
+**The report.** Code review round 4 (`51-REVIEW-R4.md`, IDs CR51R4-, base b51468ad83, head
+8ae0453853) found 0 Critical, 2 Warning and 6 Info. The 0-Critical bar is met. `51-REVIEW.md`,
+`51-REVIEW-R2.md` and `51-REVIEW-R3.md` are unchanged. The reviewer's three scoped test files gave
+198 passed in 298.52s. It reports R3 W1, W2, W4, W6 and I5 closed, W3 closed for the nine
+attribute-read plants, and W5 closed but over-broad (CR51R4-W1). W7 and I3 are partly closed, as
+ruled.
+
+The orchestrator confirmed both warnings from source:
+- **CR51R4-W1:** `record_touched_in_history` (`tests/v61_closing_gate.py`) compares each history
+  blob with today's `render_checkpoint_skeleton()`. A skeleton committed before a later change to
+  its rendering (or a CRLF copy) counts as ruled. That fails closed, but nothing in this repository
+  can clear it before the ruling commit.
+- **CR51R4-W2:** `_ruling_blocks` (`tests/test_v61_closing_packet.py`) opens a block at any `## `
+  or `### ` line holding the id as a word. So a range heading such as `## R51-59..R51-60` is read
+  as each endpoint's own block. That fails open for a claim row citing a Phase 51 ruling. It is not
+  reachable at HEAD.
+
+The reviewer's process deviations are recorded: a scratch launch that failed at start-up before
+any test ran, and `-p no:cacheprovider` on its runs, a flag the dispatch did not name. There was
+no denial.
+
+**Agent pick (not a developer selection), under "keep going unattended":** fix CR51R4-W1, W2 and
+I3 in gap plan 51-20, additively. No existing line is removed and no assertion changes. Any change
+of that kind stops and goes to the developer.
+- **W1:** a skeleton that differs from today's rendering is no longer counted as ruled when it is
+  a recorded accepted skeleton form. The fix comes with an armed flag, a plant and an in-memory
+  leg.
+- **W2:** a ruling block opens only at a heading that names the id as its own ruling, not as one
+  end of a range. The fix comes with a flag, a plant and a leg.
+- **I3:** a correction comment for the stale docstring, removing no line.
+
+CR51R4-I1, I2, I4, I5 and I6 are accepted as recorded and carried to the 51-11 packet. Plan-check,
+execution and code review round 5 follow, all before 51-08.

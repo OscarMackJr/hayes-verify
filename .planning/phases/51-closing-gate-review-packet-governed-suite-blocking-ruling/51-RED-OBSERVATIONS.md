@@ -2446,3 +2446,33 @@ WIDE_RULING_CLAIM_RE (the three CLAIM_QUALIFIERS and ORCHESTRATOR_PICK). Plants 
 `swept_ruling_claim_problems() == []`, three X-n messages under the related problems, `[]` with
 WIDE_CLAIM_SWEEP_ARMED cleared. `claim_bindings()` and `swept_claim_bindings()` each 19/10/16.
 Block plants R99-01: mid-line False, Hold False, control True armed; each leg True.
+
+## 51-20 Task 1 -- W2
+
+P0 `fed1463946`, N0 `268`. S1 printed `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+Authority lines (T-51-222), each printed `1`: the `grep -cxF '## R51-67, code review round 4
+dispositions (agent pick under the unattended instruction)'` line and the two `awk` lines (`fix
+CR51R4-W1, W2 and`; `I3 in gap plan 51-20, additively. ...`). Anchors P0 1926 `continue` and
+P0 1927 `block = [line]` confirmed as whole lines.
+
+RED (stubs: the inserted clause as its two comment lines only, `opens_own_ruling_heading`
+returning True), node id
+`tests/test_v61_closing_packet.py::test_a_ruling_block_opens_only_at_its_own_heading`, foreground:
+`1 failed in 1.77s`, at the first `is False` unit case: `AssertionError: ('## R51-59..R51-60, code
+review round 3 dispositions', 'R51-59')` (`assert True is False`).
+
+GREEN, the four verify node ids, in the background: `4 passed in 62.89s (0:01:02)`; after the
+lint fix below, again: `4 passed in 59.92s`.
+Lint: first run `FLY002 Consider f-string instead of string join` on the plant's literal-list
+join; rewritten as a `plant_lines` tuple joined by `"\n"` (same text). Second run
+`./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py`: `All checks passed!`.
+0 CR bytes, no line over 100 columns; 2280 lines, 36 `def test_`.
+Numstat (working tree against P0): `143	0	tests/test_v61_closing_packet.py`; 2 hunks.
+
+Measured, as the GREEN test asserts: armed openings R51-59 `['### R51-59, header "R3 warns"']`,
+R51-60 `['### R51-60, header "R3 info"']`, R50-07 `['## R50-07, header "Nyq evidence"']`, R44-95
+`['## R44-95, developer message (verbatim)']`. CR51R3-I1 via R51-59 False / `unbound`; via R51-60
+True. Related split 19/8/18, problems `[]`, armed and with OWN_RULING_HEADING_ARMED cleared.
+Plant (51-plant/51-RULINGS-PLANT.md): armed `named, unbound, named, unbound, named, unbound,
+named`; disarmed seven `named`; heading lists as pre-registered both ways. Real-tree leg: the pair
+`named`, R51-59's first two block headings the two coarse headings.

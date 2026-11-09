@@ -2290,7 +2290,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-14-PLAN.md -- gap: CR51-W3, W4, I4, I5 and the freeze-condition line (HGATE-01, HGATE-02)
 - [x] 51-15-PLAN.md -- gap: CR51-W2, W5 (two developer questions first) (HGATE-01)
 - [x] 51-16-PLAN.md -- gap: CR51R2-C1 literal getattr/hasattr and class-pattern attribute reads refused unless pinned, SELFKEY bound to the round-2 plants (R51-41, R51-48, R51-49) (HTST-04)
-- [ ] 51-17-PLAN.md -- gap: CR51R2-C2 first-parent merge files, HEAD-equals-R blob pin, W2 skeleton-revert cases, I4 (R51-42, R51-43, R51-46, R51-47) (HGATE-04)
+- [x] 51-17-PLAN.md -- gap: CR51R2-C2 first-parent merge files, HEAD-equals-R blob pin, W2 skeleton-revert cases, I4 (R51-42, R51-43, R51-46, R51-47) (HGATE-04)
 - [ ] 51-18-PLAN.md -- gap: CR51R2-W1 claim sweep, W3 SELFKEY plants, I6 self-checks, I7 cache clears (R51-43, R51-44) (HGATE-01)
 
 ## Progress
@@ -2350,7 +2350,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 12/18 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 13/18 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

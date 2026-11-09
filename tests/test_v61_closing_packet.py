@@ -1609,3 +1609,47 @@ def test_the_selfkey_outcome_follows_the_c1_fix(monkeypatch: pytest.MonkeyPatch)
     ]
     monkeypatch.undo()
     assert selfkey_outcome_problems() == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-16 Task 3 (R51-48 "Extend SELFKEY to the R2 plants", R51-49 "All 9 via the four-gate check",
+# R51-39, CR51R2-C1): the SELFKEY outcome `fixed` also needs each of the nine round-2 plants
+# refused by the four-gate check `attribute_read_refusers`. `selfkey_outcome_problems` and every
+# name above are unchanged; the binding is wider, not altered.
+# ---------------------------------------------------------------------------------------------
+
+# Imported here, in the appended block, so that no line above it is edited (51-16, append only).
+from pathlib import Path
+
+
+def selfkey_round_two_problems(directory: Path) -> list[str]:
+    """[] unless SELFKEY is `fixed`; then one problem per round-2 plant that the four-gate check
+    refuses by no gate, and one when there are not nine round-2 plants."""
+    if p.OUTCOME_ROWS["R50-27"][1] != "fixed":
+        return []
+    store_gates = _store_gates()
+    plants = store_gates.ATTRIBUTE_READ_PLANTS
+    problems: list[str] = [
+        f"SELFKEY: the round-2 plant {label} is not refused"
+        for label, source in plants
+        if not store_gates.attribute_read_refusers(source, directory)
+    ]
+    if len(plants) != 9:
+        problems.append(f"SELFKEY: {len(plants)} round-2 plants, not 9")
+    return problems
+
+
+def test_the_selfkey_outcome_also_needs_the_round_two_plants(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    store_gates = _store_gates()
+    assert selfkey_outcome_problems() == []
+    assert selfkey_round_two_problems(tmp_path) == []
+    # Leg: the attribute-read rule disarmed on the imported module, in memory.
+    monkeypatch.setattr(store_gates, "STORE_ATTRIBUTE_READ_RULE_ARMED", False)
+    assert selfkey_round_two_problems(tmp_path) == [
+        f"SELFKEY: the round-2 plant {label} is not refused"
+        for label in store_gates.ATTRIBUTE_READ_RULE_ONLY
+    ]
+    monkeypatch.undo()
+    assert selfkey_round_two_problems(tmp_path) == []

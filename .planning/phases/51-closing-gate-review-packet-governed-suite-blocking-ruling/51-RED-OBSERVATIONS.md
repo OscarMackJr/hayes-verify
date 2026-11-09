@@ -1992,3 +1992,41 @@ EXIT=0
 RUF100 (unused `noqa: E402`) on its two import lines; the P0 copy reports the same two, so
 they are pre-existing and not touched (0 lines removed). Both scripts: 0 CR bytes, ASCII,
 no tab, no line over 100 columns. Reach check numstat against P0: added 72, removed 0.
+
+## 51-16 Task 3 -- SELFKEY round-2 binding
+
+Per R51-48 and R51-49 (cited by id), with R51-39. Ruling lines (T-51-185), each one command on
+one line, `awk` over the `SELFKEY` and the `SELFKEY 2` header blocks of
+`$PH/51-RULINGS-EXECUTE.md` piped to `grep -cxF` on the plan's quoted selection line: `1` and
+`1`.
+
+Appended to `tests/test_v61_closing_packet.py` after line 1611 only:
+`selfkey_round_two_problems(directory)` and
+`test_the_selfkey_outcome_also_needs_the_round_two_plants(monkeypatch, tmp_path)`. The binding
+is `attribute_read_refusers` of the store-gate module (the four-gate check). `from pathlib import
+Path` is imported at module level inside the appended block: the signatures annotate `Path`, and
+an import inside the function leaves ruff F821 on both annotations.
+
+### RED (`selfkey_round_two_problems` a stub returning `[]`)
+
+```text
+>       assert selfkey_round_two_problems(tmp_path) == [
+E       AssertionError: assert [] == ['SELFKEY: th... not refused']
+E         Right contains 5 more items, first extra item: 'SELFKEY: the round-2 plant getattr_literal_dunder_globals is not refused'
+tests\test_v61_closing_packet.py:1639: AssertionError
+1 failed in 4.18s
+```
+
+It fails on the leg assertion; the two `== []` assertions before it passed. No import error.
+
+### GREEN (the new node id, before the commit)
+
+```text
+1 passed in 9.39s
+```
+
+`./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py`: `All checks
+passed!`. Byte prefix against HEAD: `True`, 0 CR, ASCII, no tab, longest line 100.
+
+The verify, the whole-file run, the line-length test, the floor probe and the packet check
+follow the commit (R51-35, R51-37); they are recorded in the plan SUMMARY.

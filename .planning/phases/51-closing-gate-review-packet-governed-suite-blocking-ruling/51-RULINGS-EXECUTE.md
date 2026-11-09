@@ -1374,3 +1374,56 @@ of that kind stops and goes to the developer.
 
 CR51R4-I1, I2, I4, I5 and I6 are accepted as recorded and carried to the 51-11 packet. Plan-check,
 execution and code review round 5 follow, all before 51-08.
+
+## R51-68..R51-69, plan-check round 1 of gap plan 51-20
+
+**The report.** Plan-check round 1 ran at a240b2f79a. It found no blocker, 2 warnings and 4 info
+items. Its audit of the last threat block found 18 rows (16 mitigate, 2 accept), 0 real problems
+and no scratchpad path. Its P0 anchors match HEAD byte for byte. It reproduced the record history
+(4863889d0d, blob 78ce3f1d16, 10811 bytes), the packet sha256 dd17b1a3...64b15, 101 citations of
+8ea9841b26 and N0 268.
+
+The checker stopped early on a guard denial. Its in-memory W2 probe,
+`./.venv/Scripts/python.exe -B -c '...import pytest...'`, was refused by guard.py ("Use
+./.venv/Scripts/python.exe -m pytest, never bare pytest"), because the guard matches the substring
+in the `-c` text. Nothing ran after the denial. Its session had no Write tool, so it wrote no probe
+file.
+
+The following figures were hand-traced from source but not re-measured:
+- the 19/8/18 split, armed and disarmed;
+- the W2 opening and plant tables;
+- the W1 readings;
+- shard margins 5/364;
+- the CLAUDE.md sha.
+
+The denial is outside the unattended instruction, so it was asked alone.
+
+### R51-68, header "51-20 denial"
+
+**Question as asked:** Plan-check round 1 of gap plan 51-20 (committed at a240b2f79a) stopped on a guard denial. It found no blockers and 2 warnings. Its probe `./.venv/Scripts/python.exe -B -c '...import pytest...'` was refused by guard.py ('Use ./.venv/Scripts/python.exe -m pytest, never bare pytest'), because the guard matches the word 'pytest' inside the -c text. The checker stopped there, as its brief required, so several pre-registered figures were never re-measured: the 19/8/18 split armed and disarmed, the W2 opening and plant tables, the W1 readings, shard margins 5/364, and the CLAUDE.md sha. It hand-traced all of them from source and found them consistent. The plan itself never runs an inline -c containing 'pytest'. How should the missing re-measurement be done?
+
+**Options offered, in order:**
+
+- `Probe from a file (Recommended)` -- "Plan-check round 2 (after the W-1 revision) re-measures those figures from a probe script file in the scratchpad that imports pytest. That's the same shape the plan's own render and rehearsal scripts use, and the guard allows it. No inline -c with 'pytest'. If any further denial occurs it stops again and comes back to you."
+- `Accept hand-trace` -- "Treat the checker's hand-trace from source as enough; the executor reproduces the figures at its opening checks and stops if any differ."
+- `Hold for me` -- "Nothing more until you look."
+
+**Option selected (verbatim):** "Probe from a file (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-69, header "51-20 check 1"
+
+**Agent pick (not a developer selection), under "keep going unattended":** the planner revises
+51-20 within R51-67, with no new authorization:
+- **W-1:** the rehearsal gains a leg that serves the real `51-RULINGS-EXECUTE.md` blob with an
+  appended section in memory. The section holds a new range heading and a heading that mentions
+  R51-59. Under that leg the W2 test stays green and the 19/8/18 split is unchanged. T-51-216 is
+  reworded to say what each leg covers.
+- **W-2:** Task 2's size is accepted on the 51-19 precedent.
+- **I-3:** the floor probe path is named in both tasks.
+- **I-4:** Task 1 gains the ledger-label grep.
+- **I-1 and I-2:** accepted as recorded.
+
+The gsd-plan-checker agent has no Write tool, so plan-check round 2 runs as a general-purpose
+agent with the plan-checker's brief. It writes its probe file with the Write tool (R51-68).

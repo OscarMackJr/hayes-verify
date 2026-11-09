@@ -2197,3 +2197,92 @@ Line 1826 is the commit-subject plant, 1843 the store-clean plant, 1850 the free
 GREEN, the two verify node ids, in the background: `2 passed in 65.64s (0:01:05)`. Lint:
 `./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py`: `All checks passed!`;
 0 CR bytes, no tab, ASCII, longest line 100; 33 `def test_`.
+
+### 51-18 Task 2 -- after the commit
+
+Commit `8971e318de` (M ledger, M `tests/test_v61_closing_packet.py`). Whole
+`tests/test_v61_closing_packet.py` in the background: `33 passed in 1661.64s (0:27:41)`.
+`tests/test_lint_line_length_regression.py`: `8 passed in 7.39s`.
+
+## 51-18 Task 3 -- I6 self-checks
+
+Under R51-44 (CR51R2-I6) and S14. Two new scripts, standard library only, ASCII, LF, longest
+line 91, 0 CR bytes: `51-18-B2-SELFCHECK.py.txt` runs `51-13-B2-CHECK.py.txt`, and
+`51-18-B3-SELFCHECK.py.txt` runs `51-14-B3-CHECK.py.txt`. Each refuses outside the repository's
+`.venv` (`SELF-CHECK REFUSED: interpreter`, exit 2). Ruff over scratch copies of the two
+scripts: `All checks passed!` (after `check=False` was added for PLW1510). Each run unpiped,
+exit code read directly.
+
+`./.venv/Scripts/python.exe -B $PH/51-18-B2-SELFCHECK.py.txt`:
+
+```text
+ok 'SKELETON armed-names-4863889d0d True disarmed []'
+ok 'RULED armed-names-4863889d0d True disarmed []'
+SELF-CHECK OK
+EXIT=0
+```
+
+`./.venv/Scripts/python.exe -B $PH/51-18-B2-SELFCHECK.py.txt --control`:
+
+```text
+FAIL 'SKELETON armed-names-4863889d0d True disarmed [] planted' got 'SKELETON armed-names-4863889d0d True disarmed []'
+ok 'RULED armed-names-4863889d0d True disarmed []'
+CONTROL exit 1
+EXIT=0
+```
+
+`./.venv/Scripts/python.exe -B $PH/51-18-B3-SELFCHECK.py.txt`:
+
+```text
+ok 'PRE differs True raises none'
+ok 'POST differs True raises none'
+ok 'CONTROL raises SuiteStateError'
+SELF-CHECK OK
+EXIT=0
+```
+
+`./.venv/Scripts/python.exe -B $PH/51-18-B3-SELFCHECK.py.txt --control` (in the background; a
+first foreground attempt was moved to the background at 180 s and killed when the executor was
+stopped, with no output; this is the rerun):
+
+```text
+FAIL 'PRE differs True raises none planted' got 'PRE differs True raises none'
+ok 'POST differs True raises none'
+ok 'CONTROL raises SuiteStateError'
+CONTROL exit 1
+EXIT=0
+```
+
+Closing checks, in the background, one process at a time:
+
+```text
+== items default
+exit 0
+PROBLEMS 0
+== items --packet-table
+exit 0
+PROBLEMS 0
+== items --packet
+exit 0
+PROBLEMS 0
+== byte check
+sha256 88ece0a58d7b0fcc89d47e5503f6751286dc774ea470b17326da632a4dfcbef6 lines 3723
+True
+exit 0
+== floor
+shard-1 recorded 46 floor 8 margin 38
+shard-2 recorded 1493 floor 758 margin 735
+shard-3 recorded 1151 floor 784 margin 367
+shard-4 recorded 1497 floor 896 margin 601
+shard-5 recorded 1305 floor 806 margin 499
+shard-6 recorded 1735 floor 1723 margin 12
+['shard-6']
+exit 0
+== quiet diff
+EXIT=0
+```
+
+The quiet diff is `git diff --quiet a570d29e06 HEAD -- src scripts tests/v61_closing_gate.py
+tests/test_v61_closing_gate.py tests/test_run_service_store_gates.py tests/suite_shards.json
+tests/suite_estimates.json $PH/51-13-B2-CHECK.py.txt $PH/51-14-B3-CHECK.py.txt`, run at
+`8971e318de`.

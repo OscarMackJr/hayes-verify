@@ -1427,3 +1427,51 @@ The denial is outside the unattended instruction, so it was asked alone.
 
 The gsd-plan-checker agent has no Write tool, so plan-check round 2 runs as a general-purpose
 agent with the plan-checker's brief. It writes its probe file with the Write tool (R51-68).
+
+## R51-70, plan-check round 2 of gap plan 51-20
+
+**The report.** Plan-check round 2 ran at 17d099f479 as a general-purpose agent with the
+plan-checker's brief (R51-69). It confirmed that the revision does exactly what R51-69 names. It
+judged the line-378 leg still load-bearing; a removed clause turns the leg red through the armed
+assertions. It found no blocker and no warning, plus info items:
+- a remote sort-order edge case for the line-378 prefix;
+- two post-commit steps that name a `.py.txt` script without the interpreter prefix;
+- the line-length test named without the inline netblock flag (T-51-219 carries the full command).
+
+Its threat audit found 18 rows (16 mitigate, 2 accept), PROBLEMS 0 and no scratchpad path. It
+reproduced the CLAUDE.md sha256, the shard margins (6: 7, 3: 365, giving 5/364 after the plan),
+the record history and blob, the packet sha256 and its 101 citations, the file sizes and N0 268.
+
+It stopped on a second guard denial. A read-only audit grep of the plan text,
+`grep -nE "(^|[^/.a-z_])python( |\b)"`, was refused by guard.py ("never bare python (T-1-28)"),
+because the word sits inside the regex. Nothing ran, and it did not retry. Its R51-68 probe file
+(`p51-20-chk2-probe.py`) was launched before the denial. The orchestrator read the probe's output.
+Every printed figure matches the plan:
+- the 19/8/18 split, armed and disarmed;
+- the W2 opening and plant tables;
+- the W1 readings and the empty-pin RED reading;
+- the three new tests pass at HEAD and under the SIM;
+- the W2 and W1 legs fail without the fix;
+- RULED passes;
+- the GROWN line is exactly as pre-registered;
+- 51-19's rehearsal tests pass with the clause in memory, and state is restored.
+
+### R51-70, header "51-20 deny 2"
+
+**Question as asked:** Plan-check round 2 of 51-20 (plan at 17d099f479) also stopped on a guard denial, a different false positive this time. This was a read-only audit grep of the plan text, grep -nE "(^|[^/.a-z_])python( |\b)" 51-20-PLAN.md, searching for bare-python mentions. guard.py denied it with 'never bare python (T-1-28)' because the word sits inside the regex; nothing ran. The checker stopped without retrying. Before the stop it had launched its R51-68 probe file, which I've read: every figure it has printed so far matches the plan (19/8/18 split armed and disarmed, W2 opening and plant tables, W1 readings, pin RED, all three new tests pass at HEAD and under the SIM, the W2/W1 legs fail when the fix is removed). Its RULED and GROWN legs are still running. The threat audit is 18 rows, PROBLEMS 0, and there are no blockers or warnings. How should this go?
+
+**Options offered, in order:**
+
+- `Finish from the probe (Recommended)` -- "I wait for the probe to finish and check its RULED and GROWN lines against the plan myself. If they match, the plan-check counts as complete (the bare-python audit is covered by the checker reading the plan line by line). Then I dispatch the 51-20 executor, which stops on any denial. If any figure mismatches I come back to you."
+- `Re-run the audit another way` -- "Plan-check round 3 re-does the bare-python audit from a probe file (no 'python' word in a shell command) before execution."
+- `Hold for me` -- "Nothing more until you look."
+
+**Option selected (verbatim):** "Finish from the probe (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The probe finished (elapsed 269.8 s), and the orchestrator checked its last lines.
+RULED passes. The GROWN line reads `GROWN rulings +14 own ['### R51-59, header "R3 warns"'] coarse
+3 pair unbound split {'selection': 19, 'named': 8, 'unbound': 18} problems []`, as pre-registered,
+and GROWN passes. The probe's results are all True, and state is restored. Plan-check is complete.
+The info items are accepted as recorded (agent pick). The 51-20 executor is dispatched next.

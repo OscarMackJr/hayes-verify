@@ -1502,3 +1502,45 @@ deviations the executor numbered in its report (51-20-SUMMARY.md):
 5. T = 495.75 s, above the 200-450 s estimate. Timings are not stop figures; 51-08 re-measures T.
 
 None removes a line or changes an assertion. Q1-Q3 are carried to review round 5 as residuals.
+
+## R51-72, code review round 5 dispositions (agent pick under the unattended instruction)
+
+**The report.** Code review round 5 (`51-REVIEW-R5.md`, IDs CR51R5-, base fed1463946, head
+e38061fee1) found 1 Critical, 1 Warning and 5 Info. `51-REVIEW.md` and `-R2` to `-R4` are
+unchanged. The reviewer's run of the gate and packet test files gave 76 passed in 291.85s. It
+traced every new assertion over a ruled HEAD, and none goes red after the 51-11 ruling commit.
+
+Status of the round-4 findings:
+- **CR51R4-W1** is closed for its denial-of-service case.
+- **CR51R4-W2** is partly closed. Comma-list and `and` headings remain, as CR51R5-W1.
+- **CR51R4-I3** is closed.
+
+The orchestrator confirmed CR51R5-C1 from source. `skeleton_pin_problems`
+(`tests/test_v61_closing_gate.py`) refuses a pinned blob only when `checkpoint_state` is PERFORMED
+or `ruled_selection` holds a value. For a MALFORMED form whose item headings cannot be read (for
+example, duplicated or renamed headings), both are silent. A ruled or partly ruled form could then
+be pinned, read as not touched and not ruled, and pass T-51-209's named mitigation. It is not live
+at HEAD: the pin holds only the real skeleton.
+
+The reviewer's process deviations are recorded:
+- a first mutation probe that ignored the check's flag, re-run correctly;
+- a survey probe moved to the background after 180 s, with nothing running at the same time;
+- `sed -i` on its own report file only.
+
+There was no denial.
+
+**Agent pick (not a developer selection), under "keep going unattended":** fix CR51R5-C1, W1 and
+I2 in gap plan 51-21, additively. No existing line is removed and no assertion changes. Any change
+of that kind stops and goes to the developer.
+- **C1:** `skeleton_pin_problems` also refuses a pinned blob that holds any `_is_ruling_line` line.
+  The fix comes with its own armed flag, the F2/F3-class plants (renamed titles; one item ruled
+  under a duplicated heading) and an in-memory leg. The real tree still gives `[]`.
+- **W1:** a ruling block opens only at a heading whose first id is the ruling and that names no
+  second ruling id (comma-list and `and` forms). The fix comes with a flag, a plant and a leg, and
+  the 19/8/18 split stays unchanged. If the split changes, the planner stops and reports.
+- **I2:** a correction comment for the stale `record_touched_in_history` docstring, removing no
+  line.
+
+CR51R5-I1 is accepted as recorded, because the new C1 clause covers the PERFORMED case. I3 (Q1)
+needs a developer ruling and is carried to the 51-11 packet. I4 and I5 are accepted as recorded.
+Plan-check, execution and code review round 6 follow, all before 51-08.

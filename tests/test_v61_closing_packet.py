@@ -1795,3 +1795,60 @@ def test_a_selection_is_a_quoted_selection_line(monkeypatch: pytest.MonkeyPatch)
     assert strict_claim_binding(not_ruled) == "selection"
     monkeypatch.undo()
     assert strict_claim_binding(not_ruled) == "unbound"
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-18 Task 2 (CR51R2-W3; R51-43 "Fix all three (Recommended)"): a must-fail plant for each of
+# selfkey_outcome_problems' commit-subject, store-clean and freeze-fact sub-checks, each rebound
+# in memory through the monkeypatch fixture, each giving that sub-check's message alone. Every
+# planted value below is a synthetic test input; no file is written.
+# ---------------------------------------------------------------------------------------------
+
+
+class _PlantedStoreText:
+    """An in-memory stand-in for the store-gate module's STORE_MODULE: read_text returns the
+    text it holds, so no file is written."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+    def read_text(self, encoding: str = "utf-8") -> str:
+        return self.text
+
+
+SELFKEY_PLANT_COMMIT: Final[str] = "7f3114cc8313df0d85c161e213ef1a4bd5bdd8eb"
+
+
+def test_each_selfkey_sub_check_has_a_plant_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
+    store_gates = _store_gates()
+    # (1) Commit subject: the rule marker read from a commit that is not a test(51-12) commit.
+    monkeypatch.setattr(p, "_first_commit_holding", lambda path, marker: SELFKEY_PLANT_COMMIT)
+    assert selfkey_outcome_problems() == [
+        f"SELFKEY: {SELFKEY_PLANT_COMMIT} is not a test({SELFKEY_RULE_PLAN}) commit"
+    ]
+    monkeypatch.undo()
+
+    def no_commit(path: str, marker: str) -> str:
+        raise p.QuoteMarkerError("planted")
+
+    monkeypatch.setattr(p, "_first_commit_holding", no_commit)
+    assert selfkey_outcome_problems() == [f"SELFKEY: no commit holds {SELFKEY_RULE_MARKER!r}"]
+    monkeypatch.undo()
+    # (2) Store clean: the store text with one attribute read outside the pinned names.
+    planted_store = (
+        store_gates.STORE_MODULE.read_text(encoding="utf-8")
+        + "\n_PLANTED = _planted.not_a_store_attribute_name\n"
+    )
+    monkeypatch.setattr(store_gates, "STORE_MODULE", _PlantedStoreText(planted_store))
+    assert selfkey_outcome_problems() == [
+        "SELFKEY: the store is not clean under the namespace rules"
+    ]
+    monkeypatch.undo()
+    # (3) Freeze facts: recorded facts that do not verify, then a control that verifies.
+    monkeypatch.setattr(p, "freeze_facts", lambda text=None: (["0" * 40], ["51-REVIEW-R9.md"]))
+    monkeypatch.setattr(p, "freeze_fact_problems", lambda text=None, **kwargs: ["freeze: planted"])
+    assert selfkey_outcome_problems() == ["SELFKEY: the recorded freeze facts do not verify"]
+    monkeypatch.setattr(p, "freeze_fact_problems", lambda text=None, **kwargs: [])
+    assert selfkey_outcome_problems() == []
+    monkeypatch.undo()
+    assert selfkey_outcome_problems() == []

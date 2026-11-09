@@ -2159,3 +2159,41 @@ GREEN, the four verify node ids, in the background: `4 passed in 49.95s`.
 Lint: `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py
 tests/test_v61_closing_packet.py`: `All checks passed!`. Both files: 0 CR bytes, no tab, ASCII,
 longest line 100.
+
+### 51-18 Task 1 -- after the commit
+
+Commit `3af2f435ea` (M ledger, M packet, M both Python files). `render_packet()` byte check
+against the committed packet: `True` (sha256
+`88ece0a58d7b0fcc89d47e5503f6751286dc774ea470b17326da632a4dfcbef6`, 3723 lines). Whole
+`tests/test_v61_closing_packet.py` in the background: `32 passed in 391.16s (0:06:31)`.
+
+## 51-18 Task 2 -- W3
+
+Under R51-43 (CR51R2-W3). Appended to `tests/test_v61_closing_packet.py`: `_PlantedStoreText`,
+`SELFKEY_PLANT_COMMIT` (`7f3114cc8313df0d85c161e213ef1a4bd5bdd8eb`) and
+`test_each_selfkey_sub_check_has_a_plant_of_its_own`, one exact list per sub-check (commit
+subject, its no-commit branch, store clean, freeze facts) and a freeze control giving `[]`.
+`git diff --numstat` for the file before the commit: 57 added, 0 removed.
+
+RED (R51-45 W5), scratch `p51-18-w3red.py`: three copies of `selfkey_outcome_problems`, each
+without one sub-check, set on the imported test module through an outer `pytest.MonkeyPatch()`;
+the named test called with an inner `pytest.MonkeyPatch()`; both undone in `finally`. The test
+file was not edited for the RED. Outside a pytest session the assertion is not rewritten, so the
+message's first line is empty; the failing line is printed beneath each. Output, verbatim:
+
+```text
+commit subject removed -> AssertionError:
+    at test_v61_closing_packet.py:1826: assert selfkey_outcome_problems() == [
+store clean removed -> AssertionError:
+    at test_v61_closing_packet.py:1843: assert selfkey_outcome_problems() == [
+freeze facts removed -> AssertionError:
+    at test_v61_closing_packet.py:1850: assert selfkey_outcome_problems() == ["SELFKEY: the recorded freeze facts do not verify"]
+UNPATCHED -> passed
+EXIT=0
+```
+
+Line 1826 is the commit-subject plant, 1843 the store-clean plant, 1850 the freeze-fact plant.
+
+GREEN, the two verify node ids, in the background: `2 passed in 65.64s (0:01:05)`. Lint:
+`./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py`: `All checks passed!`;
+0 CR bytes, no tab, ASCII, longest line 100; 33 `def test_`.

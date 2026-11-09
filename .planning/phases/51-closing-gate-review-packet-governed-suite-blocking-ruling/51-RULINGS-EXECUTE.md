@@ -1067,3 +1067,26 @@ R51-55 was asked alone.
 
 **Disposition.** 51-17 was resumed by the same executor (R51-54), and all 12 deviations are
 accepted (R51-55). The packet-file time goes to 51-08's re-measurement. 51-18 follows.
+
+## R51-56, 51-18's stop on a timing figure
+
+**The report.** 51-18's executor stopped during Task 1's opening checks, before its first edit,
+because one pre-registered figure did not reproduce. The plan says `selfkey_outcome_problems()`
+takes 3.37 s per call. Measured at P0 00adfe14b7, it took 9.39 s cold and 8.83, 6.70 and 6.89 s
+warm; its result `[]` did reproduce. Every other pre-registered figure reproduced. The
+orchestrator confirmed read-only that HEAD is 00adfe14b7, porcelain is 268, the two packet
+module files are unchanged and no pytest is running. Asked alone.
+
+### R51-56, header "51-18 timing"
+
+**Question as asked:** 51-18 stopped before its first edit, on a timing figure; nothing was edited or committed. I confirmed HEAD is 00adfe14b7, porcelain 268, no pytest running. Its plan pre-registered that selfkey_outcome_problems() returns [] and takes 3.37 s per call. The [] reproduces, and every other pre-registered figure reproduced (claim split 19/10/16, the plants, CR49-W1, freeze facts, commits, cache_clear). The time did not: 9.39 s cold, then 8.83, 6.70 and 6.89 s warm. My brief accepted only the whole-file timing (180 s planned, 357 s now) as a known exception, so it stopped. That is the same rough doubling, which points at a machine-wide or git-read slowdown rather than a plan defect. Task 2's new test calls it once per leg, so it adds time to the packet file and to shard 3. How should this go?
+
+**Options offered, in order:**
+
+- `Accept, resume same executor (Recommended)` -- "The 3.37 s figure joins the 180 s one as an accepted timing exception, results unchanged. The same executor starts Task 1 from P0 under the same hard rules. 51-08 re-measures T and the shard-3 time against the ceiling, so a real budget breach is still caught there."
+- `Accept, but investigate first` -- "Before resuming, I measure read-only where the time goes (git reads against the in-process work) and report it to you, then resume."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Accept, resume same executor (Recommended)"
+
+**Free-text notes (verbatim):** none

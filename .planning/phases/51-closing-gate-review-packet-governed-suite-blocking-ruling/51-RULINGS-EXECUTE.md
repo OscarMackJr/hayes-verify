@@ -1148,3 +1148,56 @@ its report (51-18-SUMMARY.md), in the form of R51-55's recommended option. They 
 
 The executor's residual is carried to review round 3: the `named` binding accepts any R44-R51
 ruling id whose block holds a selection line, whether or not that ruling relates to the claim.
+
+## R51-59..R51-60, code review round 3 dispositions
+
+**The report.** Code review round 3 was committed at 305563c9bc (`51-REVIEW-R3.md`, IDs CR51R3-).
+It found 0 Critical, 7 Warning and 5 Info. `51-REVIEW.md` and `51-REVIEW-R2.md` are unchanged.
+The reviewer's three scoped test files gave 191 passed in 257.62s.
+
+The orchestrator confirmed CR51R3-W6 from source. `tests/test_v61_closing_gate.py:1355` asserts
+`g.record_ruled_in_history() is False` against the real history, and `record_ruled_in_history`
+(`tests/v61_closing_gate.py`) walks `git log --full-history` of the record.
+
+One process deviation by the reviewer is recorded. The guard hook refused its first output file
+name because the name contained "pytest". The reviewer renamed the file to `p51-r3-suite.txt` and
+ran the same command. Its brief said to stop on a denial.
+
+W6 asks for an assertion change, which is outside the unattended instruction, so both questions
+went to the developer in one `AskUserQuestion` call.
+
+### R51-59, header "R3 warns"
+
+**Question as asked:** Code review round 3 (committed at 305563c9bc) found 0 Critical, so the bar is met, plus 7 Warnings. One Warning is outside what you delegated to me. CR51R3-W6: test_a_reverted_record_with_an_unread_f_is_refused (tests/test_v61_closing_gate.py:1355) asserts record_ruled_in_history() is False against the real git history. Once your 51-11 ruling is committed, that turns True and the test goes red; I confirmed this from the source. Fixing it means changing an existing assertion, which only you can authorize. The other six: (W1) a positional class pattern with a metaclass escapes every gate function, and only the store's 'no MatchClass' assertion holds it, with no plant or leg; (W2) the starred-argument getattr clause has no plant or leg; (W3) a plant's text can be weakened and the suite stays green, because only 51-16-BLOCK-CHECK.py.txt binds it and no test runs that check; (W4) two rows, CR50R3-W1 and I3, bind 'named' to unrelated rulings R50-26 and R50-21, so the disclosure under-counts by 2; (W5) a MALFORMED record in history is not counted as ruled, so a revert with an unreadable, absent or past-the-touch F gives []; (W7) the claim sweep only selects claims that mention the developer, so text like 'accepted under R51-41' is unchecked. The reviewer found no reachable escape in the real store. How should these be handled?
+
+**Options offered, in order:**
+
+- `Fix all in gap plan 51-19 (Recommended)` -- "One gap plan. Fixes are additive: plants and in-memory legs for W1 and W2, a test that runs the block check (W3), W4's two rows pinned as unbound with the disclosure count corrected, MALFORMED counted as ruled (W5), and a wider claim sweep (W7). For W6, this authorizes changing that one assertion by name so the test rebinds the history reader in memory and no longer reads the real history. Plan-check, then review round 4."
+- `Fix W6 only, disclose rest` -- "Change only the W6 assertion as above. Carry W1-W5 and W7 to the 51-11 packet as open warnings."
+- `Hold for me` -- "Nothing more until you have read 51-REVIEW-R3.md."
+
+**Option selected (verbatim):** "Fix all in gap plan 51-19 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-60, header "R3 info"
+
+**Question as asked:** Round 3's Info findings: (I1) SELFKEY stays green when R3d is disarmed, but R3d's own test holds it, as R51-39 ruled; (I2) the freeze-fact sub-check is skipped if the recorded facts are removed, a window that runs from 51-08 to 51-09; (I3) the strict 'selection' accepts a 'Hold for me' selection, and :1492 still uses a substring test; (I4) the self-check --control only exercises a first-line mismatch, and the two self-checks are near-duplicates; (I5) a stale docstring at v61_closing_gate.py:1853, the same class as CR51R2-I4. What should happen with these?
+
+**Options offered, in order:**
+
+- `Fix I3, I5; accept rest (Recommended)` -- "In the same gap plan: I3 makes a 'Hold for me' selection a non-selection and the check line-anchored; I5 adds a correction comment, removing no line. I1, I2 and I4 are accepted as recorded."
+- `Accept all five` -- "Record them; no change."
+- `Fix all five` -- "Including a SELFKEY leg for R3d (I1), a freeze-facts-present check (I2) and a wider --control (I4)."
+
+**Option selected (verbatim):** "Fix I3, I5; accept rest (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Gap plan 51-19 covers:
+- CR51R3-W1..W7, per R51-59; the one authorized assertion change is the W6 assertion at
+  `tests/test_v61_closing_gate.py:1355`;
+- CR51R3-I3 and I5, per R51-60.
+
+CR51R3-I1, I2 and I4 are accepted as recorded. Plan-check comes next, then execution, then code
+review round 4, all before 51-08.

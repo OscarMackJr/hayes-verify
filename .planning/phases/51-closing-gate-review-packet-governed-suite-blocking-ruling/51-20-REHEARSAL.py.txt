@@ -1,0 +1,203 @@
+"""51-20-REHEARSAL: the 51-20 tests at HEAD, under a valid ruled chain, over a ruled record and
+over grown rulings.
+
+CR51R4-W1, CR51R4-W2, R51-67, R51-69 (the GROWN leg). The two W1 tests of
+tests/test_v61_closing_gate.py and the W2 test of tests/test_v61_closing_packet.py each run with
+a fresh pytest.MonkeyPatch() passed as their fixture:
+
+1. prefix HEAD: the two W1 tests, then the W2 test, on the real tree;
+2. prefix SIM: the two W1 tests under the 51-19 SIM (`simulate` of 51-19-W6-REHEARSAL.py.txt,
+   loaded read-only; its `main` is never called), a full, valid ruled chain after HEAD in memory;
+3. prefix RULED: the W2 test with the checkpoint record read as the all-accept form at every
+   commit;
+4. prefix GROWN: the W2 test with the HEAD blob of 51-RULINGS-EXECUTE.md read as its real bytes
+   plus an appended synthetic section (a range heading and a heading mentioning R51-59).
+
+Git is read only; nothing is written. Every MonkeyPatch is a local named `patch`, `sim`, `ruled`
+or `grown` and is undone in `finally`. Each test prints `<prefix> <test name> passed` or
+`<prefix> <test name> failed at line <n>: <source line>`. It prints `REHEARSAL OK` and exits 0
+only when every test line reads `passed` and the SIM, RULED and GROWN lines are as expected; else
+`REHEARSAL FAIL`, exit 1. Outside this repository's .venv it prints
+`REHEARSAL REFUSED: interpreter` and exits 2.
+
+Run from the repository root:
+
+    ./.venv/Scripts/python.exe -B <phase dir>/51-20-REHEARSAL.py.txt
+"""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import sys
+import traceback
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+PHASE = Path(__file__).resolve().parent
+ROOT = PHASE.parents[2]
+PRIOR = PHASE / "51-19-W6-REHEARSAL.py.txt"
+W1_TESTS = (
+    "test_a_pinned_skeleton_form_is_not_held_as_ruled",
+    "test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record",
+)
+W2_TEST = "test_a_ruling_block_opens_only_at_its_own_heading"
+TEST_FILES = ("test_v61_closing_gate.py", "test_v61_closing_packet.py")
+EXPECTED_SIM_LINE = "SIM freeze f1f1f1f1f1 committed [] ruled True"
+EXPECTED_RULED_LINE = "RULED record PERFORMED"
+EXPECTED_GROWN_LINE = (
+    "GROWN rulings +14 own ['### R51-59, header \"R3 warns\"'] coarse 3 pair unbound split"
+    " {'selection': 19, 'named': 8, 'unbound': 18} problems []"
+)
+
+
+def load_prior():
+    loader = importlib.machinery.SourceFileLoader("rehearsal_51_19", str(PRIOR))
+    spec = importlib.util.spec_from_loader("rehearsal_51_19", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def run_test(module, name: str, prefix: str) -> bool:
+    import pytest
+
+    patch = pytest.MonkeyPatch()
+    try:
+        getattr(module, name)(patch)
+    except AssertionError as error:
+        frames = [
+            frame
+            for frame in traceback.extract_tb(error.__traceback__)
+            if frame.filename.endswith(TEST_FILES)
+        ]
+        where = frames[-1] if frames else None
+        line = "?" if where is None else f"{where.lineno}: {(where.line or '').strip()}"
+        print(f"{prefix} {name} failed at line {line}")
+        return False
+    finally:
+        patch.undo()
+    print(f"{prefix} {name} passed")
+    return True
+
+
+def grown_section(mark: str) -> str:
+    """The synthetic section appended in memory (R51-69): 14 newlines, ids R51-97..R51-99."""
+    return "\n".join([
+        "",
+        "## R51-97..R51-99, rehearsal range (synthetic, in memory)",
+        "",
+        '### R51-97, header "rehearsal"',
+        "",
+        mark + ' "Accept"',
+        "",
+        "carries CR51R3-I1",
+        "",
+        '## R51-98, header "R51-59 follow-up" (synthetic, in memory)',
+        "",
+        mark + ' "Accept"',
+        "",
+        "carries CR51R3-I1 and CR51R3-I3",
+        "",
+    ])
+
+
+def main() -> int:
+    prior = load_prior()
+    if not prior.interpreter_ok():
+        print("REHEARSAL REFUSED: interpreter")
+        return 2
+    sys.path.insert(0, str(ROOT / "tests"))
+    import pytest
+    import test_v61_closing_gate as gate_test
+    import test_v61_closing_packet as packet_test
+
+    g = gate_test.g
+    results: list[bool] = []
+    # 1. HEAD.
+    for name in W1_TESTS:
+        results.append(run_test(gate_test, name, "HEAD"))
+    results.append(run_test(packet_test, W2_TEST, "HEAD"))
+    # 2. SIM.
+    sim_line = ""
+    sim = pytest.MonkeyPatch()
+    try:
+        prior.simulate(sim, g, gate_test)
+        freeze = g.freeze_commit()
+        sim_line = (
+            f"SIM freeze {(freeze or 'None')[:10]} committed {g.committed_ruling_problems()} "
+            f"ruled {g.record_ruled_in_history()}"
+        )
+        print(sim_line)
+        for name in W1_TESTS:
+            results.append(run_test(gate_test, name, "SIM"))
+    finally:
+        sim.undo()
+    # 3. RULED.
+    ruled_line = ""
+    record = g.CHECKPOINT_RELATIVE_PATH
+    accepted = gate_test._all_accept_at_today().encode("utf-8")
+    real_blob = g._committed_blob
+    ruled = pytest.MonkeyPatch()
+    try:
+
+        def ruled_blob(commit: str, path: str) -> bytes | None:
+            return accepted if path == record else real_blob(commit, path)
+
+        ruled.setattr(g, "_committed_blob", ruled_blob)
+        packet_test._clear_claim_caches()
+        state = g.checkpoint_state(g._committed_blob("HEAD", record).decode("utf-8"))
+        ruled_line = f"RULED record {state}"
+        print(ruled_line)
+        results.append(run_test(packet_test, W2_TEST, "RULED"))
+    finally:
+        ruled.undo()
+        packet_test._clear_claim_caches()
+    # 4. GROWN (R51-69).
+    grown_line = ""
+    rulings = (PHASE / "51-RULINGS-EXECUTE.md").relative_to(ROOT).as_posix()
+    section = grown_section(packet_test.SELECTION_LINE_MARK)
+    grown_bytes = real_blob("HEAD", rulings) + section.encode("utf-8")
+    grown = pytest.MonkeyPatch()
+    try:
+
+        def grown_blob(commit: str, path: str) -> bytes | None:
+            if (commit, path) == ("HEAD", rulings):
+                return grown_bytes
+            return real_blob(commit, path)
+
+        grown.setattr(g, "_committed_blob", grown_blob)
+        packet_test._clear_claim_caches()
+        own = [block[0] for block in packet_test._ruling_blocks("R51-59")]
+        grown.setattr(packet_test, "OWN_RULING_HEADING_ARMED", False)
+        packet_test._clear_claim_caches()
+        coarse = len(packet_test._ruling_blocks("R51-59"))
+        grown.setattr(packet_test, "OWN_RULING_HEADING_ARMED", True)
+        packet_test._clear_claim_caches()
+        pair = packet_test.related_claim_binding("CR51R3-I1", "carried open under R51-59")
+        split = packet_test._binding_counts(packet_test.related_claim_bindings())
+        problems = packet_test.related_ruling_claim_problems()
+        grown_line = (
+            f"GROWN rulings +{section.count(chr(10))} own {own} coarse {coarse} pair {pair} "
+            f"split {split} problems {problems}"
+        )
+        print(grown_line)
+        results.append(run_test(packet_test, W2_TEST, "GROWN"))
+    finally:
+        grown.undo()
+        packet_test._clear_claim_caches()
+    if (
+        len(results) == 7
+        and all(results)
+        and sim_line == EXPECTED_SIM_LINE
+        and ruled_line == EXPECTED_RULED_LINE
+        and grown_line == EXPECTED_GROWN_LINE
+    ):
+        print("REHEARSAL OK")
+        return 0
+    print("REHEARSAL FAIL")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

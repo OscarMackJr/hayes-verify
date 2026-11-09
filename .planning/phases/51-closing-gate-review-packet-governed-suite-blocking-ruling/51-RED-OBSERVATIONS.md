@@ -2476,3 +2476,72 @@ True. Related split 19/8/18, problems `[]`, armed and with OWN_RULING_HEADING_AR
 Plant (51-plant/51-RULINGS-PLANT.md): armed `named, unbound, named, unbound, named, unbound,
 named`; disarmed seven `named`; heading lists as pre-registered both ways. Real-tree leg: the pair
 `named`, R51-59's first two block headings the two coarse headings.
+
+## 51-20 Task 2 -- W1, I3
+
+Authority lines (T-51-222), each printed `1` again before any edit. Anchors confirmed as whole
+lines: gate module P0 2009, 2010, 2038, 2039, 2041 and the gate test file's P0 last line 1510.
+`git rev-parse 4863889d0d:<record>` and `HEAD:<record>` each print
+`78ce3f1d16fc702c13e7116d41394fac60c14123`; `log --full-history` lists `4863889d0d` alone.
+
+RED (stub `SKELETON_BLOB_IDS = frozenset()`, (a), (b), (c) and the test block in full), the two
+new node ids, foreground: `2 failed in 3.95s`.
+- `test_a_pinned_skeleton_form_is_not_held_as_ruled`, at A1's membership assertion:
+  `AssertionError: assert '78ce3f1d16fc702c13e7116d41394fac60c14123' in frozenset()`.
+- `test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record`, at B0:
+  `assert ['HEAD: the r...s not pinned'] == []` (`Left contains one more item: "HEAD: the record
+  is today's skeleton, but its blob is not pinned"`).
+Then the measured id was put in the pin.
+
+Lint: `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py
+tests/test_v61_closing_gate.py`: `All checks passed!`. 0 CR bytes, ASCII, no line over 100
+columns (the inserted clause is 99). 2065 and 1695 lines; 40 `def test_`.
+Numstat (working tree against P0): `24	0	tests/v61_closing_gate.py` (3 hunks), `185	0
+tests/test_v61_closing_gate.py` (1 hunk).
+
+Packet re-render (`$SP/p51-20-render.py`, `p.blob_at` rebound for the gate module at HEAD to the
+disk bytes, then `p.write_packet()`): `git diff --numstat -- $PH/51-REVIEW-PACKET.md` printed
+`101	101`; every removed line cites `tests/v61_closing_gate.py at 8ea9841b26 by gate:`, every
+added line `at 2785fc5cc3` (the new module blob).
+
+GREEN, the five verify node ids, in the background: `5 passed in 43.12s`. Whole gate test file,
+in the background: `40 passed in 51.91s`.
+
+B2 self-check (`./.venv/Scripts/python.exe -B $PH/51-18-B2-SELFCHECK.py.txt`, exit 0):
+
+```text
+ok 'SKELETON armed-names-4863889d0d True disarmed []'
+ok 'RULED armed-names-4863889d0d True disarmed []'
+SELF-CHECK OK
+```
+
+51-19 rehearsal (`$PH/51-19-W6-REHEARSAL.py.txt`, exit 0):
+
+```text
+HEAD test_a_reverted_record_with_an_unread_f_is_refused passed
+HEAD test_a_reverted_malformed_record_is_held_as_ruled passed
+HEAD test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+HEAD test_the_record_at_head_is_the_blob_r_committed passed
+SIM freeze f1f1f1f1f1 committed [] ruled True
+SIM test_a_reverted_record_with_an_unread_f_is_refused passed
+SIM test_a_reverted_malformed_record_is_held_as_ruled passed
+SIM test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+SIM test_the_record_at_head_is_the_blob_r_committed passed
+REHEARSAL OK
+```
+
+51-20 rehearsal (`$PH/51-20-REHEARSAL.py.txt`, exit 0; 0 CR bytes, ASCII, no line over 100):
+
+```text
+HEAD test_a_pinned_skeleton_form_is_not_held_as_ruled passed
+HEAD test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record passed
+HEAD test_a_ruling_block_opens_only_at_its_own_heading passed
+SIM freeze f1f1f1f1f1 committed [] ruled True
+SIM test_a_pinned_skeleton_form_is_not_held_as_ruled passed
+SIM test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record passed
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_its_own_heading passed
+GROWN rulings +14 own ['### R51-59, header "R3 warns"'] coarse 3 pair unbound split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL OK
+```

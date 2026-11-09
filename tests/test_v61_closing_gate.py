@@ -1508,3 +1508,188 @@ def test_a_reverted_malformed_record_is_held_as_ruled(monkeypatch) -> None:
     monkeypatch.undo()
     assert _record_ruled_over_a_skeleton_history() is False
     assert g.TOUCHED_HISTORY_RULED_ARMED is True
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-20 (CR51R4-W1, R51-67, HGATE-04): a blob of the record pinned in SKELETON_BLOB_IDS is an
+# accepted skeleton form, not a ruled form; the pin is exact, and a pinned blob that holds a
+# ruled selection, a pinned id that is no blob of the record, and an unpinned skeleton at HEAD
+# are each refused. Every blob below is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+SKELETON_PIN_CHECK_ARMED: bool = True
+PINNED_RULED_PROBLEM: Final[str] = "{commit}: a pinned skeleton blob holds a ruled selection"
+PINNED_ABSENT_PROBLEM: Final[str] = "{blob}: pinned, but not a blob of the record's history"
+HEAD_UNPINNED_PROBLEM: Final[str] = (
+    "HEAD: the record is today's skeleton, but its blob is not pinned"
+)
+
+
+def skeleton_pin_problems() -> list[str]:
+    """CR51R4-W1: every pinned id is a blob of the record's history that is neither PERFORMED
+    nor holds a ruled selection, and today's skeleton at HEAD is pinned."""
+    if not SKELETON_PIN_CHECK_ARMED:
+        return []
+    problems: list[str] = []
+    seen: set[str] = set()
+    listed = packet._git_out(
+        g.REPO_ROOT, "log", "--full-history", "--format=%H", "--", g.CHECKPOINT_RELATIVE_PATH
+    )
+    for commit in listed.decode("ascii").split():
+        data = g._committed_blob(commit, g.CHECKPOINT_RELATIVE_PATH)
+        if data is None:
+            continue
+        blob = g.skeleton_blob_id(data)
+        seen.add(blob)
+        if blob in g.SKELETON_BLOB_IDS:
+            text = data.decode("utf-8")
+            selected = any(value is not None for value in g.ruled_selection(text).values())
+            if g.checkpoint_state(text) == "PERFORMED" or selected:
+                problems.append(PINNED_RULED_PROBLEM.format(commit=commit[:10]))
+    head = g._committed_blob(packet.head_commit(g.REPO_ROOT), g.CHECKPOINT_RELATIVE_PATH)
+    if head is not None:
+        seen.add(g.skeleton_blob_id(head))
+    for blob in sorted(g.SKELETON_BLOB_IDS - seen):
+        problems.append(PINNED_ABSENT_PROBLEM.format(blob=blob[:10]))
+    if (
+        head is not None
+        and head == g.render_checkpoint_skeleton().encode("utf-8")
+        and g.skeleton_blob_id(head) not in g.SKELETON_BLOB_IDS
+    ):
+        problems.append(HEAD_UNPINNED_PROBLEM)
+    return problems
+
+
+def _skeleton_pin_plants() -> dict[str, bytes]:
+    """The W1 plants, each built from today's skeleton before any rebinding."""
+    skeleton_text = g.render_checkpoint_skeleton()
+    title = g.ITEM_TITLES[g.ITEM_IDS[0]]
+    older = skeleton_text.replace(title, title + " (older)", 1)
+    accepted = _all_accept_at_today()
+    lines = accepted.split("\n")
+    first = g._heading_starts(lines)[g.ITEM_IDS[0]][0]
+    malformed = "\n".join([*lines[: first + 1], lines[first], *lines[first + 1 :]])
+    texts = {
+        "skeleton": skeleton_text,
+        "older": older,
+        "crlf": skeleton_text.replace("\n", "\r\n"),
+        "older_crlf": older.replace("\n", "\r\n"),
+        "accepted": accepted,
+        "malformed": malformed,
+        "extra": skeleton_text + "\n",
+    }
+    return {label: text.encode("utf-8") for label, text in texts.items()}
+
+
+def _record_reader(at_record: bytes | None, elsewhere: bytes):
+    """51-19's `planted` pattern: the record path gives `at_record` at RECORD_COMMIT (the real
+    blob when None) and `elsewhere` at every other commit; other paths go to the real reader."""
+    real = g._committed_blob
+
+    def blob(commit: str, path: str) -> bytes | None:
+        if path != g.CHECKPOINT_RELATIVE_PATH:
+            return real(commit, path)
+        if commit == RECORD_COMMIT:
+            return real(commit, path) if at_record is None else at_record
+        return elsewhere
+
+    return blob
+
+
+def test_a_pinned_skeleton_form_is_not_held_as_ruled(monkeypatch) -> None:
+    plants = _skeleton_pin_plants()
+    skeleton = plants["skeleton"]
+    unread = [g.FREEZE_UNREAD_PROBLEM]
+
+    def reading() -> list:
+        monkeypatch.setattr(g, "freeze_commit", lambda: None)
+        return [
+            g.record_touched_in_history(),
+            g.record_ruled_in_history(),
+            _committed_over_a_simulated_chain(),
+        ]
+
+    def pin(*labels: str) -> None:
+        ids = {g.skeleton_blob_id(plants[label]) for label in labels}
+        monkeypatch.setattr(g, "SKELETON_BLOB_IDS", g.SKELETON_BLOB_IDS | ids)
+
+    # A1: the real blob at RECORD_COMMIT is pinned by its git blob id.
+    real_record = g._committed_blob(RECORD_COMMIT, g.CHECKPOINT_RELATIVE_PATH)
+    assert real_record is not None
+    revparse = packet._git_out(
+        g.REPO_ROOT, "rev-parse", f"{RECORD_COMMIT}:{g.CHECKPOINT_RELATIVE_PATH}"
+    )
+    assert g.skeleton_blob_id(real_record) == revparse.decode("ascii").strip()
+    assert g.skeleton_blob_id(real_record) in g.SKELETON_BLOB_IDS
+    # A2: a legitimate re-render; the real blob at RECORD_COMMIT, `older` everywhere else.
+    monkeypatch.setattr(g, "render_checkpoint_skeleton", lambda: plants["older"].decode("utf-8"))
+    monkeypatch.setattr(g, "_committed_blob", _record_reader(None, plants["older"]))
+    assert reading() == [False, False, []]
+    # Leg: the pin disarmed in memory.
+    monkeypatch.setattr(g, "SKELETON_PIN_ARMED", False)
+    assert reading() == [True, True, unread]
+    monkeypatch.undo()
+    # A3: the pin is exact.
+    monkeypatch.setattr(g, "_committed_blob", _record_reader(plants["crlf"], skeleton))
+    assert reading() == [True, True, unread]
+    pin("crlf")
+    assert reading() == [False, False, []]
+    monkeypatch.setattr(g, "SKELETON_PIN_ARMED", False)
+    assert reading() == [True, True, unread]
+    monkeypatch.undo()
+    monkeypatch.setattr(g, "_committed_blob", _record_reader(plants["older_crlf"], skeleton))
+    pin("older")
+    assert reading() == [True, True, unread]
+    monkeypatch.undo()
+    # A4: a ruled form is never unruled by the pin.
+    monkeypatch.setattr(g, "_committed_blob", _record_reader(plants["accepted"], skeleton))
+    pin("accepted")
+    assert g.record_touched_in_history() is False
+    assert g.record_ruled_in_history() is True
+    monkeypatch.undo()
+    for label in ("malformed", "extra"):
+        assert g.skeleton_blob_id(plants[label]) not in g.SKELETON_BLOB_IDS, label
+        monkeypatch.setattr(g, "_committed_blob", _record_reader(plants[label], skeleton))
+        assert g.record_touched_in_history() is True, label
+        assert g.record_ruled_in_history() is True, label
+        monkeypatch.undo()
+    assert g.SKELETON_PIN_ARMED is True
+    assert g.render_checkpoint_skeleton().encode("utf-8") == skeleton
+    assert _record_ruled_over_a_skeleton_history() is False
+
+
+def test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record(monkeypatch) -> None:
+    module = sys.modules[__name__]
+    plants = _skeleton_pin_plants()
+    skeleton = plants["skeleton"]
+    # B0: the real tree.
+    assert skeleton_pin_problems() == []
+    assert g.SKELETON_BLOB_IDS
+    assert all(re.fullmatch(r"[0-9a-f]{40}", blob) for blob in g.SKELETON_BLOB_IDS)
+    # B1: a pinned blob holding a ruled selection.
+    ruled = [PINNED_RULED_PROBLEM.format(commit=RECORD_COMMIT[:10])]
+    for label in ("malformed", "accepted"):
+        monkeypatch.setattr(g, "_committed_blob", _record_reader(plants[label], skeleton))
+        monkeypatch.setattr(
+            g, "SKELETON_BLOB_IDS", g.SKELETON_BLOB_IDS | {g.skeleton_blob_id(plants[label])}
+        )
+        assert skeleton_pin_problems() == ruled, label
+        if label == "malformed":
+            # Leg: the pin check disarmed in memory.
+            monkeypatch.setattr(module, "SKELETON_PIN_CHECK_ARMED", False)
+            assert skeleton_pin_problems() == []
+        monkeypatch.undo()
+    # B2: a pinned id that is no blob of the record.
+    monkeypatch.setattr(g, "SKELETON_BLOB_IDS", g.SKELETON_BLOB_IDS | {"0" * 40})
+    assert skeleton_pin_problems() == [PINNED_ABSENT_PROBLEM.format(blob="0" * 10)]
+    monkeypatch.undo()
+    # B3: a re-render committed without extending the pin.
+    monkeypatch.setattr(g, "render_checkpoint_skeleton", lambda: plants["older"].decode("utf-8"))
+    monkeypatch.setattr(g, "_committed_blob", _record_reader(None, plants["older"]))
+    assert skeleton_pin_problems() == [HEAD_UNPINNED_PROBLEM]
+    monkeypatch.setattr(
+        g, "SKELETON_BLOB_IDS", g.SKELETON_BLOB_IDS | {g.skeleton_blob_id(plants["older"])}
+    )
+    assert skeleton_pin_problems() == []
+    monkeypatch.undo()
+    assert skeleton_pin_problems() == []

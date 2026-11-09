@@ -1302,3 +1302,39 @@ R51-59..R51-64, with no new authorization.
 - **I2-I4:** fixed. I1 is kept as disclosed.
 
 Plan-check round 2 follows the revision.
+
+## R51-66, 51-19's deviations (agent pick under the unattended instruction)
+
+**The report.** 51-19 ran in manual mode (R51-64) and committed 4e9803e2ef, 3a7fbef7a2 and
+8ae0453853, with no stop and no denial. The orchestrator re-ran the following independently at
+8ae0453853:
+- `git diff --numstat b51468ad83 HEAD` removes lines only in `tests/test_v61_closing_gate.py` (4,
+  exactly the four lines R51-59 and R51-61 authorized: 1355, 1383, 1389, 1395) and the packet
+  (101/101, every changed line moves the gate blob citation from `1adc060f17` to `8ea9841b26`);
+- `src`, `scripts` and `tests/v61_closing_packet.py` are unchanged (exit 0);
+- packet sha256 dd17b1a3...64b15, `render_packet()` equal True;
+- `51-19-W6-REHEARSAL.py.txt` prints 4 HEAD passed lines, `SIM freeze f1f1f1f1f1 committed []
+  ruled True`, 4 SIM passed lines and `REHEARSAL OK`, exit 0;
+- `51-ITEMS-CHECK.py.txt` prints PROBLEMS 0 in three modes; the B2 and B3 self-checks print
+  SELF-CHECK OK; `51-16-BLOCK-CHECK.py.txt` prints BLOCK-MATCH 3/3, SWEEP-MATCH 6/6, PROBLEMS 0;
+- the store-gate, gate and line-length files gave 171 passed in 45.92s (125 + 38 + 8), and
+  `tests/test_v61_closing_packet.py` gave 35 passed in 246.12s;
+- SC4 exit 0, CLAUDE.md sha256 0555b210...a3ee2, porcelain 269.
+
+**Agent pick (not a developer selection), under "keep going unattended":** accept all seven
+deviations the executor numbered in its report (51-19-SUMMARY.md), in the form of R51-55's
+recommended option:
+1. the W5 clause sits between P0 2010 and 2011, not 2014/2015, because ruff gave SIM103 at the
+   planned position and inlining would have removed a line; its text is verbatim;
+2. one acceptance grep prints 2, not 1; the second match is the closing assertion of the W5 test
+   that Task 2(e) itself specifies;
+3. Task 1's post-commit checks ran after Task 2's, so shard-6 margin 8 was never measured (7 after
+   Task 2, as planned); a piped reach pass was re-run unpiped for its exit codes;
+4. three helper names not in the plan's provides list (`WEAKENED_PLANT_SOURCE`,
+   `_weakened_attribute_read_plants`, `_binding_counts`);
+5. an extra W1 assertion of a registered figure;
+6. the rehearsal script tidied for ruff (BLE001, SIM102) before its first run;
+7. an extra scratch control reproducing the planner's failure at line 1355.
+
+None removes a line or changes an assertion beyond the authorized four. The executor measured
+T = 222.19 s for the packet file; 51-08 re-measures T.

@@ -995,6 +995,7 @@ def test_the_ruling_commit_rule_is_load_bearing() -> None:
     for label, planted in defects.items():
         assert _sim_problems(planted) != [], label
     # Commits after R are not examined: a second tracking commit changes nothing.
+    # CR51R2-I4 (R51-44): superseded; the record blob and every later touch are examined.
     # Correction (CR51-C3, R51-23): commits after R that change the record are examined.
     later = (SIM_EXTRA, (SIM_TRACKING,), frozenset({"CLAUDE.md", record}))
     # Superseded by CR51-C3 / R51-23: a commit after R that changes the record is refused.
@@ -1340,5 +1341,57 @@ def test_the_record_at_head_is_the_blob_r_committed(monkeypatch) -> None:
     monkeypatch.setattr(g, "RECORD_BLOB_PIN_ARMED", False)
     assert g.record_blob_problems(SIM_R, b"a", b"b") == []
     assert pin not in g.committed_ruling_problems()
+    monkeypatch.undo()
+    assert g.committed_ruling_problems() == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-17 (CR51R2-W2, R51-43, R51-47): a ruled record reverted to the skeleton is refused when F is
+# unreadable, absent or past every touch. Every blob below is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_reverted_record_with_an_unread_f_is_refused(monkeypatch) -> None:
+    assert g.record_ruled_in_history() is False
+    real = g._committed_blob
+    ruled = _all_accept_at_today().encode("utf-8")
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+
+    def blob(commit: str, path: str) -> bytes | None:
+        if path != g.CHECKPOINT_RELATIVE_PATH:
+            return real(commit, path)
+        return ruled if commit == RECORD_COMMIT else skeleton
+
+    def unreadable() -> str | None:
+        raise g.FreezeCommitError("planted")
+
+    head = packet.head_commit(g.REPO_ROOT)
+    parent = packet._git_out(g.REPO_ROOT, "rev-parse", f"{RECORD_COMMIT}^").decode().strip()
+    control = [
+        f"{RECORD_COMMIT[:10]}: changed the record after F, and HEAD holds the skeleton again"
+    ]
+    monkeypatch.setattr(g, "_committed_blob", blob)
+    assert g.record_ruled_in_history() is True
+    plants = {
+        "unreadable": (unreadable, [g.RULED_ONCE_FREEZE_PROBLEM.format(error="planted")]),
+        "absent": (lambda: None, [g.FREEZE_UNREAD_PROBLEM]),
+        "past every touch": (lambda: head, [g.REVERT_PAST_F_PROBLEM]),
+        "control": (lambda: parent, control),
+    }
+    for label, (freeze, expected) in plants.items():
+        monkeypatch.setattr(g, "freeze_commit", freeze)
+        assert g.committed_ruling_problems() == expected, label
+    monkeypatch.setattr(g, "FREEZE_ON_REVERT_ARMED", False)
+    for label in ("unreadable", "absent"):
+        monkeypatch.setattr(g, "freeze_commit", plants[label][0])
+        assert g.committed_ruling_problems() == [], label
+    monkeypatch.setattr(g, "freeze_commit", lambda: parent)
+    assert g.committed_ruling_problems() == control
+    monkeypatch.setattr(g, "FREEZE_ON_REVERT_ARMED", True)
+    monkeypatch.setattr(g, "REVERT_PAST_F_ARMED", False)
+    monkeypatch.setattr(g, "freeze_commit", lambda: head)
+    assert g.committed_ruling_problems() == []
+    monkeypatch.setattr(g, "freeze_commit", lambda: parent)
+    assert g.committed_ruling_problems() == control
     monkeypatch.undo()
     assert g.committed_ruling_problems() == []

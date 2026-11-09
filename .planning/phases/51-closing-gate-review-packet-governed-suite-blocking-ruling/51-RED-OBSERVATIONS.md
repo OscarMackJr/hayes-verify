@@ -2076,3 +2076,48 @@ numstat `101	101`; the 101 lines cite `tests/v61_closing_gate.py at 8bfdc5e0fe`.
 `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py tests/test_v61_closing_gate.py`:
 `All checks passed!`. Both files: 0 CR bytes, ASCII, no tab, longest line 100. Numstat against
 P0: gate module 49 added, 0 removed; gate test file 89 added, 0 removed.
+
+## 51-17 Task 2 -- W2 and I4
+
+Per R51-43 (W2), R51-47 and R51-44 (I4), cited by id. Ruling lines (T-51-157), `awk` over the
+`R2 warns`, the `R2 info` and the `Revert F` header blocks of `$PH/51-RULINGS-EXECUTE.md` piped
+to `grep -cxF` on the plan's quoted selection line: `1`, `1` and `1`.
+
+The executor stopped once after RED (an interrupted response, hard rule 10) and resumed on the
+orchestrator's instruction. The implemented module was written back from its scratch backup,
+sha256 `2b8b7848...35d7`.
+
+### RED (`record_ruled_in_history` a stub returning False, insertions (a) and (b) absent)
+
+```text
+>       assert g.record_ruled_in_history() is True
+E       assert False is True
+tests\test_v61_closing_gate.py:1374: AssertionError
+1 failed in 2.05s
+```
+
+It fails on its `is True` assertion; the `is False` assertion before it passed. No import error.
+
+### GREEN (before the commit)
+
+```text
+1 passed in 19.09s
+37 passed in 35.41s
+```
+
+The node id, then the whole gate file. `grep -c '^def test_' tests/test_v61_closing_gate.py`:
+`37`. Lines 997 and 998 of the test file: the P0 line 997 text, then the `CR51R2-I4` comment.
+
+B2 proof (`./.venv/Scripts/python.exe -B $PH/51-13-B2-CHECK.py.txt`), unchanged:
+
+```text
+SKELETON armed-names-4863889d0d True disarmed []
+RULED armed-names-4863889d0d True disarmed []
+```
+
+Packet re-rendered as in Task 1: numstat from P0 `101	101`; the 101 lines cite
+`tests/v61_closing_gate.py at 1adc060f17`.
+
+`./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py tests/test_v61_closing_gate.py`:
+`All checks passed!`. Both files: 0 CR bytes, ASCII, no tab, longest line 100.
+`tests/test_lint_line_length_regression.py` before the commit: `8 passed in 8.17s`.

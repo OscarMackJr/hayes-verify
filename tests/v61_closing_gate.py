@@ -1696,6 +1696,7 @@ def ruling_commit_problems(
     it as its only parent. Any other commit between F and R is a problem; commits after R
     (tracking, SUMMARYs) are not examined."""
     # Correction (CR51-C3, R51-23): a commit after R that changes the record is a problem.
+    # CR51R2-I4 (R51-44): "not examined" is superseded; every later touch is, R51-42 pins the blob.
     if not chain:
         return ["chain: no freeze commit F"]
     freeze, after = chain[0], chain[1:]
@@ -1852,6 +1853,15 @@ def _skeleton_at_head_problems(head: str) -> list[str]:
     """The skeleton is at HEAD: `[]` while no F is read (None or FreezeCommitError, the
     skeleton's behaviour so far); otherwise reverted_record_problems over F and the commits from
     F to HEAD, built as committed_ruling_problems builds them."""
+    # CR51R2-W2 (R51-43): once a ruled form is in the record's history, an unreadable F
+    # (FreezeCommitError) and an absent F are each a problem, not a pass.
+    if FREEZE_ON_REVERT_ARMED and record_ruled_in_history():
+        try:
+            freeze = freeze_commit()
+        except FreezeCommitError as error:
+            return [RULED_ONCE_FREEZE_PROBLEM.format(error=error)]
+        if freeze is None:
+            return [FREEZE_UNREAD_PROBLEM]
     try:
         freeze = freeze_commit()
     except FreezeCommitError:
@@ -1863,6 +1873,14 @@ def _skeleton_at_head_problems(head: str) -> list[str]:
     )
     shas = [freeze, *after.decode("ascii").split()]
     chain = [_commit_row(sha) for sha in shas]
+    # R51-47 (header "Revert F"): once the record is ruled, an F read from after every touch of
+    # the record (no commit after F changes it) is a problem too.
+    if (
+        REVERT_PAST_F_ARMED
+        and reverted_record_problems(chain, CHECKPOINT_RELATIVE_PATH) == []
+        and record_ruled_in_history()
+    ):
+        return [REVERT_PAST_F_PROBLEM]
     return reverted_record_problems(chain, CHECKPOINT_RELATIVE_PATH)
 
 
@@ -1968,3 +1986,30 @@ def _record_blob_pin_problems(chain: list[ChainRow], head: str) -> list[str]:
         _committed_blob(head, CHECKPOINT_RELATIVE_PATH),
         _committed_blob(r_sha, CHECKPOINT_RELATIVE_PATH),
     )
+
+
+# 51-17 (CR51R2-W2, R51-43, R51-47): a ruled record reverted to the skeleton with an unread F is
+# refused (the calls are inside _skeleton_at_head_problems).
+
+FREEZE_ON_REVERT_ARMED: bool = True
+REVERT_PAST_F_ARMED: bool = True
+RULED_ONCE_FREEZE_PROBLEM: Final[str] = (
+    "record: a ruled form is in its history and the skeleton is at HEAD, but {error}"
+)
+REVERT_PAST_F_PROBLEM: Final[str] = (
+    "record: a ruled form is in its history and the skeleton is at HEAD, but no commit after F"
+    " changes it"
+)
+
+
+def record_ruled_in_history() -> bool:
+    """True when a blob of the record in its own history (`git log --full-history`, R51-45 W3),
+    read with _committed_blob, has checkpoint_state PERFORMED."""
+    listed = packet46._git_out(
+        REPO_ROOT, "log", "--full-history", "--format=%H", "--", CHECKPOINT_RELATIVE_PATH
+    )
+    for commit in listed.decode("ascii").split():
+        data = _committed_blob(commit, CHECKPOINT_RELATIVE_PATH)
+        if data is not None and checkpoint_state(data.decode("utf-8")) == "PERFORMED":
+            return True
+    return False

@@ -1865,3 +1865,130 @@ Floor probe: `shard-6 recorded 1735 floor 1720 margin 15`.
 
 The five-node verify and `tests/test_lint_line_length_regression.py` follow the commit (S8);
 they are recorded in the plan SUMMARY.
+
+## 51-16 Task 2 -- block check and attribute-read reach check
+
+Per R50-30, R51-41 and R51-28. Each run `./.venv/Scripts/python.exe -B <script>`, unpiped,
+output to a scratchpad file, the exit code echoed after it.
+
+### `51-16-BLOCK-CHECK.py.txt` (new)
+
+```text
+block R sha256 aa636739da2564fe05920fb6c08ecef75408b4249e57a4d8218978622c2d4b3d bytes 2261
+block S sha256 3b67065d618acee0dcbfadcdfed41d97009fdc3a46296a9f57e5441d7280ff6b bytes 944
+BLOCK-MATCH 3/3
+SWEEP-MATCH 6/6
+PROBLEMS 0
+EXIT=0
+```
+
+A scratch negative control (one ATTRIBUTE_READ_PLANTS value altered in memory, restored in
+`finally`) printed `SWEEP-MATCH 5/6`, `PROBLEM block S sweep_getattr_default: differs from
+ATTRIBUTE_READ_PLANTS`, `PROBLEMS 1`, exit 1; restored, `PROBLEMS 0`, exit 0. It is
+evidence only; no threat row relies on it.
+
+### `51-REACH-CHECK.py.txt` plain (existing mode)
+
+```text
+C1_review_subscript record_mutation 0 allowlist 0 attribute 3 reach 5 closure 0 env 0 clock 0 crash_new 0
+rv1_dunder_globals_attr record_mutation 0 allowlist 0 attribute 1 reach 1 closure 0 env 0 clock 0 crash_new 1
+rv1_frame_f_globals record_mutation 0 allowlist 0 attribute 2 reach 2 closure 1 env 0 clock 0 crash_new 1
+rv1_inspect_frame record_mutation 0 allowlist 0 attribute 2 reach 2 closure 1 env 0 clock 0 crash_new 1
+rv1_from_builtins_alias record_mutation 0 allowlist 0 attribute 0 reach 1 closure 1 env 0 clock 0 crash_new 0
+rv1_builtins_subscript record_mutation 0 allowlist 0 attribute 0 reach 2 closure 0 env 0 clock 0 crash_new 1
+rv1_getattr_builtins record_mutation 1 allowlist 0 attribute 0 reach 1 closure 1 env 0 clock 0 crash_new 2
+rv1_eval_globals record_mutation 0 allowlist 0 attribute 0 reach 1 closure 1 env 0 clock 0 crash_new 1
+rv1_dynamic_site_assigned record_mutation 2 allowlist 2 attribute 0 reach 4 closure 0 env 0 clock 0 crash_new 0
+rv1_dynamic_site_called_param record_mutation 1 allowlist 1 attribute 0 reach 4 closure 0 env 0 clock 0 crash_new 0
+rv1_pinned_key_rebound record_mutation 1 allowlist 0 attribute 1 reach 4 closure 0 env 1 clock 0 crash_new 0
+rv1_lambda_globals_attr record_mutation 0 allowlist 0 attribute 1 reach 1 closure 0 env 0 clock 0 crash_new 1
+B1_get_chain record_mutation 0 allowlist 0 attribute 2 reach 2 closure 0 env 0 clock 0 crash_new 0
+B1_name_steps record_mutation 0 allowlist 0 attribute 2 reach 2 closure 0 env 0 clock 0 crash_new 0
+c1_default record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+c1_lambda record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+c1_decorator record_mutation 3 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+c1_global record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+c1_nonlocal record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_default record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_decorator record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_kw_default record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_beside_param record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_lambda_own_default record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+r2_type_param_bound record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_in_body record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_in_nested_default record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_in_type_param_bound record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+comp_reads_through_its_target record_mutation 3 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_in_f_binds record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_in_f_method record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_in_f_for_loop record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_in_f_import record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_load_name record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_with_comp_in_f record_mutation 2 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+class_attr_folded record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_literal record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_in_function record_mutation 1 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_via_self record_mutation 2 allowlist 3 attribute 1 reach 4 closure 0 env 0 clock 0 crash_new 1
+class_attr_values record_mutation 2 allowlist 3 attribute 2 reach 5 closure 0 env 0 clock 0 crash_new 1
+selfkey_globals record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_globals_folded record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_locals record_mutation 0 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_vars record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_name record_mutation 1 allowlist 3 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 1
+selfkey_in_binder record_mutation 1 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 0
+selfkey_in_binder_os_key record_mutation 2 allowlist 2 attribute 0 reach 3 closure 0 env 0 clock 0 crash_new 0
+reach_f_builtins_call record_mutation 0 allowlist 0 attribute 3 reach 5 closure 0 env 0 clock 0 crash_new 0
+reach_f_builtins record_mutation 0 allowlist 0 attribute 2 reach 4 closure 0 env 0 clock 0 crash_new 0
+reach_fn_dunder_builtins record_mutation 1 allowlist 0 attribute 1 reach 3 closure 0 env 0 clock 0 crash_new 1
+reach_gen_frame_f_globals record_mutation 0 allowlist 0 attribute 2 reach 2 closure 0 env 0 clock 0 crash_new 1
+PROBLEMS 0
+EXIT=0
+```
+
+All 51 plant lines occur verbatim in this ledger's `## 51-12 Task 2 -- cross-gate check`.
+
+### `51-REACH-CHECK.py.txt --self-test` (existing mode)
+
+```text
+case disarmed: open ['B1_get_chain', 'B1_name_steps', 'C1_review_subscript', 'rv1_builtins_subscript', 'rv1_dunder_globals_attr', 'rv1_eval_globals', 'rv1_frame_f_globals', 'rv1_from_builtins_alias', 'rv1_getattr_builtins', 'rv1_inspect_frame', 'rv1_lambda_globals_attr'] expected A_OPEN ok
+case armed: open [] ok
+SELF-TEST 2/2
+EXIT=0
+```
+
+### `51-REACH-CHECK.py.txt --attribute-reads` (new mode)
+
+```text
+getattr_literal_dunder_globals rule 2 reach2 2 reach51 0 record_mutation 0 module_level_import 0 closure 0 env 0 clock 0 tokens 0 crash_new 0 crash_frame_new 0
+match_class_dunder_globals rule 2 reach2 2 reach51 0 record_mutation 0 module_level_import 0 closure 0 env 0 clock 0 tokens 0 crash_new 0 crash_frame_new 0
+match_class_globals_remove rule 2 reach2 2 reach51 0 record_mutation 0 module_level_import 0 closure 0 env 0 clock 0 tokens 0 crash_new 0 crash_frame_new 0
+sweep_hasattr_literal rule 1 reach2 1 reach51 0 record_mutation 0 module_level_import 0 closure 0 env 0 clock 0 tokens 0 crash_new 0 crash_frame_new 0
+sweep_getattr_default rule 1 reach2 1 reach51 0 record_mutation 0 module_level_import 0 closure 0 env 0 clock 0 tokens 0 crash_new 0 crash_frame_new 0
+sweep_getattr_alias rule 0 reach2 0 reach51 0 record_mutation 1 module_level_import 0 closure 0 env 0 clock 0 tokens 0 crash_new 1 crash_frame_new 0
+sweep_vars_get rule 0 reach2 1 reach51 1 record_mutation 3 module_level_import 0 closure 0 env 0 clock 0 tokens 0 crash_new 1 crash_frame_new 0
+sweep_attrgetter_from_import rule 0 reach2 0 reach51 0 record_mutation 0 module_level_import 0 closure 1 env 0 clock 0 tokens 0 crash_new 0 crash_frame_new 0
+sweep_attrgetter_attribute rule 0 reach2 1 reach51 1 record_mutation 0 module_level_import 0 closure 1 env 0 clock 0 tokens 0 crash_new 0 crash_frame_new 0
+PROBLEMS 0
+EXIT=0
+```
+
+### `51-REACH-CHECK.py.txt --attribute-reads --self-test` (new mode)
+
+```text
+case disarmed: open ['getattr_literal_dunder_globals', 'match_class_dunder_globals', 'match_class_globals_remove', 'sweep_getattr_default', 'sweep_hasattr_literal'] expected RULE_ONLY ok
+case armed: open [] ok
+SELF-TEST-R2 2/2
+EXIT=0
+```
+
+### Packet
+
+`p.PACKET_PATH.read_bytes() == p.render_packet().encode('utf-8')`: `True`. sha256
+`7852f4edbcd66bd433aa98d907f94ebbf2aab7df94cd400d352e3000de077099`, 3723 lines.
+
+### Lint and bytes
+
+`ruff check` on the block check: `All checks passed!`. On the reach check it reports two
+RUF100 (unused `noqa: E402`) on its two import lines; the P0 copy reports the same two, so
+they are pre-existing and not touched (0 lines removed). Both scripts: 0 CR bytes, ASCII,
+no tab, no line over 100 columns. Reach check numstat against P0: added 72, removed 0.

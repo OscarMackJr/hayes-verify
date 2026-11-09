@@ -13,6 +13,8 @@ recorded, not pinned). A problem is a plant whose `reach` is 0. It prints `PROBL
 `--self-test` clears NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED and STORE_ATTRIBUTE_RULE_ARMED on the
 imported module (restored in `finally`) and expects the problem labels among the 47 to be exactly
 NAMESPACE_REACH_A_OPEN; then, armed, it expects none. It prints `SELF-TEST <p>/2`.
+`--attribute-reads` (CR51R2-C1, R51-41) runs the nine ATTRIBUTE_READ_PLANTS through every store
+gate instead; with `--self-test` it checks them disarmed, then armed: `SELF-TEST-R2 <p>/2`.
 
 Run from the repository root:
 
@@ -83,6 +85,68 @@ def run(quiet: bool) -> list[tuple[str, bool]]:
     return problems
 
 
+def attribute_read_run(quiet: bool) -> list[str]:
+    """CR51R2-C1 / R51-41: each ATTRIBUTE_READ_PLANTS row through every store gate, the planted
+    store written as `run` writes it; returns the labels whose counts are all 0."""
+    store = gates.STORE_MODULE.read_text(encoding="utf-8")
+    store_tree = ast.parse(store)
+    base = set(crash._dynamic_name_access(store_tree))
+    frame_base = set(crash._frame_introspection(store_tree))
+    open_labels: list[str] = []
+    scratch = Path(tempfile.mkdtemp())
+    try:
+        package = scratch / "pkg" / "hayes_verify"
+        package.mkdir(parents=True)
+        path = package / "run_service_store.py"
+        for label, source in gates.ATTRIBUTE_READ_PLANTS:
+            text = store + "\n" + gates._IMPORT_OS_LINE + source
+            path.write_bytes(text.encode("utf-8"))
+            tree = ast.parse(text)
+            counts = {
+                "rule": len(gates.namespace_attribute_read_problems(tree)),
+                "reach2": len(gates._reach_r2_appended(source)),
+                "reach51": len(gates._reach_appended(source)),
+                "record_mutation": len(gates.record_mutation_problems(path)),
+                "module_level_import": len(gates.module_level_import_problems(path)),
+                "closure": len(
+                    gates.closure_problems(path, gates.STORE_MODULE_NAME, gates.STORE_TOPS)
+                ),
+                "env": len(gates.environment_reads(path)),
+                "clock": len(gates.clock_reads(path)),
+                "tokens": len(gates.discovery_token_hits([path]))
+                + len(gates.outcome_token_hits([path])),
+                "crash_new": len(set(crash._dynamic_name_access(tree)) - base),
+                "crash_frame_new": len(set(crash._frame_introspection(tree)) - frame_base),
+            }
+            if not quiet:
+                print(label, " ".join(f"{name} {value}" for name, value in counts.items()))
+            if not any(counts.values()):
+                open_labels.append(label)
+    finally:
+        shutil.rmtree(scratch)
+    return open_labels
+
+
+def attribute_read_self_test() -> int:
+    passed = 0
+    saved = gates.STORE_ATTRIBUTE_READ_RULE_ARMED
+    try:
+        gates.STORE_ATTRIBUTE_READ_RULE_ARMED = False
+        disarmed = sorted(attribute_read_run(quiet=True))
+    finally:
+        gates.STORE_ATTRIBUTE_READ_RULE_ARMED = saved
+    expected = sorted(gates.ATTRIBUTE_READ_RULE_ONLY)
+    ok = disarmed == expected
+    passed += ok
+    print(f"case disarmed: open {disarmed} expected RULE_ONLY {'ok' if ok else 'FAIL'}")
+    armed = sorted(attribute_read_run(quiet=True))
+    ok = armed == []
+    passed += ok
+    print(f"case armed: open {armed} {'ok' if ok else 'FAIL'}")
+    print(f"SELF-TEST-R2 {passed}/2")
+    return 0 if passed == 2 else 1
+
+
 def self_test() -> int:
     passed = 0
     saved = (gates.NAMESPACE_SUBSCRIPT_CALL_RULE_ARMED, gates.STORE_ATTRIBUTE_RULE_ARMED)
@@ -105,6 +169,14 @@ def self_test() -> int:
 
 
 def main() -> int:
+    if "--attribute-reads" in sys.argv[1:]:
+        if "--self-test" in sys.argv[1:]:
+            return attribute_read_self_test()
+        open_labels = attribute_read_run(quiet=False)
+        for label in open_labels:
+            print(f"PROBLEM {label}: refused by no gate")
+        print(f"PROBLEMS {len(open_labels)}")
+        return 0 if not open_labels else 1
     if "--self-test" in sys.argv[1:]:
         return self_test()
     problems = run(quiet=False)

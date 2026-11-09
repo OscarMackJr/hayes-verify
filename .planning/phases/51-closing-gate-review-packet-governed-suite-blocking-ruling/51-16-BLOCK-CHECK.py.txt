@@ -1,0 +1,161 @@
+"""51-16-BLOCK-CHECK: the plan's two plant blocks against the test constants (CR51R2-C1, R51-41).
+
+Plan 51-16 Task 2, after the R51-29 precedent. It reads `51-16-PLAN.md` as text and takes the
+body of the first `text` fence after the line `### Block R (reviewer, R51-41)` and of the first
+after `### Block S (syntax sweep, planner-authored, R51-41)`. It prints each body's sha256 and
+byte count and compares them with the values registered in the plan. It parses each body with
+`ast.parse` and folds it statically: a Name assigned a str constant, a `+` of foldables, a Name
+already folded, or an f-string whose parts are constants and conversion-free formatted values of
+folded Names; a dict of such values. Nothing in a block is compiled or run. It then compares the
+three review labels of Block R and the six labels of Block S with `ATTRIBUTE_READ_PLANTS` of the
+imported test module and prints `BLOCK-MATCH <n>/3`, `SWEEP-MATCH <n>/6` and `PROBLEMS <k>`;
+the exit code is 0 only when k is 0.
+
+Run from the repository root:
+
+    ./.venv/Scripts/python.exe -B <phase dir>/51-16-BLOCK-CHECK.py.txt
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+PHASE = Path(__file__).resolve().parent
+ROOT = PHASE.parents[2]
+for entry in (ROOT / "tests", ROOT / "src", ROOT):
+    sys.path.insert(0, str(entry))
+
+import tests.test_run_service_store_gates as gates
+
+FENCE = "`" * 3
+BLOCK_R_HEADING = "### Block R (reviewer, R51-41)"
+BLOCK_S_HEADING = "### Block S (syntax sweep, planner-authored, R51-41)"
+BLOCK_R_SHA256 = "aa636739da2564fe05920fb6c08ecef75408b4249e57a4d8218978622c2d4b3d"
+BLOCK_R_BYTES = 2261
+BLOCK_S_SHA256 = "3b67065d618acee0dcbfadcdfed41d97009fdc3a46296a9f57e5441d7280ff6b"
+BLOCK_S_BYTES = 944
+REVIEW_LABELS = (
+    "getattr_literal_dunder_globals",
+    "match_class_dunder_globals",
+    "match_class_globals_remove",
+)
+
+
+def fence_body(text: str, heading: str) -> str:
+    """The body of the first `text` fence after `heading`, LF, final newline included."""
+    lines = text.split("\n")
+    index = lines.index(heading) + 1
+    while lines[index] != FENCE + "text":
+        index += 1
+    end = index + 1
+    while lines[end] != FENCE:
+        end += 1
+    return "\n".join(lines[index + 1 : end]) + "\n"
+
+
+def fold(node: ast.AST, folded: dict[str, str]) -> str | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = fold(node.left, folded), fold(node.right, folded)
+        return None if left is None or right is None else left + right
+    if isinstance(node, ast.Name):
+        return folded.get(node.id)
+    if isinstance(node, ast.JoinedStr):
+        parts: list[str] = []
+        for part in node.values:
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                parts.append(part.value)
+            elif (
+                isinstance(part, ast.FormattedValue)
+                and part.conversion == -1
+                and part.format_spec is None
+                and isinstance(part.value, ast.Name)
+                and part.value.id in folded
+            ):
+                parts.append(folded[part.value.id])
+            else:
+                return None
+        return "".join(parts)
+    return None
+
+
+def fold_block(body: str, problems: list[str]) -> dict[str, str]:
+    """The folded dict of `body`; every unfoldable statement or value is a problem."""
+    folded: dict[str, str] = {}
+    result: dict[str, str] = {}
+    for statement in ast.parse(body).body:
+        if not (
+            isinstance(statement, ast.Assign)
+            and len(statement.targets) == 1
+            and isinstance(statement.targets[0], ast.Name)
+        ):
+            problems.append(f"line {statement.lineno}: not a single-name assignment")
+            continue
+        name = statement.targets[0].id
+        if isinstance(statement.value, ast.Dict):
+            for key_node, value_node in zip(statement.value.keys, statement.value.values):
+                key = fold(key_node, folded) if key_node is not None else None
+                value = fold(value_node, folded)
+                if key is None or value is None:
+                    problems.append(f"line {value_node.lineno}: unfoldable dict entry")
+                    continue
+                result[key] = value
+            continue
+        value = fold(statement.value, folded)
+        if value is None:
+            problems.append(f"line {statement.lineno}: {name} does not fold")
+            continue
+        folded[name] = value
+    return result
+
+
+def main() -> int:
+    problems: list[str] = []
+    plan = (PHASE / "51-16-PLAN.md").read_text(encoding="utf-8")
+    bodies = {}
+    for name, heading, sha256, size in (
+        ("R", BLOCK_R_HEADING, BLOCK_R_SHA256, BLOCK_R_BYTES),
+        ("S", BLOCK_S_HEADING, BLOCK_S_SHA256, BLOCK_S_BYTES),
+    ):
+        body = fence_body(plan, heading)
+        data = body.encode("utf-8")
+        digest = hashlib.sha256(data).hexdigest()
+        print(f"block {name} sha256 {digest} bytes {len(data)}")
+        if digest != sha256 or len(data) != size:
+            problems.append(f"block {name}: sha256 or byte count differs from the registered")
+        bodies[name] = body
+    review = fold_block(bodies["R"], problems)
+    sweep = fold_block(bodies["S"], problems)
+    plants = dict(gates.ATTRIBUTE_READ_PLANTS)
+    expected_labels = [*REVIEW_LABELS, *sweep]
+    if [label for label, _source in gates.ATTRIBUTE_READ_PLANTS] != expected_labels:
+        problems.append("ATTRIBUTE_READ_PLANTS labels differ from the blocks' labels and order")
+    block_match = 0
+    for label in REVIEW_LABELS:
+        if label in review and plants.get(label) == review[label]:
+            block_match += 1
+        else:
+            problems.append(f"block R {label}: differs from ATTRIBUTE_READ_PLANTS")
+    sweep_match = 0
+    for label, value in sweep.items():
+        if plants.get(label) == value:
+            sweep_match += 1
+        else:
+            problems.append(f"block S {label}: differs from ATTRIBUTE_READ_PLANTS")
+    if len(sweep) != 6:
+        problems.append(f"block S has {len(sweep)} rows, not 6")
+    print(f"BLOCK-MATCH {block_match}/3")
+    print(f"SWEEP-MATCH {sweep_match}/6")
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

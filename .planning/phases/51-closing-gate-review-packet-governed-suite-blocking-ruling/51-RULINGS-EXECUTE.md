@@ -1090,3 +1090,61 @@ module files are unchanged and no pytest is running. Asked alone.
 **Option selected (verbatim):** "Accept, resume same executor (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-57..R51-58, 51-18's stall and deviations (agent picks under the unattended instruction)
+
+**Standing instruction (developer, verbatim):** "keep going unattended", given after R51-56.
+
+The orchestrator takes this to mean that, until the next stop only the developer can clear, the
+orchestrator picks the `(Recommended)` option it would otherwise have asked about. Each such pick is
+recorded below as the orchestrator's own pick. None of them is a developer selection, and neither
+section carries a selection line. The instruction does not cover:
+- any unauthorized removal, and any denial;
+- the `.pytest-temp` cleanup decision before 51-09;
+- the developer's EMS `!` records (51-09, 51-10);
+- the blocking checkpoint 51-11.
+
+**The report.** 51-18 committed 3af2f435ea, 8971e318de and c4ba88f759. The orchestrator re-ran
+the following independently at c4ba88f759:
+- `git diff --numstat a570d29e06 HEAD` shows 0 removed except `tests/v61_closing_packet.py`, whose
+  3 removed lines are exactly the authorized disclosure lines (R51-43), and the packet (1 1);
+- `src`, `scripts`, the gate files and the store-gate file are unchanged (exit 0);
+- packet sha256 88ece0a5...cbef6, `render_packet()` equal True;
+- `51-ITEMS-CHECK.py.txt` prints PROBLEMS 0 in three modes;
+- `51-18-B2-SELFCHECK.py.txt` exits 0;
+- `51-18-B3-SELFCHECK.py.txt` prints three ok lines and SELF-CHECK OK, exit 0;
+- `tests/test_v61_closing_packet.py` plus the line-length test gave 41 passed in 205.30s (33 + 8);
+- SC4 exit 0 and porcelain 269.
+
+The executor's three whole-packet-file runs took 391.16s, 1661.64s and 440.65s. The orchestrator's
+run took 205.30s including the 8 line-length tests. The time varies with machine load; 51-08
+re-measures T.
+
+### R51-57, header "51-18 stall"
+
+**Agent pick (not a developer selection):** resume the same executor at Task 3, following the
+precedent of R51-54. The stream watchdog stopped the executor during Task 3, after Tasks 1 and 2
+were committed (3af2f435ea, 8971e318de). The two self-check files were then untracked drafts,
+porcelain was 270 and no pytest was running. The executor confirmed the drafts and finished
+Task 3.
+
+### R51-58, header "51-18 devs"
+
+**Agent pick (not a developer selection):** accept all 14 deviations the executor numbered in
+its report (51-18-SUMMARY.md), in the form of R51-55's recommended option. They cover:
+- the read-only measurement scripts and the R51-56 stop (1, 2);
+- the scratch write driver (3);
+- the extra cache clears and assertions (4);
+- the B2 draft moved out and back (5);
+- the ledger numstat wording (6);
+- the Task 2 RED run outside pytest (7);
+- the 1661.64s run (8);
+- the self-check details (9);
+- the stall (10);
+- the P0 used for the quiet diff (11);
+- the extra runs (12);
+- an empty-stdin interpreter call (13);
+- an ASCII replacement in the SUMMARY (14).
+
+The executor's residual is carried to review round 3: the `named` binding accepts any R44-R51
+ruling id whose block holds a selection line, whether or not that ruling relates to the claim.

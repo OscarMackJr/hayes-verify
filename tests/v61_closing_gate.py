@@ -1742,6 +1742,13 @@ def _commit_row(sha: str) -> ChainRow:
     parents = tuple(listed.decode("ascii").split()[1:])
     names = packet46._git_out(REPO_ROOT, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)
     files = frozenset(line for line in names.decode("utf-8").split("\n") if line)
+    # CR51R2-C2 (R51-42, R51-46): a merge's one-commit diff-tree prints nothing, so its files are
+    # read as the two-tree diff against its first parent. A single-parent row is untouched.
+    if FIRST_PARENT_FILES_ARMED and len(parents) > 1:
+        names = packet46._git_out(
+            REPO_ROOT, "diff-tree", "--no-commit-id", "--name-only", "-r", parents[0], sha
+        )
+        files = frozenset(line for line in names.decode("utf-8").split("\n") if line)
     return sha, parents, files
 
 
@@ -1769,6 +1776,15 @@ def committed_ruling_problems() -> list[str]:
     )
     shas = [freeze, *after.decode("ascii").split()]
     chain = [_commit_row(sha) for sha in shas]
+    # CR51R2-C2 (R51-42): the record's blob at HEAD must be the blob R committed.
+    pinned = _record_blob_pin_problems(chain, head)
+    if pinned:
+        return [
+            *ruling_commit_problems(
+                chain, CHECKPOINT_RELATIVE_PATH, EMS_RECORD_RELATIVE_PATH, RECORDS_PATHS
+            ),
+            *pinned,
+        ]
     return ruling_commit_problems(
         chain, CHECKPOINT_RELATIVE_PATH, EMS_RECORD_RELATIVE_PATH, RECORDS_PATHS
     )
@@ -1918,4 +1934,37 @@ def open_after_ruling(text: str) -> frozenset[str]:
         for item in ITEM_IDS
         if ruled_value(text, item) in {REOPENED, FIX_LATER}
         for ident in COVERS[item]
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-17 (CR51R2-C2, R51-42, R51-46, HGATE-04): a merge's files are listed against its first
+# parent (the two-tree diff `<parent 1> <sha>`; the branch is inside _commit_row), and the
+# record's blob at HEAD is pinned to its blob at R, whatever the chain (the call is inside
+# committed_ruling_problems). Module-level names are read at call time.
+# ---------------------------------------------------------------------------------------------
+
+FIRST_PARENT_FILES_ARMED: bool = True
+RECORD_BLOB_PIN_ARMED: bool = True
+RECORD_BLOB_PIN_PROBLEM: Final[str] = "R {r_sha}: the record at HEAD is not the blob R committed"
+
+
+def record_blob_problems(r_sha: str, head_blob: bytes | None, r_blob: bytes | None) -> list[str]:
+    """Pure. `[]` when not armed or when the record's blob at HEAD equals its blob at R, else
+    RECORD_BLOB_PIN_PROBLEM for R."""
+    if not RECORD_BLOB_PIN_ARMED or head_blob == r_blob:
+        return []
+    return [RECORD_BLOB_PIN_PROBLEM.format(r_sha=r_sha[:10])]
+
+
+def _record_blob_pin_problems(chain: list[ChainRow], head: str) -> list[str]:
+    """R is the first row of `chain[1:]` whose files hold the record (none: `[]`); then
+    record_blob_problems over the record's blobs at HEAD and at R."""
+    r_sha = next((row[0] for row in chain[1:] if CHECKPOINT_RELATIVE_PATH in row[2]), None)
+    if r_sha is None:
+        return []
+    return record_blob_problems(
+        r_sha,
+        _committed_blob(head, CHECKPOINT_RELATIVE_PATH),
+        _committed_blob(r_sha, CHECKPOINT_RELATIVE_PATH),
     )

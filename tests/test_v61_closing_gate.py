@@ -1253,3 +1253,92 @@ def test_reopened_and_fix_later_ids_stay_open_after_ruling() -> None:
         assert g.LABEL_TO_VALUE[item][label] in {g.REOPENED, g.FIX_LATER}, item
         one = g.apply_answers(skeleton, {item: (label, None)}, asked_on=today)
         assert g.open_after_ruling(one) == frozenset(g.COVERS[item]), item
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-17 (CR51R2-C2, R51-42, R51-46): a merge's files are listed against its first parent, and
+# the record at HEAD is the blob R committed. Every chain and blob below is a synthetic test
+# input or a real commit read only.
+# ---------------------------------------------------------------------------------------------
+
+MERGE_COMMIT: Final[str] = "25d92e47178167d5fa30cc3db12b1cc554c7f49e"
+MERGE_FIRST_PARENT_FILES: Final[frozenset[str]] = frozenset(
+    {
+        ".planning/STATE.md",
+        ".planning/lanes/LaneD.md",
+        ".planning/lanes/README.md",
+        ".planning/phases/06-d8-gate-closure/06-SECURITY.md",
+        "tests/test_d8_closure_records.py",
+    }
+)
+
+
+def test_a_merge_lists_its_files_against_its_first_parent(monkeypatch) -> None:
+    record = g.CHECKPOINT_RELATIVE_PATH
+    merge = g._commit_row(MERGE_COMMIT)
+    assert len(merge[1]) == 2
+    assert merge[2] == MERGE_FIRST_PARENT_FILES
+    names = packet._git_out(
+        g.REPO_ROOT, "diff-tree", "--no-commit-id", "--name-only", "-r", RECORD_COMMIT
+    )
+    single = frozenset(line for line in names.decode("utf-8").split("\n") if line)
+    assert g._commit_row(RECORD_COMMIT)[2] == single
+    # The simulated merge row is built through _commit_row with a rebound git reader (R51-45 W2),
+    # which answers bytes, as the real reader does (R51-50 W1).
+    real = g.packet46._git_out
+    one_commit = ("diff-tree", "--no-commit-id", "--name-only", "-r", SIM_EXTRA)
+    two_tree = ("diff-tree", "--no-commit-id", "--name-only", "-r", SIM_TRACKING, SIM_EXTRA)
+
+    def fake(root, *args: str) -> bytes:
+        if args == ("rev-list", "--parents", "-n", "1", SIM_EXTRA):
+            return f"{SIM_EXTRA} {SIM_TRACKING} {SIM_EXTRA_2}\n".encode("ascii")
+        if args == one_commit:
+            return b""
+        if args == two_tree:
+            return (record + "\n").encode("utf-8")
+        return real(root, *args)
+
+    refused = [f"{SIM_EXTRA[:10]}: changes the record after R"]
+    monkeypatch.setattr(g.packet46, "_git_out", fake)
+    row = g._commit_row(SIM_EXTRA)
+    assert row[1] == (SIM_TRACKING, SIM_EXTRA_2)
+    assert row[2] == frozenset({record})
+    assert _sim_problems([*_sim_chain(), row]) == refused
+    monkeypatch.setattr(g, "FIRST_PARENT_FILES_ARMED", False)
+    row = g._commit_row(SIM_EXTRA)
+    assert row[2] == frozenset()
+    assert _sim_problems([*_sim_chain(), row]) == []
+    assert g._commit_row(MERGE_COMMIT)[2] == frozenset()
+    assert g._commit_row(RECORD_COMMIT)[2] == single
+    monkeypatch.undo()
+    assert g._commit_row(MERGE_COMMIT)[2] == MERGE_FIRST_PARENT_FILES
+
+
+def test_the_record_at_head_is_the_blob_r_committed(monkeypatch) -> None:
+    assert g.record_blob_problems(SIM_R, b"a", b"a") == []
+    assert g.record_blob_problems(SIM_R, b"a", b"b") == [
+        g.RECORD_BLOB_PIN_PROBLEM.format(r_sha=SIM_R[:10])
+    ]
+    # Git leg, as 51-13's: two different ruled forms, B at the commit that added the record (R)
+    # and A at every other commit (HEAD), F the parent of that commit. In memory only.
+    real = g._committed_blob
+    ruled_a = _all_accept_at_today().encode("utf-8")
+    ruled_b = _all_accept_at_today("other-free-text").encode("utf-8")
+    assert ruled_a != ruled_b
+
+    def blob(commit: str, path: str) -> bytes | None:
+        if path != g.CHECKPOINT_RELATIVE_PATH:
+            return real(commit, path)
+        return ruled_b if commit == RECORD_COMMIT else ruled_a
+
+    parent = packet._git_out(g.REPO_ROOT, "rev-parse", f"{RECORD_COMMIT}^").decode().strip()
+    pin = g.RECORD_BLOB_PIN_PROBLEM.format(r_sha=RECORD_COMMIT[:10])
+    monkeypatch.setattr(g, "_committed_blob", blob)
+    monkeypatch.setattr(g, "freeze_commit", lambda: parent)
+    found = g.committed_ruling_problems()
+    assert pin in found, found
+    monkeypatch.setattr(g, "RECORD_BLOB_PIN_ARMED", False)
+    assert g.record_blob_problems(SIM_R, b"a", b"b") == []
+    assert pin not in g.committed_ruling_problems()
+    monkeypatch.undo()
+    assert g.committed_ruling_problems() == []

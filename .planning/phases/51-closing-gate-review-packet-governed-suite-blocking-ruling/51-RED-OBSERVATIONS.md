@@ -2030,3 +2030,49 @@ passed!`. Byte prefix against HEAD: `True`, 0 CR, ASCII, no tab, longest line 10
 
 The verify, the whole-file run, the line-length test, the floor probe and the packet check
 follow the commit (R51-35, R51-37); they are recorded in the plan SUMMARY.
+
+## 51-17 Task 1 -- C2 first parent and blob pin
+
+Per R51-42 and R51-46 (cited by id). P0 `e9b78be7b4c67433b9fe46fbfe2ef901d7e6028e`, N0 `268`.
+Ruling lines (T-51-157), `awk` over the `R2 C2` and the `Merge files` header blocks of
+`$PH/51-RULINGS-EXECUTE.md` piped to `grep -cxF` on the plan's quoted selection line: `1` and
+`1`. S1 printed `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+
+Merge 25d92e4717 as read at P0 (git 2.54.0.windows.1): parents `c7b48edbd0`, `e2c6d5693b`;
+one-commit `diff-tree --no-commit-id --name-only -r` 0 lines; the two-tree diff against parent 1
+5 paths: `.planning/STATE.md`, `.planning/lanes/LaneD.md`, `.planning/lanes/README.md`,
+`.planning/phases/06-d8-gate-closure/06-SECURITY.md`, `tests/test_d8_closure_records.py`;
+`-m --first-parent` 26 lines, 22 distinct (not used).
+
+### RED (`record_blob_problems` and `_record_blob_pin_problems` stubs returning `[]`, insertions (a) and (b) absent)
+
+```text
+>       assert merge[2] == MERGE_FIRST_PARENT_FILES
+E       AssertionError: assert frozenset() == frozenset({'...._records.py'})
+tests\test_v61_closing_gate.py:1280: AssertionError
+E       AssertionError: assert [] == ['R d4d4d4d4d... R committed']
+E         Right contains one more item: 'R d4d4d4d4d4: the record at HEAD is not the blob R committed'
+tests\test_v61_closing_gate.py:1319: AssertionError
+2 failed in 1.93s
+```
+
+Both fail on their own assertions; no import or collection error. The second fails on its pure
+plant (`record_blob_problems(SIM_R, b"a", b"b")`), the first assertion of the test.
+
+### GREEN (before the commit)
+
+```text
+2 passed in 15.06s
+36 passed in 35.03s
+5 passed in 19.98s
+```
+
+The two node ids, then the whole gate file, then the plan's five-node verify.
+
+Packet re-rendered by `write_packet()` with `p.blob_at` rebound for `("HEAD",
+p.GATE_RELATIVE_PATH)` to the disk bytes (`pytest.MonkeyPatch()`, undone in `finally`):
+numstat `101	101`; the 101 lines cite `tests/v61_closing_gate.py at 8bfdc5e0fe`.
+
+`./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py tests/test_v61_closing_gate.py`:
+`All checks passed!`. Both files: 0 CR bytes, ASCII, no tab, longest line 100. Numstat against
+P0: gate module 49 added, 0 removed; gate test file 89 added, 0 removed.

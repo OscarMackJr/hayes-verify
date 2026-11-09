@@ -1928,6 +1928,10 @@ def _ruling_blocks(rid: str) -> list[list[str]]:
                 # as its own ruling, not at a range heading's end or at a mention.
                 if OWN_RULING_HEADING_ARMED and not opens_own_ruling_heading(line, rid):
                     continue
+                # CR51R5-W1 (R51-72): armed, a heading that opens with `rid` but lists a second
+                # ruling id by `,` or `and` is the siblings' shared heading, not rid's own block.
+                if SOLE_RULING_HEADING_ARMED and names_second_ruling_id(line, rid):
+                    continue
                 block = [line]
                 for following in lines[index + 1:]:
                     if following.startswith("## ") or (third and following.startswith("### ")):
@@ -2278,3 +2282,178 @@ def test_a_ruling_block_opens_only_at_its_own_heading(monkeypatch: pytest.Monkey
         _clear_claim_caches()
     assert named_and_related(*pair) is False
     assert OWN_RULING_HEADING_ARMED is True
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-21 Task 1 (CR51R5-W1, R51-72; HGATE-01): a ruling block opens only at a heading whose first
+# id is the ruling and that names no second ruling id, joined by `,` (the comma-list form) or by
+# `and` (the `and` form), outside double-quoted text. Every planted file and body below is a
+# synthetic test input. Nothing above is edited except the one inserted clause in _ruling_blocks.
+# ---------------------------------------------------------------------------------------------
+
+SOLE_RULING_HEADING_ARMED: bool = True
+LISTED_RULING_ID_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?:,|\band)\s+(R[0-9]{2}-[0-9]{2,3})(?![A-Za-z0-9-])"
+)
+
+
+def names_second_ruling_id(line: str, rid: str) -> bool:
+    """A heading that opens with `rid` as its own ruling (opens_own_ruling_heading) and, outside
+    double-quoted text, lists a second ruling id by `,` (the comma-list form) or by `and` (the
+    `and` form) (CR51R5-W1)."""
+    if not opens_own_ruling_heading(line, rid):
+        return False
+    rest = re.sub(r'"[^"]*"', "", line)
+    return any(other != rid for other in LISTED_RULING_ID_RE.findall(rest))
+
+
+def test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    module = sys.modules[__name__]
+    r45_05 = "## R45-05 and R45-06 (one call, two questions), after the pre-freeze code review"
+    r45_07 = (
+        "## R45-07 and R45-08 (one call, two questions), on 45-VERIFICATION.md's two human"
+        " items"
+    )
+    r48_08 = '## R48-08, header "Guard" and R48-09, header "Pre-check" (2026-11-04, one call)'
+    r48_11 = "## R48-11, R48-12, R48-13 (2026-11-04, one call), after the code review"
+    r51_05 = (
+        "## R51-05 -- Further sweeps inside the Q11 quote span (raised by the planner;"
+        " extends R51-02)"
+    )
+    for line, rid in ((r45_05, "R45-05"), (r48_08, "R48-08"), (r48_11, "R48-11")):
+        assert names_second_ruling_id(line, rid) is True, (line, rid)
+    for line, rid in (
+        ('## R50-12, header "R50-07 files"', "R50-12"),
+        (r51_05, "R51-05"),
+        ('### R48-11, header "CR48-01"', "R48-11"),
+        ("## R51-59..R51-60, code review round 3 dispositions", "R51-59"),
+        (r48_11, "R48-12"),
+        ("## R51-67", "R51-67"),
+        ('## R51-903, header "R51-904 files"', "R51-903"),
+    ):
+        assert names_second_ruling_id(line, rid) is False, (line, rid)
+    sib = (
+        ("R48-09", "R48-08"),
+        ("D48-07", "R48-11"),
+        ("IN48-01", "R48-11"),
+        ("IN48-02", "R48-11"),
+    )
+    armed_lists = {
+        "R45-05": ['### R45-05, header "CR45 gaps" (verbatim)'],
+        "R45-07": ['### R45-07, header "CR45R3-W1" (verbatim)'],
+        "R48-08": ['### R48-08, header "Guard"'],
+        "R48-11": ['### R48-11, header "CR48-01"'],
+    }
+    head_lists = {
+        "R45-05": [r45_05, '### R45-05, header "CR45 gaps" (verbatim)'],
+        "R45-07": [r45_07, '### R45-07, header "CR45R3-W1" (verbatim)'],
+        "R48-08": [r48_08, '### R48-08, header "Guard"'],
+        "R48-11": [r48_11, '### R48-11, header "CR48-01"'],
+    }
+    split = {"selection": 19, "named": 8, "unbound": 18}
+
+    def first_lines(rid: str) -> list[str]:
+        return [block[0] for block in _ruling_blocks(rid)]
+
+    # Real tree, armed.
+    _clear_claim_caches()
+    for rid, expected in armed_lists.items():
+        assert first_lines(rid) == expected, rid
+    for ident, rid in sib:
+        assert named_and_related(ident, "carried open under " + rid) is False, (ident, rid)
+        assert related_claim_binding(ident, "carried open under " + rid) == "unbound"
+    assert first_lines("R50-12") == ['## R50-12, header "R50-07 files"']
+    assert first_lines("R51-05")[:1] == [r51_05]
+    assert _binding_counts(related_claim_bindings()) == split
+    assert related_ruling_claim_problems() == []
+    # Plant: one planted phase directory holding one planted rulings file.
+    plant_directory = ".planning/phases/51-plant"
+    plant_path = f"{plant_directory}/51-RULINGS-PLANT.md"
+    mark = SELECTION_LINE_MARK + ' "Accept"'
+    plant_lines = (
+        "## R51-911, R51-912 (plant, one call)", "",
+        '### R51-911, header "one"', "", mark, "carries PY-1", "",
+        '### R51-912, header "two"', "", mark, "carries PY-2", "",
+        '## R51-913, header "three" and R51-914, header "four" (plant)', "",
+        '### R51-913, header "three"', "", mark, "carries PY-3", "",
+        '### R51-914, header "four"', "", mark, "carries PY-4", "",
+        '## R51-915, header "R51-916 files"', "", mark, "carries PY-5", "",
+    )
+    plant_text = "\n".join(plant_lines)
+    real_names = _head_names
+    real_blob = g._committed_blob
+
+    def names(directory: str) -> list[str]:
+        if directory == ".planning/phases":
+            return [plant_directory]
+        if directory == plant_directory:
+            return [plant_path]
+        return real_names(directory)
+
+    def blob(commit: str, path: str) -> bytes | None:
+        if path == plant_path:
+            return plant_text.encode("utf-8")
+        return real_blob(commit, path)
+
+    claims = (
+        ("PY-1", "R51-911"), ("PY-2", "R51-911"), ("PY-2", "R51-912"), ("PY-3", "R51-913"),
+        ("PY-4", "R51-913"), ("PY-4", "R51-914"), ("PY-5", "R51-915"),
+    )
+    armed = ["named", "unbound", "named", "named", "unbound", "named", "named"]
+    disarmed = ["named"] * 7
+    armed_heads = {
+        "R51-911": ['### R51-911, header "one"'],
+        "R51-912": ['### R51-912, header "two"'],
+        "R51-913": ['### R51-913, header "three"'],
+        "R51-915": ['## R51-915, header "R51-916 files"'],
+    }
+    disarmed_heads = {
+        "R51-911": ["## R51-911, R51-912 (plant, one call)", '### R51-911, header "one"'],
+        "R51-913": [
+            '## R51-913, header "three" and R51-914, header "four" (plant)',
+            '### R51-913, header "three"',
+        ],
+    }
+
+    def bindings() -> list[str]:
+        return [
+            related_claim_binding(ident, "carried open under " + rid) for ident, rid in claims
+        ]
+
+    try:
+        monkeypatch.setattr(module, "_head_names", names)
+        monkeypatch.setattr(g, "_committed_blob", blob)
+        _clear_claim_caches()
+        assert bindings() == armed
+        assert {rid: first_lines(rid) for rid in armed_heads} == armed_heads
+        # Leg: the sole-ruling opening disarmed in memory.
+        monkeypatch.setattr(module, "SOLE_RULING_HEADING_ARMED", False)
+        _clear_claim_caches()
+        assert bindings() == disarmed
+        assert {rid: first_lines(rid) for rid in disarmed_heads} == disarmed_heads
+        monkeypatch.setattr(module, "SOLE_RULING_HEADING_ARMED", True)
+        _clear_claim_caches()
+        assert bindings() == armed
+    finally:
+        monkeypatch.undo()
+        _clear_claim_caches()
+    # Leg on the real tree: the coarse opening restores the sibling bindings and the HEAD lists.
+    monkeypatch.setattr(module, "SOLE_RULING_HEADING_ARMED", False)
+    _clear_claim_caches()
+    try:
+        for ident, rid in sib:
+            assert related_claim_binding(ident, "carried open under " + rid) == "named"
+        for rid, expected in head_lists.items():
+            assert first_lines(rid) == expected, rid
+        assert _binding_counts(related_claim_bindings()) == split
+        assert related_ruling_claim_problems() == []
+    finally:
+        monkeypatch.undo()
+        _clear_claim_caches()
+    for ident, rid in sib:
+        assert related_claim_binding(ident, "carried open under " + rid) == "unbound"
+    assert SOLE_RULING_HEADING_ARMED is True

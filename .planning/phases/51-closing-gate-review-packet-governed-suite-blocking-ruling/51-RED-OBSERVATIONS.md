@@ -2545,3 +2545,43 @@ GROWN rulings +14 own ['### R51-59, header "R3 warns"'] coarse 3 pair unbound sp
 GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
 REHEARSAL OK
 ```
+
+## 51-21 Task 1 -- W1
+
+P0 `cfdf361dea`, N0 `268`. S1 printed `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+S7: CLAUDE.md sha256 `0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2`, HEAD
+blob sha256 `615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1`, `SC4=0`.
+
+Authority lines (T-51-238), each printed `1`:
+
+- `grep -cxF '## R51-72, code review round 5 dispositions (agent pick under the unattended instruction)' $PH/51-RULINGS-EXECUTE.md`
+- `awk '/^## R51-72, /{f=1;next} /^## /{f=0} f' $PH/51-RULINGS-EXECUTE.md | grep -cF 'fix CR51R5-C1, W1 and'`
+- `awk '/^## R51-72, /{f=1;next} /^## /{f=0} f' $PH/51-RULINGS-EXECUTE.md | grep -cxF 'I2 in gap plan 51-21, additively. No existing line is removed and no assertion changes. Any change'`
+
+Anchors P0 1930, 1931 and 2280 matched as whole lines. Backup `$SP/p51-21-packet-test.bak`,
+sha256 `6edbae6142a27bcc4d948a244ec1f320cbd1a09669a62fe2cf9bee325c822bb8`.
+
+RED (the clause as its two comment lines only; `names_second_ruling_id` a stub returning False):
+`tests/test_v61_closing_packet.py::test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling`
+
+```text
+E           AssertionError: ('## R45-05 and R45-06 (one call, two questions), after the pre-freeze code review', 'R45-05')
+1 failed in 1.43s
+```
+
+GREEN (the four verify node ids, background): `4 passed in 90.97s (0:01:30)`.
+
+Measured through the passing test's assertions: armed openings R45-05
+`['### R45-05, header "CR45 gaps" (verbatim)']`, R45-07 `['### R45-07, header "CR45R3-W1"
+(verbatim)']`, R48-08 `['### R48-08, header "Guard"']`, R48-11 `['### R48-11, header
+"CR48-01"']`; SIB bindings R48-09/R48-08, D48-07/R48-11, IN48-01/R48-11, IN48-02/R48-11 each
+`unbound` armed and `named` with SOLE_RULING_HEADING_ARMED False; the related split
+`{'selection': 19, 'named': 8, 'unbound': 18}` with problems `[]`, armed and disarmed; the plant's
+seven bindings `named, unbound, named, named, unbound, named, named` armed and seven `named`
+disarmed.
+
+Ruff (`./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py`): `All checks
+passed!`. No line over 100 columns; 0 CR bytes; 37 `def test_`.
+
+Numstat before the commit (`git diff --numstat -- tests/test_v61_closing_packet.py`): `179	0`,
+2 hunks.

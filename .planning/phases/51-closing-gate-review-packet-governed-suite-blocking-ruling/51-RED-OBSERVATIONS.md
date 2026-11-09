@@ -2286,3 +2286,47 @@ The quiet diff is `git diff --quiet a570d29e06 HEAD -- src scripts tests/v61_clo
 tests/test_v61_closing_gate.py tests/test_run_service_store_gates.py tests/suite_shards.json
 tests/suite_estimates.json $PH/51-13-B2-CHECK.py.txt $PH/51-14-B3-CHECK.py.txt`, run at
 `8971e318de`.
+
+## 51-19 Task 1 -- W1, W2, W3
+
+P0 `b51468ad83`. N0 `268`. Run in manual mode (R51-64), as the dispatch prompt states.
+
+Ruling line, header-scoped (T-51-193), printed `1`:
+`**Option selected (verbatim):** "Fix all in gap plan 51-19 (Recommended)"` under `R3 warns`
+(R51-59).
+
+RED (stubs: the starred clause as its comment line only, `match_class_problems` and
+`plant_text_problems` returning `[]`, `_block_check_results` returning `([], 1)`), the four new
+node ids, foreground: `4 failed in 1.39s`.
+- `test_a_positional_class_pattern_is_refused_by_the_match_class_rule`, at the plant list
+  `match_class_problems(ast.parse(_IMPORT_OS_LINE + source)) == alone[label]`:
+  `AssertionError: pos_match_args_globals_remove` / `assert [] == ['line 17: cl...lass pattern']`.
+- `test_a_starred_getattr_is_refused_only_by_the_starred_clause`, at the disarmed leg
+  `namespace_attribute_read_problems(with_import) == []`:
+  `AssertionError: assert ['line 3: get...s not pinned'] == []`.
+- `test_every_plant_text_is_pinned`, at plant 1 `plant_text_problems() == [...]`:
+  `AssertionError: assert [] == ['ATTRIBUTE_R...e pinned one']`.
+- `test_the_block_check_binds_the_round_two_plant_text`, at the digest equality:
+  `AssertionError: assert 'e3b0c44298fc...5991b7852b855' == '370bfb1c4ed3...c9f59dde2c127'`.
+
+GREEN, the six verify node ids, in the background: `6 passed in 3.81s`.
+Lint: `./.venv/Scripts/python.exe -m ruff check tests/test_run_service_store_gates.py`:
+`All checks passed!`. 0 CR bytes, no tab, ASCII, no line over 100 columns; 3886 lines.
+Numstat (working tree against P0): `280	0	tests/test_run_service_store_gates.py`; 2 hunks.
+
+Figures as computed (scratch probe, plants parsed only): store 904 lines; plant bytes
+`pos_match_args_globals_remove` `134f06856b3a5298ae7d84db8d98370c028d40a34eede88078e126131d17c9d2`
+(358), `pos_match_args_folded` `6a359dc2f45c0f1d64fe1ea6f98de350af67ca51b6f940a98c0ff22e1f3d4fde`
+(321), `getattr_starred_default`
+`c8c0440f0398b94da98316bc4a3d4dd57acbfd25bdfd09fb46094acc6318a8fe` (99); appended class-pattern
+lines 922/924 and 918/920; the starred rule alone `line 2`, appended `line 908`; none of the 47
+R51-27 plants hit by `match_class_problems` appended. Digests:
+
+```text
+ATTRIBUTE_READ_PLANTS 9 370bfb1c4ed3153a622a886817f4536527659dc554bce6feea8c9f59dde2c127
+NAMESPACE_REACH_PLANTS 14 80bbf9ff9dd03d634732d9fee96393f35bfcffa1e1b40660fedf8021cadfa3fd
+NAMESPACE_ALLOWLIST_PLANTS 33 696f030da60099128dd72a8418b4d57f2017c3f28a80da4edc35d887fe47319d
+MATCH_CLASS_PLANTS 2 8c6ad96259c897d78251dec07cd0a4cce05dae3f8f853da5a65017c8e65c0495
+ATTRIBUTE_READ_STARRED_PLANTS 1 5e0ed2293335619b34b0e8a32004c71ec00f656ac9518d68688f4191b89356a3
+weakened 9 c9491b3353c354b4926be23b389610122e53b1e80fdfb9ea82dd366335fdd438
+```

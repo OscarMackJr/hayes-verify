@@ -3480,6 +3480,9 @@ def namespace_attribute_read_problems(tree: ast.AST) -> list[str]:
                 isinstance(argument, ast.Starred) for argument in arguments[:2]
             ):
                 key = _folded_string(arguments[1])
+            # CR51R3-W2 / R51-59: disarmed, a starred argument no longer voids the key.
+            if not STORE_GETATTR_STARRED_RULE_ARMED and key is None and len(arguments) >= 2:
+                key = _folded_string(arguments[1])
             if key is None or key not in STORE_GETATTR_NAMES:
                 problems.add(f"line {node.lineno}: {node.func.id} name {key!r} is not pinned")
     return sorted(problems)
@@ -3604,3 +3607,280 @@ def test_the_attribute_read_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch
     assert namespace_attribute_read_problems(appended) != []
     assert open_labels() == outside
     assert namespace_attribute_read_problems(store_tree) == []
+
+
+# CR51R3-W1 / CR51R3-W2 / CR51R3-W3 / R51-59 / HTST-04: a positional class pattern (a metaclass
+# `__instancecheck__` with `__match_args__`) and a starred getattr are each held by an armed rule
+# with plants and an in-memory leg; every plant tuple's text is pinned by digest, and a test runs
+# the committed 51-16-BLOCK-CHECK.py.txt. Plant text is parsed only, never compiled or run.
+STORE_MATCH_CLASS_RULE_ARMED: Final = True
+STORE_GETATTR_STARRED_RULE_ARMED: Final = True
+PLANT_TEXT_PIN_ARMED: Final = True
+_R3_MATCH_ARGS: Final[str] = "__match" + "_args__"
+_R3_INSTANCECHECK: Final[str] = "__instance" + "check__"
+_R3_METACLASS: Final[str] = "meta" + "class"
+# The reviewer's two positional-pattern probes (p51-r3-crossgate.py), equal byte for byte.
+MATCH_CLASS_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "pos_match_args_globals_remove",
+        "class _M(type):\n"
+        "    def " + _R3_INSTANCECHECK + "(cls, value):\n"
+        "        return True\n\n\n"
+        "class _G(" + _R3_METACLASS + "=_M):\n"
+        "    " + _R3_MATCH_ARGS + " = ('" + _R2_GLOBALS + "',)\n\n\n"
+        "class _R(" + _R3_METACLASS + "=_M):\n"
+        "    " + _R3_MATCH_ARGS + " = ('" + _R2_REMOVE + "',)\n\n\n"
+        "def _later(path):\n"
+        "    match _later:\n"
+        "        case _G(table):\n"
+        "            match table.get('o' + 's'):\n"
+        "                case _R(rm):\n"
+        "                    rm(path)\n",
+    ),
+    (
+        "pos_match_args_folded",
+        "class _M(type):\n"
+        "    def " + _R3_INSTANCECHECK + "(cls, value):\n"
+        "        return True\n\n\n"
+        "class _G(" + _R3_METACLASS + "=_M):\n"
+        "    " + _R3_MATCH_ARGS + " = ('__glob' + 'als__', 're' + 'move')\n\n\n"
+        "def _later(path):\n"
+        "    match _later:\n"
+        "        case _G(table):\n"
+        "            match table.get('o' + 's'):\n"
+        "                case _G(_, rm):\n"
+        "                    rm(path)\n",
+    ),
+)
+# The reviewer's starred getattr probe (p51-r3-starred.py), equal byte for byte.
+ATTRIBUTE_READ_STARRED_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "getattr_starred_default",
+        "def _later(command):\n"
+        "    return getattr(*[_later, '" + _R2_GLOBALS + "'], 'st_reparse_tag').get('o' + 's')\n",
+    ),
+)
+# The sha256 of each plant tuple's text (plant_text_digest), measured at planning (51-19).
+PLANT_TEXT_DIGESTS: Final[dict[str, str]] = {
+    "ATTRIBUTE_READ_PLANTS": "370bfb1c4ed3153a622a886817f4536527659dc554bce6feea8c9f59dde2c127",
+    "NAMESPACE_REACH_PLANTS": "80bbf9ff9dd03d634732d9fee96393f35bfcffa1e1b40660fedf8021cadfa3fd",
+    "NAMESPACE_ALLOWLIST_PLANTS":
+        "696f030da60099128dd72a8418b4d57f2017c3f28a80da4edc35d887fe47319d",
+    "MATCH_CLASS_PLANTS": "8c6ad96259c897d78251dec07cd0a4cce05dae3f8f853da5a65017c8e65c0495",
+    "ATTRIBUTE_READ_STARRED_PLANTS":
+        "5e0ed2293335619b34b0e8a32004c71ec00f656ac9518d68688f4191b89356a3",
+}
+# The reviewer's weakened plant 0 (CR51R3-W3): the rule still refuses it, so only the digest
+# tells it from the reviewed text.
+WEAKENED_PLANT_SOURCE: Final[str] = "def _later(command):\n    return getattr(_later, 'x')\n"
+BLOCK_CHECK_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "51-closing-gate-review-packet-governed-suite-blocking-ruling"
+    / "51-16-BLOCK-CHECK.py.txt"
+)
+
+
+def match_class_problems(tree: ast.AST) -> list[str]:
+    """The match-class rule (CR51R3-W1, R51-59): every `ast.MatchClass` of `tree` is a problem,
+    sorted and de-duplicated. It reads the node alone: no parent, no binding (D51-01)."""
+    if not STORE_MATCH_CLASS_RULE_ARMED:
+        return []
+    return sorted(
+        {
+            f"line {node.lineno}: class pattern"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.MatchClass)
+        }
+    )
+
+
+def plant_text_digest(plants: tuple[tuple[str, str], ...] | list[tuple[str, str]]) -> str:
+    """The sha256 hex digest of the UTF-8 bytes of each `label NUL source NUL`, in order."""
+    import hashlib
+
+    text = "".join(f"{label}\x00{source}\x00" for label, source in plants)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def plant_text_problems() -> list[str]:
+    """One problem per PLANT_TEXT_DIGESTS name whose tuple, read at call time, digests to
+    another value (CR51R3-W3, R51-59)."""
+    if not PLANT_TEXT_PIN_ARMED:
+        return []
+    module = sys.modules[__name__]
+    return [
+        f"{name}: the plant text digest is not the pinned one"
+        for name, digest in PLANT_TEXT_DIGESTS.items()
+        if plant_text_digest(getattr(module, name)) != digest
+    ]
+
+
+def _block_check_results() -> tuple[list[tuple[str, str]], int]:
+    """The committed 51-16-BLOCK-CHECK.py.txt, loaded as `_items_check` in
+    tests/test_v61_closing_gate.py loads its file (CR51R3-W3, R51-59). It returns the folded rows
+    of the 51-16 plan's two blocks in label order and the exit code of the check's `main()`.
+    `sys.path`, `sys.modules` and `sys.dont_write_bytecode` are restored in `finally`."""
+    import importlib.machinery
+    import importlib.util
+
+    saved_path = list(sys.path)
+    saved_modules = set(sys.modules)
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        loader = importlib.machinery.SourceFileLoader("v61_block_check", str(BLOCK_CHECK_PATH))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        assert spec is not None
+        check = importlib.util.module_from_spec(spec)
+        loader.exec_module(check)
+        problems: list[str] = []
+        plan = (check.PHASE / "51-16-PLAN.md").read_text(encoding="utf-8")
+        review = check.fold_block(check.fence_body(plan, check.BLOCK_R_HEADING), problems)
+        sweep = check.fold_block(check.fence_body(plan, check.BLOCK_S_HEADING), problems)
+        assert problems == []
+        rows = [(label, review[label]) for label in check.REVIEW_LABELS] + list(sweep.items())
+        code = check.main()
+    finally:
+        sys.path[:] = saved_path
+        for name in set(sys.modules) - saved_modules:
+            del sys.modules[name]
+        sys.dont_write_bytecode = previous
+    return rows, code
+
+
+def _weakened_attribute_read_plants() -> tuple[tuple[str, str], ...]:
+    """ATTRIBUTE_READ_PLANTS with row 0's source replaced by the reviewer's weakened text."""
+    label, _source = ATTRIBUTE_READ_PLANTS[0]
+    return ((label, WEAKENED_PLANT_SOURCE), *ATTRIBUTE_READ_PLANTS[1:])
+
+
+def test_a_positional_class_pattern_is_refused_by_the_match_class_rule(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = sys.modules[__name__]
+    store_tree = ast.parse(STORE_MODULE.read_text(encoding="utf-8"))
+    assert match_class_problems(store_tree) == []
+    labels = [label for label, _source in MATCH_CLASS_PLANTS]
+    assert labels == ["pos_match_args_globals_remove", "pos_match_args_folded"]
+    alone = {
+        "pos_match_args_globals_remove": ["line 17: class pattern", "line 19: class pattern"],
+        "pos_match_args_folded": ["line 13: class pattern", "line 15: class pattern"],
+    }
+    for label, source in MATCH_CLASS_PLANTS:
+        assert match_class_problems(ast.parse(_IMPORT_OS_LINE + source)) == alone[label], label
+        appended = ast.parse(_r2_appended_text(source))
+        assert len(match_class_problems(appended)) == 2, label
+        assert namespace_attribute_read_problems(appended) == [], label
+        assert attribute_read_refusers(source, tmp_path) == frozenset(), label
+        assert _reach_r2_appended(source) == [], label
+    hit = [
+        label
+        for label, source in ATTRIBUTE_READ_PLANTS
+        if match_class_problems(ast.parse(_r2_appended_text(source)))
+    ]
+    assert hit == ["match_class_dunder_globals", "match_class_globals_remove"]
+    monkeypatch.setattr(module, "STORE_MATCH_CLASS_RULE_ARMED", False)
+    for label, source in MATCH_CLASS_PLANTS:
+        assert match_class_problems(ast.parse(_r2_appended_text(source))) == [], label
+    monkeypatch.undo()
+    for label, source in MATCH_CLASS_PLANTS:
+        assert match_class_problems(ast.parse(_r2_appended_text(source))) != [], label
+
+
+def test_a_starred_getattr_is_refused_only_by_the_starred_clause(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    module = sys.modules[__name__]
+    store_tree = ast.parse(STORE_MODULE.read_text(encoding="utf-8"))
+    assert [label for label, _source in ATTRIBUTE_READ_STARRED_PLANTS] == [
+        "getattr_starred_default"
+    ]
+    source = ATTRIBUTE_READ_STARRED_PLANTS[0][1]
+    calls = [
+        node
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "getattr"
+    ]
+    assert len(calls) == 1
+    assert isinstance(calls[0].args[0], ast.Starred)
+    assert _folded_string(calls[0].args[1]) in STORE_GETATTR_NAMES
+    assert attribute_read_refusers(source, tmp_path) == frozenset({"rule"})
+    expected = ["line 3: getattr name None is not pinned"]
+    with_import = ast.parse(_IMPORT_OS_LINE + source)
+    appended = ast.parse(_r2_appended_text(source))
+    assert namespace_attribute_read_problems(with_import) == expected
+    armed = {
+        label: namespace_attribute_read_problems(ast.parse(_r2_appended_text(plant)))
+        for label, plant in ATTRIBUTE_READ_PLANTS
+    }
+    monkeypatch.setattr(module, "STORE_GETATTR_STARRED_RULE_ARMED", False)
+    assert namespace_attribute_read_problems(with_import) == []
+    assert namespace_attribute_read_problems(appended) == []
+    assert attribute_read_refusers(source, tmp_path) == frozenset()
+    assert namespace_attribute_read_problems(store_tree) == []
+    for label, plant in ATTRIBUTE_READ_PLANTS:
+        found = namespace_attribute_read_problems(ast.parse(_r2_appended_text(plant)))
+        assert found == armed[label], label
+    monkeypatch.undo()
+    assert namespace_attribute_read_problems(with_import) == expected
+
+
+def test_every_plant_text_is_pinned(monkeypatch: pytest.MonkeyPatch) -> None:
+    module = sys.modules[__name__]
+    assert plant_text_problems() == []
+    assert list(PLANT_TEXT_DIGESTS) == [
+        "ATTRIBUTE_READ_PLANTS",
+        "NAMESPACE_REACH_PLANTS",
+        "NAMESPACE_ALLOWLIST_PLANTS",
+        "MATCH_CLASS_PLANTS",
+        "ATTRIBUTE_READ_STARRED_PLANTS",
+    ]
+    assert len(ATTRIBUTE_READ_PLANTS) == 9
+    assert len(NAMESPACE_REACH_PLANTS) == 14
+    assert len(NAMESPACE_ALLOWLIST_PLANTS) == 33
+    assert len(MATCH_CLASS_PLANTS) == 2
+    assert len(ATTRIBUTE_READ_STARRED_PLANTS) == 1
+    pinned = PLANT_TEXT_DIGESTS["ATTRIBUTE_READ_PLANTS"]
+    assert plant_text_digest(ATTRIBUTE_READ_PLANTS) == pinned
+    weakened = _weakened_attribute_read_plants()
+    monkeypatch.setattr(module, "ATTRIBUTE_READ_PLANTS", weakened)
+    assert plant_text_problems() == [
+        "ATTRIBUTE_READ_PLANTS: the plant text digest is not the pinned one"
+    ]
+    assert namespace_attribute_read_problems(ast.parse(_r2_appended_text(weakened[0][1]))) != []
+    monkeypatch.undo()
+    label, source = NAMESPACE_REACH_PLANTS[0]
+    changed = ((label, source + "\n"), *NAMESPACE_REACH_PLANTS[1:])
+    monkeypatch.setattr(module, "NAMESPACE_REACH_PLANTS", changed)
+    assert plant_text_problems() == [
+        "NAMESPACE_REACH_PLANTS: the plant text digest is not the pinned one"
+    ]
+    monkeypatch.undo()
+    monkeypatch.setattr(module, "ATTRIBUTE_READ_PLANTS", weakened)
+    monkeypatch.setattr(module, "PLANT_TEXT_PIN_ARMED", False)
+    assert plant_text_problems() == []
+    monkeypatch.undo()
+    assert plant_text_problems() == []
+
+
+def test_the_block_check_binds_the_round_two_plant_text(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    path_before = list(sys.path)
+    modules_before = set(sys.modules)
+    bytecode_before = sys.dont_write_bytecode
+    rows, code = _block_check_results()
+    assert plant_text_digest(rows) == PLANT_TEXT_DIGESTS["ATTRIBUTE_READ_PLANTS"]
+    assert rows == list(ATTRIBUTE_READ_PLANTS)
+    assert plant_text_digest(_weakened_attribute_read_plants()) != plant_text_digest(rows)
+    assert code == 0
+    printed = capsys.readouterr().out.split("\n")
+    for line in ("BLOCK-MATCH 3/3", "SWEEP-MATCH 6/6", "PROBLEMS 0"):
+        assert line in printed, line
+    assert sys.path == path_before
+    assert set(sys.modules) - modules_before == set()
+    assert sys.dont_write_bytecode == bytecode_before

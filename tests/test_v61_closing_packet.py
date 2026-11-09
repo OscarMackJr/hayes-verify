@@ -1489,6 +1489,10 @@ def _ruling_block_has_selection(rid: str) -> bool:
                     if following.startswith("## "):
                         break
                     block.append(following)
+                # CR51R3-I3 (R51-60): armed, only a line that opens with the selection mark and
+                # is not a `Hold for me` selection counts.
+                if ANCHORED_SELECTION_ARMED:
+                    block = [text for text in block if is_selection_line(text)]
                 if any(SELECTION_LINE_MARK in text for text in block):
                     return True
     return False
@@ -1682,6 +1686,9 @@ def strict_claim_binding(body: str) -> str:
     `named` by the ruling-id test of claim_binding, else `unbound`. Disarmed: claim_binding."""
     if not STRICT_SELECTION_ARMED:
         return claim_binding(body)
+    # CR51R3-I3 (R51-60): armed, a `Hold for me` selection line is no selection.
+    if HOLD_NOT_SELECTION_ARMED:
+        body = "\n".join(line for line in body.split("\n") if not _is_hold_selection(line))
     if any(line.startswith(SELECTION_LINE_MARK) for line in body.split("\n")):
         return "selection"
     if any(_ruling_block_has_selection(rid) for rid in CLAIM_RULING_ID_RE.findall(body)):
@@ -1852,3 +1859,279 @@ def test_each_selfkey_sub_check_has_a_plant_of_its_own(monkeypatch: pytest.Monke
     assert selfkey_outcome_problems() == []
     monkeypatch.undo()
     assert selfkey_outcome_problems() == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-19 Task 3 (CR51R3-W4, CR51R3-W7, CR51R3-I3; R51-59, R51-60, R51-62 "New appended pin",
+# R51-63 "Exempt that exact qualifier", R51-58's residual; HGATE-01): a `named` claim must cite a
+# ruling whose own block holds the claim's id; a row whose qualifier names a ruling id, `ruled` or
+# `ruling` is a claim; a `Hold for me` line is no selection, and a selection line opens with the
+# mark. Every planted row and body below is a synthetic test input. Nothing above is edited
+# except the two inserted clauses (I3).
+# ---------------------------------------------------------------------------------------------
+
+RELATED_NAMED_ARMED: bool = True
+WIDE_CLAIM_SWEEP_ARMED: bool = True
+HOLD_NOT_SELECTION_ARMED: bool = True
+ANCHORED_SELECTION_ARMED: bool = True
+HOLD_SELECTION_VALUE: Final[str] = '"Hold for me"'
+# R51-62: two rows bound `named` through rulings that do not carry them. Their only ruling ids,
+# R50-26 and R50-21, hold neither id in their own blocks (R50-28's block names CR50R3-W1).
+UNRELATED_RULING_CLAIMS: Final[tuple[str, ...]] = ("CR50R3-W1", "CR50R3-I3")
+# R51-63: the one qualifier the wide sweep skips, by exact text; it disclaims a ruling.
+RULING_WORD_NON_CLAIMS: Final[tuple[str, ...]] = (p.ORCHESTRATOR_PICK,)
+WIDE_RULING_CLAIM_RE: Final[re.Pattern[str]] = re.compile(
+    r"\bR[0-9]{2}-[0-9]{2,3}\b|\bruled\b|\brulings?\b", re.IGNORECASE
+)
+
+
+def _is_hold_selection(line: str) -> bool:
+    """A line that starts with the selection mark and selects HOLD_SELECTION_VALUE."""
+    return (
+        line.startswith(SELECTION_LINE_MARK)
+        and line[len(SELECTION_LINE_MARK):].strip() == HOLD_SELECTION_VALUE
+    )
+
+
+def is_selection_line(line: str) -> bool:
+    """A line that opens with the selection mark and, while HOLD_NOT_SELECTION_ARMED, is not a
+    `Hold for me` selection."""
+    return line.startswith(SELECTION_LINE_MARK) and not (
+        HOLD_NOT_SELECTION_ARMED and _is_hold_selection(line)
+    )
+
+
+def _ruling_blocks(rid: str) -> list[list[str]]:
+    """`R<NN>-<MM>`: every block of a `<NN>-RULINGS-*.md` committed at HEAD in a phase directory
+    starting `<NN>-`, read as _ruling_block_has_selection reads. A block opens at a `## ` or
+    `### ` line that holds `rid` as a whole word, includes that line, and runs to the next `## `
+    line (for a `### ` opening, also to the next `### ` line)."""
+    match = re.fullmatch(r"R([0-9]{2})-[0-9]{2,3}", rid)
+    if match is None:
+        return []
+    number = match.group(1)
+    word = re.compile(rf"\b{re.escape(rid)}\b")
+    blocks: list[list[str]] = []
+    for directory in _head_names(".planning/phases"):
+        if not directory.rsplit("/", 1)[-1].startswith(f"{number}-"):
+            continue
+        for path in _head_names(directory):
+            if not re.fullmatch(rf"{number}-RULINGS-.*\.md", path.rsplit("/", 1)[-1]):
+                continue
+            data = g._committed_blob("HEAD", path)
+            lines = [] if data is None else data.decode("utf-8").split("\n")
+            for index, line in enumerate(lines):
+                third = line.startswith("### ")
+                if not ((line.startswith("## ") or third) and word.search(line)):
+                    continue
+                block = [line]
+                for following in lines[index + 1:]:
+                    if following.startswith("## ") or (third and following.startswith("### ")):
+                        break
+                    block.append(following)
+                blocks.append(block)
+    return blocks
+
+
+def named_and_related(ident: str, body: str) -> bool:
+    """Some ruling id of `body` (CLAIM_RULING_ID_RE) has a block that holds a selection line and
+    `ident` as a whole token (not preceded or followed by a letter, digit or `-`)."""
+    token = re.compile(rf"(?<![A-Za-z0-9-]){re.escape(ident)}(?![A-Za-z0-9-])")
+    for rid in CLAIM_RULING_ID_RE.findall(body):
+        for block in _ruling_blocks(rid):
+            if any(is_selection_line(line) for line in block) and any(
+                token.search(line) is not None for line in block
+            ):
+                return True
+    return False
+
+
+def related_claim_binding(ident: str, body: str) -> str:
+    """strict_claim_binding, except that `named` becomes `unbound` while RELATED_NAMED_ARMED when
+    no ruling `body` names carries `ident` in its own block (CR51R3-W4, R51-62)."""
+    binding = strict_claim_binding(body)
+    if binding == "named" and RELATED_NAMED_ARMED and not named_and_related(ident, body):
+        return "unbound"
+    return binding
+
+
+def wide_claim_row_selected(word: str, qualifier: str) -> bool:
+    """claim_row_selected, or, while WIDE_CLAIM_SWEEP_ARMED, a qualifier outside
+    RULING_WORD_NON_CLAIMS that matches WIDE_RULING_CLAIM_RE (CR51R3-W7, R51-63)."""
+    if claim_row_selected(word, qualifier):
+        return True
+    if not WIDE_CLAIM_SWEEP_ARMED or qualifier in RULING_WORD_NON_CLAIMS:
+        return False
+    return WIDE_RULING_CLAIM_RE.search(qualifier) is not None
+
+
+def related_claim_bindings() -> dict[str, str]:
+    """id -> related binding, for each ID_OUTCOMES row that wide_claim_row_selected selects;
+    uncached, so that an in-memory rebinding is seen."""
+    bindings: dict[str, str] = {}
+    for ident, word, qualifier, _, _, _ in p.ID_OUTCOMES:
+        if not wide_claim_row_selected(word, qualifier):
+            continue
+        bodies = [_quote_body(p.quote_id(ident))]
+        if ident in p.OUTCOME_RECORD_QUOTES:
+            bodies.append(_quote_body(p.quote_id(ident, "OUT")))
+        bindings[ident] = related_claim_binding(ident, "\n".join(bodies))
+    return bindings
+
+
+def related_ruling_claim_problems() -> list[str]:
+    """swept_ruling_claim_problems' two messages over related_claim_bindings, pinned being
+    UNBOUND_RULING_CLAIMS plus UNRELATED_RULING_CLAIMS."""
+    pinned_ids = (*p.UNBOUND_RULING_CLAIMS, *UNRELATED_RULING_CLAIMS)
+    problems: list[str] = []
+    for ident, binding in related_claim_bindings().items():
+        pinned = ident in pinned_ids
+        if binding == "unbound" and not pinned:
+            problems.append(f"{ident}: a ruling claim bound to no selection line, not pinned")
+        if binding != "unbound" and pinned:
+            problems.append(f"{ident}: pinned as unbound, but bound ({binding})")
+    return problems
+
+
+def _binding_counts(bindings: dict[str, str]) -> dict[str, int]:
+    values = list(bindings.values())
+    return {kind: values.count(kind) for kind in ("selection", "named", "unbound")}
+
+
+def test_every_wide_ruling_claim_is_bound_to_its_own_ruling_or_pinned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    module = sys.modules[__name__]
+    assert related_ruling_claim_problems() == []
+    related = related_claim_bindings()
+    assert len(related) == 45
+    assert _binding_counts(related) == {"selection": 19, "named": 8, "unbound": 18}
+    assert [ident for ident, kind in related.items() if kind == "named"] == [
+        "R50-17", "R50-18", "R50-25", "CR50R2-W1", "CR50R2-I2", "T-50-114", "T-50-115", "T-50-122"
+    ]
+    unbound = [ident for ident, kind in related.items() if kind == "unbound"]
+    assert unbound == [
+        "CR49-W1", "CR49-W2", "CR49-W3", "CR49-W4", "CR49-W5", "CR49-I1", "CR49-I2", "CR49-I3",
+        "CR50-I1", "CR50-I2", "CR50-I3", "CR50-I4", "CR50-I5", "CR50R3-W1", "CR50R3-I1",
+        "CR50R3-I2", "CR50R3-I3", "The 13 known failing ids are pre-existing and unchanged",
+    ]
+    pinned = set(p.UNBOUND_RULING_CLAIMS) | set(UNRELATED_RULING_CLAIMS)
+    assert unbound == [row[0] for row in p.ID_OUTCOMES if row[0] in pinned]
+    assert list(related) == list(swept_claim_bindings())
+    # W4 leg: the related binding disarmed in memory.
+    monkeypatch.setattr(module, "RELATED_NAMED_ARMED", False)
+    _clear_claim_caches()
+    assert related_ruling_claim_problems() == [
+        "CR50R3-W1: pinned as unbound, but bound (named)",
+        "CR50R3-I3: pinned as unbound, but bound (named)",
+    ]
+    monkeypatch.undo()
+    _clear_claim_caches()
+    # W7: the wide sweep over the 40 qualifiers; the one exemption is pinned by its text.
+    assert len(p.OUTCOME_QUALIFIERS) == 40
+    matched = [q for q in p.OUTCOME_QUALIFIERS if WIDE_RULING_CLAIM_RE.search(q) is not None]
+    assert sorted(matched) == sorted([*CLAIM_QUALIFIERS, p.ORCHESTRATOR_PICK])
+    assert all(q in CLAIM_QUALIFIERS or q in RULING_WORD_NON_CLAIMS for q in matched)
+    assert p.ORCHESTRATOR_PICK == "orchestrator pick, not a developer ruling"
+    assert RULING_WORD_NON_CLAIMS == (p.ORCHESTRATOR_PICK,)
+    planted = (
+        "accepted under R51-41",
+        "ruled accepted",
+        "carried open under ruling R50-28",
+    )
+    for qualifier in (*planted, "carried open as ruled in R50-28"):
+        assert wide_claim_row_selected("recorded", qualifier), qualifier
+        assert not claim_row_selected("recorded", qualifier), qualifier
+    assert not wide_claim_row_selected("recorded", "approved by the owner")
+    # Plants: rows X-1..X-3 with the three qualifiers, quoting CR49-W1's unbound source.
+    source = p.ITEM_QUOTES[p.quote_id("CR49-W1")]
+    rows = tuple(
+        (f"X-{number}", "recorded", qualifier, *source)
+        for number, qualifier in enumerate(planted, 1)
+    )
+    try:
+        monkeypatch.setattr(p, "ID_OUTCOMES", (*p.ID_OUTCOMES, *rows))
+        for row in rows:
+            monkeypatch.setitem(p.ITEM_QUOTES, p.quote_id(row[0]), source)
+        _clear_claim_caches()
+        assert swept_ruling_claim_problems() == []
+        assert related_ruling_claim_problems() == [
+            f"X-{number}: a ruling claim bound to no selection line, not pinned"
+            for number in (1, 2, 3)
+        ]
+        # W7 leg: the wide sweep disarmed in memory.
+        monkeypatch.setattr(module, "WIDE_CLAIM_SWEEP_ARMED", False)
+        _clear_claim_caches()
+        assert related_ruling_claim_problems() == []
+    finally:
+        monkeypatch.undo()
+        _clear_claim_caches()
+    assert related_ruling_claim_problems() == []
+    assert len(claim_bindings()) == 45
+
+
+def test_a_hold_selection_is_no_selection_and_the_block_check_is_anchored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    module = sys.modules[__name__]
+    hold = SELECTION_LINE_MARK + " " + HOLD_SELECTION_VALUE
+    chosen = SELECTION_LINE_MARK + ' "x"'
+    assert strict_claim_binding(hold) == "unbound"
+    assert strict_claim_binding(hold + "\ncarried under R50-30") == "named"
+    assert strict_claim_binding(chosen) == "selection"
+    for line in (hold, "  " + chosen, "> " + chosen):
+        assert is_selection_line(line) is False, line
+    assert is_selection_line(chosen) is True
+    for bindings in (claim_bindings(), swept_claim_bindings()):
+        assert _binding_counts(bindings) == {"selection": 19, "named": 10, "unbound": 16}
+    assert ruling_claim_problems() == []
+    assert swept_ruling_claim_problems() == []
+    # Block plants: one planted phase directory holding one planted rulings file.
+    plant_directory = ".planning/phases/99-plant"
+    plant_path = f"{plant_directory}/99-RULINGS-PLANT.md"
+    real_names = _head_names
+    real_blob = g._committed_blob
+    bodies = {"mid-line": "> " + chosen, "hold": hold, "control": SELECTION_LINE_MARK + ' "Accept"'}
+    current: dict[str, str] = {}
+
+    def names(directory: str) -> list[str]:
+        if directory == ".planning/phases":
+            return [plant_directory]
+        if directory == plant_directory:
+            return [plant_path]
+        return real_names(directory)
+
+    def blob(commit: str, path: str) -> bytes | None:
+        if path == plant_path:
+            return current["text"].encode("utf-8")
+        return real_blob(commit, path)
+
+    def read(label: str) -> bool:
+        current["text"] = '## R99-01, header "plant"\n\n' + bodies[label] + "\n"
+        _clear_claim_caches()
+        return _ruling_block_has_selection("R99-01")
+
+    try:
+        monkeypatch.setattr(module, "_head_names", names)
+        monkeypatch.setattr(g, "_committed_blob", blob)
+        _clear_claim_caches()
+        assert [read(label) for label in ("mid-line", "hold", "control")] == [False, False, True]
+        # Legs: each I3 clause disarmed in memory.
+        monkeypatch.setattr(module, "ANCHORED_SELECTION_ARMED", False)
+        assert read("mid-line") is True
+        monkeypatch.setattr(module, "ANCHORED_SELECTION_ARMED", True)
+        monkeypatch.setattr(module, "HOLD_NOT_SELECTION_ARMED", False)
+        assert read("hold") is True
+        assert strict_claim_binding(hold) == "selection"
+        monkeypatch.setattr(module, "HOLD_NOT_SELECTION_ARMED", True)
+        assert [read(label) for label in ("mid-line", "hold", "control")] == [False, False, True]
+    finally:
+        monkeypatch.undo()
+        _clear_claim_caches()
+    assert strict_claim_binding(hold) == "unbound"
+    assert is_selection_line(hold) is False
+    assert _ruling_block_has_selection("R99-01") is False

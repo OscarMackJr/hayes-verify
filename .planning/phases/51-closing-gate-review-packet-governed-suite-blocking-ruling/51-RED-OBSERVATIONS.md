@@ -2402,3 +2402,47 @@ REHEARSAL OK
 Control (scratch, not a mitigation): the P0 text of
 `test_a_reverted_record_with_an_unread_f_is_refused`, under the same SIM, printed
 `failed at line 1355 assert g.record_ruled_in_history() is False`; at HEAD it passed.
+
+### 51-19 Task 2 -- after the commit
+
+Commit `3a7fbef7a2` (A rehearsal script; M ledger, packet, module, gate test file).
+`render_packet()` byte check: `sha256 dd17b1a328d0dc7df524e1c6ff02182bcca7a166bd9cd4ce740dd70393064b15
+lines 3723`, `True`. Whole packet test file, in the background: `33 passed in 207.62s (0:03:27)`.
+Items check: `PROBLEMS 0` in the default, `--packet-table` and `--packet` modes, exit 0 each.
+`tests/test_lint_line_length_regression.py`, in the background: `8 passed in 3.48s`.
+Then Task 1's block, reach and floor checks (run late; see the SUMMARY's deviations): block check
+`BLOCK-MATCH 3/3`, `SWEEP-MATCH 6/6`, `PROBLEMS 0`, exit 0; reach check plain `PROBLEMS 0`,
+`--self-test` `SELF-TEST 2/2`, `--attribute-reads` `PROBLEMS 0`, `--attribute-reads --self-test`
+`SELF-TEST-R2 2/2`, each exit 0. Floor probe: shard-6 `recorded 1735 floor 1728 margin 7`,
+shard-3 `margin 367`; shards 1, 2, 4, 5 at 38, 735, 601, 499.
+
+## 51-19 Task 3 -- W4, W7, I3
+
+Ruling lines, header-scoped (T-51-193), each printed `1`: `"Fix all in gap plan 51-19
+(Recommended)"` under `R3 warns` (R51-59); `"Fix I3, I5; accept rest (Recommended)"` under
+`R3 info` (R51-60).
+
+RED (stubs: `named_and_related` returning True, `wide_claim_row_selected` returning
+`claim_row_selected(word, qualifier)`, `_is_hold_selection` returning False, the two I3 clauses
+as their comment lines only), the two new node ids, in the background: `2 failed in 6.61s`.
+- `test_every_wide_ruling_claim_is_bound_to_its_own_ruling_or_pinned`, at
+  `related_ruling_claim_problems() == []`: `AssertionError: assert ['CR50R3-W1: ...ound (named)']
+  == []` (`Left contains 2 more items, first extra item: 'CR50R3-W1: pinned as unbound, but bound
+  (named)'`).
+- `test_a_hold_selection_is_no_selection_and_the_block_check_is_anchored`, at
+  `strict_claim_binding(hold) == "unbound"`: `AssertionError: assert 'selection' == 'unbound'`.
+
+GREEN, the four verify node ids, in the background: `4 passed in 21.54s`.
+Lint: `./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py`:
+`All checks passed!`. 0 CR bytes, no tab, ASCII, no line over 100 columns; 2137 lines.
+Numstat (working tree against P0): `283	0	tests/test_v61_closing_packet.py`; 3 hunks.
+
+Measured splits, as the GREEN tests assert them: related bindings 45 rows, 19 selection, 8 named
+(`R50-17`, `R50-18`, `R50-25`, `CR50R2-W1`, `CR50R2-I2`, `T-50-114`, `T-50-115`, `T-50-122`), 18
+unbound (UNBOUND_RULING_CLAIMS plus CR50R3-W1 and CR50R3-I3, in ID_OUTCOMES order); keys equal
+`swept_claim_bindings()`'s. RELATED_NAMED_ARMED cleared: exactly the CR50R3-W1 and CR50R3-I3
+`pinned as unbound, but bound (named)` lines. 40 OUTCOME_QUALIFIERS, 4 matching
+WIDE_RULING_CLAIM_RE (the three CLAIM_QUALIFIERS and ORCHESTRATOR_PICK). Plants X-1..X-3:
+`swept_ruling_claim_problems() == []`, three X-n messages under the related problems, `[]` with
+WIDE_CLAIM_SWEEP_ARMED cleared. `claim_bindings()` and `swept_claim_bindings()` each 19/10/16.
+Block plants R99-01: mid-line False, Hold False, control True armed; each leg True.

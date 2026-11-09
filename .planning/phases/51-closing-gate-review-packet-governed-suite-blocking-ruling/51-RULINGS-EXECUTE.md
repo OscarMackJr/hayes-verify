@@ -1475,3 +1475,30 @@ RULED passes. The GROWN line reads `GROWN rulings +14 own ['### R51-59, header "
 3 pair unbound split {'selection': 19, 'named': 8, 'unbound': 18} problems []`, as pre-registered,
 and GROWN passes. The probe's results are all True, and state is restored. Plan-check is complete.
 The info items are accepted as recorded (agent pick). The 51-20 executor is dispatched next.
+
+## R51-71, 51-20's deviations (agent pick under the unattended instruction)
+
+**The report.** 51-20 committed baca732b76 and e38061fee1, with no stop and no denial. The
+orchestrator re-ran the following independently at e38061fee1:
+- `git diff --numstat fed1463946 HEAD` removes lines only in the packet (101/101; every changed
+  line moves the gate blob citation from `8ea9841b26` to `2785fc5cc3`);
+- `src`, `scripts` and `tests/v61_closing_packet.py` are unchanged (exit 0);
+- packet sha256 62611e58...0ee4eb6, `render_packet()` equal True;
+- `51-20-REHEARSAL.py.txt` exits 0 and ends with the pre-registered GROWN line, GROWN passed and
+  `REHEARSAL OK`; `51-19-W6-REHEARSAL.py.txt` prints `REHEARSAL OK`;
+- `51-ITEMS-CHECK.py.txt` prints PROBLEMS 0 in three modes; the B2 and B3 self-checks print
+  SELF-CHECK OK; the floor probe gives shard-3 margin 364 and shard-6 margin 5;
+- the store-gate, gate and line-length files gave 173 passed in 48.58s (125 + 40 + 8), and
+  `tests/test_v61_closing_packet.py` gave 36 passed in 224.51s;
+- SC4 exit 0, CLAUDE.md sha256 0555b210...a3ee2, porcelain 269.
+
+**Agent pick (not a developer selection), under "keep going unattended":** accept all five
+deviations the executor numbered in its report (51-20-SUMMARY.md):
+1. a FLY002 lint fix to the plant's join, giving the same text, then GREEN re-run;
+2. the rehearsal requires seven test lines, not the plan sentence's "six", which matches the
+   pre-registered output;
+3. a piped items-check run, re-run unpiped (each exit 0);
+4. two test helpers not named in the plan (`_skeleton_pin_plants`, `_record_reader`);
+5. T = 495.75 s, above the 200-450 s estimate. Timings are not stop figures; 51-08 re-measures T.
+
+None removes a line or changes an assertion. Q1-Q3 are carried to review round 5 as residuals.

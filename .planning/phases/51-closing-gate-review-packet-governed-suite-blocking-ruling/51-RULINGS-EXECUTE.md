@@ -955,3 +955,64 @@ asked. Both questions were asked in one `AskUserQuestion` call.
 **Option selected (verbatim):** "Fix all three (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## R51-51..R51-53, 51-16's deviations, the auto-mode notice and two residuals
+
+**The report.** Gap plan 51-16 committed 3def60c227, 2693b17c2d and cc59134546. The orchestrator
+re-ran the following independently at cc59134546:
+- `git diff --numstat 3874638a6c HEAD` shows 0 removed in all five files;
+- `src`, `scripts`, `tests/v61_closing_packet.py` and the packet are unchanged (exit 0);
+- packet sha256 7852f4ed...7099, 3723 lines, `render_packet()` equal True;
+- `51-16-BLOCK-CHECK.py.txt` prints BLOCK-MATCH 3/3, SWEEP-MATCH 6/6, PROBLEMS 0, exit 0;
+- `51-REACH-CHECK.py.txt` prints PROBLEMS 0 plain and with `--attribute-reads`;
+- the store-gate file plus the line-length test gave 129 passed in 68.13s;
+- `tests/test_v61_closing_packet.py` gave 30 passed in 333.31s (the executor measured 325.10s;
+  R51-40 recorded 176.37s);
+- S7 holds, SC4 exit 0, porcelain 269 (N0 plus the uncommitted SUMMARY).
+The three questions were asked in one `AskUserQuestion` call.
+
+### R51-51, header "51-16 devs"
+
+**Question as asked:** 51-16 is done and I re-checked it myself. I ran the packet test file again: 30 passed in 333 s, against the executor's 325 s and the 176 s recorded in R51-40. The executor reported 7 deviations: (1) helpers and constants the plan doesn't name: _r2_appended_text, _R2_GLOBALS, _R2_SYSTEM, _R2_REMOVE, _R2_IMPORT; (2) `from pathlib import Path` is a module-level import in the appended block of the packet test file, not inside the function, because ruff F821 fired on the annotations otherwise; nothing above line 1611 was edited; (3) a section-sign character in a draft comment was replaced before commit, so the committed files are ASCII only; (4) two RUF100 lint findings that were already in the reach check at P0 were left alone; (5) the set-equality assertion comes before the non-empty one, so RED fails on the set assertion; (6) the auto-mode notice, asked separately below; (7) the plan's blocks were first folded in a scratch script, but the committed binding is 51-16-BLOCK-CHECK.py.txt. How should the deviations be handled?
+
+**Options offered, in order:**
+
+- `Accept all, 6 separately (Recommended)` -- "Record deviations 1-5 and 7 as accepted. Deviation 6 takes your answer to the next question. The 149 s slowdown goes to 51-08, which re-measures the time."
+- `Accept, slowdown to review` -- "As above, and review round 3 also examines why the packet test file nearly doubled in time."
+- `Hold for me` -- "Nothing more until you have read 51-16-SUMMARY.md."
+
+**Option selected (verbatim):** "Accept all, 6 separately (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-52, header "Mode note"
+
+**Question as asked:** Deviation 6. You said manual mode for 51-16. After the executor's Task 3 commit, its session got a notice that auto mode was active, and my context shows it too. The executor says every plant-writing step was committed before the notice, and only the post-commit test runs happened after it. Its commits are 3def60c227, 2693b17c2d and cc59134546. How should this be recorded?
+
+**Options offered, in order:**
+
+- `Recorded, no effect (Recommended)` -- "Record it verbatim in the ruling: the plant text was committed before the notice, and the later runs only read the committed files. Nothing is redone."
+- `Redo the post-commit runs` -- "I re-run the post-commit verifications again now, after you confirm the mode."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Recorded, no effect (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-53, header "Residuals"
+
+**Question as asked:** The executor named two residuals that 51-16's rule does not close: (a) positional class patterns such as `case K(x)`, and (b) a getattr reached under another name (an alias), which is held only by record_mutation_problems and the crash matrix, not by the new rule. Where should they go?
+
+**Options offered, in order:**
+
+- `Carry to review round 3 (Recommended)` -- "Review round 3 examines both, and a gap plan follows only if it finds a reachable escape."
+- `Gap plan now` -- "Write a 51-19 gap plan that closes both before 51-17, in manual mode."
+- `Accept as residuals` -- "Record both, with no further check."
+
+**Option selected (verbatim):** "Carry to review round 3 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-16 deviations 1-5 and 7 are accepted (R51-51). Deviation 6 is recorded with
+no effect (R51-52). The packet test file's time of 333.31s goes to 51-08's re-measurement. Review
+round 3 carries the positional class pattern and the aliased getattr (R51-53). 51-17 follows.

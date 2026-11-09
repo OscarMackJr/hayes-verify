@@ -1201,3 +1201,73 @@ went to the developer in one `AskUserQuestion` call.
 
 CR51R3-I1, I2 and I4 are accepted as recorded. Plan-check comes next, then execution, then code
 review round 4, all before 51-08.
+
+## R51-61..R51-64, gap plan 51-19's questions before plan-check
+
+**The report.** Gap plan 51-19 was committed at 7930c6c87d. Its section "Before this plan starts"
+raised five questions. The orchestrator read the W6 control lines at
+`tests/test_v61_closing_gate.py:1370-1395` and confirmed that they build the control from
+RECORD_COMMIT and the real chain. Q5 of the plan is notes only and was not asked. The four
+questions were asked in one `AskUserQuestion` call.
+
+### R51-61, header "W6 scope"
+
+**Question as asked:** Gap plan 51-19, committed at 7930c6c87d, is written. Its planner measured that your W6 authorization does not go far enough. R51-59 authorized changing one assertion, line 1355 of tests/test_v61_closing_gate.py. But the same test's control legs (the control list at lines 1370-1372, asserted at 1383, 1389 and 1395) also read the real commit chain. The planner rehearsed this in memory with a fake ruling commit after HEAD: with only 1355 changed, the test still goes red once your 51-11 ruling is committed, now at line 1383. Should the authorization extend?
+
+**Options offered, in order:**
+
+- `Extend to the control legs (Recommended)` -- "Also authorize changing the control lines 1370-1372 and the assertions at 1383, 1389 and 1395 by name, so the whole test reads a simulated chain in memory and not the real history. Each old and new line is quoted in the plan, and the plan-check confirms the test stays green with a simulated ruling commit after HEAD."
+- `Line 1355 only, carry it` -- "As ruled. The test is known to go red at 51-11; carry it to 51-11's packet as a known failure to fix after the ruling."
+- `Hold for me` -- "Nothing more until you decide."
+
+**Option selected (verbatim):** "Extend to the control legs (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-62, header "W4 form"
+
+**Question as asked:** 51-19, W4 (two claim rows bound to unrelated rulings). Option (a): a new appended pin, UNRELATED_RULING_CLAIMS, plus a 'related' binding check that asserts 18 unbound. No existing line or packet line changes, and the disclosure sentence carries no count. Option (b): edit UNBOUND_RULING_CLAIMS itself and change three existing assertions (named 10 to 8, unbound 16 to 18, and the 19/10/16 split). Changing named from 10 to 8 is not something R51-59's wording named. Which?
+
+**Options offered, in order:**
+
+- `New appended pin (Recommended)` -- "Option (a): additive only, within the ruling's words."
+- `Edit the existing pin` -- "Option (b): authorizes the three assertion changes and the constant edit by name."
+
+**Option selected (verbatim):** "New appended pin (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-63, header "W7 exempt"
+
+**Question as asked:** 51-19, W7 (wider claim sweep). Taken literally, the reviewer's wider rule also selects the 20 rows whose qualifier reads 'orchestrator pick, not a developer ruling'. None of those is bound, so they would need 20 new pins that R51-59 does not name. The plan instead exempts that one exact qualifier from the sweep. Note it is a qualifier that disclaims a ruling. Accept?
+
+**Options offered, in order:**
+
+- `Exempt that exact qualifier (Recommended)` -- "The sweep skips only the exact ORCHESTRATOR_PICK text; any other wording is still swept. The exemption is pinned by a test."
+- `Pin the 20 rows` -- "No exemption; add the 20 ids to a new appended pin."
+
+**Option selected (verbatim):** "Exempt that exact qualifier (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-64, header "Mode"
+
+**Question as asked:** 51-19's Task 1 writes escape-shaped plant strings again (the W1 positional class pattern and the W2 starred getattr), the same kind as 51-12 and 51-16, which you ran in manual mode. Stop-on-denial applies either way. How do you want it run?
+
+**Options offered, in order:**
+
+- `I'll switch to manual (Recommended)` -- "I run the plan check first. Before dispatching the executor I tell you, you switch to manual mode, and you switch back when it is done."
+- `Run in auto mode` -- "Dispatch as is; any classifier denial is a stop that comes back to you."
+
+**Option selected (verbatim):** "I'll switch to manual (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The planner revises 51-19 for R51-61. The changed lines become:
+- `tests/test_v61_closing_gate.py` line 1355;
+- the control lines 1370-1372;
+- the assertions at 1383, 1389 and 1395.
+
+Each is quoted old and new, with an in-memory rehearsal over a simulated ruling commit after HEAD.
+R51-62 and R51-63 confirm option (a) as written. Plan-check follows. Before the executor is
+dispatched, the orchestrator tells the developer to switch to manual mode (R51-64).

@@ -1271,3 +1271,34 @@ questions were asked in one `AskUserQuestion` call.
 Each is quoted old and new, with an in-memory rehearsal over a simulated ruling commit after HEAD.
 R51-62 and R51-63 confirm option (a) as written. Plan-check follows. Before the executor is
 dispatched, the orchestrator tells the developer to switch to manual mode (R51-64).
+
+## R51-65, plan-check round 1 of gap plan 51-19 (agent pick under the unattended instruction)
+
+**The report.** Plan-check round 1 ran at 2abed77f36 and returned 2 blockers, 6 warnings and 5 info
+items. It audited all 21 threat rows (19 mitigate, 2 accept), and none cites a scratchpad path. The
+four authorized old lines (1355, 1383, 1389, 1395) match HEAD byte for byte.
+
+The blockers:
+- **B1:** the W6 rehearsal as specified fails at P0 1397. Under its SIM,
+  `committed_ruling_problems()` gives "record: ruled, but no freeze commit F is read from the
+  committed records", because neither freeze record exists at HEAD.
+- **B2:** the plan built a digest pin, not "a test that runs the block check", which R51-59's
+  selected option names.
+
+The checker's process deviation: it wrote its probes with Bash heredocs, and one count command
+wrote a stray `/tmp/null_sel` outside the scratchpad, which it deleted at once. Nothing was written
+in the repository.
+
+**Agent pick (not a developer selection), under "keep going unattended":** revise within
+R51-59..R51-64, with no new authorization.
+- **B1:** the rehearsal's SIM becomes a full, valid ruled chain after HEAD, entirely in memory,
+  and the whole test passes under it, 1397 included. If 1397 cannot pass under a valid chain, the
+  planner stops; changing 1397 needs a developer ruling.
+- **B2:** a test loads `51-16-BLOCK-CHECK.py.txt` (SourceFileLoader, no bytecode) and asserts its
+  result, in addition to the digest pin.
+- **W1-W6:** fixed as the checker states them. These are commands on one line, Task 2 ordered as
+  implement, lint, write_packet, GREEN, the wait-for-summary rule, the W2 input named, the I5 tag
+  on one line, and the stale selection-line count dropped.
+- **I2-I4:** fixed. I1 is kept as disclosed.
+
+Plan-check round 2 follows the revision.

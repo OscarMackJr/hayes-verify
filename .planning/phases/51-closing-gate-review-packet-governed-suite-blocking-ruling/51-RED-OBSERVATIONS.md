@@ -2330,3 +2330,75 @@ MATCH_CLASS_PLANTS 2 8c6ad96259c897d78251dec07cd0a4cce05dae3f8f853da5a65017c8e65
 ATTRIBUTE_READ_STARRED_PLANTS 1 5e0ed2293335619b34b0e8a32004c71ec00f656ac9518d68688f4191b89356a3
 weakened 9 c9491b3353c354b4926be23b389610122e53b1e80fdfb9ea82dd366335fdd438
 ```
+
+### 51-19 Task 1 -- after the commit
+
+Commit `4e9803e2ef` (M ledger, M store-gate test file). Whole store-gate file, in the background:
+`125 passed in 25.52s`. `tests/test_lint_line_length_regression.py`, in the background:
+`8 passed in 5.61s`.
+
+## 51-19 Task 2 -- W5, W6, I5
+
+Ruling lines, header-scoped (T-51-193), each printed `1`: `"Fix all in gap plan 51-19
+(Recommended)"` under `R3 warns` (R51-59); `"Fix I3, I5; accept rest (Recommended)"` under
+`R3 info` (R51-60); `"Extend to the control legs (Recommended)"` under `W6 scope` (R51-61).
+
+The W6 lines (R51-59, R51-61), old then new, as `git diff -U0` prints them:
+
+```text
+-    assert g.record_ruled_in_history() is False
++    assert _record_ruled_over_a_skeleton_history() is False
+-        assert g.committed_ruling_problems() == expected, label
++        assert _committed_over_a_simulated_chain() == expected, label
+-    assert g.committed_ruling_problems() == control
++    assert _committed_over_a_simulated_chain() == control
+-    assert g.committed_ruling_problems() == control
++    assert _committed_over_a_simulated_chain() == control
+```
+
+P0 lines 1370-1372 and 1397 are unchanged.
+
+RED (stub: `record_touched_in_history` returning False; the W5 clause present), the new node id,
+foreground: `1 failed in 0.90s`, at `assert g.record_touched_in_history() is True, label`:
+`AssertionError: malformed` / `assert False is True`.
+
+Lint: the W5 clause between P0 2014 and 2015 drew `SIM103 Return the condition directly` (an
+`if ...: return True` straight above P0's `return False`). The clause's text is unchanged and it
+sits between P0 2010 and 2011, ahead of the loop; then
+`./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py tests/test_v61_closing_gate.py`:
+`All checks passed!`. Both files: 0 CR bytes, no tab, ASCII, no line over 100 columns.
+
+Packet re-render (`write_packet()` with `p.blob_at` for `("HEAD", p.GATE_RELATIVE_PATH)` read from
+disk): `101	101`; every changed line moves `tests/v61_closing_gate.py at 1adc060f17` to
+`8ea9841b26`. sha256 `dd17b1a328d0dc7df524e1c6ff02182bcca7a166bd9cd4ce740dd70393064b15`, 3723
+lines.
+
+GREEN, the four verify node ids, in the background: `4 passed in 13.76s`. The whole gate file,
+in the background: `38 passed in 21.93s`.
+
+B2 self-check (`./.venv/Scripts/python.exe -B $PH/51-18-B2-SELFCHECK.py.txt`), exit 0:
+
+```text
+ok 'SKELETON armed-names-4863889d0d True disarmed []'
+ok 'RULED armed-names-4863889d0d True disarmed []'
+SELF-CHECK OK
+```
+
+Rehearsal (`./.venv/Scripts/python.exe -B $PH/51-19-W6-REHEARSAL.py.txt`), exit 0, verbatim:
+
+```text
+HEAD test_a_reverted_record_with_an_unread_f_is_refused passed
+HEAD test_a_reverted_malformed_record_is_held_as_ruled passed
+HEAD test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+HEAD test_the_record_at_head_is_the_blob_r_committed passed
+SIM freeze f1f1f1f1f1 committed [] ruled True
+SIM test_a_reverted_record_with_an_unread_f_is_refused passed
+SIM test_a_reverted_malformed_record_is_held_as_ruled passed
+SIM test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+SIM test_the_record_at_head_is_the_blob_r_committed passed
+REHEARSAL OK
+```
+
+Control (scratch, not a mitigation): the P0 text of
+`test_a_reverted_record_with_an_unread_f_is_refused`, under the same SIM, printed
+`failed at line 1355 assert g.record_ruled_in_history() is False`; at HEAD it passed.

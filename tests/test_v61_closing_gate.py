@@ -1352,7 +1352,7 @@ def test_the_record_at_head_is_the_blob_r_committed(monkeypatch) -> None:
 
 
 def test_a_reverted_record_with_an_unread_f_is_refused(monkeypatch) -> None:
-    assert g.record_ruled_in_history() is False
+    assert _record_ruled_over_a_skeleton_history() is False
     real = g._committed_blob
     ruled = _all_accept_at_today().encode("utf-8")
     skeleton = g.render_checkpoint_skeleton().encode("utf-8")
@@ -1380,18 +1380,131 @@ def test_a_reverted_record_with_an_unread_f_is_refused(monkeypatch) -> None:
     }
     for label, (freeze, expected) in plants.items():
         monkeypatch.setattr(g, "freeze_commit", freeze)
-        assert g.committed_ruling_problems() == expected, label
+        assert _committed_over_a_simulated_chain() == expected, label
     monkeypatch.setattr(g, "FREEZE_ON_REVERT_ARMED", False)
     for label in ("unreadable", "absent"):
         monkeypatch.setattr(g, "freeze_commit", plants[label][0])
         assert g.committed_ruling_problems() == [], label
     monkeypatch.setattr(g, "freeze_commit", lambda: parent)
-    assert g.committed_ruling_problems() == control
+    assert _committed_over_a_simulated_chain() == control
     monkeypatch.setattr(g, "FREEZE_ON_REVERT_ARMED", True)
     monkeypatch.setattr(g, "REVERT_PAST_F_ARMED", False)
     monkeypatch.setattr(g, "freeze_commit", lambda: head)
     assert g.committed_ruling_problems() == []
     monkeypatch.setattr(g, "freeze_commit", lambda: parent)
-    assert g.committed_ruling_problems() == control
+    assert _committed_over_a_simulated_chain() == control
     monkeypatch.undo()
     assert g.committed_ruling_problems() == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-19 (CR51R3-W5, CR51R3-W6, R51-59, R51-61): the revert test reads a simulated history and
+# chain, not the real one, and a reverted record whose history holds any non-skeleton blob
+# (MALFORMED included) is held as ruled. Every blob below is a synthetic test input.
+# ---------------------------------------------------------------------------------------------
+
+
+def _record_ruled_over_a_skeleton_history() -> bool:
+    """CR51R3-W6: record_ruled_in_history with the record read as the skeleton at every commit
+    (other paths through the real reader), so the answer does not depend on the real history."""
+    real = g._committed_blob
+    skeleton = g.render_checkpoint_skeleton().encode("utf-8")
+
+    def blob(commit: str, path: str) -> bytes | None:
+        return skeleton if path == g.CHECKPOINT_RELATIVE_PATH else real(commit, path)
+
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(g, "_committed_blob", blob)
+        return g.record_ruled_in_history()
+    finally:
+        patch.undo()
+
+
+def _committed_over_a_simulated_chain() -> list[str]:
+    """CR51R3-W6 / R51-61: committed_ruling_problems over a simulated history and chain. The
+    record's `log --full-history` is RECORD_COMMIT alone, and `rev-list --reverse --topo-order
+    <low>..<high>` is RECORD_COMMIT when <low> is its parent and empty otherwise; every other git
+    read goes to the real reader. So the chain from the parent is (parent, RECORD_COMMIT),
+    whatever later commits touch the record."""
+    real = g.packet46._git_out
+    parent = real(g.REPO_ROOT, "rev-parse", f"{RECORD_COMMIT}^").decode("ascii").strip()
+    history = ("log", "--full-history", "--format=%H", "--", g.CHECKPOINT_RELATIVE_PATH)
+    walk = ("rev-list", "--reverse", "--topo-order")
+
+    def git_out(root: object, *args: str) -> bytes:
+        if args == history:
+            return f"{RECORD_COMMIT}\n".encode("ascii")
+        if args[:3] == walk and len(args) == 4 and ".." in args[3]:
+            low = args[3].split("..", 1)[0]
+            return f"{RECORD_COMMIT}\n".encode("ascii") if low == parent else b""
+        return real(root, *args)
+
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(g.packet46, "_git_out", git_out)
+        return g.committed_ruling_problems()
+    finally:
+        patch.undo()
+
+
+def test_a_reverted_malformed_record_is_held_as_ruled(monkeypatch) -> None:
+    skeleton_text = g.render_checkpoint_skeleton()
+    skeleton = skeleton_text.encode("utf-8")
+    accepted = _all_accept_at_today()
+    lines = accepted.split("\n")
+    first = g._heading_starts(lines)[g.ITEM_IDS[0]][0]
+    malformed = "\n".join([*lines[: first + 1], lines[first], *lines[first + 1 :]])
+    extra = skeleton_text + "\n"
+    assert g.checkpoint_state(malformed) == g.MALFORMED
+    assert g.checkpoint_state(extra) == "NOT_PERFORMED"
+    assert malformed.encode("utf-8") != skeleton
+    assert extra.encode("utf-8") != skeleton
+    real = g._committed_blob
+    head = packet.head_commit(g.REPO_ROOT)
+    parent = packet._git_out(g.REPO_ROOT, "rev-parse", f"{RECORD_COMMIT}^").decode().strip()
+    control = [
+        f"{RECORD_COMMIT[:10]}: changed the record after F, and HEAD holds the skeleton again"
+    ]
+
+    def unreadable() -> str | None:
+        raise g.FreezeCommitError("planted")
+
+    cases = {
+        "unreadable": (unreadable, [g.RULED_ONCE_FREEZE_PROBLEM.format(error="planted")]),
+        "absent": (lambda: None, [g.FREEZE_UNREAD_PROBLEM]),
+        "past every touch": (lambda: head, [g.REVERT_PAST_F_PROBLEM]),
+    }
+
+    def planted(form: bytes):
+        def blob(commit: str, path: str) -> bytes | None:
+            if path != g.CHECKPOINT_RELATIVE_PATH:
+                return real(commit, path)
+            return form if commit == RECORD_COMMIT else skeleton
+
+        return blob
+
+    for label, form in (("malformed", malformed), ("extra blank line", extra)):
+        monkeypatch.setattr(g, "_committed_blob", planted(form.encode("utf-8")))
+        assert g.record_touched_in_history() is True, label
+        assert g.record_ruled_in_history() is True, label
+        for case, (freeze, expected) in cases.items():
+            monkeypatch.setattr(g, "freeze_commit", freeze)
+            assert _committed_over_a_simulated_chain() == expected, (label, case)
+        monkeypatch.setattr(g, "freeze_commit", lambda: parent)
+        assert _committed_over_a_simulated_chain() == control, label
+        # Leg: disarmed, the P0 behaviour returns; the non-skeleton form is not ruled.
+        monkeypatch.setattr(g, "TOUCHED_HISTORY_RULED_ARMED", False)
+        assert g.record_ruled_in_history() is False, label
+        for case, (freeze, _expected) in cases.items():
+            monkeypatch.setattr(g, "freeze_commit", freeze)
+            assert _committed_over_a_simulated_chain() == [], (label, case)
+        monkeypatch.setattr(g, "freeze_commit", lambda: parent)
+        assert _committed_over_a_simulated_chain() == control, label
+        monkeypatch.undo()
+    monkeypatch.setattr(g, "_committed_blob", planted(accepted.encode("utf-8")))
+    monkeypatch.setattr(g, "TOUCHED_HISTORY_RULED_ARMED", False)
+    assert g.record_ruled_in_history() is True
+    monkeypatch.undo()
+    assert _record_ruled_over_a_skeleton_history() is False
+    assert g.TOUCHED_HISTORY_RULED_ARMED is True

@@ -1,0 +1,160 @@
+"""51-19-W6-REHEARSAL: the revert tests at HEAD and under a valid ruled chain after HEAD.
+
+CR51R3-W6, R51-61 (header "W6 scope"), R51-65 (B1). The four revert-rule tests of
+tests/test_v61_closing_gate.py run twice, each with a fresh pytest.MonkeyPatch() passed as its
+fixture: first at HEAD (prefix HEAD), then (prefix SIM) under a full, valid ruled chain after HEAD
+that exists in memory only. The SIM has four fake single-parent commits after HEAD: F (EMS record
+1), EMS-2 (EMS record 2), RECORDS (the measurement record naming F) and R (the checkpoint record,
+ruled). Git is read only; nothing is written. Every MonkeyPatch is a local named `patch` or `sim`
+and is undone in `finally`.
+
+It prints one line per test, `<prefix> <test name> passed` or `<prefix> <test name> failed at
+line <n>: <source line>`, and under the SIM, before the tests, the line
+`SIM freeze f1f1f1f1f1 committed [] ruled True`. It prints `REHEARSAL OK` and exits 0 only when
+all eight test lines read `passed` and the SIM line is that line; else `REHEARSAL FAIL`, exit 1.
+Outside this repository's .venv it prints `REHEARSAL REFUSED: interpreter` and exits 2.
+
+Run from the repository root:
+
+    ./.venv/Scripts/python.exe -B <phase dir>/51-19-W6-REHEARSAL.py.txt
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import traceback
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+PHASE = Path(__file__).resolve().parent
+ROOT = PHASE.parents[2]
+TESTS = (
+    "test_a_reverted_record_with_an_unread_f_is_refused",
+    "test_a_reverted_malformed_record_is_held_as_ruled",
+    "test_a_ruled_record_reverted_to_the_skeleton_is_refused",
+    "test_the_record_at_head_is_the_blob_r_committed",
+)
+FREEZE = "f1" * 20
+EMS_2 = "f2" * 20
+RECORDS = "f3" * 20
+RULING = "f4" * 20
+EXPECTED_SIM_LINE = "SIM freeze f1f1f1f1f1 committed [] ruled True"
+
+
+def interpreter_ok() -> bool:
+    venv = (ROOT / ".venv").resolve()
+    executable = Path(sys.executable).resolve()
+    return executable == venv or venv in executable.parents
+
+
+def run_tests(module, prefix: str) -> list[bool]:
+    import pytest
+
+    results: list[bool] = []
+    for name in TESTS:
+        patch = pytest.MonkeyPatch()
+        try:
+            getattr(module, name)(patch)
+        except AssertionError as error:
+            frames = [
+                frame
+                for frame in traceback.extract_tb(error.__traceback__)
+                if frame.filename.endswith("test_v61_closing_gate.py")
+            ]
+            where = frames[-1] if frames else None
+            line = "?" if where is None else f"{where.lineno}: {(where.line or '').strip()}"
+            print(f"{prefix} {name} failed at line {line}")
+            results.append(False)
+        else:
+            print(f"{prefix} {name} passed")
+            results.append(True)
+        finally:
+            patch.undo()
+    return results
+
+
+def simulate(sim, g, gate_test) -> None:
+    """Rebind the HEAD reader, the git reader and the blob reader to a ruled chain after HEAD."""
+    packet46 = g.packet46
+    real_git = packet46._git_out
+    real_blob = g._committed_blob
+    head = packet46.head_commit(g.REPO_ROOT)
+    record = g.CHECKPOINT_RELATIVE_PATH
+    fakes = (FREEZE, EMS_2, RECORDS, RULING)
+    parents = {FREEZE: head, EMS_2: FREEZE, RECORDS: EMS_2, RULING: RECORDS}
+    files = {
+        FREEZE: (g.EMS_RECORD_RELATIVE_PATH,),
+        EMS_2: (g.EMS_RECORD_RELATIVE_PATH,),
+        RECORDS: (g.MEASURE_RELATIVE_PATH,),
+        RULING: (record,),
+    }
+    ruled = gate_test._all_accept_at_today().encode("utf-8")
+    measure = json.dumps({"runs": [{"run_commit": FREEZE}]}).encode("utf-8")
+    history = ("log", "--full-history", "--format=%H", "--", record)
+
+    def lines(shas) -> bytes:
+        return "".join(f"{sha}\n" for sha in shas).encode("ascii")
+
+    def git_out(root, *args: str) -> bytes:
+        if args == history:
+            return lines([RULING]) + real_git(root, *args)
+        if args and args[0] == "rev-list" and "--parents" not in args and ".." in args[-1]:
+            low, high = args[-1].split("..", 1)
+            if high == RULING:
+                if low in fakes:
+                    return lines(fakes[fakes.index(low) + 1 :])
+                real = real_git(root, *args[:-1], f"{low}..{head}")
+                return real + lines(fakes)
+        if args[:3] == ("rev-list", "--parents", "-n") and args[-1] in fakes:
+            return f"{args[-1]} {parents[args[-1]]}\n".encode("ascii")
+        tree = ("diff-tree", "--no-commit-id", "--name-only", "-r")
+        if args[:4] == tree and len(args) == 5 and args[4] in fakes:
+            return lines(files[args[4]])
+        return real_git(root, *args)
+
+    def blob(commit: str, path: str) -> bytes | None:
+        if commit not in fakes:
+            return real_blob(commit, path)
+        if path == record and commit == RULING:
+            return ruled
+        if path == g.MEASURE_RELATIVE_PATH and commit in (RECORDS, RULING):
+            return measure
+        return real_blob(head, path)
+
+    sim.setattr(packet46, "head_commit", lambda root: RULING)
+    sim.setattr(packet46, "_git_out", git_out)
+    sim.setattr(g, "_committed_blob", blob)
+
+
+def main() -> int:
+    if not interpreter_ok():
+        print("REHEARSAL REFUSED: interpreter")
+        return 2
+    sys.path.insert(0, str(ROOT / "tests"))
+    import pytest
+    import test_v61_closing_gate as gate_test
+
+    g = gate_test.g
+    results = run_tests(gate_test, "HEAD")
+    sim = pytest.MonkeyPatch()
+    try:
+        simulate(sim, g, gate_test)
+        freeze = g.freeze_commit()
+        sim_line = (
+            f"SIM freeze {(freeze or 'None')[:10]} committed {g.committed_ruling_problems()} "
+            f"ruled {g.record_ruled_in_history()}"
+        )
+        print(sim_line)
+        results += run_tests(gate_test, "SIM")
+    finally:
+        sim.undo()
+    if len(results) == 8 and all(results) and sim_line == EXPECTED_SIM_LINE:
+        print("REHEARSAL OK")
+        return 0
+    print("REHEARSAL FAIL")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

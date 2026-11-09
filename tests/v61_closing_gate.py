@@ -1853,6 +1853,8 @@ def _skeleton_at_head_problems(head: str) -> list[str]:
     """The skeleton is at HEAD: `[]` while no F is read (None or FreezeCommitError, the
     skeleton's behaviour so far); otherwise reverted_record_problems over F and the commits from
     F to HEAD, built as committed_ruling_problems builds them."""
+    # Correction (CR51R3-I5, R51-60): since 51-17, "`[]` while no F is read" holds only while the
+    # record's history holds no ruled form; from 51-19 any non-skeleton blob counts as ruled.
     # CR51R2-W2 (R51-43): once a ruled form is in the record's history, an unreadable F
     # (FreezeCommitError) and an absent F are each a problem, not a pass.
     if FREEZE_ON_REVERT_ARMED and record_ruled_in_history():
@@ -2008,8 +2010,32 @@ def record_ruled_in_history() -> bool:
     listed = packet46._git_out(
         REPO_ROOT, "log", "--full-history", "--format=%H", "--", CHECKPOINT_RELATIVE_PATH
     )
+    # CR51R3-W5 (R51-59): armed, any non-skeleton blob in the record's history counts as ruled,
+    # MALFORMED included.
+    if TOUCHED_HISTORY_RULED_ARMED and record_touched_in_history():
+        return True
     for commit in listed.decode("ascii").split():
         data = _committed_blob(commit, CHECKPOINT_RELATIVE_PATH)
         if data is not None and checkpoint_state(data.decode("utf-8")) == "PERFORMED":
+            return True
+    return False
+
+
+# 51-19 (CR51R3-W5, R51-59, HGATE-04): a record whose history holds any blob other than the
+# skeleton (MALFORMED included) counts as ruled (the call is inside record_ruled_in_history).
+
+TOUCHED_HISTORY_RULED_ARMED: bool = True
+
+
+def record_touched_in_history() -> bool:
+    """True when a blob of the record in its own history (`git log --full-history`), read with
+    _committed_blob, is present and is not the skeleton byte for byte."""
+    skeleton = render_checkpoint_skeleton().encode("utf-8")
+    listed = packet46._git_out(
+        REPO_ROOT, "log", "--full-history", "--format=%H", "--", CHECKPOINT_RELATIVE_PATH
+    )
+    for commit in listed.decode("ascii").split():
+        data = _committed_blob(commit, CHECKPOINT_RELATIVE_PATH)
+        if data is not None and data != skeleton:
             return True
     return False

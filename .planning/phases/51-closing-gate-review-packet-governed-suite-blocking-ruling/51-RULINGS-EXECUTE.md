@@ -1987,3 +1987,34 @@ rebinding"; it has two, each enforced by a named assertion.
 **Agent pick (not a developer selection), under "keep going unattended through 51-23":** execute
 51-23 as planned, with no re-plan. I-R2-1 is wording only; it is recorded here and carried to the
 51-23 SUMMARY and code review round 8.
+
+## R51-86, 51-23's deviations and the orchestrator's verification (agent pick under the unattended instruction)
+
+**The report.** 51-23 executed: Task 1 at ea4fef40ef, Task 2 at c1e4c2e2cc. No stop condition
+fired. RED failed at the named assertion (`tests/test_v61_closing_packet.py:2703`); GREEN `6
+passed`; the packet file `39 passed in 353.36s`; the gate file `38 passed`; the line-length test
+`8 passed`; items check `PROBLEMS 0` in three modes; B2, B3 `SELF-CHECK OK`; floor margins
+shard-3 361, shard-6 7; the four rehearsals byte-identical to their pre-registered output; the
+fix check `SELF-TEST 16/16`. The SUMMARY reports four deviations, none ruled on:
+1. the rulings file was 156850 bytes / 1989 lines at P0, not the plan's 155708 / 1973, because
+   R51-85 had been appended (the orchestrator named this in the dispatch); every other pinned
+   figure reproduced;
+2. the planned texts were extracted from the committed plan bytes by a scratch script and written
+   with encode, temp file and `os.replace`, rather than retyped with the Write tool; every sha256
+   matches the plan;
+3. the process check used the dispatch prompt's `venv` form rather than the plan's `hayes-verify`
+   form; it printed 0 every time;
+4. some post-commit steps ran one after another inside a single background command, never at the
+   same time, each with its own output file.
+
+**Orchestrator verification at c1e4c2e2cc.** `git diff --numstat 5906583666 HEAD` shows 0 lines
+removed in every file (module 170, test file 127, packet 33, ledger 128, FIX.md 51, check 331).
+The five sha256 values match the plan. `git diff --quiet` over `tests/v61_closing_gate.py`,
+`tests/test_v61_closing_gate.py`, `src`, `scripts`, `tests/suite_shards.json` and `.gitignore`
+exits 0. The orchestrator's own run of `51-REVIEW-FIX-CHECK.py.txt` printed the seven PAIR lines,
+`CRITICALS 7`, `UNFIXED 26`, `PROBLEMS 0`, exit 0. Porcelain 269 (268 + the SUMMARY).
+
+**Agent pick (not a developer selection), under "keep going unattended through 51-23":** accept
+the four deviations as reported; none changes a committed figure, test or assertion. Commit
+`51-23-SUMMARY.md` with this ruling, track by hand, then code review round 8
+(`51-REVIEW-R8.md`, IDs CR51R8-, base 7ad1ff2a72, head c1e4c2e2cc), carrying I-R2-1 (R51-85).

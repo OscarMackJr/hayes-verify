@@ -12,8 +12,8 @@ state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 48
-  completed_plans: 44
+  total_plans: 49
+  completed_plans: 45
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -76,6 +76,7 @@ progress:
 # 2026-11-08: 51-18 executed (3af2f435ea, 8971e318de, c4ba88f759; R51-56..58; SUMMARY committed; ROADMAP 14/18 In Progress) -> plans 42/46; percent unchanged (phases).
 # 2026-11-09: gap plan 51-19 added after code review round 3 (305563c9bc; R51-59..65) and executed (4e9803e2ef, 3a7fbef7a2, 8ae0453853; R51-66; SUMMARY committed; ROADMAP 15/19 In Progress) -> plans 43/47; percent unchanged (phases).
 # 2026-11-09: gap plan 51-20 added after code review round 4 (87d6893604; R51-67..70) and executed (baca732b76, e38061fee1; R51-71; SUMMARY committed; ROADMAP 16/20 In Progress) -> plans 44/48; percent unchanged (phases).
+# 2026-11-09: gap plan 51-21 added after code review round 5 (7f99e6bbe7; R51-72..73) and executed (b6ce2ca269, 1419eedb09; R51-74; SUMMARY committed; ROADMAP 17/21 In Progress) -> plans 45/49; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

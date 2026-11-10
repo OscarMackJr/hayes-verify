@@ -297,6 +297,39 @@ The EMS records count every line that git status prints for the EMS tree, so mod
 
 Some outcome lines carry a ruling claim that their quoted source does not tie to a selection line or to a named ruling block. The packet tests pin each such id by name, check any row whose qualifier or outcome line reads as a ruling claim, and count a selection only where a quoted line opens with the selection mark.
 
+### Unfixed Phase 51 review ids
+
+Each Phase 51 review id that no fix closed is listed below with its review file, the ruling that accepted it or, for one id, deferred it, and the kind of that ruling. These ids are not gate items: R51-81 lists them here and in the ledger instead.
+
+The kind is read from the ruling's lines in `51-RULINGS-EXECUTE.md` as first committed: a ruling holding the developer's option line is a developer selection, and a ruling holding an agent-pick line is an agent pick.
+
+- `CR51-I1` in `51-REVIEW.md`: deferred to `51-08-PLAN.md` under R51-25, a developer selection.
+- `CR51R2-I1` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R2-I2` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R2-I3` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R2-I5` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R3-I1` in `51-REVIEW-R3.md`: accepted under R51-60, a developer selection.
+- `CR51R3-I2` in `51-REVIEW-R3.md`: accepted under R51-60, a developer selection.
+- `CR51R3-I4` in `51-REVIEW-R3.md`: accepted under R51-60, a developer selection.
+- `CR51R4-W1` in `51-REVIEW-R4.md`: accepted under R51-76, a developer selection.
+- `CR51R4-I1` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I2` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I4` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I5` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I6` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R5-I1` in `51-REVIEW-R5.md`: accepted under R51-72, an agent pick, not a developer selection.
+- `CR51R5-I3` in `51-REVIEW-R5.md`: accepted under R51-82, a developer selection.
+- `CR51R5-I4` in `51-REVIEW-R5.md`: accepted under R51-72, an agent pick, not a developer selection.
+- `CR51R5-I5` in `51-REVIEW-R5.md`: accepted under R51-72, an agent pick, not a developer selection.
+- `CR51R6-I1` in `51-REVIEW-R6.md`: accepted under R51-75, an agent pick, not a developer selection.
+- `CR51R6-I2` in `51-REVIEW-R6.md`: accepted under R51-75, an agent pick, not a developer selection.
+- `CR51R6-I4` in `51-REVIEW-R6.md`: accepted under R51-75, an agent pick, not a developer selection.
+- `CR51R7-W1` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I1` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I2` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I3` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I4` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+
 ## Q11
 
 The delegation R44-95, quoted from the Phase 44 review rulings:

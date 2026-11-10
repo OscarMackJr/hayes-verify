@@ -2848,3 +2848,85 @@ REHEARSAL OK
 Ruff: `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py
 tests/test_v61_closing_gate.py` and the same on the three rehearsals each print
 `All checks passed!`.
+
+## 51-23 Task 1 -- unfixed review ids in the packet (R51-81, R51-83)
+
+Per R51-81 (developer), R51-82 (developer) and R51-83 (agent pick under "keep going unattended
+through 51-23"); plan 51-23 as revised under R51-84, plan-check passed under R51-85.
+
+P0 `5906583666fec70cac70907c447c1149b2518be2` (R51-85), N0 `268`. S1 printed
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. S7: `sha256sum CLAUDE.md`
+`0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2`, HEAD blob
+`615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1`, `SC4=0`, both developer files
+` M`. `git diff --quiet HEAD -- tests/v61_closing_gate.py tests/test_v61_closing_gate.py` printed
+`EXIT=0`.
+
+Difference at start (not a stop, per the dispatch): the plan measured `51-RULINGS-EXECUTE.md` at
+155708 bytes / 1973 lines at 4d681513f8; at P0 it is 156850 bytes / 1989 lines, the R51-85 append
+only.
+
+Authority lines (T-51-283), each printed `1`: the R51-83 heading; the developer instruction line;
+`51-23 is packet-only and records-only` inside R51-83; the R51-81 option line
+`"Packet list, no new item (Recommended)"`; the R51-82 option line
+`"Keep text, accept (Recommended)"`; and (Task 2's) the `writes 51-REVIEW-FIX.md` line inside
+R51-83.
+
+Anchors at P0 (whole-line compare): module 1582, 1583 and 2128; test file 2632; all matched. P0
+sha256: module `7aa6fa09cacd5f50d9520430dfa13dee574c6c2c4dff5ad0e2156727e0e43b15`, test file
+`1cb14b47404ddc9d00db9a4300d166224526eb61898b2005354dcdfa8410f730`, packet
+`565e33350db2ada30db56b2bb93869ba966d0e3a8fbe00b4a4d9604d474cf6d1`.
+
+RED (the two blocks appended, the two `render_disclosures_section` lines not inserted, packet not
+re-rendered): `tests/test_v61_closing_packet.py::test_the_unfixed_review_ids_are_listed_with_their_rulings`
+printed `1 failed in 17.55s`; its first failing line:
+
+```text
+>       assert section.endswith("\n\n" + "\n".join(listed))
+tests\test_v61_closing_packet.py:2703: AssertionError
+```
+
+After the two lines were inserted: module sha256
+`384480201c6c9eadb72d901cb14f52c7bb29598614eb9c8000636feca8fb26e3`, test file sha256
+`b0a25dc5542ef569013dccfab1b310d216420e19e31546421b2fb59e158ebe63` (both as pre-registered).
+
+Render (`p.write_packet()`, no rebinding; 16.5 s): 3756 lines, sha256
+`b8a71f5646205e712edff718ffcf14a550e461be43e63a62645e68c968e619a0`, 0 CR,
+`p.packet_problems(text)` `[]`; `git diff --numstat` `33 0`, one hunk `@@ -299,0 +300,33 @@`.
+
+GREEN (the six verify node ids): `6 passed in 158.30s (0:02:38)`.
+
+Ruff: `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_packet.py
+tests/test_v61_closing_packet.py` printed `All checks passed!`; no line over 100 columns.
+
+Per-file numstat against P0: `tests/v61_closing_packet.py` `170 0` (2 hunks,
+`@@ -1582,0 +1583,2 @@` and `@@ -2128,0 +2131,168 @@`); `tests/test_v61_closing_packet.py`
+`127 0` (1 hunk); `51-REVIEW-PACKET.md` `33 0` (1 hunk).
+
+The rows, as unfixed_review_lines() renders them (R51-81: the ids in the ledger):
+
+- `CR51-I1` in `51-REVIEW.md`: deferred to `51-08-PLAN.md` under R51-25, a developer selection.
+- `CR51R2-I1` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R2-I2` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R2-I3` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R2-I5` in `51-REVIEW-R2.md`: accepted under R51-44, a developer selection.
+- `CR51R3-I1` in `51-REVIEW-R3.md`: accepted under R51-60, a developer selection.
+- `CR51R3-I2` in `51-REVIEW-R3.md`: accepted under R51-60, a developer selection.
+- `CR51R3-I4` in `51-REVIEW-R3.md`: accepted under R51-60, a developer selection.
+- `CR51R4-W1` in `51-REVIEW-R4.md`: accepted under R51-76, a developer selection.
+- `CR51R4-I1` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I2` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I4` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I5` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R4-I6` in `51-REVIEW-R4.md`: accepted under R51-67, an agent pick, not a developer selection.
+- `CR51R5-I1` in `51-REVIEW-R5.md`: accepted under R51-72, an agent pick, not a developer selection.
+- `CR51R5-I3` in `51-REVIEW-R5.md`: accepted under R51-82, a developer selection.
+- `CR51R5-I4` in `51-REVIEW-R5.md`: accepted under R51-72, an agent pick, not a developer selection.
+- `CR51R5-I5` in `51-REVIEW-R5.md`: accepted under R51-72, an agent pick, not a developer selection.
+- `CR51R6-I1` in `51-REVIEW-R6.md`: accepted under R51-75, an agent pick, not a developer selection.
+- `CR51R6-I2` in `51-REVIEW-R6.md`: accepted under R51-75, an agent pick, not a developer selection.
+- `CR51R6-I4` in `51-REVIEW-R6.md`: accepted under R51-75, an agent pick, not a developer selection.
+- `CR51R7-W1` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I1` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I2` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I3` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+- `CR51R7-I4` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.

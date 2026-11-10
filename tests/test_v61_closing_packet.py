@@ -2630,3 +2630,130 @@ def test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruli
         monkeypatch.undo()
         _clear_claim_caches()
     assert PREFIX_RULING_HEADING_ARMED is True
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-23 (R51-81, R51-82, R51-83, R51-84): the Phase 51 review ids that no fix closed, pinned by id
+# and by ruling, and listed once at the end of the Disclosures section of the packet, which is the
+# render of its inputs; each row's review file, ruling and kind are read from the committed
+# records. Every planted text and row below is a synthetic test input. Nothing above this block is
+# edited.
+# ---------------------------------------------------------------------------------------------
+
+UNFIXED_IDS: Final[tuple[str, ...]] = (
+    "CR51-I1",
+    "CR51R2-I1", "CR51R2-I2", "CR51R2-I3", "CR51R2-I5",
+    "CR51R3-I1", "CR51R3-I2", "CR51R3-I4",
+    "CR51R4-W1", "CR51R4-I1", "CR51R4-I2", "CR51R4-I4", "CR51R4-I5", "CR51R4-I6",
+    "CR51R5-I1", "CR51R5-I3", "CR51R5-I4", "CR51R5-I5",
+    "CR51R6-I1", "CR51R6-I2", "CR51R6-I4",
+    "CR51R7-W1", "CR51R7-I1", "CR51R7-I2", "CR51R7-I3", "CR51R7-I4",
+)
+# R51-84 (B2): each id's ruling, transcribed from R51-83's committed list, independent of the
+# packet module's rows.
+UNFIXED_RULING_OF: Final[dict[str, str]] = {
+    "CR51-I1": "R51-25",
+    "CR51R2-I1": "R51-44", "CR51R2-I2": "R51-44", "CR51R2-I3": "R51-44", "CR51R2-I5": "R51-44",
+    "CR51R3-I1": "R51-60", "CR51R3-I2": "R51-60", "CR51R3-I4": "R51-60",
+    "CR51R4-W1": "R51-76",
+    "CR51R4-I1": "R51-67", "CR51R4-I2": "R51-67", "CR51R4-I4": "R51-67", "CR51R4-I5": "R51-67",
+    "CR51R4-I6": "R51-67",
+    "CR51R5-I1": "R51-72", "CR51R5-I3": "R51-82", "CR51R5-I4": "R51-72", "CR51R5-I5": "R51-72",
+    "CR51R6-I1": "R51-75", "CR51R6-I2": "R51-75", "CR51R6-I4": "R51-75",
+    "CR51R7-W1": "R51-80", "CR51R7-I1": "R51-80", "CR51R7-I2": "R51-80", "CR51R7-I3": "R51-80",
+    "CR51R7-I4": "R51-80",
+}
+UNFIXED_KINDS: Final[dict[str, str]] = {
+    "R51-25": p.DEVELOPER_SELECTION,
+    "R51-44": p.DEVELOPER_SELECTION,
+    "R51-60": p.DEVELOPER_SELECTION,
+    "R51-67": p.AGENT_PICK,
+    "R51-72": p.AGENT_PICK,
+    "R51-75": p.AGENT_PICK,
+    "R51-76": p.DEVELOPER_SELECTION,
+    "R51-80": p.DEVELOPER_SELECTION,
+    "R51-82": p.DEVELOPER_SELECTION,
+}
+
+
+def test_the_unfixed_review_ids_are_listed_with_their_rulings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = p.UNFIXED_REVIEW_IDS
+    assert tuple(row[0] for row in rows) == UNFIXED_IDS
+    assert len(UNFIXED_IDS) == len(set(UNFIXED_IDS)) == 26
+    assert tuple(UNFIXED_RULING_OF) == UNFIXED_IDS
+    assert {row[0]: row[2] for row in rows} == UNFIXED_RULING_OF
+    assert rows[0][2:4] == ("R51-25", p.DEFERRED_TO_51_08)
+    assert [row[3] for row in rows[1:]] == [p.ACCEPTED] * 25
+    assert {row[2] for row in rows} == set(p.UNFIXED_RULINGS) == set(UNFIXED_KINDS)
+    kinds = {rid: p.ruling_kind(p.unfixed_ruling_text(rid)) for rid in p.UNFIXED_RULINGS}
+    assert kinds == UNFIXED_KINDS
+    assert [problem for row in rows for problem in p.unfixed_row_problems(row)] == []
+    # R51-81: listed in the packet, not in COVERS.
+    covered = {ident for item in g.ITEM_IDS for ident in g.COVERS[item]}
+    assert not covered & set(UNFIXED_IDS)
+    # The packet is the render of its inputs and ends its Disclosures section with the list, each
+    # id on one row naming its pinned ruling; the list passes every packet sweep. (After the
+    # commit, test_the_committed_packet_is_the_render_of_the_committed_inputs binds HEAD.)
+    data = _packet_bytes()
+    assert data == _rendered().encode("utf-8")
+    listed = p.unfixed_review_lines()
+    section = _part(data.decode("utf-8"), p.DISCLOSURES_HEADING)
+    assert section.endswith("\n\n" + "\n".join(listed))
+    assert section.split("\n").count(p.UNFIXED_HEADING) == 1
+    for row in rows:
+        mark = f"- `{row[0]}` in `{row[1]}`: "
+        ruling = UNFIXED_RULING_OF[row[0]]
+        assert [line for line in section.split("\n") if line.startswith(mark)] == [
+            f"{mark}{row[3]} under {ruling}, {kinds[ruling]}."
+        ]
+    assert list(_whole_sweep("\n".join(listed))) == []
+    # Planted (R51-84, B2): two rows' rulings and phrases swapped pass every row check and render,
+    # so only the pinned id-to-ruling map refuses them.
+    first, last = rows[1], rows[-1]
+    swapped = (
+        rows[0],
+        (first[0], first[1], last[2], first[3], last[4]),
+        *rows[2:-1],
+        (last[0], last[1], first[2], last[3], first[4]),
+    )
+    patch = pytest.MonkeyPatch()
+    try:
+        patch.setattr(p, "UNFIXED_REVIEW_IDS", swapped)
+        assert [problem for row in swapped for problem in p.unfixed_row_problems(row)] == []
+        assert p.unfixed_review_lines() != listed
+        assert {row[0]: row[2] for row in p.UNFIXED_REVIEW_IDS} != UNFIXED_RULING_OF
+    finally:
+        patch.undo()
+    assert p.UNFIXED_REVIEW_IDS is rows
+    # Planted: the kind is read, not assumed; a Hold selection is no selection.
+    selection = p._OPTION_SELECTED + '"Keep text, accept (Recommended)"'
+    assert p.ruling_kind("## R51-990\n\n" + selection) == p.DEVELOPER_SELECTION
+    pick = p._PICK_MARK + ', under "keep going unattended":** keep it'
+    assert p.ruling_kind("## R51-990\n\n" + pick) == p.AGENT_PICK
+    for planted in ("## R51-990", p._OPTION_SELECTED + '"Hold for me"', selection + "\n" + pick):
+        with pytest.raises(p.QuoteMarkerError):
+            p.ruling_kind(planted)
+    # Planted rows: a phrase the ruling does not hold, an id its review file does not head, an
+    # unlisted ruling and a status that does not match its phrase.
+    ident, review, ruling, status, phrase = rows[1]
+    assert p.unfixed_row_problems((ident, review, ruling, status, "CR51R2-I9 is accepted")) == [
+        f"{ident}: {ruling} does not hold 'CR51R2-I9 is accepted' once"
+    ]
+    assert p.unfixed_row_problems(("CR51R2-I9", review, ruling, status, phrase)) == [
+        f"CR51R2-I9: no `### CR51R2-I9: ` heading in {review}"
+    ]
+    assert p.unfixed_row_problems((ident, review, "R51-990", status, phrase)) == [
+        f"{ident}: R51-990 is not a listed ruling"
+    ]
+    assert p.unfixed_row_problems((ident, review, ruling, p.DEFERRED_TO_51_08, phrase)) == [
+        f"{ident}: the status {p.DEFERRED_TO_51_08!r} does not match {phrase!r}"
+    ]
+    # Rebound in memory, a row with a problem stops the render; undone, it renders again.
+    monkeypatch.setattr(p, "UNFIXED_REVIEW_IDS", (*rows, ("CR51R2-I9", review, ruling, status,
+                                                          phrase)))
+    with pytest.raises(p.QuoteMarkerError):
+        p.unfixed_review_lines()
+    monkeypatch.undo()
+    assert p.unfixed_review_lines() == listed

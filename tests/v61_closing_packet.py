@@ -1580,6 +1580,8 @@ def render_disclosures_section() -> str:
     lines += ["", EMS_COUNT_DISCLOSURE]
     # CR51-W2 (R51-24, R51-38): the ruling claims no selection line binds, disclosed.
     lines += ["", RULING_CLAIM_DISCLOSURE]
+    # 51-23 (R51-81, R51-83): the Phase 51 review ids that no fix closed, listed.
+    lines += ["", *unfixed_review_lines()]
     return "\n".join(lines)
 
 
@@ -2126,3 +2128,171 @@ RULING_CLAIM_DISCLOSURE: Final[str] = (
     "whose qualifier or outcome line reads as a ruling claim, and count a selection only where a "
     "quoted line opens with the selection mark."
 )
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-23 (R51-81, R51-82, R51-83): the Phase 51 review ids that no fix closed, listed at the end of
+# the Disclosures section, each with its review file, the ruling that accepted or deferred it, and
+# that ruling's kind, read from the ruling's lines as first committed. No gate item, COVERS,
+# ITEM_IDS or skeleton rendering changes (R51-76, R51-81). Nothing above this block is changed
+# but the two lines inserted in render_disclosures_section.
+# ---------------------------------------------------------------------------------------------
+
+RULINGS_EXECUTE_PATH: Final[str] = f"{g.PHASE_RELATIVE_DIR}/51-RULINGS-EXECUTE.md"
+UNFIXED_HEADING: Final[str] = "### Unfixed Phase 51 review ids"
+UNFIXED_INTRO: Final[tuple[str, ...]] = (
+    (
+        "Each Phase 51 review id that no fix closed is listed below with its review file, the "
+        "ruling that accepted it or, for one id, deferred it, and the kind of that ruling. These "
+        "ids are not gate items: R51-81 lists them here and in the ledger instead."
+    ),
+    (
+        "The kind is read from the ruling's lines in `51-RULINGS-EXECUTE.md` as first committed: "
+        "a ruling holding the developer's option line is a developer selection, and a ruling "
+        "holding an agent-pick line is an agent pick."
+    ),
+)
+DEVELOPER_SELECTION: Final[str] = "a developer selection"
+AGENT_PICK: Final[str] = "an agent pick, not a developer selection"
+ACCEPTED: Final[str] = "accepted"
+DEFERRED_TO_51_08: Final[str] = "deferred to `51-08-PLAN.md`"
+_PICK_MARK: Final[str] = "**Agent pick (not a developer selection)"
+_HOLD_SELECTION: Final[str] = _OPTION_SELECTED + '"Hold for me'
+_PICK_HEADING: Final[str] = "dispositions (agent pick under the unattended instruction)"
+
+# ruling -> (start marker, through marker) in RULINGS_EXECUTE_PATH: the ruling's lines from its
+# heading through the line that accepts or defers its ids.
+UNFIXED_RULINGS: Final[dict[str, tuple[str, str]]] = {
+    "R51-25": (
+        '### R51-25, header "Info"',
+        _OPTION_SELECTED + '"Fix I2-I6, I1 to 51-08 (Recommended)"',
+    ),
+    "R51-44": (
+        '### R51-44, header "R2 info"',
+        "CR51R2-I1, I2, I3 and I5 are accepted as recorded (R51-44).",
+    ),
+    "R51-60": (
+        '### R51-60, header "R3 info"',
+        "CR51R3-I1, I2 and I4 are accepted as recorded.",
+    ),
+    "R51-67": (
+        f"## R51-67, code review round 4 {_PICK_HEADING}",
+        "CR51R4-I1, I2, I4, I5 and I6 are accepted as recorded and carried to the 51-11 packet.",
+    ),
+    "R51-72": (
+        f"## R51-72, code review round 5 {_PICK_HEADING}",
+        "needs a developer ruling and is carried to the 51-11 packet. I4 and I5 are accepted",
+    ),
+    "R51-75": (
+        f"## R51-75, code review round 6 {_PICK_HEADING}",
+        "CR51R6-I1, I2 and I4 are accepted as recorded.",
+    ),
+    "R51-76": (
+        '### R51-76, header "Pin check"',
+        "- **What is accepted.** CR51R4-W1 is accepted as a known fail-closed limit",
+    ),
+    "R51-80": (
+        "## R51-80, code review round 7 dispositions (developer ruling)",
+        "- CR51R7-W1 and CR51R7-I1..I4 are accepted limits",
+    ),
+    "R51-82": (
+        "## R51-82, CR51R5-I3 problem-text wording (developer ruling)",
+        "**Disposition.** The two problem texts stay unchanged. CR51R5-I3 is an accepted id",
+    ),
+}
+_R2: Final[str] = "CR51R2-I1, I2, I3 and I5 are accepted as recorded"
+_R3: Final[str] = "CR51R3-I1, I2 and I4 are accepted as recorded"
+_R4: Final[str] = "CR51R4-I1, I2, I4, I5 and I6 are accepted as recorded"
+_R5: Final[str] = "I4 and I5 are accepted as recorded"
+_R6: Final[str] = "CR51R6-I1, I2 and I4 are accepted as recorded"
+_R7: Final[str] = "CR51R7-W1 and CR51R7-I1..I4 are accepted limits"
+_R4_W1: Final[str] = "What is accepted.** CR51R4-W1 is accepted as a known"
+# (id, review file, ruling, status, phrase): the phrase occurs once in the ruling's lines.
+UnfixedRow = tuple[str, str, str, str, str]
+UNFIXED_REVIEW_IDS: Final[tuple[UnfixedRow, ...]] = (
+    ("CR51-I1", "51-REVIEW.md", "R51-25", DEFERRED_TO_51_08, "I1 stays with 51-08"),
+    ("CR51R2-I1", "51-REVIEW-R2.md", "R51-44", ACCEPTED, _R2),
+    ("CR51R2-I2", "51-REVIEW-R2.md", "R51-44", ACCEPTED, _R2),
+    ("CR51R2-I3", "51-REVIEW-R2.md", "R51-44", ACCEPTED, _R2),
+    ("CR51R2-I5", "51-REVIEW-R2.md", "R51-44", ACCEPTED, _R2),
+    ("CR51R3-I1", "51-REVIEW-R3.md", "R51-60", ACCEPTED, _R3),
+    ("CR51R3-I2", "51-REVIEW-R3.md", "R51-60", ACCEPTED, _R3),
+    ("CR51R3-I4", "51-REVIEW-R3.md", "R51-60", ACCEPTED, _R3),
+    ("CR51R4-W1", "51-REVIEW-R4.md", "R51-76", ACCEPTED, _R4_W1),
+    ("CR51R4-I1", "51-REVIEW-R4.md", "R51-67", ACCEPTED, _R4),
+    ("CR51R4-I2", "51-REVIEW-R4.md", "R51-67", ACCEPTED, _R4),
+    ("CR51R4-I4", "51-REVIEW-R4.md", "R51-67", ACCEPTED, _R4),
+    ("CR51R4-I5", "51-REVIEW-R4.md", "R51-67", ACCEPTED, _R4),
+    ("CR51R4-I6", "51-REVIEW-R4.md", "R51-67", ACCEPTED, _R4),
+    ("CR51R5-I1", "51-REVIEW-R5.md", "R51-72", ACCEPTED, "CR51R5-I1 is accepted as recorded"),
+    ("CR51R5-I3", "51-REVIEW-R5.md", "R51-82", ACCEPTED, "CR51R5-I3 is an accepted id"),
+    ("CR51R5-I4", "51-REVIEW-R5.md", "R51-72", ACCEPTED, _R5),
+    ("CR51R5-I5", "51-REVIEW-R5.md", "R51-72", ACCEPTED, _R5),
+    ("CR51R6-I1", "51-REVIEW-R6.md", "R51-75", ACCEPTED, _R6),
+    ("CR51R6-I2", "51-REVIEW-R6.md", "R51-75", ACCEPTED, _R6),
+    ("CR51R6-I4", "51-REVIEW-R6.md", "R51-75", ACCEPTED, _R6),
+    ("CR51R7-W1", "51-REVIEW-R7.md", "R51-80", ACCEPTED, _R7),
+    ("CR51R7-I1", "51-REVIEW-R7.md", "R51-80", ACCEPTED, _R7),
+    ("CR51R7-I2", "51-REVIEW-R7.md", "R51-80", ACCEPTED, _R7),
+    ("CR51R7-I3", "51-REVIEW-R7.md", "R51-80", ACCEPTED, _R7),
+    ("CR51R7-I4", "51-REVIEW-R7.md", "R51-80", ACCEPTED, _R7),
+)
+
+
+def ruling_kind(text: str) -> str:
+    """DEVELOPER_SELECTION when the ruling's lines hold a selection line that is not a `Hold for
+    me` selection (the CR51R3-I3 class), AGENT_PICK when they hold an agent-pick line; a ruling
+    holding neither, or both, raises QuoteMarkerError."""
+    lines = text.split("\n")
+    selected = any(
+        line.startswith(_OPTION_SELECTED) and not line.startswith(_HOLD_SELECTION)
+        for line in lines
+    )
+    picked = any(line.startswith(_PICK_MARK) for line in lines)
+    if selected == picked:
+        raise QuoteMarkerError(f"the ruling holds {'both kinds' if selected else 'no kind'}")
+    return DEVELOPER_SELECTION if selected else AGENT_PICK
+
+
+def unfixed_ruling_text(ruling: str) -> str:
+    """The ruling's lines, sliced from RULINGS_EXECUTE_PATH at the oldest commit holding its start
+    marker, through its end marker."""
+    start, end = UNFIXED_RULINGS[ruling]
+    commit = _first_commit_holding(RULINGS_EXECUTE_PATH, start)
+    return slice_quote(_text_at(commit, RULINGS_EXECUTE_PATH), start, through(end))
+
+
+def unfixed_row_problems(row: UnfixedRow) -> list[str]:
+    """One problem per failed check: the review file holds the id's `### <id>: ` heading, the
+    ruling is a known one whose lines hold the phrase exactly once, and the status is `accepted`
+    exactly when the phrase says so."""
+    ident, review, ruling, status, phrase = row
+    problems: list[str] = []
+    try:
+        _first_commit_holding(f"{g.PHASE_RELATIVE_DIR}/{review}", f"### {ident}: ")
+    except QuoteMarkerError:
+        problems.append(f"{ident}: no `### {ident}: ` heading in {review}")
+    if ruling not in UNFIXED_RULINGS:
+        problems.append(f"{ident}: {ruling} is not a listed ruling")
+    elif unfixed_ruling_text(ruling).count(phrase) != 1:
+        problems.append(f"{ident}: {ruling} does not hold {phrase!r} once")
+    if status not in (ACCEPTED, DEFERRED_TO_51_08):
+        problems.append(f"{ident}: the status {status!r} is not a listed status")
+    elif (status == ACCEPTED) != ("accepted" in phrase):
+        problems.append(f"{ident}: the status {status!r} does not match {phrase!r}")
+    return problems
+
+
+def unfixed_review_lines() -> list[str]:
+    """The subsection: its heading, its two sentences, and one row per unfixed id in
+    UNFIXED_REVIEW_IDS order; any row problem raises QuoteMarkerError."""
+    problems = [problem for row in UNFIXED_REVIEW_IDS for problem in unfixed_row_problems(row)]
+    if problems:
+        raise QuoteMarkerError("; ".join(problems))
+    lines = [UNFIXED_HEADING, ""]
+    for sentence in UNFIXED_INTRO:
+        lines += [sentence, ""]
+    for ident, review, ruling, status, _ in UNFIXED_REVIEW_IDS:
+        kind = ruling_kind(unfixed_ruling_text(ruling))
+        lines.append(f"- `{ident}` in `{review}`: {status} under {ruling}, {kind}.")
+    return lines

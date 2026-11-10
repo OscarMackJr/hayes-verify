@@ -1,0 +1,147 @@
+"""51-TARGETED-CHECK: judge one -rA test-run output against V61_EXPECTED_FAILED_IDS.
+
+Plan 51-08 Task 3 (D51-04, T-51-60). Standard library only; ASCII, LF.
+
+Usage, from the repository root:
+    ./.venv/Scripts/python.exe -B <this file> <run output file>
+    ./.venv/Scripts/python.exe -B <this file> --self-test
+
+Prints UNEXPECTED [...], ERRORS [...], KNOWN FAILED <n>, SUMMARY <line> and PROBLEMS <n>.
+A problem is each failed id outside the thirteen, each ERROR id, and a missing or cut-off
+final summary line. The thirteen ids are read, never edited, from scripts/suite_shard_tools.py.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+TOOLS = REPO / "scripts" / "suite_shard_tools.py"
+
+_FAILED_RE = re.compile(r"^FAILED (tests/[A-Za-z0-9_/]+\.py::\S+)")
+_ERROR_RE = re.compile(r"^ERROR (tests/[A-Za-z0-9_/]+\.py(?:::\S+)?)")
+_SUMMARY_RE = re.compile(
+    r"^=*\s*((?:\d+ [a-z]+(?:, )?)+) in [0-9.]+s(?: \([0-9:]+\))?\s*=*$"
+)
+
+
+def expected_ids() -> tuple[str, ...]:
+    loader = SourceFileLoader("v61_targeted_tools", str(TOOLS))
+    spec = spec_from_loader(loader.name, loader)
+    module = module_from_spec(spec)
+    loader.exec_module(module)
+    return tuple(module.V61_EXPECTED_FAILED_IDS)
+
+
+def judge(text: str, expected: tuple[str, ...]) -> dict:
+    lines = text.replace("\r\n", "\n").split("\n")
+    failed: list[str] = []
+    errors: list[str] = []
+    for line in lines:
+        found = _FAILED_RE.match(line)
+        if found and found.group(1) not in failed:
+            failed.append(found.group(1))
+        found = _ERROR_RE.match(line)
+        if found and found.group(1) not in errors:
+            errors.append(found.group(1))
+    tail = [line.strip() for line in lines if line.strip()]
+    summary = tail[-1] if tail else ""
+    summary_ok = bool(_SUMMARY_RE.match(summary))
+    unexpected = sorted(node for node in failed if node not in expected)
+    known = sorted(node for node in failed if node in expected)
+    problems = [f"unexpected failed id: {node}" for node in unexpected]
+    problems += [f"error id: {node}" for node in sorted(errors)]
+    if not summary_ok:
+        problems.append(f"no final summary line: {summary!r}")
+    return {
+        "unexpected": unexpected,
+        "errors": sorted(errors),
+        "known": known,
+        "summary": summary if summary_ok else "",
+        "problems": problems,
+    }
+
+
+def report(result: dict) -> list[str]:
+    return [
+        f"UNEXPECTED {result['unexpected']}",
+        f"ERRORS {result['errors']}",
+        f"KNOWN FAILED {len(result['known'])}",
+        f"SUMMARY {result['summary']}",
+        f"PROBLEMS {len(result['problems'])}",
+    ] + [f"  {problem}" for problem in result["problems"]]
+
+
+def self_test() -> int:
+    known = ("tests/test_a.py::test_k1", "tests/test_b.py::test_k2")
+    cases = [
+        ("clean", "....\n4 passed in 1.00s\n", 0, 0, 0, 0),
+        (
+            "one unexpected",
+            "F..\nFAILED tests/test_c.py::test_new - assert 0\n1 failed, 2 passed in 1.00s\n",
+            1, 0, 0, 1,
+        ),
+        (
+            "one error",
+            "E..\nERROR tests/test_d.py::test_e - RuntimeError\n2 passed, 1 error in 1.00s\n",
+            0, 1, 0, 1,
+        ),
+        ("cut off", "....F.\nFAILED tests/test_a.py::test_k1 - x\n", 0, 0, 1, 1),
+        (
+            "all known",
+            "FAILED tests/test_a.py::test_k1 - x\nFAILED tests/test_b.py::test_k2\n"
+            "========= 2 failed, 9 passed in 3.10s (0:00:03) =========\n",
+            0, 0, 2, 0,
+        ),
+        (
+            "known plus unexpected",
+            "FAILED tests/test_a.py::test_k1 - x\nFAILED tests/test_z.py::test_q[p] - y\n"
+            "2 failed in 1.00s\n",
+            1, 0, 1, 1,
+        ),
+        ("empty output", "", 0, 0, 0, 1),
+    ]
+    passed = 0
+    for name, text, n_unexpected, n_errors, n_known, n_problems in cases:
+        result = judge(text, known)
+        got = (
+            len(result["unexpected"]), len(result["errors"]), len(result["known"]),
+            len(result["problems"]),
+        )
+        good = got == (n_unexpected, n_errors, n_known, n_problems)
+        passed += good
+        print(f"{'ok' if good else 'FAIL'} {name}: {got}")
+    real = expected_ids()
+    good = len(real) == 13 and len(set(real)) == 13
+    passed += good
+    print(f"{'ok' if good else 'FAIL'} thirteen expected ids loaded: {len(real)}")
+    text = "".join(f"FAILED {node} - assert 0\n" for node in real)
+    text += "13 failed, 100 passed, 1 skipped in 600.00s (0:10:00)\n"
+    result = judge(text, real)
+    got = (len(result["unexpected"]), len(result["known"]), len(result["problems"]))
+    good = got == (0, 13, 0)
+    passed += good
+    print(f"{'ok' if good else 'FAIL'} all thirteen known: {got}")
+    total = len(cases) + 2
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if passed == total else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) != 1:
+        print("usage: <run output file> | --self-test")
+        return 2
+    text = Path(argv[0]).read_bytes().decode("utf-8", "replace")
+    result = judge(text, expected_ids())
+    for line in report(result):
+        print(line)
+    return 0 if not result["problems"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -3148,3 +3148,63 @@ R51-25): `tests/test_v61_closing_gate.py` 2.7 / `6 passed in 2.70s` -> 15.89 /
 `0d4a65dc4d3b59cbb4b3e4dc13007a560f5a0ff5999ab953bcaa623d10c401a9`, LF 261 -> 261, numstat 4/4.
 After the change, `tests/test_suite_shard_partition.py tests/test_suite_shard_completeness.py
 tests/test_suite_shard_six_tools.py`: `53 passed in 21.90s`.
+
+## 51-08 Task 3 -- targeted pass and pre-registration
+
+Executor record (51-08 Task 3, D51-04, T-51-60, T-51-61). It rules on nothing. HEAD at the runs
+`e230b42a67460748ff41ad8c378019edc01bdbe8` (the Task 2 commit). This repository's process count
+(`ps -W | grep -i "hayes-verify" | grep -ic "pytho[n]"`, R51-89) printed 0 before each launch.
+
+**The check.** `$PH/51-TARGETED-CHECK.py.txt` (standard library, ASCII, LF, at most 100
+columns; sha256 `0cd9a0893595eae213d4f6879e6ca5efd999981b7d226c474f8121adb07e724d`) loads
+`V61_EXPECTED_FAILED_IDS` from `scripts/suite_shard_tools.py` by SourceFileLoader, read only.
+`./.venv/Scripts/python.exe -B $PH/51-TARGETED-CHECK.py.txt --self-test`, exit 0, verbatim:
+
+```text
+ok clean: (0, 0, 0, 0)
+ok one unexpected: (1, 0, 0, 1)
+ok one error: (0, 1, 0, 1)
+ok cut off: (0, 0, 1, 1)
+ok all known: (0, 0, 2, 0)
+ok known plus unexpected: (1, 0, 1, 1)
+ok empty output: (0, 0, 0, 1)
+ok thirteen expected ids loaded: 13
+ok all thirteen known: (0, 13, 0)
+SELF-TEST 9/9
+```
+
+**Targeted pass** (one background process, `-q -rA -p tests.aa4_suite_netblock`, over every
+`tests/test_run_service_*.py`, every `tests/test_demo0_*.py` (70 files by the two globs),
+`tests/test_v61_closing_gate.py`, `tests/test_v61_closing_packet.py`,
+`tests/test_v6_closing_gate.py`, `tests/test_v6_closing_packet.py`,
+`tests/test_aa4_suite_credential_sweep.py`, `tests/test_suite_shard_partition.py`,
+`tests/test_suite_shard_completeness.py`, `tests/test_suite_shard_six_tools.py`; 18:28:18 to
+20:39:40 UTC). Final line: `4 failed, 2824 passed in 7880.78s (2:11:20)`. Its `FAILED` lines:
+
+```text
+FAILED tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value
+FAILED tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected
+FAILED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+FAILED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+```
+
+**Verdict.** `./.venv/Scripts/python.exe -B $PH/51-TARGETED-CHECK.py.txt <the output>`, exit 0,
+verbatim:
+
+```text
+UNEXPECTED []
+ERRORS []
+KNOWN FAILED 4
+SUMMARY 4 failed, 2824 passed in 7880.78s (2:11:20)
+PROBLEMS 0
+```
+
+All four failed ids are among the thirteen (provenance and S13 timeouts, 50-XF-DIAGNOSIS.md).
+
+**Collect.** `./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock`
+at HEAD `e230b42a67`, background: `8895 tests collected in 23.59s`; 8895 `::` id lines, no
+collection error.
+
+**Pre-registered collected at F:** 8895
+
+**Registered run order:** shard-1,shard-2,shard-3,shard-4,shard-5,shard-6

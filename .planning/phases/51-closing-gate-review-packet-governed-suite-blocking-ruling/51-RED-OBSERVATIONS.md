@@ -2706,3 +2706,145 @@ Ruff (`./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py
 `All checks passed!`.
 
 Numstat before the commit: `tests/test_v61_closing_packet.py` `173	0` (2 hunks); 0 CR bytes.
+
+## 51-22 Task 2 -- R51-76 pin removal
+
+Per R51-76 (developer, "Remove the pin (Recommended)") and R51-77 (developer, "Confirm both
+(Recommended)"); the rehearsal count per R51-78 (agent pick under the unattended instruction).
+Task 2's starting commit `a353d7d0ed`; the plan's P0 `3110d5ec08`.
+
+Authority lines (each printed `1`): `## R51-76, the record-pin check (developer ruling)`;
+`### R51-76, header "Pin check"`; `**Option selected (verbatim):** "Remove the pin
+(Recommended)"`.
+
+Range hashes at P0 (`awk 'NR>=a && NR<=b' <file> | sha256sum`), every one equal to the plan's:
+
+```text
+v61_closing_gate.py 2043-2045 fb3e3afb905b8b6ca12bcafeb5363677d09fd69768ac765b42a6fccee637988d
+v61_closing_gate.py 2049-2067 93707a2dcbaefeaa9f7161e1e697e5f21a043a8d8dc2b01df93c38773fcfaa77
+test_v61_closing_gate.py 1511-1781 7b57113824b132a2936b2c161bdd39b0d8ab6d5a9ea68218c9ab685a99f1d054
+51-20-REHEARSAL.py.txt 40-43 724b97ab9b606226ef32ab8588fb128700b37b343c86e9ff00107ad761323fb4
+51-20-REHEARSAL.py.txt 46-46 971efd3a2413930527d689288a026729cf35d907d3baf5a145745d52ef60f4e7
+51-20-REHEARSAL.py.txt 118-119 875f84ba9965e359152fa44fb641ca9803c49c25ab3539eef1f8b292d67e9de8
+51-20-REHEARSAL.py.txt 121-135 2ae3693772ffe6b7d090efcc8f4dbd3b03a17642903982adbe3388488e9bc9bc
+51-20-REHEARSAL.py.txt 190-190 391eb6bdec75c69d32206665c8ff28894c57f2f120582d2fb36ee1a217346a35
+51-20-REHEARSAL.py.txt 192-192 b515ada3fbfa42410556852e48cb4baa67197e00dd89a0eed2b9c482a5b380ad
+51-21-REHEARSAL.py.txt 46-47 780d0208788ccb342d21bf4f7e29994f1c0e2a8d08fb7a0ea124306089137315
+51-21-REHEARSAL.py.txt 54-54 971efd3a2413930527d689288a026729cf35d907d3baf5a145745d52ef60f4e7
+51-21-REHEARSAL.py.txt 172-172 e437541b134417e2043b99180b51436c76a7e0a166766d890b521685a5434bb8
+51-21-REHEARSAL.py.txt 177-191 719610278730ed7d4e5f3ee34292ca4267c23e5d961b8133e60ccb3ed71b6f3b
+51-21-REHEARSAL.py.txt 248-248 391eb6bdec75c69d32206665c8ff28894c57f2f120582d2fb36ee1a217346a35
+51-21-REHEARSAL.py.txt 251-251 b515ada3fbfa42410556852e48cb4baa67197e00dd89a0eed2b9c482a5b380ad
+```
+
+Numstat before the commit: `tests/v61_closing_gate.py` `4	22` (4 hunks),
+`tests/test_v61_closing_gate.py` `0	271` (1 hunk), `$PH/51-20-REHEARSAL.py.txt` `3	24` (7
+hunks), `$PH/51-21-REHEARSAL.py.txt` `3	21` (7 hunks). Line counts 2049, 1510, 182, 244; 0 CR
+bytes in every edited file (raw bytes).
+
+Removed-name grep (`grep -rnIwE '<the plan's 19 names>' tests src scripts $PH/*.py.txt`):
+
+```text
+tests/v61_closing_gate.py:2011:    # from 51-20 a blob in SKELETON_BLOB_IDS does not; "a ruled form" in the two texts means that.
+tests/v61_closing_gate.py:2037:    # Correction (CR51R5-I2, R51-72): "not the skeleton" excludes a 51-20 SKELETON_BLOB_IDS blob
+tests/v61_closing_gate.py:2038:    # (while SKELETON_PIN_ARMED); record_ruled_in_history counts it if TOUCHED_HISTORY_RULED_ARMED.
+```
+
+`grep -c 'prior.simulate\|EXPECTED_SIM_LINE'` prints `0` for each trimmed rehearsal.
+`# Correction (R51-76)` occurs 2 times in the gate module and once at line start in each trimmed
+rehearsal. `def test_` in the gate test file: 38.
+
+Packet re-render (`p.blob_at` rebound for the HEAD gate blob, then `write_packet()`): numstat
+`101	101`; every changed line cites `tests/v61_closing_gate.py at ec4ed8f081` (the gate module's
+`git hash-object`), and mapping it back to `0fd8a9e43c` gives P0's packet byte for byte. Packet
+3723 lines, sha256 `565e33350db2ada30db56b2bb93869ba966d0e3a8fbe00b4a4d9604d474cf6d1`.
+
+GREEN: the whole gate test file (background) `38 passed in 25.65s`; the four verify node ids
+(background) `4 passed in 17.26s`.
+
+B2 self-check (`./.venv/Scripts/python.exe -B $PH/51-18-B2-SELFCHECK.py.txt`, exit 0):
+
+```text
+ok 'SKELETON armed-names-4863889d0d True disarmed []'
+ok 'RULED armed-names-4863889d0d True disarmed []'
+SELF-CHECK OK
+```
+
+51-19 rehearsal (`$PH/51-19-W6-REHEARSAL.py.txt`, read-only, exit 0):
+
+```text
+HEAD test_a_reverted_record_with_an_unread_f_is_refused passed
+HEAD test_a_reverted_malformed_record_is_held_as_ruled passed
+HEAD test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+HEAD test_the_record_at_head_is_the_blob_r_committed passed
+SIM freeze f1f1f1f1f1 committed [] ruled True
+SIM test_a_reverted_record_with_an_unread_f_is_refused passed
+SIM test_a_reverted_malformed_record_is_held_as_ruled passed
+SIM test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+SIM test_the_record_at_head_is_the_blob_r_committed passed
+REHEARSAL OK
+```
+
+Trimmed 51-20 rehearsal (exit 0):
+
+```text
+HEAD test_a_ruling_block_opens_only_at_its_own_heading passed
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_its_own_heading passed
+GROWN rulings +14 own ['### R51-59, header "R3 warns"'] coarse 3 pair unbound split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL OK
+```
+
+Trimmed 51-21 rehearsal (exit 0; run again after R51-78 was filed, output byte-identical):
+
+```text
+HEAD test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+LOST changed ['R45-05', 'R45-07', 'R48-08', 'R48-11'] lost []
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN rulings +14 own ['### R51-97, header "rehearsal one"'] pair unbound coarse 2 loose named split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL OK
+```
+
+51-22 rehearsal, first run (`len(results) == 7` as the plan wrote it), exit 1; the executor
+stopped and reported:
+
+```text
+HEAD test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling passed
+LOST changed ['R45-05', 'R45-07', 'R48-08', 'R48-11'] lost []
+PREFIX changed [] lost []
+LIMIT head [False, False] re-rendered [True, True]
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling passed
+RULED test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN rulings +14 own ['### R51-997, header "rehearsal one"'] pair unbound coarse 2 loose named split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling passed
+GROWN test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL FAIL
+```
+
+Per R51-78, `len(results) == 7` became `== 6` (line 254) and "exactly seven" became "exactly six"
+(docstring line 26); nothing else changed. Second run (exit 0; ASCII, 0 CR, no line over 100):
+
+```text
+HEAD test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling passed
+LOST changed ['R45-05', 'R45-07', 'R48-08', 'R48-11'] lost []
+PREFIX changed [] lost []
+LIMIT head [False, False] re-rendered [True, True]
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling passed
+RULED test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN rulings +14 own ['### R51-997, header "rehearsal one"'] pair unbound coarse 2 loose named split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling passed
+GROWN test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL OK
+```
+
+Ruff: `./.venv/Scripts/python.exe -m ruff check tests/v61_closing_gate.py
+tests/test_v61_closing_gate.py` and the same on the three rehearsals each print
+`All checks passed!`.

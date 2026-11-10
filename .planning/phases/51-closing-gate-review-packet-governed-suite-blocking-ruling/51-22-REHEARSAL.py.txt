@@ -1,0 +1,269 @@
+"""51-22-REHEARSAL: the 51-22 W1 test at HEAD, over a ruled record and over grown rulings; the
+survey of every ruling id's openings; and the accepted fail-closed limit of R51-76.
+
+CR51R6-W1, R51-75 (its W1 part), R51-76 (the record pin removed; CR51R4-W1 accepted as a known
+fail-closed limit). The W1 tests of tests/test_v61_closing_packet.py each run with a fresh
+pytest.MonkeyPatch() passed as their fixture:
+
+1. prefix HEAD: the 51-22 W1 test on the real tree;
+2. LOST and PREFIX: every ruling id found in a `## ` or `### ` line of an `NN-RULINGS-*.md` at
+   HEAD, its opening headings armed, then with SOLE_RULING_HEADING_ARMED False, then with
+   PREFIX_RULING_HEADING_ARMED False; for each flag, the ids whose lists differ (changed) and
+   the ids that lose every block (lost);
+3. LIMIT: record_touched_in_history() and record_ruled_in_history() at HEAD, then with
+   render_checkpoint_skeleton returning its real text plus a newline (a re-render after the
+   commit); both read True there, which fails closed (CR51R4-W1, accepted by R51-76);
+4. prefix RULED: the 51-22 and 51-21 W1 tests with the checkpoint record read as the
+   all-accept form at every commit;
+5. prefix GROWN: the 51-22 and 51-21 W1 tests and 51-20's W2 test with the HEAD blob of
+   51-RULINGS-EXECUTE.md read as its real bytes plus an appended synthetic section (an `&`
+   heading over R51-997 and R51-998).
+
+51-19-W6-REHEARSAL.py.txt is loaded read-only for interpreter_ok; its `main` and `simulate` are
+never called. Git is read only; nothing is written. Every MonkeyPatch is a local named `patch`,
+`survey`, `limit`, `ruled` or `grown` and is undone in `finally`. Each test prints `<prefix>
+<test name> passed` or `<prefix> <test name> failed at line <n>: <source line>`. It prints
+`REHEARSAL OK` and exits 0 only when exactly six test lines read `passed` and the LOST,
+PREFIX, LIMIT, RULED and GROWN lines are as expected; else `REHEARSAL FAIL`, exit 1. Outside
+this repository's .venv it prints `REHEARSAL REFUSED: interpreter` and exits 2.
+
+Run from the repository root:
+
+    ./.venv/Scripts/python.exe -B <phase dir>/51-22-REHEARSAL.py.txt
+"""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import re
+import sys
+import traceback
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+PHASE = Path(__file__).resolve().parent
+ROOT = PHASE.parents[2]
+PRIOR = PHASE / "51-19-W6-REHEARSAL.py.txt"
+NEW_TEST = "test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling"
+W1_TEST = "test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling"
+W2_TEST = "test_a_ruling_block_opens_only_at_its_own_heading"
+TEST_FILES = ("test_v61_closing_gate.py", "test_v61_closing_packet.py")
+RULING_ID_RE = re.compile(r"(?<![A-Za-z0-9-])R[0-9]{2}-[0-9]{2,3}(?![A-Za-z0-9-])")
+RULINGS_NAME_RE = re.compile(r"[0-9]{2}-RULINGS-.*\.md")
+FLAGS = ("SOLE_RULING_HEADING_ARMED", "PREFIX_RULING_HEADING_ARMED")
+EXPECTED_LOST_LINE = "LOST changed ['R45-05', 'R45-07', 'R48-08', 'R48-11'] lost []"
+EXPECTED_PREFIX_LINE = "PREFIX changed [] lost []"
+EXPECTED_LIMIT_LINE = "LIMIT head [False, False] re-rendered [True, True]"
+EXPECTED_RULED_LINE = "RULED record PERFORMED"
+EXPECTED_GROWN_LINE = (
+    "GROWN rulings +14 own ['### R51-997, header \"rehearsal one\"'] pair unbound coarse 2"
+    " loose named split {'selection': 19, 'named': 8, 'unbound': 18} problems []"
+)
+
+
+def load_prior():
+    loader = importlib.machinery.SourceFileLoader("rehearsal_51_19", str(PRIOR))
+    spec = importlib.util.spec_from_loader("rehearsal_51_19", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+def run_test(module, name: str, prefix: str) -> bool:
+    import pytest
+
+    patch = pytest.MonkeyPatch()
+    try:
+        getattr(module, name)(patch)
+    except AssertionError as error:
+        frames = [
+            frame
+            for frame in traceback.extract_tb(error.__traceback__)
+            if frame.filename.endswith(TEST_FILES)
+        ]
+        where = frames[-1] if frames else None
+        line = "?" if where is None else f"{where.lineno}: {(where.line or '').strip()}"
+        print(f"{prefix} {name} failed at line {line}")
+        return False
+    finally:
+        patch.undo()
+    print(f"{prefix} {name} passed")
+    return True
+
+
+def grown_section(mark: str) -> str:
+    """The synthetic section appended in memory (R51-75): 14 newlines, ids R51-997, R51-998."""
+    return "\n".join([
+        "",
+        "## R51-997 & R51-998 (synthetic, in memory)",
+        "",
+        '### R51-997, header "rehearsal one"',
+        "",
+        mark + ' "Accept"',
+        "",
+        "carries CR51R3-I1",
+        "",
+        '### R51-998, header "rehearsal two"',
+        "",
+        mark + ' "Accept"',
+        "",
+        "carries CR51R3-I3",
+        "",
+    ])
+
+
+def survey_lines(pytest, g, packet_test) -> list[str]:
+    """The LOST and PREFIX lines: every ruling id's opening headings, armed and with each of the
+    two flags disarmed in memory in turn."""
+    real_blob = g._committed_blob
+    memo: dict[tuple[str, str], bytes | None] = {}
+
+    def memo_blob(commit: str, path: str) -> bytes | None:
+        key = (commit, path)
+        if key not in memo:
+            memo[key] = real_blob(commit, path)
+        return memo[key]
+
+    changed: dict[str, list[str]] = {flag: [] for flag in FLAGS}
+    lost: dict[str, list[str]] = {flag: [] for flag in FLAGS}
+    survey = pytest.MonkeyPatch()
+    try:
+        survey.setattr(g, "_committed_blob", memo_blob)
+        packet_test._clear_claim_caches()
+        ids: set[str] = set()
+        for directory in packet_test._head_names(".planning/phases"):
+            for path in packet_test._head_names(directory):
+                if not RULINGS_NAME_RE.fullmatch(path.rsplit("/", 1)[-1]):
+                    continue
+                data = g._committed_blob("HEAD", path)
+                text = "" if data is None else data.decode("utf-8")
+                for line in text.split("\n"):
+                    if line.startswith(("## ", "### ")):
+                        ids.update(RULING_ID_RE.findall(line))
+        for rid in sorted(ids):
+            packet_test._clear_claim_caches()
+            armed = [block[0] for block in packet_test._ruling_blocks(rid)]
+            for flag in FLAGS:
+                survey.setattr(packet_test, flag, False)
+                packet_test._clear_claim_caches()
+                disarmed = [block[0] for block in packet_test._ruling_blocks(rid)]
+                survey.setattr(packet_test, flag, True)
+                packet_test._clear_claim_caches()
+                if armed != disarmed:
+                    changed[flag].append(rid)
+                if disarmed and not armed:
+                    lost[flag].append(rid)
+    finally:
+        survey.undo()
+        packet_test._clear_claim_caches()
+    return [
+        f"{label} changed {sorted(changed[flag])} lost {sorted(lost[flag])}"
+        for label, flag in zip(("LOST", "PREFIX"), FLAGS)
+    ]
+
+
+def main() -> int:
+    prior = load_prior()
+    if not prior.interpreter_ok():
+        print("REHEARSAL REFUSED: interpreter")
+        return 2
+    sys.path.insert(0, str(ROOT / "tests"))
+    import pytest
+    import test_v61_closing_gate as gate_test
+    import test_v61_closing_packet as packet_test
+
+    g = gate_test.g
+    results: list[bool] = []
+    # 1. HEAD.
+    results.append(run_test(packet_test, NEW_TEST, "HEAD"))
+    # 2. LOST and PREFIX.
+    lost_line, prefix_line = survey_lines(pytest, g, packet_test)
+    print(lost_line)
+    print(prefix_line)
+    # 3. LIMIT (R51-76; CR51R4-W1 accepted, fail-closed).
+    limit_line = ""
+    before = (g.record_touched_in_history(), g.record_ruled_in_history())
+    real_render = g.render_checkpoint_skeleton
+    limit = pytest.MonkeyPatch()
+    try:
+        limit.setattr(g, "render_checkpoint_skeleton", lambda: real_render() + "\n")
+        after = (g.record_touched_in_history(), g.record_ruled_in_history())
+        limit_line = f"LIMIT head {list(before)} re-rendered {list(after)}"
+        print(limit_line)
+    finally:
+        limit.undo()
+    # 4. RULED.
+    ruled_line = ""
+    record = g.CHECKPOINT_RELATIVE_PATH
+    accepted = gate_test._all_accept_at_today().encode("utf-8")
+    real_blob = g._committed_blob
+    ruled = pytest.MonkeyPatch()
+    try:
+
+        def ruled_blob(commit: str, path: str) -> bytes | None:
+            return accepted if path == record else real_blob(commit, path)
+
+        ruled.setattr(g, "_committed_blob", ruled_blob)
+        packet_test._clear_claim_caches()
+        state = g.checkpoint_state(g._committed_blob("HEAD", record).decode("utf-8"))
+        ruled_line = f"RULED record {state}"
+        print(ruled_line)
+        results.append(run_test(packet_test, NEW_TEST, "RULED"))
+        results.append(run_test(packet_test, W1_TEST, "RULED"))
+    finally:
+        ruled.undo()
+        packet_test._clear_claim_caches()
+    # 5. GROWN.
+    grown_line = ""
+    rulings = (PHASE / "51-RULINGS-EXECUTE.md").relative_to(ROOT).as_posix()
+    section = grown_section(packet_test.SELECTION_LINE_MARK)
+    grown_bytes = real_blob("HEAD", rulings) + section.encode("utf-8")
+    grown = pytest.MonkeyPatch()
+    try:
+
+        def grown_blob(commit: str, path: str) -> bytes | None:
+            if (commit, path) == ("HEAD", rulings):
+                return grown_bytes
+            return real_blob(commit, path)
+
+        grown.setattr(g, "_committed_blob", grown_blob)
+        packet_test._clear_claim_caches()
+        own = [block[0] for block in packet_test._ruling_blocks("R51-997")]
+        pair = packet_test.related_claim_binding("CR51R3-I3", "carried open under R51-997")
+        grown.setattr(packet_test, "PREFIX_RULING_HEADING_ARMED", False)
+        packet_test._clear_claim_caches()
+        coarse = len(packet_test._ruling_blocks("R51-997"))
+        loose = packet_test.related_claim_binding("CR51R3-I3", "carried open under R51-997")
+        grown.setattr(packet_test, "PREFIX_RULING_HEADING_ARMED", True)
+        packet_test._clear_claim_caches()
+        split = packet_test._binding_counts(packet_test.related_claim_bindings())
+        problems = packet_test.related_ruling_claim_problems()
+        grown_line = (
+            f"GROWN rulings +{section.count(chr(10))} own {own} pair {pair} coarse {coarse} "
+            f"loose {loose} split {split} problems {problems}"
+        )
+        print(grown_line)
+        results.append(run_test(packet_test, NEW_TEST, "GROWN"))
+        results.append(run_test(packet_test, W1_TEST, "GROWN"))
+        results.append(run_test(packet_test, W2_TEST, "GROWN"))
+    finally:
+        grown.undo()
+        packet_test._clear_claim_caches()
+    if (
+        len(results) == 6
+        and all(results)
+        and lost_line == EXPECTED_LOST_LINE
+        and prefix_line == EXPECTED_PREFIX_LINE
+        and limit_line == EXPECTED_LIMIT_LINE
+        and ruled_line == EXPECTED_RULED_LINE
+        and grown_line == EXPECTED_GROWN_LINE
+    ):
+        print("REHEARSAL OK")
+        return 0
+    print("REHEARSAL FAIL")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

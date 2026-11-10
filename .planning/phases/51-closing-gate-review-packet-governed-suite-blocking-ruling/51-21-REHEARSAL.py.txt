@@ -29,6 +29,8 @@ Run from the repository root:
 
     ./.venv/Scripts/python.exe -B <phase dir>/51-21-REHEARSAL.py.txt
 """
+# Correction (R51-76): the record pin and its C1 test are removed; this record now runs the W1
+# test (HEAD, RULED, GROWN) and the LOST survey. Step 3 (SIM) above no longer applies.
 
 from __future__ import annotations
 
@@ -43,15 +45,12 @@ sys.dont_write_bytecode = True
 PHASE = Path(__file__).resolve().parent
 ROOT = PHASE.parents[2]
 PRIOR = PHASE / "51-19-W6-REHEARSAL.py.txt"
-C1_TEST = "test_a_pinned_blob_holding_a_ruling_line_is_refused"
-B_TEST = "test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record"
 W1_TEST = "test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling"
 W2_TEST = "test_a_ruling_block_opens_only_at_its_own_heading"
 TEST_FILES = ("test_v61_closing_gate.py", "test_v61_closing_packet.py")
 RULING_ID_RE = re.compile(r"(?<![A-Za-z0-9-])R[0-9]{2}-[0-9]{2,3}(?![A-Za-z0-9-])")
 RULINGS_NAME_RE = re.compile(r"[0-9]{2}-RULINGS-.*\.md")
 EXPECTED_LOST_LINE = "LOST changed ['R45-05', 'R45-07', 'R48-08', 'R48-11'] lost []"
-EXPECTED_SIM_LINE = "SIM freeze f1f1f1f1f1 committed [] ruled True"
 EXPECTED_RULED_LINE = "RULED record PERFORMED"
 EXPECTED_GROWN_LINE = (
     "GROWN rulings +14 own ['### R51-97, header \"rehearsal one\"'] pair unbound coarse 2"
@@ -169,26 +168,10 @@ def main() -> int:
     g = gate_test.g
     results: list[bool] = []
     # 1. HEAD.
-    results.append(run_test(gate_test, C1_TEST, "HEAD"))
     results.append(run_test(packet_test, W1_TEST, "HEAD"))
     # 2. LOST.
     lost_line = survey_line(pytest, g, packet_test)
     print(lost_line)
-    # 3. SIM.
-    sim_line = ""
-    sim = pytest.MonkeyPatch()
-    try:
-        prior.simulate(sim, g, gate_test)
-        freeze = g.freeze_commit()
-        sim_line = (
-            f"SIM freeze {(freeze or 'None')[:10]} committed {g.committed_ruling_problems()} "
-            f"ruled {g.record_ruled_in_history()}"
-        )
-        print(sim_line)
-        results.append(run_test(gate_test, C1_TEST, "SIM"))
-        results.append(run_test(gate_test, B_TEST, "SIM"))
-    finally:
-        sim.undo()
     # 4. RULED.
     ruled_line = ""
     record = g.CHECKPOINT_RELATIVE_PATH
@@ -245,10 +228,9 @@ def main() -> int:
         grown.undo()
         packet_test._clear_claim_caches()
     if (
-        len(results) == 7
+        len(results) == 4
         and all(results)
         and lost_line == EXPECTED_LOST_LINE
-        and sim_line == EXPECTED_SIM_LINE
         and ruled_line == EXPECTED_RULED_LINE
         and grown_line == EXPECTED_GROWN_LINE
     ):

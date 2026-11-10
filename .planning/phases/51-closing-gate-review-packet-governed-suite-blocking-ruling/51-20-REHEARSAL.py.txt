@@ -24,6 +24,8 @@ Run from the repository root:
 
     ./.venv/Scripts/python.exe -B <phase dir>/51-20-REHEARSAL.py.txt
 """
+# Correction (R51-76): the record pin and its two W1 tests are removed; this record now runs
+# only the W2 test (HEAD, RULED, GROWN). Steps 1-2's W1 and SIM parts above no longer apply.
 
 from __future__ import annotations
 
@@ -37,13 +39,8 @@ sys.dont_write_bytecode = True
 PHASE = Path(__file__).resolve().parent
 ROOT = PHASE.parents[2]
 PRIOR = PHASE / "51-19-W6-REHEARSAL.py.txt"
-W1_TESTS = (
-    "test_a_pinned_skeleton_form_is_not_held_as_ruled",
-    "test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record",
-)
 W2_TEST = "test_a_ruling_block_opens_only_at_its_own_heading"
 TEST_FILES = ("test_v61_closing_gate.py", "test_v61_closing_packet.py")
-EXPECTED_SIM_LINE = "SIM freeze f1f1f1f1f1 committed [] ruled True"
 EXPECTED_RULED_LINE = "RULED record PERFORMED"
 EXPECTED_GROWN_LINE = (
     "GROWN rulings +14 own ['### R51-59, header \"R3 warns\"'] coarse 3 pair unbound split"
@@ -115,24 +112,7 @@ def main() -> int:
     g = gate_test.g
     results: list[bool] = []
     # 1. HEAD.
-    for name in W1_TESTS:
-        results.append(run_test(gate_test, name, "HEAD"))
     results.append(run_test(packet_test, W2_TEST, "HEAD"))
-    # 2. SIM.
-    sim_line = ""
-    sim = pytest.MonkeyPatch()
-    try:
-        prior.simulate(sim, g, gate_test)
-        freeze = g.freeze_commit()
-        sim_line = (
-            f"SIM freeze {(freeze or 'None')[:10]} committed {g.committed_ruling_problems()} "
-            f"ruled {g.record_ruled_in_history()}"
-        )
-        print(sim_line)
-        for name in W1_TESTS:
-            results.append(run_test(gate_test, name, "SIM"))
-    finally:
-        sim.undo()
     # 3. RULED.
     ruled_line = ""
     record = g.CHECKPOINT_RELATIVE_PATH
@@ -187,9 +167,8 @@ def main() -> int:
         grown.undo()
         packet_test._clear_claim_caches()
     if (
-        len(results) == 7
+        len(results) == 3
         and all(results)
-        and sim_line == EXPECTED_SIM_LINE
         and ruled_line == EXPECTED_RULED_LINE
         and grown_line == EXPECTED_GROWN_LINE
     ):

@@ -2009,6 +2009,8 @@ def record_ruled_in_history() -> bool:
     read with _committed_blob, has checkpoint_state PERFORMED."""
     # Correction (CR51R4-I3, R51-67): since 51-19 any non-skeleton blob also counts as ruled, and
     # from 51-20 a blob in SKELETON_BLOB_IDS does not; "a ruled form" in the two texts means that.
+    # Correction (R51-76): the 51-20 pin is removed, so no blob is exempt; any non-skeleton
+    # blob in the record's history counts as ruled (51-19's rule; CR51R4-W1 accepted fail-closed).
     listed = packet46._git_out(
         REPO_ROOT, "log", "--full-history", "--format=%H", "--", CHECKPOINT_RELATIVE_PATH
     )
@@ -2034,34 +2036,14 @@ def record_touched_in_history() -> bool:
     _committed_blob, is present and is not the skeleton byte for byte."""
     # Correction (CR51R5-I2, R51-72): "not the skeleton" excludes a 51-20 SKELETON_BLOB_IDS blob
     # (while SKELETON_PIN_ARMED); record_ruled_in_history counts it if TOUCHED_HISTORY_RULED_ARMED.
+    # Correction (R51-76): the 51-20 pin is removed; "it" is any blob that is not today's skeleton
+    # byte for byte, and record_ruled_in_history counts it while TOUCHED_HISTORY_RULED_ARMED.
     skeleton = render_checkpoint_skeleton().encode("utf-8")
     listed = packet46._git_out(
         REPO_ROOT, "log", "--full-history", "--format=%H", "--", CHECKPOINT_RELATIVE_PATH
     )
     for commit in listed.decode("ascii").split():
         data = _committed_blob(commit, CHECKPOINT_RELATIVE_PATH)
-        # CR51R4-W1 (R51-67): armed, a pinned accepted skeleton blob is not a ruled form.
-        if SKELETON_PIN_ARMED and data is not None and skeleton_blob_id(data) in SKELETON_BLOB_IDS:
-            continue
         if data is not None and data != skeleton:
             return True
     return False
-
-
-# 51-20 (CR51R4-W1, R51-67, HGATE-04): a blob of the record whose git blob id is pinned below as
-# an accepted skeleton form is not a ruled form (the call is inside record_touched_in_history).
-
-SKELETON_PIN_ARMED: bool = True
-# The pin holds the record's blob at 4863889d0d. A re-render of the skeleton adds its blob id here
-# in the same commit; test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record refuses
-# otherwise.
-SKELETON_BLOB_IDS: Final[frozenset[str]] = frozenset(
-    {"78ce3f1d16fc702c13e7116d41394fac60c14123"}
-)
-
-
-def skeleton_blob_id(data: bytes) -> str:
-    """Git's blob id of `data`: the hex sha1 of `blob <len>\\0` plus the bytes. It equals
-    `git rev-parse <commit>:<path>` for the same bytes."""
-    header = b"blob %d\x00" % len(data)
-    return hashlib.sha1(header + data, usedforsecurity=False).hexdigest()

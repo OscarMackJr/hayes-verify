@@ -2257,3 +2257,28 @@ The output's `::` count from collect-only is 8895, and each pre-registered line 
 **Agent pick (not a developer selection), under the developer's "keep going":** accept the six
 deviations and commit `51-08-SUMMARY.md`. 51-09 does not start: the `.pytest-temp` cleanup
 decision before it is the developer's, and 51-09 and 51-10 are the developer's EMS `!` commands.
+
+## R51-93, the .pytest-temp decision before 51-09 (developer ruling)
+
+**The report.** Listed read only at 118fe6e70b: `.pytest-temp` holds 1942 entries, all dated
+2026-11-10 (51-08's targeted pass), 562 of them links, 0 dangling. `.gitignore:9` covers the
+directory; `pyproject.toml:28` sets `--basetemp=.pytest-temp`, which pytest removes and re-creates
+at each session's start. 51-09's precondition asks only that it hold no dangling junction.
+
+### R51-93, header ".pytest-temp"
+
+**Question as asked:** 51-08 is finished and checked (HEAD 118fe6e70b). Before 51-09, the .pytest-temp cleanup decision is yours (R51-34). Read-only listing just now: 1942 entries, all dated 2026-11-10 (from 51-08's targeted pass), 562 links, 0 dangling. .gitignore:9 covers the directory. pyproject.toml:28 sets --basetemp=.pytest-temp, and pytest deletes and re-creates that directory at the start of each session. 51-09's own precondition only requires 'no dangling junction', and that holds. What should happen to it?
+
+**Options offered, in order:**
+
+- `Leave it as is (Recommended)` -- "Delete nothing. It has no dangling links, it is git-ignored, and each pytest session wipes it anyway. 51-09's orchestrator re-checks it for dangling links right before your EMS command."
+- `I delete it myself` -- "You remove .pytest-temp yourself (for example with `! rm -rf .pytest-temp`) before 51-09. I record that you did it and re-check before the EMS command."
+- `Agent deletes it` -- "I remove the .pytest-temp directory (rm -rf on that ignored path only; no git clean). Then I confirm it is gone and that porcelain is unchanged."
+- `Hold for me` -- "I stop here. You look at it first."
+
+**Option selected (verbatim):** "Leave it as is (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Nothing is deleted. 51-09's orchestrator re-checks `.pytest-temp` for dangling
+links as part of its preconditions, immediately before showing the developer the EMS command.

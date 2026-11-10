@@ -1939,3 +1939,35 @@ Separately, `51-08-PLAN.md` Task 1 requires every earlier Critical to name its f
 - changes no gate-module item, COVERS, ITEM_IDS or skeleton rendering (R51-76, R51-81), and no
   assertion of an existing test; any such change is a stop for the developer;
 - is followed by plan-check, execution and code review round 8 (`51-REVIEW-R8.md`, CR51R8-).
+
+## R51-84, plan-check round 1 of gap plan 51-23 (agent pick under the unattended instruction)
+
+**The report.** The plan-checker returned 2 BLOCKERs, 2 WARNINGs and 3 INFO on `51-23-PLAN.md`
+(7d33064f03). All five planned sha256 values, the anchors, the render, the 26 ids, the 7 Critical
+pairs and the 8 credited commits reproduced; scope (R51-83) is clean; 20 threat rows parsed, 17
+mitigate, 3 accept.
+- **B1:** the new test asserts `g._committed_blob("HEAD", p.PACKET_RELATIVE_PATH) == data` (plan
+  line 474), but Task 1 runs GREEN after `write_packet()` and before the commit, so GREEN fails by
+  construction (the R51-35 / R51-37 pattern). The orchestrator confirmed the line and the order.
+- **B2:** nothing binds each id to the ruling it cites. `unfixed_row_problems` checks only that the
+  phrase occurs once in the ruling; a row citing R51-44 for CR51R7-I4 returns `[]`. T-51-280 and
+  T-51-281 therefore do not enforce what they state.
+- **W1:** `51-REVIEW-FIX-CHECK.py.txt` passes with a row dropped from both packet and ledger
+  (`(25, [])`) and with a wrong ruling cited.
+- **W2:** the check's empty-list guard and duplicate-row handling have no self-test case.
+- **I1:** plan line 239's 100-column rule contradicts the FIX.md table rows (Python files only).
+- **I2:** T-51-294 cites a scratch script.
+- **I3:** the render took 102 s for the checker against the plan's 21.8 s.
+
+**Agent pick (not a developer selection), under "keep going unattended through 51-23":** revise
+51-23 once, fixing all seven:
+- **B1:** delete the HEAD-blob assertion from the new test (the existing
+  `test_the_committed_packet_is_the_render_of_the_committed_inputs` binds HEAD after the commit).
+- **B2:** the checker's option (a): an independent literal id-to-ruling map in the test, asserted
+  equal to the rendered rows, with an in-memory planted leg where swapping two rows' rulings fails;
+  T-51-280 and T-51-281 name it.
+- **W1:** the check refuses unless the listed ids equal a pinned 26-id tuple and each id's ruling
+  equals a pinned map; self-test cases for a dropped row and a wrong ruling.
+- **W2:** self-test cases for the absent list and a duplicate row.
+- **I1-I3** as the checker proposes.
+Every changed figure is re-measured. The scope of R51-83 is unchanged; then plan-check round 2.

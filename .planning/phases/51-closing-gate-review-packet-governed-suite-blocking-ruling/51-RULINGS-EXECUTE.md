@@ -1883,3 +1883,26 @@ reach the 51-11 gate.
 - **The list is built by a packet-only gap plan (51-23)**, with its own permitted paths, plan-check
   and review. It touches no gate-module item and does not re-render the skeleton.
 - **CR51R5-I3 is asked first**, as its own question, before 51-23 is planned.
+
+## R51-82, CR51R5-I3 problem-text wording (developer ruling)
+
+**The report.** CR51R5-I3 (`51-REVIEW-R5.md`) records that the two problem texts
+`RULED_ONCE_FREEZE_PROBLEM` and `REVERT_PAST_F_PROBLEM` (`tests/v61_closing_gate.py:1998-2004`)
+say "a ruled form is in its history", while since 51-19 any non-skeleton blob counts as ruled.
+A correction comment already records the meaning. Rewording needs a developer ruling (S11).
+Asked alone, as R51-81 directs.
+
+**Question as asked:** CR51R5-I3: two refusal messages in tests/v61_closing_gate.py (lines 1998-2004) say 'record: a ruled form is in its history and the skeleton is at HEAD, but ...'. Since 51-19, any non-skeleton copy of the record counts as ruled, not only a fully ruled form, so 'a ruled form' is narrower than what the check actually does. A correction comment beside it already records the true meaning. Rewording the messages would change text that tests may pin, which is an assertion-level change. How should I3 be handled?
+
+**Options offered, in order:**
+
+- `Keep text, accept (Recommended)` -- "Leave the two messages unchanged. The correction comment is the record. List CR51R5-I3 as accepted in the 51-23 packet list, together with the other unfixed ids."
+- `Reword in 51-23` -- "Change both messages to 'a non-skeleton copy is in its history ...' in gap plan 51-23, together with any test that pins the text. That makes 51-23 touch the gate module, though not the skeleton, and it needs review round 8."
+- `Hold for me` -- "Change nothing until you have looked at it."
+
+**Option selected (verbatim):** "Keep text, accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The two problem texts stay unchanged. CR51R5-I3 is an accepted id, listed with
+its accepting ruling (R51-82) in gap plan 51-23's packet list. 51-23 stays packet-only.

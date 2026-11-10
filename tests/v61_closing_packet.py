@@ -1729,7 +1729,7 @@ def render_freeze_section(
             f"{REQUIREMENTS_RELATIVE_PATH}"
         ),
         (
-            f"FIG newest_review_round_critical = 0 | source: {review}@{blob} | command: git show "
+            f"FIG newest_review_round_open_c = 0 | source: {review}@{blob} | command: git show "
             f"HEAD:{review}"
         ),
     ]

@@ -991,7 +991,7 @@ def test_the_freeze_facts_are_pending_or_verified(monkeypatch: pytest.MonkeyPatc
     rendered = p.render_freeze_section(both)
     assert p.FREEZE_PENDING_LINE not in rendered
     assert [fig.name for fig in p.fig_lines(rendered)] == [
-        "htst_04_tick_commit", "newest_review_round_critical"
+        "htst_04_tick_commit", "newest_review_round_open_c"
     ]
     assert p.fig_problems(rendered) == []
     assert fig_source_problems(rendered) == []

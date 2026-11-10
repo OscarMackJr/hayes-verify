@@ -3063,3 +3063,49 @@ the committed-blob counts printed `0 0 167 167`. Porcelain after the commit 268;
 **HTST-04 tick commit:** 415664df7357a97b68dbcd73304b3af6741784ed
 
 **Newest review round:** 51-REVIEW-R8.md
+
+## 51-24 Task 1 -- FIG rename (R51-88)
+
+Executed under R51-88 (developer selection "Rename FIG, small gap plan (Recommended)") and the
+R51-89 dispatch rule. One Python process at a time; process check printed 0 before the first
+render and before every launch.
+
+- P0 `54808bf96dc6741d6d561a4c6446c423de3416e1` (the plan states dc89834497; HEAD moved by the
+  plan commit 34bd6ca057 and the R51-89 commit 54808bf96d only). N0 `268`.
+- Authority lines (six): `1`, `1`, `1`, `1`, `1`, `1`.
+- S1: `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. S7: CLAUDE.md
+  `0555b210...a7d3ee2`, HEAD blob `615e609a...0e433da9cb1`, `SC4=0`.
+- Starting conditions: tick label count `1`; review label count `1`; packet HEAD blob and disk both
+  `b8a71f5646205e712edff718ffcf14a550e461be43e63a62645e68c968e619a0`; `EXIT=0`.
+- Occurrence check: exactly `tests/test_v61_closing_packet.py:994` and
+  `tests/v61_closing_packet.py:1732`; `$PH/*.py.txt` count `0`.
+
+### RED
+
+- Render with the committed module: `freeze_fact_problems []`, 3757 lines, sha256
+  `484af3e4cda2d5285f673de880bee73b9f126e6b2afc84eff0f40149cfea6e26`, packet problems
+  `['assessment: assessment word: critical']`, numstat `2 1`, hunk `@@ -361 +361,2 @@`.
+- Line 362: `FIG newest_review_round_critical = 0 | source: .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R8.md@2fa2c3ea29 | command: git show HEAD:.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R8.md`
+- `tests/test_v61_closing_packet.py::test_the_committed_packet_passes_every_sweep`: `1 failed in
+  54.74s`, at `assert list(_whole_sweep(_packet_text())) == []` with
+  `Left contains one more item: 'assessment: assessment word: critical'`.
+
+### Edit
+
+- `tests/v61_closing_packet.py` line 1732, numstat `1 1`, hunk `@@ -1732 +1732 @@`, sha256
+  `92d7995085cfbd6992ebda693b6a3c69196b1121f114f865236b161ee86618a7`.
+  - old: `            f"FIG newest_review_round_critical = 0 | source: {review}@{blob} | command: git show "`
+  - new: `            f"FIG newest_review_round_open_c = 0 | source: {review}@{blob} | command: git show "`
+- `tests/test_v61_closing_packet.py` line 994 (the one authorized assertion change), numstat `1 1`,
+  hunk `@@ -994 +994 @@`, sha256
+  `ea96fe54219590001ca8b56c2f165a755be402ec7669919bad5187e5bd458d21`.
+  - old: `        "htst_04_tick_commit", "newest_review_round_critical"`
+  - new: `        "htst_04_tick_commit", "newest_review_round_open_c"`
+
+### GREEN
+
+- Re-render: `freeze_fact_problems []`, 3757 lines, sha256
+  `d46766034996d356b389a78c02a4e676c5d56d15b476eeff15cc08cb851216ae`, packet problems `[]`,
+  numstat `2 1`, hunk `@@ -361 +361,2 @@`; line 362 now names `newest_review_round_open_c`.
+- The five verify node ids: `5 passed in 73.16s (0:01:13)`.
+- `ruff check tests/v61_closing_packet.py tests/test_v61_closing_packet.py`: `All checks passed!`

@@ -358,7 +358,8 @@ Item SELFKEY quotes R50-27 with its outcome line. Two facts exist only once revi
 
 The two facts are recorded only once the newest review round reports no finding of the top severity (D51-03).
 
-Pending: recorded in 51-08 after review closes (D51-03).
+FIG htst_04_tick_commit = 415664df7357a97b68dbcd73304b3af6741784ed | source: .planning/REQUIREMENTS.md@415664df73 | command: git show --format= 415664df73 -- .planning/REQUIREMENTS.md
+FIG newest_review_round_open_c = 0 | source: .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R8.md@2fa2c3ea29 | command: git show HEAD:.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R8.md
 
 ## Section SELFKEY
 

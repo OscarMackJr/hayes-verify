@@ -1,0 +1,331 @@
+"""51-23 (R51-81, R51-83): the check 51-08 Task 1 runs for two of its preconditions. Every
+Critical of a Phase 51 review round names its fix commits in 51-REVIEW-FIX.md, and every unfixed
+Warning or Info id is listed in the packet with its ruling and in the ledger. Reads the blobs at
+HEAD and git's records only; writes nothing; standard library only.
+
+Run (never a bare interpreter, T-1-28), from the repository root, with
+PH=.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling:
+    ./.venv/Scripts/python.exe -B $PH/51-REVIEW-FIX-CHECK.py.txt
+    ./.venv/Scripts/python.exe -B $PH/51-REVIEW-FIX-CHECK.py.txt --self-test
+The first prints one PAIR line per Critical, CRITICALS <n>, UNFIXED <n> and PROBLEMS <n>, exit 0
+only at PROBLEMS 0. The second runs the planted cases and prints SELF-TEST <passed>/<total>, exit
+0 only when every case gives the result it names.
+"""
+
+from __future__ import annotations
+
+import functools
+import os
+import re
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+PHASE_DIR = Path(__file__).resolve().parent
+ROOT = PHASE_DIR.parents[2]
+PH = ".planning/phases/" + PHASE_DIR.name
+FIX = "51-REVIEW-FIX.md"
+PACKET = "51-REVIEW-PACKET.md"
+LEDGER = "51-RED-OBSERVATIONS.md"
+RULINGS = "51-RULINGS-EXECUTE.md"
+UNFIXED_HEADING = "### Unfixed Phase 51 review ids"
+LEDGER_HEADING = "## 51-23 Task 1 -- "
+# R51-84 (W1): the 26 unfixed ids and each id's ruling, transcribed from R51-83's committed list;
+# the packet's rows must name exactly these ids, in this order, each under its ruling.
+UNFIXED_RULING_OF: dict[str, str] = {
+    "CR51-I1": "R51-25",
+    "CR51R2-I1": "R51-44", "CR51R2-I2": "R51-44", "CR51R2-I3": "R51-44", "CR51R2-I5": "R51-44",
+    "CR51R3-I1": "R51-60", "CR51R3-I2": "R51-60", "CR51R3-I4": "R51-60",
+    "CR51R4-W1": "R51-76",
+    "CR51R4-I1": "R51-67", "CR51R4-I2": "R51-67", "CR51R4-I4": "R51-67", "CR51R4-I5": "R51-67",
+    "CR51R4-I6": "R51-67",
+    "CR51R5-I1": "R51-72", "CR51R5-I3": "R51-82", "CR51R5-I4": "R51-72", "CR51R5-I5": "R51-72",
+    "CR51R6-I1": "R51-75", "CR51R6-I2": "R51-75", "CR51R6-I4": "R51-75",
+    "CR51R7-W1": "R51-80", "CR51R7-I1": "R51-80", "CR51R7-I2": "R51-80", "CR51R7-I3": "R51-80",
+    "CR51R7-I4": "R51-80",
+}
+UNFIXED_IDS: tuple[str, ...] = (
+    "CR51-I1",
+    "CR51R2-I1", "CR51R2-I2", "CR51R2-I3", "CR51R2-I5",
+    "CR51R3-I1", "CR51R3-I2", "CR51R3-I4",
+    "CR51R4-W1", "CR51R4-I1", "CR51R4-I2", "CR51R4-I4", "CR51R4-I5", "CR51R4-I6",
+    "CR51R5-I1", "CR51R5-I3", "CR51R5-I4", "CR51R5-I5",
+    "CR51R6-I1", "CR51R6-I2", "CR51R6-I4",
+    "CR51R7-W1", "CR51R7-I1", "CR51R7-I2", "CR51R7-I3", "CR51R7-I4",
+)
+REVIEW_RE = re.compile(r"51-REVIEW(?:-R([0-9]+))?\.md")
+CRITICAL_RE = re.compile(r"^### (CR51(?:R[0-9]+)?-C[0-9]+): ", re.MULTILINE)
+FIX_ROW_RE = re.compile(
+    r"^\| (CR51\S*) \| (\S+) \| (R51-[0-9]{2,3}(?: R51-[0-9]{2,3})*) \| "
+    r"([0-9a-f]+(?: [0-9a-f]+)*) \| (\S+) \|$"
+)
+UNFIXED_ROW_RE = re.compile(
+    r"^- `(CR51(?:R[0-9]+)?-[WI][0-9]+)` in `(51-REVIEW(?:-R[0-9]+)?\.md)`: "
+    r"(?:accepted|deferred to `51-08-PLAN\.md`) under (R51-[0-9]{2,3}), "
+    r"(?:a developer selection|an agent pick, not a developer selection)\.$"
+)
+FULL_HASH_RE = re.compile(r"[0-9a-f]{40}")
+# commit -> (object type, reachable from HEAD, subject), or None when git knows no such object.
+CommitInfo = Callable[[str], "tuple[str, bool, str] | None"]
+
+
+def _git(*args: str) -> tuple[int, str]:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    done = subprocess.run(["git", *args], cwd=ROOT, env=env, capture_output=True, check=False)
+    return done.returncode, done.stdout.decode("utf-8", "replace")
+
+
+def head_text(name: str) -> str | None:
+    code, out = _git("show", f"HEAD:{PH}/{name}")
+    return out if code == 0 else None
+
+
+def review_round(name: str) -> int | None:
+    match = REVIEW_RE.fullmatch(name)
+    if match is None:
+        return None
+    return int(match.group(1)) if match.group(1) else 1
+
+
+def _section(text: str, heading: str, level: str) -> list[str]:
+    """The lines after the one line starting with `heading`, to the next line starting with
+    `level` or a shallower heading; [] when no single such line exists."""
+    lines = text.split("\n")
+    starts = [index for index, line in enumerate(lines) if line.startswith(heading)]
+    if len(starts) != 1:
+        return []
+    out: list[str] = []
+    for line in lines[starts[0] + 1:]:
+        if re.match(rf"#{{1,{len(level)}}} ", line):
+            break
+        out.append(line)
+    return out
+
+
+def ruling_ids(rulings_text: str) -> set[str]:
+    """Every R51 id that opens a `## ` or `### ` heading of the rulings file."""
+    return set(re.findall(r"^#{2,3} (R51-[0-9]{2,3})\b", rulings_text, re.MULTILINE))
+
+
+def fix_problems(
+    fix_text: str,
+    reviews: dict[str, str],
+    rulings: set[str],
+    commit_info: CommitInfo,
+) -> tuple[list[str], list[str]]:
+    """(PAIR lines, problems) for the Critical table of 51-REVIEW-FIX.md against the review
+    files (name -> text) and the heading rulings."""
+    criticals = {
+        ident: name for name, text in reviews.items() for ident in CRITICAL_RE.findall(text)
+    }
+    rows = [FIX_ROW_RE.match(line) for line in fix_text.split("\n") if line.startswith("| CR51")]
+    pairs: list[str] = []
+    problems: list[str] = []
+    seen: list[str] = []
+    for row in rows:
+        if row is None:
+            problems.append("a Critical row is not in the table form")
+            continue
+        ident, review, named, commits, closed = row.groups()
+        seen.append(ident)
+        if criticals.get(ident) != review:
+            problems.append(f"{ident}: not a Critical heading of {review}")
+        for ruling in named.split(" "):
+            if ruling not in rulings:
+                problems.append(f"{ident}: {ruling} is not a heading of {RULINGS}")
+        own, later = review_round(review), review_round(closed)
+        if own is None or later is None or later <= own or closed not in reviews:
+            problems.append(f"{ident}: {closed} is not a later committed review round")
+        shorts = []
+        for commit in commits.split(" "):
+            shorts.append(commit[:10])
+            if not FULL_HASH_RE.fullmatch(commit):
+                problems.append(f"{ident}: {commit} is not a full commit hash")
+                continue
+            info = commit_info(commit)
+            if info is None or info[0] != "commit":
+                problems.append(f"{ident}: {commit[:10]} is not a commit")
+                continue
+            if not info[1]:
+                problems.append(f"{ident}: {commit[:10]} is not reachable from HEAD")
+            words = set(re.findall(r"[A-Z0-9]+-[A-Z0-9]+", info[2]))
+            if ident not in words and not words & set(named.split(" ")):
+                problems.append(f"{ident}: the subject of {commit[:10]} names neither the id "
+                                "nor a row ruling")
+        pairs.append(f"PAIR {ident} {' '.join(shorts)}")
+    if sorted(seen) != sorted(criticals) or len(set(seen)) != len(seen):
+        problems.append(f"the rows {sorted(seen)} are not the Criticals {sorted(criticals)}")
+    return pairs, problems
+
+
+def unfixed_problems(
+    packet_text: str,
+    ledger_text: str,
+    reviews: dict[str, str],
+    rulings: set[str],
+    expected: dict[str, str],
+) -> tuple[int, list[str]]:
+    """(row count, problems) for the packet's unfixed list against the ledger's copy, the pinned
+    ids and rulings (`expected`, id -> ruling, in order), the review headings and the heading
+    rulings."""
+    problems: list[str] = []
+    listed = [line for line in _section(packet_text, UNFIXED_HEADING, "###")
+              if line.startswith("- ")]
+    copied = [line for line in _section(ledger_text, LEDGER_HEADING, "##")
+              if line.startswith("- `CR51")]
+    if not listed:
+        problems.append("the packet holds no unfixed list")
+    if listed != copied:
+        problems.append("the ledger's 51-23 rows are not the packet's rows")
+    seen: list[str] = []
+    for line in listed:
+        match = UNFIXED_ROW_RE.match(line)
+        if match is None:
+            problems.append(f"not a row: {line}")
+            continue
+        ident, review, ruling = match.groups()
+        seen.append(ident)
+        if f"### {ident}: " not in reviews.get(review, ""):
+            problems.append(f"{ident}: no `### {ident}: ` heading in {review}")
+        if ruling not in rulings:
+            problems.append(f"{ident}: {ruling} is not a heading of {RULINGS}")
+        if ident in expected and expected[ident] != ruling:
+            problems.append(f"{ident}: listed under {ruling}, pinned under {expected[ident]}")
+    if len(set(seen)) != len(seen):
+        problems.append("an unfixed id is listed twice")
+    if tuple(seen) != tuple(expected):
+        problems.append(f"the listed ids are not the {len(expected)} pinned ids in order")
+    return len(listed), problems
+
+
+@functools.cache
+def _reachable() -> frozenset[str]:
+    return frozenset(_git("rev-list", "HEAD")[1].split())
+
+
+def head_commit_info(commit: str) -> tuple[str, bool, str] | None:
+    code, kind = _git("cat-file", "-t", commit)
+    if code != 0:
+        return None
+    _, subject = _git("log", "-1", "--format=%s", commit)
+    return kind.strip(), commit in _reachable(), subject.strip()
+
+
+def main() -> int:
+    code, listed = _git("ls-tree", "--name-only", "HEAD", "--", f"{PH}/")
+    names = [line.rsplit("/", 1)[-1] for line in listed.split("\n") if line]
+    reviews = {name: head_text(name) or "" for name in names if review_round(name)}
+    texts = {name: head_text(name) for name in (FIX, PACKET, LEDGER, RULINGS)}
+    problems = [f"{name} is absent at HEAD" for name, text in texts.items() if text is None]
+    if tuple(UNFIXED_RULING_OF) != UNFIXED_IDS:
+        problems.append("UNFIXED_RULING_OF does not key UNFIXED_IDS in order")
+    if code != 0 or problems:
+        for problem in problems or ["git ls-tree failed"]:
+            print(f"PROBLEM {problem}")
+        print(f"PROBLEMS {len(problems) or 1}")
+        return 1
+    rulings = ruling_ids(texts[RULINGS] or "")
+    pairs, found = fix_problems(texts[FIX] or "", reviews, rulings, head_commit_info)
+    count, more = unfixed_problems(
+        texts[PACKET] or "", texts[LEDGER] or "", reviews, rulings, UNFIXED_RULING_OF
+    )
+    for line in pairs:
+        print(line)
+    print(f"CRITICALS {len(pairs)}")
+    print(f"UNFIXED {count}")
+    for problem in found + more:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(found) + len(more)}")
+    return 0 if not found + more else 1
+
+
+def self_test() -> int:
+    """Synthetic records only; each case names whether it must give a problem."""
+    good = "a" * 40
+    other = "b" * 40
+    commits = {
+        good: ("commit", True, "test(51-90): fix CR51-C9 (R51-990)"),
+        other: ("commit", False, "test(51-90): fix CR51-C9 (R51-990)"),
+        "c" * 40: ("commit", True, "docs(51-90): unrelated"),
+    }
+    reviews = {
+        "51-REVIEW.md": "### CR51-C9: x\n### CR51-I9: y\n### CR51-I8: y\n",
+        "51-REVIEW-R2.md": "### CR51R2-W9: z\n",
+    }
+    rulings = {"R51-990", "R51-991"}
+    pinned = {"CR51-I9": "R51-990", "CR51R2-W9": "R51-991"}
+
+    def table(*rows: str) -> str:
+        return "\n".join(["| Critical | Review file | Rulings | Fix commits | Closed per |",
+                          "|---|---|---|---|---|", *rows])
+
+    def row(commit: str = good, review: str = "51-REVIEW.md", ruling: str = "R51-990",
+            closed: str = "51-REVIEW-R2.md") -> str:
+        return f"| CR51-C9 | {review} | {ruling} | {commit} | {closed} |"
+
+    def fixed(text: str) -> list[str]:
+        return fix_problems(text, reviews, rulings, commits.get)[1]
+
+    rows = [
+        "- `CR51-I9` in `51-REVIEW.md`: accepted under R51-990, a developer selection.",
+        (
+            "- `CR51R2-W9` in `51-REVIEW-R2.md`: deferred to `51-08-PLAN.md` under R51-991, an"
+            " agent pick, not a developer selection."
+        ),
+    ]
+
+    def packet(*listed: str) -> str:
+        return "\n".join(["## Disclosures", "", UNFIXED_HEADING, "", "Intro.", "", *listed, "",
+                          "## Q11", ""])
+
+    def ledger(*listed: str) -> str:
+        return "\n".join(["## 51-23 Task 1 -- unfixed review ids", "", *listed, "", "## Next",
+                          ""])
+
+    def unfixed(packet_text: str, ledger_text: str, expected: dict[str, str] = pinned
+                ) -> list[str]:
+        return unfixed_problems(packet_text, ledger_text, reviews, rulings, expected)[1]
+
+    def both(*listed: str, expected: dict[str, str] = pinned) -> list[str]:
+        return unfixed(packet(*listed), ledger(*listed), expected)
+
+    wrong = rows[0].replace("R51-990", "R51-991")
+    renamed = rows[0].replace("CR51-I9", "CR51-I7")
+    unheaded = {"CR51-I7": "R51-990", "CR51R2-W9": "R51-991"}
+    off_heading = rows[1].replace("R51-991", "R51-999")
+    cases = [
+        ("fix clean", fixed(table(row())), False),
+        ("fix Critical row missing", fixed(table()), True),
+        ("fix short hash", fixed(table(row(commit=good[:10]))), True),
+        ("fix unknown commit", fixed(table(row(commit="d" * 40))), True),
+        ("fix commit not reachable", fixed(table(row(commit=other))), True),
+        ("fix subject names neither", fixed(table(row(commit="c" * 40))), True),
+        ("fix ruling not a heading", fixed(table(row(ruling="R51-999"))), True),
+        ("fix closing round not later", fixed(table(row(closed="51-REVIEW.md"))), True),
+        ("unfixed clean", both(*rows), False),
+        ("unfixed ledger row missing", unfixed(packet(*rows), ledger(rows[1])), True),
+        ("unfixed id not a review heading",
+         both(renamed, rows[1], expected=unheaded), True),
+        ("unfixed ruling not a heading",
+         both(rows[0], off_heading, expected={"CR51-I9": "R51-990", "CR51R2-W9": "R51-999"}),
+         True),
+        ("unfixed row dropped from packet and ledger", both(rows[1]), True),
+        ("unfixed wrong ruling in packet and ledger", both(wrong, rows[1]), True),
+        ("unfixed list absent from packet and ledger", unfixed("## Disclosures\n", "## X\n"),
+         True),
+        ("unfixed duplicate row in packet and ledger", both(rows[0], rows[0], rows[1]), True),
+    ]
+    passed = 0
+    for name, problems, must_fail in cases:
+        ok = bool(problems) == must_fail
+        passed += ok
+        print(f"{'ok' if ok else 'FAIL'} {name}: {problems}")
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(self_test() if sys.argv[1:] == ["--self-test"] else main())

@@ -2930,3 +2930,49 @@ The rows, as unfixed_review_lines() renders them (R51-81: the ids in the ledger)
 - `CR51R7-I2` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
 - `CR51R7-I3` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
 - `CR51R7-I4` in `51-REVIEW-R7.md`: accepted under R51-80, a developer selection.
+
+## 51-23 Task 2 -- Critical fix commits (R51-83)
+
+Per R51-83 (agent pick under "keep going unattended through 51-23").
+
+P0 `ea4fef40ef52c019417449d4656c318084fd1c9b` (the Task 1 commit), N0 `268`. S1 printed
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. Both new paths were absent before
+the write (`test -e` printed `1` for each).
+
+Authority lines, each printed `1`: the R51-83 heading; the developer instruction line;
+`51-23 is packet-only and records-only` inside R51-83; the R51-81 option line; the R51-82 option
+line; and the Task 2 line `writes 51-REVIEW-FIX.md, pairing each of the 7 Criticals with its fix
+commit(s);` inside R51-83.
+
+Written exactly as the plan's Planned text (Task 2), ASCII, LF, 0 CR (checked in Python on raw
+bytes):
+- `51-REVIEW-FIX.md`, 51 lines, sha256
+  `8ea6900775b0c193bdb0b821a3e4248c7244257df739d22b78f04f110579ef57`;
+- `51-REVIEW-FIX-CHECK.py.txt`, 331 lines, sha256
+  `098f495f870346563b07a2ce5477dc250d746358802a3c649bde165fae816398`, no line over 100 columns.
+
+Ruff: `./.venv/Scripts/python.exe -m ruff check $PH/51-REVIEW-FIX-CHECK.py.txt` printed
+`All checks passed!`.
+
+Self-test before the commit (`./.venv/Scripts/python.exe -B $PH/51-REVIEW-FIX-CHECK.py.txt
+--self-test`, unpiped), exit 0, verbatim:
+
+```text
+ok fix clean: []
+ok fix Critical row missing: ["the rows [] are not the Criticals ['CR51-C9']"]
+ok fix short hash: ['CR51-C9: aaaaaaaaaa is not a full commit hash']
+ok fix unknown commit: ['CR51-C9: dddddddddd is not a commit']
+ok fix commit not reachable: ['CR51-C9: bbbbbbbbbb is not reachable from HEAD']
+ok fix subject names neither: ['CR51-C9: the subject of cccccccccc names neither the id nor a row ruling']
+ok fix ruling not a heading: ['CR51-C9: R51-999 is not a heading of 51-RULINGS-EXECUTE.md']
+ok fix closing round not later: ['CR51-C9: 51-REVIEW.md is not a later committed review round']
+ok unfixed clean: []
+ok unfixed ledger row missing: ["the ledger's 51-23 rows are not the packet's rows"]
+ok unfixed id not a review heading: ['CR51-I7: no `### CR51-I7: ` heading in 51-REVIEW.md']
+ok unfixed ruling not a heading: ['CR51R2-W9: R51-999 is not a heading of 51-RULINGS-EXECUTE.md']
+ok unfixed row dropped from packet and ledger: ['the listed ids are not the 2 pinned ids in order']
+ok unfixed wrong ruling in packet and ledger: ['CR51-I9: listed under R51-991, pinned under R51-990']
+ok unfixed list absent from packet and ledger: ['the packet holds no unfixed list', 'the listed ids are not the 2 pinned ids in order']
+ok unfixed duplicate row in packet and ledger: ['an unfixed id is listed twice', 'the listed ids are not the 2 pinned ids in order']
+SELF-TEST 16/16
+```

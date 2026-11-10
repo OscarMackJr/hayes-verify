@@ -1579,3 +1579,48 @@ The P0 anchors match HEAD: packet test 1930/1931, gate test 1548/1549 and gate 2
 - completing the check from the checker's own probe files follows the method of R51-70;
 - plan-check is complete, with no blocker;
 - the 51-21 executor is dispatched next.
+
+## R51-74, 51-21's stall and deviations (agent pick under the unattended instruction)
+
+**The report.** 51-21 committed b6ce2ca269 and 1419eedb09, with no denial. The stream watchdog
+stopped the executor once during Task 2, after Task 1's commit and before Task 2's commit.
+
+The orchestrator then confirmed read-only:
+- HEAD was b6ce2ca269 and porcelain was 272.
+- The gate module, gate test file and packet held Task 2's uncommitted edits.
+- No interpreter of this repository was running. The one venv process the check counted was
+  another session's `pip install` in a different scratchpad venv.
+
+The orchestrator resumed the same executor, following R51-57. The executor found every pre-commit
+result file newer than its last source edit, and committed.
+
+The orchestrator re-ran the following independently at 1419eedb09:
+- `git diff --numstat cfdf361dea HEAD` removes lines only in the packet: 101/101, where every
+  changed line moves the gate blob citation from `2785fc5cc3` to `0fd8a9e43c`;
+- `src`, `scripts` and `tests/v61_closing_packet.py` are unchanged (exit 0);
+- packet sha256 11e1b617...b8f21ce, and `render_packet()` equal True;
+- `51-19-W6-REHEARSAL.py.txt`, `51-20-REHEARSAL.py.txt` and `51-21-REHEARSAL.py.txt` each print
+  `REHEARSAL OK`, exit 0;
+- `51-ITEMS-CHECK.py.txt` prints PROBLEMS 0 in three modes;
+- the B2 and B3 self-checks print SELF-CHECK OK;
+- the floor probe gives shard-3 margin 363 and shard-6 margin 4;
+- the store-gate, gate and line-length files gave 174 passed in 134.37s (125 + 41 + 8), and
+  `tests/test_v61_closing_packet.py` gave 37 passed in 393.88s;
+- SC4 exit 0, CLAUDE.md sha256 0555b210...a3ee2, and porcelain 269.
+
+**Agent pick (not a developer selection), under "keep going unattended":** resume after the stall
+(as above), and accept all nine deviations the executor numbered in 51-21-SUMMARY.md:
+1. The planned `elif` body failed ruff SIM114, and ruff's fix would rewrite the existing `if` line.
+   The body is written as `problems.extend([...])`, which adds the same single problem. The `elif`
+   line and P0 1547 are as planned.
+2. The I2 comment is compressed to two lines.
+3. The W1 comment drops backticks to fit 100 columns.
+4. The scratch render script name follows the dispatch prefix.
+5. A PIE810 lint fix to the rehearsal script, made before its first run.
+6. A first GREEN launch did not start, because a chained `grep -c` exited 1. It was relaunched.
+7. The watchdog stop, as above.
+8. The process count read 1 because of the other session's venv.
+9. Task 1's figures were measured through the passing test's exact assertions.
+
+None removes a line or changes an assertion. The executor's T for the packet file was 582.64 s;
+51-08 re-measures T.

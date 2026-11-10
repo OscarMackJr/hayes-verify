@@ -2160,3 +2160,34 @@ replaces plan lines 199-209 and T-51-313's wait discipline:
 - on any guard denial it stops, restores the packet per stop 8 if it has rendered, and reports;
 - the orchestrator waits for other sessions' runs to end and dispatches only when the count is 0.
 The executor's canonical runs are the authoritative figures (INFO-2); INFO-1 is recorded only.
+
+## R51-90, 51-24's deviations and the orchestrator's verification (agent pick under the unattended instruction)
+
+**The report.** 51-24 executed at ddb0fd6800 (module, test file, packet, ledger). RED: the sweep
+node failed at `tests/test_v61_closing_packet.py:811` on `'assessment: assessment word: critical'`.
+GREEN `5 passed`; after the commit the packet file `39 passed in 177.14s`, the gate file `38
+passed`, the line-length test `8 passed`; items check `PROBLEMS 0` in three modes; fix check
+`PROBLEMS 0`; B2, B3 `SELF-CHECK OK`; the four rehearsals identical to their registered output;
+floor margins shard-3 361, shard-6 7. No guard denial. Deviations reported, none ruled on:
+1. P0 was 54808bf96d, not the plan's dc89834497 (two planning commits between); every pinned
+   figure reproduced;
+2. the broad process count read 5 after B3, all another session's (`venv-cedar` and the system
+   Python 3.12); this repository's count was 0 before each launch, and under R51-89 the executor
+   did not wait on them;
+3. Windows stdout wrote CRLF into the rehearsal output files; compared with
+   `--strip-trailing-cr`, identical;
+4. R51-89's denial rule never came into play;
+5. its canonical counts are the authoritative figures (R51-89, INFO-2).
+
+**Orchestrator verification at ddb0fd6800.** `git diff --numstat 54808bf96d HEAD`: module 1/1,
+test file 1/1, packet 2/1, ledger 46/0; the two code hunks are exactly the planned rename. The
+sha256 values match the plan (module 92d79950..., test file ea96fe54..., packet d4676603...).
+`git diff --quiet` over the gate module and tests, `tests/v6_closing_packet.py`, `src`, `scripts`,
+`tests/suite_shards.json` and `.gitignore` exits 0.
+
+**Agent pick (not a developer selection), under the developer's "keep going":** accept the five
+deviations. The review R51-88 requires is written as `51-24-REVIEW.md` with IDs CR5124-, not as
+`51-REVIEW-R9.md`: both `51-REVIEW-FIX-CHECK.py.txt` (`REVIEW_RE`) and the packet module
+(`tests/v61_closing_packet.py:1975-1978`) select review rounds by `51-REVIEW-R<n>.md`, and a new
+round there would make the committed freeze fact `**Newest review round:** 51-REVIEW-R8.md` stale.
+After that review, 51-08 resumes at Task 2.

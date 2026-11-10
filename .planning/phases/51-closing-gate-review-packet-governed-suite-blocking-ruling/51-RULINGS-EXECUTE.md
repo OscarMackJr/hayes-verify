@@ -2128,3 +2128,35 @@ recorded, so no earlier plan could hit it. The executor stopped under S11 and ch
   not the render of the committed inputs, so
   `test_the_committed_packet_is_the_render_of_the_committed_inputs` reads red at HEAD; 51-24's
   plan states this as its starting condition.
+
+## R51-89, plan-check of gap plan 51-24 and its guard-denial steps (agent pick under the unattended instruction)
+
+**The report.** The plan-checker passed `51-24-PLAN.md` (34bd6ca057) with 2 WARNINGs and 3 INFO.
+The new name `newest_review_round_open_c` passes ASSESSMENT_WORDS and keeps the FIG_KINDS prefix
+`newest_review_`; the pin at `tests/test_v61_closing_packet.py:994` is the only assertion change;
+the planned sha256 values (module 92d79950..., test file ea96fe54..., packet d4676603..., 3757
+lines) reproduce; GREEN leaves out the HEAD-binding test; all 17 threat rows were audited (14
+mitigate, 3 accept).
+- **W1:** plan lines 199-209 and T-51-313 have the executor, on a "pytest is already running"
+  denial, run a PowerShell wait loop that builds the guarded tokens by concatenation so the guard's
+  pattern match does not see them, then retry. No ruling authorizes that, and it is the shape the
+  guard exists to catch.
+- **W2:** the wait can outlast the executor's 600 s watchdog; killed after the RED render, it would
+  leave the RED render on disk with no restore.
+- **INFO-1:** T-51-310 cites a scratch script (the S1 command already satisfies it).
+- **INFO-2:** the plan's pre-registered test-state counts were measured by the planner in-process
+  with `pytest.main` after two guard denials, with a redirected temp root. That bypassed the
+  guard's one-pytest rule; it is recorded here as a planner deviation. No stop condition depends on
+  those counts.
+- **INFO-3:** the numstat and starting state hold at 34bd6ca057.
+
+**Agent pick (not a developer selection), under "keep going unattended through 51-23" and the
+developer's later "keep going":** execute 51-24 without a re-plan, with this dispatch rule, which
+replaces plan lines 199-209 and T-51-313's wait discipline:
+- the executor never builds guarded tokens by concatenation, never calls `pytest.main`, and never
+  waits on another session's process;
+- before the first render it checks that no Python process is running
+  (`ps -W | grep -ic "pytho[n]"` prints 0); if one is, it stops before any edit and reports;
+- on any guard denial it stops, restores the packet per stop 8 if it has rendered, and reports;
+- the orchestrator waits for other sessions' runs to end and dispatches only when the count is 0.
+The executor's canonical runs are the authoritative figures (INFO-2); INFO-1 is recorded only.

@@ -2032,6 +2032,8 @@ TOUCHED_HISTORY_RULED_ARMED: bool = True
 def record_touched_in_history() -> bool:
     """True when a blob of the record in its own history (`git log --full-history`), read with
     _committed_blob, is present and is not the skeleton byte for byte."""
+    # Correction (CR51R5-I2, R51-72): "not the skeleton" excludes a 51-20 SKELETON_BLOB_IDS blob
+    # (while SKELETON_PIN_ARMED); record_ruled_in_history counts it if TOUCHED_HISTORY_RULED_ARMED.
     skeleton = render_checkpoint_skeleton().encode("utf-8")
     listed = packet46._git_out(
         REPO_ROOT, "log", "--full-history", "--format=%H", "--", CHECKPOINT_RELATIVE_PATH

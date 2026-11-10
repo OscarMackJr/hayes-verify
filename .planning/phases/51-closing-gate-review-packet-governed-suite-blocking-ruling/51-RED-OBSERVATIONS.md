@@ -2585,3 +2585,98 @@ passed!`. No line over 100 columns; 0 CR bytes; 37 `def test_`.
 
 Numstat before the commit (`git diff --numstat -- tests/test_v61_closing_packet.py`): `179	0`,
 2 hunks.
+
+## 51-21 Task 2 -- C1, I2
+
+Task 2 P0 `b6ce2ca269`. Authority lines (T-51-238), re-read before any edit, each printed `1`
+(the same three commands as Task 1). Anchors gate P0 2034, 2035 and gate test P0 1547, 1548,
+1549, 1695 matched as whole lines. Backups `$SP/p51-21-gate.bak` (sha256
+`98345aa03f70447deed87b2aec1c68d1288088000aa8ae06fb057af16bde566d`) and
+`$SP/p51-21-gate-test.bak` (sha256
+`20ac1af65b20a4b86e3b65db310f353fc97d96af8d9fb07ce5ef3878b272475e`).
+
+RED (the C1 clause as its two comment lines only, no `elif`; block (c) in full):
+`tests/test_v61_closing_gate.py::test_a_pinned_blob_holding_a_ruling_line_is_refused`
+
+```text
+E           AssertionError: F1
+E           assert [] == ['4863889d0d:...ed selection']
+1 failed in 2.31s
+```
+
+Ruff, first pass, after the planned `elif` with body `problems.append(...)`: `SIM114 Combine
+`if` branches using logical `or` operator` at tests/test_v61_closing_gate.py:1547:13. Its fix
+rewrites P0 1547, and `# noqa: SIM114` on the `elif` line does not suppress it (measured on a
+scratch file). The `elif` body was written instead as
+`problems.extend([PINNED_RULED_PROBLEM.format(commit=commit[:10])])` (same result, one problem);
+the `elif` line itself is as planned. Ruff then: `All checks passed!` for
+`tests/v61_closing_gate.py tests/test_v61_closing_gate.py`. No line over 100 columns; 0 CR bytes.
+
+Re-render (`$SP/p51-21-ex-render.py`, `p.blob_at` rebound for HEAD/the gate path, undone in
+`finally`, then `p.write_packet()`): `git diff --numstat -- $PH/51-REVIEW-PACKET.md` printed
+`101	101`; the changed lines are exactly the 101 `tests/v61_closing_gate.py at 2785fc5cc3`
+citations, now `at 0fd8a9e43c`. Packet 3723 lines, sha256
+`11e1b617fef75bb2f39be75ff11290a364a85d2e25e6910c48b064046b8f21ce`.
+
+GREEN (the five verify node ids, background): `5 passed in 31.95s`. Whole gate test file
+(background): `41 passed in 54.29s`.
+
+B2 self-check (`./.venv/Scripts/python.exe -B $PH/51-18-B2-SELFCHECK.py.txt`, exit 0):
+
+```text
+ok 'SKELETON armed-names-4863889d0d True disarmed []'
+ok 'RULED armed-names-4863889d0d True disarmed []'
+SELF-CHECK OK
+```
+
+51-19 rehearsal (`$PH/51-19-W6-REHEARSAL.py.txt`, exit 0):
+
+```text
+HEAD test_a_reverted_record_with_an_unread_f_is_refused passed
+HEAD test_a_reverted_malformed_record_is_held_as_ruled passed
+HEAD test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+HEAD test_the_record_at_head_is_the_blob_r_committed passed
+SIM freeze f1f1f1f1f1 committed [] ruled True
+SIM test_a_reverted_record_with_an_unread_f_is_refused passed
+SIM test_a_reverted_malformed_record_is_held_as_ruled passed
+SIM test_a_ruled_record_reverted_to_the_skeleton_is_refused passed
+SIM test_the_record_at_head_is_the_blob_r_committed passed
+REHEARSAL OK
+```
+
+51-20 rehearsal (`$PH/51-20-REHEARSAL.py.txt`, exit 0):
+
+```text
+HEAD test_a_pinned_skeleton_form_is_not_held_as_ruled passed
+HEAD test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record passed
+HEAD test_a_ruling_block_opens_only_at_its_own_heading passed
+SIM freeze f1f1f1f1f1 committed [] ruled True
+SIM test_a_pinned_skeleton_form_is_not_held_as_ruled passed
+SIM test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record passed
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_its_own_heading passed
+GROWN rulings +14 own ['### R51-59, header "R3 warns"'] coarse 3 pair unbound split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL OK
+```
+
+51-21 rehearsal (`$PH/51-21-REHEARSAL.py.txt`, exit 0; ASCII, 0 CR bytes, no line over 100,
+ruff `All checks passed!`):
+
+```text
+HEAD test_a_pinned_blob_holding_a_ruling_line_is_refused passed
+HEAD test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+LOST changed ['R45-05', 'R45-07', 'R48-08', 'R48-11'] lost []
+SIM freeze f1f1f1f1f1 committed [] ruled True
+SIM test_a_pinned_blob_holding_a_ruling_line_is_refused passed
+SIM test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record passed
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN rulings +14 own ['### R51-97, header "rehearsal one"'] pair unbound coarse 2 loose named split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL OK
+```
+
+Numstat before the commit: `tests/v61_closing_gate.py` `2	0` (1 hunk),
+`tests/test_v61_closing_gate.py` `86	0` (2 hunks), packet `101	101`.

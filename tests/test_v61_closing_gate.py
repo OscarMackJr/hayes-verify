@@ -1546,6 +1546,10 @@ def skeleton_pin_problems() -> list[str]:
             selected = any(value is not None for value in g.ruled_selection(text).values())
             if g.checkpoint_state(text) == "PERFORMED" or selected:
                 problems.append(PINNED_RULED_PROBLEM.format(commit=commit[:10]))
+            # CR51R5-C1 (R51-72): armed, a pinned blob holding any ruling line is refused whatever
+            # its headings, so a MALFORMED ruled form is seen.
+            elif PIN_RULING_LINE_ARMED and ruling_line_count(text) > 0:
+                problems.extend([PINNED_RULED_PROBLEM.format(commit=commit[:10])])
     head = g._committed_blob(packet.head_commit(g.REPO_ROOT), g.CHECKPOINT_RELATIVE_PATH)
     if head is not None:
         seen.add(g.skeleton_blob_id(head))
@@ -1693,3 +1697,85 @@ def test_every_pinned_skeleton_blob_is_an_unruled_form_of_the_record(monkeypatch
     assert skeleton_pin_problems() == []
     monkeypatch.undo()
     assert skeleton_pin_problems() == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-21 Task 2 (CR51R5-C1, R51-72, HGATE-04): a pinned blob of the record's history that holds
+# any ruling line (_is_ruling_line) is refused whatever its headings, so a ruled form with
+# duplicated or renamed item headings (MALFORMED, no parsed selection) cannot be pinned and
+# unruled. Every blob below is a synthetic test input. Nothing above is edited except the one
+# inserted elif in skeleton_pin_problems.
+# ---------------------------------------------------------------------------------------------
+
+PIN_RULING_LINE_ARMED: bool = True
+
+
+def ruling_line_count(text: str) -> int:
+    """CR51R5-C1: the number of lines of `text`, normalised, that _is_ruling_line holds. It does
+    not read headings, so a MALFORMED form's rulings are counted."""
+    return sum(1 for line in g._normalise(text).split("\n") if g._is_ruling_line(line))
+
+
+def _ruling_line_plants() -> dict[str, str]:
+    """The C1 plants, each built as text before any rebinding: F1, every item heading of the
+    all-accept form written twice; F2, every item heading suffixed " (older)"; F3, the skeleton
+    with item 1's block taken from the all-accept form and its heading written twice."""
+    lines = _all_accept_at_today().split("\n")
+    starts = g._heading_starts(lines)
+    heads = sorted(index for indexes in starts.values() for index in indexes)
+    f1: list[str] = []
+    for index, line in enumerate(lines):
+        f1.append(line)
+        if index in heads:
+            f1.append(line)
+    f2 = [line + " (older)" if index in heads else line for index, line in enumerate(lines)]
+    skeleton_lines = g.render_checkpoint_skeleton().split("\n")
+    skeleton_starts = g._heading_starts(skeleton_lines)
+    skeleton_heads = sorted(index for indexes in skeleton_starts.values() for index in indexes)
+    item = g.ITEM_IDS[0]
+    start = starts[item][0]
+    end = min((index for index in heads if index > start), default=len(lines))
+    own = skeleton_starts[item][0]
+    following = min(
+        (index for index in skeleton_heads if index > own), default=len(skeleton_lines)
+    )
+    f3 = [*skeleton_lines[:own], lines[start], *lines[start:end], *skeleton_lines[following:]]
+    return {"F1": "\n".join(f1), "F2": "\n".join(f2), "F3": "\n".join(f3)}
+
+
+def test_a_pinned_blob_holding_a_ruling_line_is_refused(monkeypatch) -> None:
+    module = sys.modules[__name__]
+    plants = _skeleton_pin_plants()
+    skeleton = plants["skeleton"]
+    forms = _ruling_line_plants()
+
+    def pin(data: bytes) -> None:
+        monkeypatch.setattr(g, "_committed_blob", _record_reader(data, skeleton))
+        monkeypatch.setattr(
+            g, "SKELETON_BLOB_IDS", g.SKELETON_BLOB_IDS | {g.skeleton_blob_id(data)}
+        )
+
+    # C0: the real tree, and the unruled forms hold no ruling line.
+    assert skeleton_pin_problems() == []
+    for label in ("skeleton", "older", "crlf", "extra"):
+        assert ruling_line_count(plants[label].decode("utf-8")) == 0, label
+    # C1: a pinned MALFORMED form holding ruling lines.
+    ruled = [PINNED_RULED_PROBLEM.format(commit=RECORD_COMMIT[:10])]
+    for label, count in (("F1", 75), ("F2", 75), ("F3", 3)):
+        text = forms[label]
+        assert g.checkpoint_state(text) == g.MALFORMED, label
+        assert not any(value is not None for value in g.ruled_selection(text).values()), label
+        assert ruling_line_count(text) == count, label
+        pin(text.encode("utf-8"))
+        assert skeleton_pin_problems() == ruled, label
+        # Leg: the ruling-line clause disarmed in memory.
+        monkeypatch.setattr(module, "PIN_RULING_LINE_ARMED", False)
+        assert skeleton_pin_problems() == [], label
+        monkeypatch.undo()
+    # C2: a pinned unruled form is not refused.
+    for label in ("older", "crlf", "extra"):
+        pin(plants[label])
+        assert skeleton_pin_problems() == [], label
+        monkeypatch.undo()
+    assert skeleton_pin_problems() == []
+    assert PIN_RULING_LINE_ARMED is True

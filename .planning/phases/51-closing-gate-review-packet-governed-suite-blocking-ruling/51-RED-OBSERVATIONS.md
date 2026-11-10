@@ -2976,3 +2976,90 @@ ok unfixed list absent from packet and ledger: ['the packet holds no unfixed lis
 ok unfixed duplicate row in packet and ledger: ['an unfixed id is listed twice', 'the listed ids are not the 2 pinned ids in order']
 SELF-TEST 16/16
 ```
+
+## 51-08 Task 1 -- review closed and HTST-04
+
+Executor record (51-08 Task 1, D51-01, D51-03; amended by R51-81 and R51-87). It rules on
+nothing. P0 `4ae74c981956fd31f5a793e0a2967e23e36d9c7a`, N0 `268` (pre-registered 268).
+S1: `./.venv/Scripts/python.exe -c "import hayes_verify; print(hayes_verify.__file__)"` printed
+`C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`.
+
+**Review files.** `ls $PH/51-REVIEW*.md`, verbatim:
+
+```text
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-FIX.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-PACKET.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R2.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R3.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R4.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R5.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R6.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R7.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-R8.md
+.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW.md
+```
+
+**Newest round.** `NEWEST=$(ls $PH/51-REVIEW-R*.md | sort -V | tail -1)` is
+`$PH/51-REVIEW-R8.md`; `grep -c '^  critical: ' "$NEWEST"` printed `1`;
+`grep -cx '  critical: 0' "$NEWEST"` printed `1`.
+
+**Every Critical names a fix commit (R51-83, R51-86).**
+`./.venv/Scripts/python.exe -B $PH/51-REVIEW-FIX-CHECK.py.txt`, exit 0, verbatim:
+
+```text
+PAIR CR51-C1 2e14f34eec 964c729494
+PAIR CR51-C2 6bda261a9c
+PAIR CR51-C3 6bda261a9c
+PAIR CR51R2-C1 3def60c227 2693b17c2d
+PAIR CR51R2-C2 79e919910a
+PAIR CR51R5-C1 1419eedb09 d245c6a8bd
+PAIR CR51R6-C1 d245c6a8bd
+CRITICALS 7
+UNFIXED 26
+PROBLEMS 0
+```
+
+**Unfixed Warning and Info ids (R51-81, R51-87 amendment; COVERS and the gate module not
+edited).** (a) Rounds 1-7: the same check's `PROBLEMS 0` above (26 unfixed ids, each in the
+packet's list with its ruling). (b) Round 8 on:
+`grep -c '^\*\*Accepted from round 8 on:\*\* ' $PH/51-RULINGS-EXECUTE.md` printed `1`, and each
+`### CR51R8-` heading id of `51-REVIEW-R8.md` was found by `grep -F` on that line, verbatim:
+
+```text
+FOUND CR51R8-W1
+FOUND CR51R8-W2
+FOUND CR51R8-W3
+FOUND CR51R8-W4
+FOUND CR51R8-I1
+FOUND CR51R8-I2
+FOUND CR51R8-I3
+FOUND CR51R8-I4
+```
+
+**Runs before the edit (S2, one process each).** The four 51-01 node ids
+(`test_the_store_uses_exactly_the_pinned_namespace_shapes`,
+`test_every_namespace_escape_family_is_refused_by_the_allowlist`,
+`test_the_namespace_allowlist_is_load_bearing`,
+`test_the_namespace_attribute_rule_is_load_bearing`): `4 passed in 0.51s`. The whole
+`tests/test_run_service_store_gates.py`: `125 passed in 28.22s`.
+
+**Items check, before the edit.** `./.venv/Scripts/python.exe $PH/51-ITEMS-CHECK.py.txt` printed
+`PROBLEMS 0`; with `--packet-table`, `PROBLEMS 0`; with `--packet`, `PROBLEMS 0` (each exit 0,
+one line).
+
+**The tick (D51-03, by hand, no tracking helper).** `.planning/REQUIREMENTS.md`, bytes replace on
+two lines: the checkbox line `- [ ] **HTST-04**` became `- [x] **HTST-04**` with its text
+unchanged; the traceability row's status cell became the derivation (51-01 commit
+`3e187430b5ef230ca0c6f200f2c168e829721bc5`, the four test names, `51-REVIEW-R8.md` at
+`critical: 0`, 2026-11-10, `by hand, D51-03`, R50-27/R50-29, R51-81 and R51-87). sha256
+`6c711148eda72f325a97f4c7bc040b933815d4c8aba9a3fac89b5bd9f6b7981e` ->
+`61de5460613c6f8b16a15496698b3bf4898eab99d0526cacd81240c65d2c42a3`; raw bytes CRLF 0 -> 0, LF
+167 -> 167 (every line LF-ended before and after). Committed alone at
+`415664df7357a97b68dbcd73304b3af6741784ed`: `git show --name-status --format= HEAD` printed
+`M<TAB>.planning/REQUIREMENTS.md`; `git diff --numstat HEAD~1 HEAD -- .planning/REQUIREMENTS.md`
+printed `2<TAB>2<TAB>.planning/REQUIREMENTS.md`; the HEAD blob holds one `- [x] **HTST-04**` line;
+the committed-blob counts printed `0 0 167 167`. Porcelain after the commit 268; S7 held.
+
+**HTST-04 tick commit:** 415664df7357a97b68dbcd73304b3af6741784ed
+
+**Newest review round:** 51-REVIEW-R8.md

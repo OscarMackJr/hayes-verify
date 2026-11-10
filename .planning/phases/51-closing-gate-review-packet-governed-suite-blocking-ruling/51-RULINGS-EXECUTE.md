@@ -2085,3 +2085,46 @@ round is stale once R8 is committed, and no check reads it.
 - **Carried to the 51-11 packet as text:** this ruling's list, quoted.
 
 **Accepted from round 8 on:** CR51R8-W1, CR51R8-W2, CR51R8-W3, CR51R8-W4, CR51R8-I1, CR51R8-I2, CR51R8-I3, CR51R8-I4, CR51R3-I3 (quoted-span half), I-R2-1
+
+## R51-88, 51-08's stop on the FIG name (developer ruling)
+
+**The report.** 51-08 Task 1 committed the HTST-04 tick at 415664df73 (REQUIREMENTS.md alone)
+after every amended precondition passed (R51-81, R51-87). In Task 2, with both freeze facts in the
+ledger, `write_packet()` rendered packet line 362
+`FIG newest_review_round_critical = 0 | source: ...51-REVIEW-R8.md@2fa2c3ea29 | ...`. The wave-merge
+set read `1 failed, 400 passed in 467.96s`:
+`test_the_committed_packet_passes_every_sweep` fails with `'assessment: assessment word: critical'`
+(`tests/test_v61_closing_packet.py:811`). The FIG name is set at `tests/v61_closing_packet.py:1732`
+and pinned at `tests/test_v61_closing_packet.py:994`. The line renders only once both facts are
+recorded, so no earlier plan could hit it. The executor stopped under S11 and changed nothing.
+
+### R51-88, header "FIG name"
+
+**Question as asked:** 51-08 stopped in Task 2. Once the HTST-04 tick and the newest review round are written into the ledger, the packet renders a new line: 'FIG newest_review_round_critical = 0 | ...'. 'critical' is a banned assessment word outside quotes, so test_the_committed_packet_passes_every_sweep fails (1 failed, 400 passed). The FIG name is set in tests/v61_closing_packet.py:1732 and pinned by name in tests/test_v61_closing_packet.py:994. No earlier plan could hit this, because the line only renders once both facts are recorded. HTST-04 is already ticked (415664df73); the ledger section and re-rendered packet are uncommitted. How should it be fixed?
+
+**Options offered, in order:**
+
+- `Rename FIG, small gap plan (Recommended)` -- "Gap plan 51-24 renames the FIG to a name without the word, such as newest_review_round_open_c, changing the one constant and its one test pin. That is an authorized assertion change, and the sweep stays as strict as it is. Then plan-check, execute, a review limited to that diff, and 51-08 resumes at Task 2."
+- `Exempt FIG lines from sweep` -- "Gap plan 51-24 makes the assessment-word sweep skip 'FIG ' lines. The test pins stay, but the sweep gets weaker for every FIG line, the same denylist-shaped change that leaked in earlier rounds."
+- `Hold for me` -- "Leave the uncommitted ledger and packet as they are until you have looked."
+
+**Option selected (verbatim):** "Rename FIG, small gap plan (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.**
+- **Authorized:** gap plan 51-24 renames the FIG `newest_review_round_critical` to a name holding
+  no assessment word, at `tests/v61_closing_packet.py:1732` and its pin at
+  `tests/test_v61_closing_packet.py:994`, and any other occurrence of that exact name in the packet
+  module, its test file or `$PH` scripts, each quoted old and new in the plan. That pin change is
+  the one authorized assertion change. The sweep is not changed. 51-24 re-renders and commits the
+  packet. Then plan-check, execution, and a code review limited to the 51-24 diff.
+- **51-08 resumes at Task 2** after 51-24: the single-file runs, the estimate rows, the wave-merge
+  set and the Task 2 commit, then Task 3.
+- **Agent pick (not a developer selection), mechanics only:** the 51-08 Task 1 ledger section
+  (87 lines added, holding the two freeze-fact lines) is committed now with this ruling rather
+  than with Task 2; the uncommitted packet re-render is hand-restored from the executor's backup
+  (sha256 b8a71f56..., equal to the HEAD blob). Until 51-24 re-renders, the committed packet is
+  not the render of the committed inputs, so
+  `test_the_committed_packet_is_the_render_of_the_committed_inputs` reads red at HEAD; 51-24's
+  plan states this as its starting condition.

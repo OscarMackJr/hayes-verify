@@ -1708,3 +1708,54 @@ R51-75 said that a further Critical in this check is a stop for the developer. A
 - **The ledger and the rulings file stay append-only.**
 - **What is accepted.** CR51R4-W1 is accepted as a known fail-closed limit: the skeleton rendering must not change before 51-11. R51-75's C1 part and its I3 part are superseded, and CR51R6-C1 is closed by the removal.
 - **What comes next.** Plan-check, execution, and code review round 7, all before 51-08.
+
+## R51-77, plan-check round 1 of the revised 51-22 (developer ruling)
+
+**The report.** Plan-check round 1 ran at 07df99f1e2, as a general-purpose agent with the
+plan-checker's brief. It found every removed item inside R51-76 and nothing from 51-17, 51-19, the
+ledger or the rulings file removed. It found 2 blockers, 3 warnings and 3 info items.
+
+**Blockers.** Both are grep expectations that would stop the executor by construction:
+- **B1:** the tree-wide removed-name grep matches 51-19's own `EXPECTED_SIM_LINE` (51-19-W6-REHEARSAL
+  lines 42 and 152), which R51-76 keeps.
+- **B2:** the `simulate` count is 1, not 0, in each trimmed rehearsal, because of their kept
+  docstrings.
+
+**Warnings.**
+- **W1** and **W2** are the two scope interpretations asked below.
+- **W3:** the stale survey figures (311 ids / 344 headings are now 312 / 346, the +1/+2 being
+  R51-76's own headings).
+
+**Figures.** The checker re-measured them from probe files, loading the planned module copies under
+their real names. All of the following match:
+- the 15 removed ranges and their sha256 values, and all 8 anchors;
+- line, test, numstat and hunk counts;
+- touched and ruled both False at HEAD, and the LIMIT line;
+- 38 of 38 gate tests pass;
+- the 51-19 rehearsal and the trimmed 51-20 (6 lines) and 51-21 (8 lines) rehearsals;
+- Task 1's figures, the 51-22 GROWN line and the shard margins 362 and 7;
+- the packet re-render (101/101, new gate blob ec4ed8f081), CLAUDE.md sha256 and N0 268.
+
+**Threat audit.** 20 rows: 16 mitigate, 4 accept, PROBLEMS [].
+
+**Deviations.** No process deviation and no denial.
+
+### R51-77, header "51-22 scope"
+
+**Question as asked:** The plan-check of revised 51-22 (plan at 07df99f1e2) found that everything the plan removes falls inside your R51-76 'Remove the pin' ruling. Two edits go slightly beyond its literal words, and I want your confirmation on both: (1) Each trimmed rehearsal record has a pass condition 'all N test lines passed'. With the pin legs gone, N must change from 7 to 3 (51-20) and from 7 to 4 (51-21). Those are two changed lines, not removed ones, and the arithmetic is exactly the removed legs. (2) R51-76 says stale comments 'are not deleted'. The plan reads that as covering comments outside the removed code. The comments and docstrings inside the removed blocks (headers and pin comments that describe only removed code) are deleted with that code. Comments outside the blocks get an appended correction. Confirm both?
+
+**Options offered, in order:**
+
+- `Confirm both (Recommended)` -- "Both are covered by R51-76: the two count lines change, and the comments inside the removed blocks go with their code. The planner also fixes the two grep expectations (B1, B2) and the stale survey figure (W3), and the executor is dispatched after my check of the changed lines."
+- `Confirm 1 only` -- "Change the count lines, but keep the comments from inside the removed blocks (moved next to the nearest kept code, with a correction note)."
+- `Hold for me` -- "Nothing more until you look."
+
+**Option selected (verbatim):** "Confirm both (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.**
+- **Plan revision:** the planner fixes B1 (drop `EXPECTED_SIM_LINE` from the tree-wide pattern, or
+  exclude 51-19), B2 (grep `prior.simulate\|EXPECTED_SIM_LINE`, expecting 0 each) and W3 (312 / 346).
+  It changes nothing else.
+- **Before dispatch:** the orchestrator checks the changed lines, then the executor is dispatched.

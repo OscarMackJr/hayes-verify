@@ -1624,3 +1624,53 @@ The orchestrator re-ran the following independently at 1419eedb09:
 
 None removes a line or changes an assertion. The executor's T for the packet file was 582.64 s;
 51-08 re-measures T.
+
+## R51-75, code review round 6 dispositions (agent pick under the unattended instruction)
+
+**The report.** Code review round 6 (`51-REVIEW-R6.md`, IDs CR51R6-, base cfdf361dea, head
+1419eedb09) found 1 Critical, 1 Warning and 4 Info. `51-REVIEW.md` and `-R2` to `-R5` are
+unchanged. The reviewer traced every new assertion over a ruled HEAD, and none goes red after the
+51-11 ruling commit. Status of the R5 findings:
+- **CR51R5-C1** is partly closed. F1 to F3 are refused, but the class remains as CR51R6-C1.
+- **CR51R5-W1** is closed for the comma and `and` forms. Other separators remain as CR51R6-W1.
+- **CR51R5-I2** is closed.
+
+The orchestrator confirmed CR51R6-C1 from source. The 51-21 clause refuses a pinned blob only when
+`_is_ruling_line` matches one of four exact labels (`_RULING_LINE_PREFIXES`). A MALFORMED form
+whose item body is plain text, or whose label is varied, carries no such line, so once pinned it
+reads not touched and not ruled. Yet `checkpoint_state` calls any non-sentinel body a ruling. It
+is not live at HEAD.
+
+This is the second Critical in a row in the same denylist-shaped check. It is the pattern recorded
+for Phase 50's rule (c), where each new denylist entry leaked to the next variant until the rule
+became an allowlist.
+
+The reviewer's process deviations are recorded: a broken scratch plant was rebuilt as
+`p51-r6-fix2.py`, and one scratch script was loaded by `exec` from the reviewer's own scratchpad
+file. No plant was executed and there was no denial.
+
+**Agent pick (not a developer selection), under "keep going unattended":** fix CR51R6-C1, W1 and
+I3 in gap plan 51-22, with allowlists in place of denylists. The fix is additive: no existing line
+is removed and no assertion changes. Any change of that kind stops and goes to the developer.
+- **C1:** `skeleton_pin_problems` also refuses a pinned blob unless it is positively an unruled
+  skeleton form. That means:
+  - exactly `len(ITEM_IDS)` Developer Ruling headings, whatever their titles;
+  - each ruling body strips to `NOT YET RULED`;
+  - no ruling line.
+  The check carries its own armed flag, plants for the reviewer's five residual forms (a plain body,
+  a moved colon, an unbolded label, a word before the label, a zero-width space) and an in-memory
+  leg. The real tree and the skeleton, older, crlf, older_crlf and extra pins still give `[]`.
+- **W1:** a ruling block opens only at a heading whose text before the first `(`, ` -- ` or
+  `, header` names no ruling id other than `rid`. This replaces the separator list with an
+  allowlist. It carries a flag, plants for the reviewer's separators (`&`, `/`, `+`, `And`, `,R`,
+  en dash, `to`, `through`) and a leg. The 19/8/18 split and the LOST figures stay unchanged; if
+  either changes, the planner stops and reports.
+- **I3:** correction comments for the ambiguous I2 comment, the `skeleton_pin_problems` docstring
+  and the `PINNED_RULED_PROBLEM` wording, removing no line. The problem text itself is not changed;
+  that needs a developer ruling (carried with CR51R5-I3).
+
+CR51R6-I1, I2 and I4 are accepted as recorded. I2 and I4 fail closed. The orchestrator files only
+`## R51-NN, header "..."` and `## R51-NN..R51-MM, text` headings, which disturb neither leg. Plan-check, execution
+and code review round 7 follow, all before 51-08. If round 7 finds a further Critical in the same
+check, the orchestrator stops and asks the developer whether to continue hardening or to remove
+the pin mechanism (a non-additive change).

@@ -1759,3 +1759,23 @@ their real names. All of the following match:
   exclude 51-19), B2 (grep `prior.simulate\|EXPECTED_SIM_LINE`, expecting 0 each) and W3 (312 / 346).
   It changes nothing else.
 - **Before dispatch:** the orchestrator checks the changed lines, then the executor is dispatched.
+
+## R51-78, 51-22's stop on the rehearsal count (agent pick under the unattended instruction)
+
+**The report.** 51-22's executor committed Task 1 at a353d7d0ed. Its post-commit runs gave:
+- the packet test file, 38 passed in 273.08s;
+- the line-length test, 8 passed;
+- the floor probe, shard-3 margin 362.
+
+The executor then stopped at Task 2 step 6, with Task 2 complete in the working tree:
+- all 15 range hashes matched at P0;
+- the numstat was gate 4/22, gate test 0/271, the 51-20 rehearsal 3/24, the 51-21 rehearsal 3/21 and the packet 101/101;
+- the removed-name grep printed only the three kept comment lines;
+- ruff passed;
+- the gate file gave 38 passed;
+- B2 passed;
+- the 51-19 rehearsal and the trimmed 51-20 and 51-21 rehearsals each printed exactly their pre-registered output and REHEARSAL OK.
+
+The new `51-22-REHEARSAL.py.txt` printed every pre-registered line exactly: the HEAD, LOST, PREFIX, LIMIT, RULED and GROWN lines. It ended `REHEARSAL FAIL`, because the plan's pass condition counts seven test lines, while the legs the plan specifies run six (HEAD 1, RULED 2, GROWN 3). The plan's own listed output has six test lines and twelve lines in all. The "seven" and "thirteen" are carried over from 51-21. The file is new and uncommitted.
+
+**Agent pick (not a developer selection), under "keep going unattended":** correct the plan's count defect in the new file only. In `51-22-REHEARSAL.py.txt`, `len(results) == 7` becomes `== 6` and "exactly seven" becomes "exactly six". This follows R51-71 deviation 2, a rehearsal count that did not match its pre-registered output. No committed line changes and no other figure changes. The same executor resumes from step 6: re-lint, re-run the rehearsal (twelve lines ending REHEARSAL OK), append the Task 2 ledger section, commit, then run the post-commit steps.

@@ -1779,3 +1779,34 @@ The executor then stopped at Task 2 step 6, with Task 2 complete in the working 
 The new `51-22-REHEARSAL.py.txt` printed every pre-registered line exactly: the HEAD, LOST, PREFIX, LIMIT, RULED and GROWN lines. It ended `REHEARSAL FAIL`, because the plan's pass condition counts seven test lines, while the legs the plan specifies run six (HEAD 1, RULED 2, GROWN 3). The plan's own listed output has six test lines and twelve lines in all. The "seven" and "thirteen" are carried over from 51-21. The file is new and uncommitted.
 
 **Agent pick (not a developer selection), under "keep going unattended":** correct the plan's count defect in the new file only. In `51-22-REHEARSAL.py.txt`, `len(results) == 7` becomes `== 6` and "exactly seven" becomes "exactly six". This follows R51-71 deviation 2, a rehearsal count that did not match its pre-registered output. No committed line changes and no other figure changes. The same executor resumes from step 6: re-lint, re-run the rehearsal (twelve lines ending REHEARSAL OK), append the Task 2 ledger section, commit, then run the post-commit steps.
+
+## R51-79, 51-22's deviations and the orchestrator's verification (agent pick under the unattended instruction)
+
+**The report.** 51-22 executed: Task 1 at a353d7d0ed (CR51R6-W1), Task 2 at d245c6a8bd (R51-76).
+Its SUMMARY reports seven deviations, none ruled on:
+1. the stop on the rehearsal count, already ruled as R51-78;
+2. the plan-literal unchanged-path check reads `EXIT=1`, only because of the R51-78 append (`20	0`);
+   without the rulings file it reads `EXIT=0`;
+3. the Write tool turned a `\u2013` escape into a literal en dash in a scratch copy only; the
+   committed file keeps the escape and is ASCII;
+4. the floor probe prints a trailing `['shard-6']` line after its six margins;
+5. the edit scripts wrote `*.p51-22-tmp` files before `os.replace`; none remains;
+6. a Git Bash `od -c | grep -c '\r'` probe printed a non-zero count; raw-byte checks show 0 CR;
+7. there were no denials.
+
+**Orchestrator verification at d245c6a8bd.** Before the pause: the numstat, the hunk ranges against
+the plan, the removed-name grep (only the three kept comment lines), the packet sha256 and its
+render byte check (`True`), SC4, the items check `PROBLEMS 0` in three modes, B2 and B3
+`SELF-CHECK OK`, the floor margins (shard-3 362, shard-6 7), and the 51-19-W6, 51-20 and 51-21
+rehearsals `REHEARSAL OK`. A background run was then killed by Claude Code for low memory. On the
+developer's "Go, one at a time (Recommended)" (2026-11-10), the unfinished runs were repeated one at
+a time, each in the background with no other repository Python process running:
+- `51-22-REHEARSAL.py.txt`: the eleven pre-registered lines exactly, then `REHEARSAL OK`, exit 0;
+- `tests/test_run_service_store_gates.py`, `tests/test_v61_closing_gate.py` and
+  `tests/test_lint_line_length_regression.py` together: `171 passed in 119.90s`;
+- `tests/test_v61_closing_packet.py`: `38 passed in 319.26s`.
+
+**Agent pick (not a developer selection), under "keep going unattended":** accept deviations 2 to 7
+as reported. None changes a committed figure, a test or an assertion. Deviation 1 stands as R51-78.
+Commit `51-22-SUMMARY.md` with this ruling, then hand tracking, then code review round 7
+(`51-REVIEW-R7.md`, IDs CR51R7-, base 3110d5ec08, head d245c6a8bd).

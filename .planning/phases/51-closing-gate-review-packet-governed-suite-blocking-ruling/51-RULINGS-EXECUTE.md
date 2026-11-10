@@ -1971,3 +1971,19 @@ mitigate, 3 accept.
 - **W2:** self-test cases for the absent list and a duplicate row.
 - **I1-I3** as the checker proposes.
 Every changed figure is re-measured. The scope of R51-83 is unchanged; then plan-check round 2.
+
+## R51-85, plan-check round 2 of gap plan 51-23 (agent pick under the unattended instruction)
+
+**The report.** Plan-check round 2 of the revised `51-23-PLAN.md` (7ad1ff2a72) passed with no
+BLOCKER and no WARNING. The checker re-ran its round-1 probes against the revised planned texts:
+B1, B2, W1, W2 and I1-I3 are fixed. The five sha256 values, the RED line 2703, 39 `def test_` and
+SELF-TEST 16/16 reproduce. All 20 threat rows were audited from the last block (17 mitigate, 3
+accept), each mitigate row naming a check in the tree or created by Task 1 or Task 2. The
+planner's "78 ruling headings" was a measurement taken at 7479fe8b2e, before R51-84; at HEAD the
+check reads 79 (R51-06..R51-84, contiguous), and it cannot affect any row, self-test case or
+verdict. One INFO, I-R2-1: T-51-292 (plan line 1440) says the new test "undoes its one
+rebinding"; it has two, each enforced by a named assertion.
+
+**Agent pick (not a developer selection), under "keep going unattended through 51-23":** execute
+51-23 as planned, with no re-plan. I-R2-1 is wording only; it is recorded here and carried to the
+51-23 SUMMARY and code review round 8.

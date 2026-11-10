@@ -2191,3 +2191,34 @@ deviations. The review R51-88 requires is written as `51-24-REVIEW.md` with IDs 
 (`tests/v61_closing_packet.py:1975-1978`) select review rounds by `51-REVIEW-R<n>.md`, and a new
 round there would make the committed freeze fact `**Newest review round:** 51-REVIEW-R8.md` stale.
 After that review, 51-08 resumes at Task 2.
+
+## R51-91, the 51-24 review dispositions and the 51-08 resume (agent pick under the unattended instruction)
+
+**The report.** The review of 51-24's diff (`51-24-REVIEW.md`, IDs CR5124-, scope
+54808bf96d..ddb0fd6800) found 0 Critical, 1 Warning and 3 Info, none in the four changed files:
+the rename is complete, the new name passes ASSESSMENT_WORDS and FIG_KINDS, the committed packet
+equals `render_packet()` (d4676603..., 3757 lines), both freeze FIGs trace to their sources
+(415664df73; R8 blob 2fa2c3ea29), and nothing goes red by construction later.
+- **CR5124-W1:** no gate reads `51-24-REVIEW.md` (R51-90's naming), so a non-zero count there
+  would leave every gate green.
+- **CR5124-I1:** the name `open_c` suggests unfixed Criticals across the phase; its source counts
+  the Criticals R8 reported (both 0).
+- **CR5124-I2:** the second freeze FIG's value `0` is a literal that the FIG value test does not
+  recompute; only `freeze_fact_problems` checks it.
+- **CR5124-I3:** 51-08 Task 2's action (51-08-PLAN.md:148-162) says to add both freeze labels,
+  which dc89834497 already committed; added again they duplicate and the render raises. Its "new"
+  packet sha256 is now unchanged.
+
+**Agent pick (not a developer selection), under the developer's "keep going" and following the
+developer's R51-87 policy (accept by ruling, close the loop):** accept CR5124-W1 and I1-I3 with no
+code change, and:
+- **W1 enforcement:** 51-08 Task 2, on resuming, runs
+  `grep -cx '  critical: 0' $PH/51-24-REVIEW.md` and `grep -c '^  critical: ' $PH/51-24-REVIEW.md`,
+  each printing `1`, and for each `### CR5124-` heading id of `51-24-REVIEW.md` finds it with
+  `grep -F` on the list line below; any failure is a stop.
+- **I3:** 51-08 resumes at Task 2 without adding the two freeze-fact lines (they are committed
+  once each, at dc89834497); `write_packet()` must reproduce the committed packet byte for byte
+  (sha256 d4676603...), and the Task 2 commit carries no packet change.
+- Carried to the 51-11 packet as text with R51-87's list.
+
+**Accepted from the 51-24 review:** CR5124-W1, CR5124-I1, CR5124-I2, CR5124-I3

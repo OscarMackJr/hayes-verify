@@ -1847,3 +1847,39 @@ hold.
   rule: ruling headings keep any cross-reference to another ruling inside `( )` or after
   `, header`. No gap plan 51-23 and no review round 8.
 - Phase 51 proceeds to 51-08.
+
+## R51-81, how the unfixed review ids reach the 51-11 gate (developer ruling)
+
+**The report.** After R51-80, Phase 51 has unfixed review ids that no gate item names:
+CR51R7-W1 and CR51R7-I1..I4 (R51-80), CR51R4-W1 (R51-76), CR51R6-I1, I2 and I4 (R51-75), and
+CR51R5-I3, which is still unruled. `51-08-PLAN.md` lines 61-63 and Task 1 (lines 112-114) require
+every unfixed Warning or Info id to appear in `tests/v61_closing_gate.py` COVERS, through a gap plan
+adding a `P51_REVIEW` family, before 51-08 starts; otherwise 51-08 stops. No `P51_REVIEW` family
+exists. A new item changes the rendering of the committed skeleton
+`51-CHECKPOINT-CLOSING-GATE.md` (4863889d0d, rendered by `write_skeleton` in the gate module).
+R51-76 accepted CR51R4-W1 on the condition that the skeleton rendering not change before 51-11;
+if it changes, the gate reads the skeleton as ruled and stays red until the 51-11 ruling. The
+packet module imports the gate module but does not render the skeleton.
+
+**Question asked (orchestrator's own AskUserQuestion, header "Unfixed ids"):** how the unfixed ids
+reach the 51-11 gate.
+
+**Options offered, in order:**
+
+- `Packet list, no new item (Recommended)` -- "Amend 51-08 Task 1 by a ruling: the unfixed ids are listed in a packet section and the ledger, with their accepting rulings (R51-76, R51-80 and so on), instead of in COVERS. The skeleton is unchanged. CR51R5-I3 goes to you as its own question first."
+- `Gap plan adds P51_REVIEW` -- "Follow 51-08 as written: a gap plan adds the P51_REVIEW item and re-renders the skeleton. This breaks R51-76's condition, so the gate will be red until 51-11, unless the plan also changes the history rule. Needs plan-check and review round 8."
+- `Hold for me` -- "Change nothing until you have looked at it."
+
+**Option selected (verbatim):** "Packet list, no new item (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.**
+- **51-08 Task 1 is amended.** Its precondition "every unfixed Warning or Info id appears in
+  `tests/v61_closing_gate.py` COVERS" reads instead: every unfixed Warning or Info id appears in
+  the packet's list of unfixed Phase 51 review ids, with its accepting ruling, and in the ledger.
+  `51-08-PLAN.md` lines 61-63 are read the same way. COVERS, ITEM_IDS and the skeleton are not
+  changed.
+- **The list is built by a packet-only gap plan (51-23)**, with its own permitted paths, plan-check
+  and review. It touches no gate-module item and does not re-render the skeleton.
+- **CR51R5-I3 is asked first**, as its own question, before 51-23 is planned.

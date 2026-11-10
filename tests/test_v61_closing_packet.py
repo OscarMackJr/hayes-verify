@@ -1932,6 +1932,14 @@ def _ruling_blocks(rid: str) -> list[list[str]]:
                 # ruling id by `,` or `and` is the siblings' shared heading, not rid's own block.
                 if SOLE_RULING_HEADING_ARMED and names_second_ruling_id(line, rid):
                     continue
+                # CR51R6-W1 (R51-75): armed, a heading whose text before its first `(`, ` -- ` or
+                # `, header` names another ruling id is not rid's own block; list forms stay above.
+                if (
+                    PREFIX_RULING_HEADING_ARMED
+                    and not names_second_ruling_id(line, rid)
+                    and prefix_names_other_ruling_id(line, rid)
+                ):
+                    continue
                 block = [line]
                 for following in lines[index + 1:]:
                     if following.startswith("## ") or (third and following.startswith("### ")):
@@ -2457,3 +2465,168 @@ def test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling(
     for ident, rid in sib:
         assert related_claim_binding(ident, "carried open under " + rid) == "unbound"
     assert SOLE_RULING_HEADING_ARMED is True
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-22 Task 1 (CR51R6-W1, R51-75; HGATE-01): a ruling block opens only at a heading whose text
+# before its first `(`, ` -- ` or `, header` names no ruling id other than the ruling, whatever
+# joins them (an allowlist, not a separator list); a comma-list or `and` heading stays the 51-21
+# clause's. Every planted file and body below is a synthetic test input. Nothing above is edited
+# except the one inserted clause in _ruling_blocks.
+# ---------------------------------------------------------------------------------------------
+
+PREFIX_RULING_HEADING_ARMED: bool = True
+HEADING_PREFIX_END_RE: Final[re.Pattern[str]] = re.compile(r"\(| -- |, header")
+WHOLE_RULING_ID_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?<![A-Za-z0-9-])R[0-9]{2}-[0-9]{2,3}(?![A-Za-z0-9-])"
+)
+
+
+def prefix_names_other_ruling_id(line: str, rid: str) -> bool:
+    """A heading that opens with `rid` as its own ruling (opens_own_ruling_heading) and whose text
+    before its first `(`, ` -- ` or `, header` names a ruling id other than `rid`, whatever
+    joins them (CR51R6-W1)."""
+    if not opens_own_ruling_heading(line, rid):
+        return False
+    end = HEADING_PREFIX_END_RE.search(line)
+    prefix = line if end is None else line[: end.start()]
+    return any(other != rid for other in WHOLE_RULING_ID_RE.findall(prefix))
+
+
+def test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+
+    module = sys.modules[__name__]
+    dash = "\u2013"
+    separators = (" & ", " / ", " + ", " And ", ",", f" {dash} ", " to ", " through ")
+    for separator in separators:
+        line = "## R51-75" + separator + "R51-76 (one call)"
+        assert prefix_names_other_ruling_id(line, "R51-75") is True, line
+    assert prefix_names_other_ruling_id('## R51-75 & R51-76, header "a"', "R51-75") is True
+    r43_21 = '## R43-21, header "GC43 gaps" (verbatim, multi-select; superseded in part by R43-23)'
+    r43_27 = '## R43-27, header "GC43B Info" (verbatim, multi-select; superseded by R43-28)'
+    r51_05 = (
+        "## R51-05 -- Further sweeps inside the Q11 quote span (raised by the planner;"
+        " extends R51-02)"
+    )
+    r51_75 = (
+        "## R51-75, code review round 6 dispositions (agent pick under the unattended"
+        " instruction)"
+    )
+    for line, rid in (
+        (r43_21, "R43-21"),
+        (r43_27, "R43-27"),
+        (r51_05, "R51-05"),
+        (r51_75, "R51-75"),
+        ('## R50-12, header "R50-07 files"', "R50-12"),
+        ('## R51-903, header "R51-904 files"', "R51-903"),
+        ('### R48-11, header "CR48-01"', "R48-11"),
+        ("## R51-59..R51-60, code review round 3 dispositions", "R51-59"),
+        ("## R51-67", "R51-67"),
+        ("## R51-75, R51-75", "R51-75"),
+        ('## R51-917, header "R51-918 and R51-919"', "R51-917"),
+        ("## R51-75, round 6 (after R51-72 and R51-74)", "R51-75"),
+        ("## R51-75 & R51-76 (one call)", "R51-76"),
+    ):
+        assert prefix_names_other_ruling_id(line, rid) is False, (line, rid)
+    keep = {
+        "R43-21": [r43_21],
+        "R43-27": [r43_27],
+        "R45-05": ['### R45-05, header "CR45 gaps" (verbatim)'],
+        "R48-11": ['### R48-11, header "CR48-01"'],
+        "R50-12": ['## R50-12, header "R50-07 files"'],
+    }
+    split = {"selection": 19, "named": 8, "unbound": 18}
+
+    def first_lines(rid: str) -> list[str]:
+        return [block[0] for block in _ruling_blocks(rid)]
+
+    def real_tree() -> None:
+        _clear_claim_caches()
+        for rid, expected in keep.items():
+            assert first_lines(rid) == expected, rid
+        assert first_lines("R51-05")[:1] == [r51_05]
+        assert _binding_counts(related_claim_bindings()) == split
+        assert related_ruling_claim_problems() == []
+
+    # Real tree, armed: no real heading changes opening.
+    real_tree()
+    # Plant: one planted phase directory holding one planted rulings file, one pair per joiner.
+    plant_directory = ".planning/phases/51-plant-prefix"
+    plant_path = f"{plant_directory}/51-RULINGS-PLANT.md"
+    mark = SELECTION_LINE_MARK + ' "Accept"'
+    joiners = [(separator, " (plant)") for separator in separators]
+    joiners.append((" & ", ', header "pair"'))
+    pairs: list[tuple[str, str, str]] = []
+    plant_lines: list[str] = []
+    for index, (separator, tail) in enumerate(joiners):
+        first = f"R51-{921 + 2 * index}"
+        second = f"R51-{922 + 2 * index}"
+        head = f"## {first}{separator}{second}{tail}"
+        pairs.append((first, second, head))
+        plant_lines.extend((
+            head, "",
+            f'### {first}, header "a"', "", mark, f"carries PZ-{index}1", "",
+            f'### {second}, header "b"', "", mark, f"carries PZ-{index}2", "",
+        ))
+    plant_text = "\n".join(plant_lines)
+    real_names = _head_names
+    real_blob = g._committed_blob
+
+    def names(directory: str) -> list[str]:
+        if directory == ".planning/phases":
+            return [plant_directory]
+        if directory == plant_directory:
+            return [plant_path]
+        return real_names(directory)
+
+    def blob(commit: str, path: str) -> bytes | None:
+        if path == plant_path:
+            return plant_text.encode("utf-8")
+        return real_blob(commit, path)
+
+    claims: list[tuple[str, str]] = []
+    for index, (first, second, _) in enumerate(pairs):
+        claims.extend(
+            ((f"PZ-{index}1", first), (f"PZ-{index}2", first), (f"PZ-{index}2", second))
+        )
+    armed = ["named", "unbound", "named"] * len(pairs)
+    disarmed = ["named"] * len(claims)
+    armed_heads = {first: [f'### {first}, header "a"'] for first, _, _ in pairs}
+    disarmed_heads = {
+        first: [head, f'### {first}, header "a"'] for first, _, head in pairs
+    }
+
+    def bindings() -> list[str]:
+        return [
+            related_claim_binding(ident, "carried open under " + rid) for ident, rid in claims
+        ]
+
+    try:
+        monkeypatch.setattr(module, "_head_names", names)
+        monkeypatch.setattr(g, "_committed_blob", blob)
+        _clear_claim_caches()
+        assert len(claims) == 27
+        assert bindings() == armed
+        assert {rid: first_lines(rid) for rid in armed_heads} == armed_heads
+        # Leg: the prefix opening disarmed in memory.
+        monkeypatch.setattr(module, "PREFIX_RULING_HEADING_ARMED", False)
+        _clear_claim_caches()
+        assert bindings() == disarmed
+        assert {rid: first_lines(rid) for rid in disarmed_heads} == disarmed_heads
+        monkeypatch.setattr(module, "PREFIX_RULING_HEADING_ARMED", True)
+        _clear_claim_caches()
+        assert bindings() == armed
+    finally:
+        monkeypatch.undo()
+        _clear_claim_caches()
+    # Leg on the real tree: disarmed, nothing real changes either.
+    monkeypatch.setattr(module, "PREFIX_RULING_HEADING_ARMED", False)
+    try:
+        real_tree()
+    finally:
+        monkeypatch.undo()
+        _clear_claim_caches()
+    assert PREFIX_RULING_HEADING_ARMED is True

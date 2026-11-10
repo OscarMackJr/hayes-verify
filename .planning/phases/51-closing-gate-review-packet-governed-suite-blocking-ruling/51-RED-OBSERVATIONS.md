@@ -2680,3 +2680,29 @@ REHEARSAL OK
 
 Numstat before the commit: `tests/v61_closing_gate.py` `2	0` (1 hunk),
 `tests/test_v61_closing_gate.py` `86	0` (2 hunks), packet `101	101`.
+
+## 51-22 Task 1 -- W1
+
+Per R51-75 (W1 part), kept by R51-76 (developer); CR51R6-W1. P0 `3110d5ec08`, N0 `268`. S1
+printed `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. S7: CLAUDE.md sha256
+`0555b210993a59cb...`, HEAD blob `615e609ad7988ff8...`, `SC4=0`.
+
+Authority lines (each printed `1`): `## R51-75, code review round 6 dispositions (agent pick
+under the unattended instruction)`; the R51-75 block contains `fix CR51R6-C1, W1 and`;
+`## R51-76, the record-pin check (developer ruling)`; `### R51-76, header "Pin check"`;
+`**Option selected (verbatim):** "Remove the pin (Recommended)"`.
+
+Anchors at P0 (whole lines): 1933 the SOLE clause `if`, 1934 `continue`, 1935 `block = [line]`,
+2459 `assert SOLE_RULING_HEADING_ARMED is True`; all matched.
+
+RED (the clause written as its two comment lines only, the block appended in full):
+`tests/test_v61_closing_packet.py::test_a_ruling_block_opens_only_at_a_heading_whose_prefix_names_no_other_ruling`
+reads `1 failed in 11.81s`; first assertion line `>           assert bindings() == armed`
+(`At index 1 diff: 'named' != 'unbound'`).
+
+GREEN (the five verify node ids, background): `5 passed in 65.40s (0:01:05)`.
+
+Ruff (`./.venv/Scripts/python.exe -m ruff check tests/test_v61_closing_packet.py`):
+`All checks passed!`.
+
+Numstat before the commit: `tests/test_v61_closing_packet.py` `173	0` (2 hunks); 0 CR bytes.

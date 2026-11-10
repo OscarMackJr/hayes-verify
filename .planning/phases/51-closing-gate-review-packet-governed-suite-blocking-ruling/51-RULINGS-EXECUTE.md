@@ -2222,3 +2222,38 @@ code change, and:
 - Carried to the 51-11 packet as text with R51-87's list.
 
 **Accepted from the 51-24 review:** CR5124-W1, CR5124-I1, CR5124-I2, CR5124-I3
+
+## R51-92, 51-08's deviations and the orchestrator's verification (agent pick under the unattended instruction)
+
+**The report.** 51-08 resumed at Task 2 from 166d6ac4d5 (porcelain 268) and committed e230b42a67
+(ledger, `tests/suite_estimates.json`) and a272daa2a5 (`51-TARGETED-CHECK.py.txt`, ledger). The
+R51-91 W1 greps each printed 1 and found CR5124-W1, I1, I2, I3 on the accepted list;
+`write_packet()` reproduced sha256 d4676603... byte for byte; the freeze-fact lines were not added
+again. Rehearsal `11 passed, 27 deselected`; wave-merge set `401 passed in 475.45s`; gate file
+`38 passed in 15.89s`; packet file `39 passed in 160.37s`; targeted pass
+`4 failed, 2824 passed in 7880.78s (2:11:20)`; collect-only `8895 tests collected in 23.59s`. No
+guard denial. Deviations reported, none ruled on:
+1. the Task 2 commit carries no packet change (R51-91, CR5124-I3);
+2. one rehearsal launch never started (the process-count test read non-zero at that instant, no
+   output written, no denial) and was relaunched once the count read 0;
+3. the harness, not the guard, refused one chained sleep; later waits used bounded loops;
+4. an extra run of the three shard test files after the estimate change (`53 passed`);
+5. the check was drafted in the scratchpad before the stop and written into `$PH` byte-identical;
+6. carried from before the stop: a brief second interpreter process while a run was alive, an
+   over-strict ASCII check in the REQUIREMENTS edit script that wrote nothing and was re-run with a
+   UTF-8 check, and `<TAB>` markers in the ledger instead of literal tabs.
+
+**Orchestrator verification at a272daa2a5.** `git show --numstat`: e230b42a67 ledger 39/0 and
+estimates 4/4; a272daa2a5 ledger 60/0 and check 147/0. `git diff --quiet 166d6ac4d5 HEAD` over the
+gate and packet modules and their test files, `tests/v6_closing_packet.py`, `src`, `scripts`,
+`schemas`, `contracts`, `pyproject.toml`, `.gitignore`, `tests/suite_shards.json`, the packet,
+STATE.md and ROADMAP.md exits 0; packet sha256 d46766034996...16ae. Re-running
+`51-TARGETED-CHECK.py.txt` on the executor's output prints `UNEXPECTED []`, `ERRORS []`,
+`KNOWN FAILED 4`, `PROBLEMS 0`; `--self-test` prints `SELF-TEST 9/9`. The four FAILED lines are
+the two `test_demo0_summary` provenance tests and the two `test_demo0_terminal_determinism` tests.
+The output's `::` count from collect-only is 8895, and each pre-registered line appears once in
+`51-RED-OBSERVATIONS.md`. No Python process of this repository was running after the report.
+
+**Agent pick (not a developer selection), under the developer's "keep going":** accept the six
+deviations and commit `51-08-SUMMARY.md`. 51-09 does not start: the `.pytest-temp` cleanup
+decision before it is the developer's, and 51-09 and 51-10 are the developer's EMS `!` commands.

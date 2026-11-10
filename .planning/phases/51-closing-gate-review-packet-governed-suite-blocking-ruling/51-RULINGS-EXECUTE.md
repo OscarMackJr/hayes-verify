@@ -1810,3 +1810,40 @@ a time, each in the background with no other repository Python process running:
 as reported. None changes a committed figure, a test or an assertion. Deviation 1 stands as R51-78.
 Commit `51-22-SUMMARY.md` with this ruling, then hand tracking, then code review round 7
 (`51-REVIEW-R7.md`, IDs CR51R7-, base 3110d5ec08, head d245c6a8bd).
+
+## R51-80, code review round 7 dispositions (developer ruling)
+
+**The report.** Code review round 7 (`51-REVIEW-R7.md`, IDs CR51R7-, base 3110d5ec08, head
+d245c6a8bd, committed d1ab2bb793) found 0 Critical, 1 Warning and 4 Info. Status of the R6
+findings: CR51R6-C1 superseded and closed by the removal (R51-76); CR51R6-W1 closed for its nine
+named forms, the class remaining, narrowed, as CR51R7-W1; CR51R6-I1 accepted, unchanged;
+CR51R6-I2 accepted, widened as CR51R7-I2; CR51R6-I3 closed; CR51R6-I4 accepted.
+
+- **CR51R7-W1:** the heading rule checks only the text before the first `(`, ` -- ` or
+  `, header`; a second ruling id placed after one of them still opens the first id's block
+  (`## R51-75 -- R51-76`, `, header "a" & R51-76`, `(with R51-76)`). Nothing at HEAD uses these
+  forms. The reviewer measured a whole-heading fix in memory with no regressions.
+- **CR51R7-I1:** the ` -- ` marker is not load-bearing for the 51-22 test.
+- **CR51R7-I2:** a heading naming another id before `(` drops its block (fails closed).
+- **CR51R7-I3:** unrecognised id spellings (lowercase, U+2011, four digits) still open.
+- **CR51R7-I4:** the PREFIX and RULED rehearsal legs show only that nothing changed.
+
+**Question asked (orchestrator's own AskUserQuestion, header "CR51R7-W1"):** whether to accept W1
+and carry it to 51-11, open gap plan 51-23 with the reviewer's whole-heading fix and a round 8, or
+hold.
+
+**Options offered, in order:**
+
+- `Accept, carry to 51-11 (Recommended)` -- "No new gap plan. Record W1 and I1-I4 as accepted limits in the 51-11 packet, with an authoring rule: keep cross-references inside ( ) or after ', header'. Go on to 51-08. This ends the chase, as R51-76 did."
+- `Gap plan 51-23` -- "Apply the reviewer's whole-heading fix in a new gap plan, then run review round 8 before 51-08. This probably costs another plan-check, execute and review cycle, and round 8 may find another variant."
+- `Hold for me` -- "Change nothing until you have read 51-REVIEW-R7.md."
+
+**Option selected (verbatim):** "Accept, carry to 51-11 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.**
+- CR51R7-W1 and CR51R7-I1..I4 are accepted limits, carried to the 51-11 packet with the authoring
+  rule: ruling headings keep any cross-reference to another ruling inside `( )` or after
+  `, header`. No gap plan 51-23 and no review round 8.
+- Phase 51 proceeds to 51-08.

@@ -1906,3 +1906,36 @@ Asked alone, as R51-81 directs.
 
 **Disposition.** The two problem texts stay unchanged. CR51R5-I3 is an accepted id, listed with
 its accepting ruling (R51-82) in gap plan 51-23's packet list. 51-23 stays packet-only.
+
+## R51-83, scope of gap plan 51-23 (agent pick under the unattended instruction)
+
+**Developer instruction (verbatim, 2026-11-10, in session):** "keep going unattended through 51-23"
+
+**The report.** An orchestrator-dispatched read-only audit at 359f05b8b1 classified all 64 Phase 51
+review ids (51-REVIEW.md, -R2 to -R7): 35 fixed, 3 superseded and closed, 25 accepted, 1 deferred.
+Every Critical (7) is closed with a commit. The orchestrator confirmed R51-25 (CR51-I1 "stays with
+51-08") and R51-67 (its Info ids "carried to the 51-11 packet") from this file. R51-81's report
+paragraph names 10 unfixed ids; its disposition covers every unfixed id, which is 26:
+- CR51-I1, deferred to 51-08 by R51-25 (the stale Phase 51 estimate rows, which 51-08 Task 2
+  refreshes);
+- CR51R2-I1, I2, I3, I5 (R51-44, developer);
+- CR51R3-I1, I2, I4 (R51-60, developer);
+- CR51R4-W1 (R51-76, developer);
+- CR51R4-I1, I2, I4, I5, I6 (R51-67, agent pick);
+- CR51R5-I1, I4, I5 (R51-72, agent pick);
+- CR51R5-I3 (R51-82, developer);
+- CR51R6-I1, I2, I4 (R51-75, agent pick);
+- CR51R7-W1, I1, I2, I3, I4 (R51-80, developer).
+Separately, `51-08-PLAN.md` Task 1 requires every earlier Critical to name its fix commit in a
+`51-REVIEW-FIX*.md`; none exists.
+
+**Agent pick (not a developer selection), under "keep going unattended through 51-23":** gap plan
+51-23 is packet-only and records-only. It:
+- adds to the packet a section listing the 26 ids, each with its review file, its accepting or
+  deferring ruling, and whether that ruling was a developer selection or an agent pick (CR51-I1 as
+  "deferred to 51-08 (R51-25)", not accepted); the renderer derives it from the committed records,
+  and a test pins the ids;
+- writes `51-REVIEW-FIX.md`, pairing each of the 7 Criticals with its fix commit(s);
+- changes no gate-module item, COVERS, ITEM_IDS or skeleton rendering (R51-76, R51-81), and no
+  assertion of an existing test; any such change is a stop for the developer;
+- is followed by plan-check, execution and code review round 8 (`51-REVIEW-R8.md`, CR51R8-).

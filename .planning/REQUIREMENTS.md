@@ -84,7 +84,7 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 - [x] **HTST-03**: A CRLF-only working-tree change to a file whose committed blob is LF is detected or
   explicitly allow-listed (T-44-120, with IN41-05's HEAD leg), per ruling, without converting any
   protected working-tree file the ruling does not name.
-- [ ] **HTST-04**: The remaining test-governance items in DEBT_ALL (the shard-tool exits, the
+- [x] **HTST-04**: The remaining test-governance items in DEBT_ALL (the shard-tool exits, the
   self-evidence gaps, UR44-07's threat rows naming no check) are each fixed or recorded, per item.
 - [x] **HTST-05**: The two estimate rows in `tests/suite_estimates.json` lose pytest's `(h:mm:ss)`
   suffix through the shard procedure, and the shard partition test still passes (Q11).
@@ -150,7 +150,7 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 | HTST-01 | Phase 50 | Complete (2026-11-07, by hand: the label-set test fails closed off win32 3.12 (crash matrix :8498); 50-VERIFICATION.md round 2 (8bedd97216) SC1) |
 | HTST-02 | Phase 50 | Complete (2026-11-07, by hand: the widened frame rules and their load-bearing tests, T-50-20 accept, R50-18/R50-20 carries; 50-VERIFICATION.md round 2 (8bedd97216) SC1) |
 | HTST-03 | Phase 50 | Complete (2026-11-07, by hand: the two CRLF tests, the HEAD-leg test and the allowlist pin (3ee98944ca); 50-VERIFICATION.md round 2 (8bedd97216) SC2) |
-| HTST-04 | Phase 50 | Not fully closed (2026-11-07, by hand, R50-29: the self-key rule-(c) escape, which predates Phase 50, is carried open to the Phase 51 gate under R50-27; 50-VERIFICATION.md round 2 (8bedd97216) SC2) |
+| HTST-04 | Phase 50 | Complete (2026-11-10, by hand, D51-03): the self-key rule-(c) escape that R50-29 left not fully closed and R50-27 carried open to the Phase 51 gate is closed by the 51-01 commit 3e187430b5ef230ca0c6f200f2c168e829721bc5 (rule-(c) namespace allowlist); test_the_store_uses_exactly_the_pinned_namespace_shapes, test_every_namespace_escape_family_is_refused_by_the_allowlist, test_the_namespace_allowlist_is_load_bearing and test_the_namespace_attribute_rule_is_load_bearing green (4 passed), tests/test_run_service_store_gates.py 125 passed; newest review round 51-REVIEW-R8.md at critical: 0, the review loop closed by R51-87 and the unfixed review ids listed under R51-81 and R51-87 |
 | HTST-05 | Phase 50 | Complete (2026-11-07, by hand: no `(h:mm:ss)` suffix in tests/suite_estimates.json (2c479d6588); 50-VERIFICATION.md round 2 (8bedd97216) SC3) |
 | HXF-01 | Phase 50 | Complete (2026-11-07, by hand: diagnosis committed alone at 3f3fccc7d0, 50-XF-CHECK PROBLEMS 0; 50-VERIFICATION.md round 2 (8bedd97216) SC4) |
 | HXF-02 | Phase 50 | Complete (2026-11-07, by hand: all 13 kept by verbatim ruling (f36c7e50d6), V61 constant, D50-15 gate and EMS records equal; 50-VERIFICATION.md round 2 (8bedd97216) SC4) |

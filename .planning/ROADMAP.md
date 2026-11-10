@@ -2297,6 +2297,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-21-PLAN.md -- gap: CR51R5-C1, W1, I2 -- a pinned blob holding a ruling line is refused, a heading listing a second ruling opens no block, docstring correction (R51-72..R51-74) (HGATE-04, HGATE-01)
 - [x] 51-22-PLAN.md -- gap: CR51R6-W1 and R51-76 -- a ruling block does not open at a heading whose prefix names another ruling, the record-pin mechanism removed (R51-75..R51-79) (HGATE-04, HGATE-01)
 - [x] 51-23-PLAN.md -- gap: the 26 unfixed Phase 51 review ids listed in the packet with their rulings, 51-REVIEW-FIX.md and its check (R51-80..R51-86) (HGATE-01, HTST-04)
+- [x] 51-24-PLAN.md -- gap: FIG newest_review_round_critical renamed newest_review_round_open_c, packet re-rendered (R51-88..R51-90) (HGATE-01, HTST-04)
 
 ## Progress
 
@@ -2355,7 +2356,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 19/23 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 20/24 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

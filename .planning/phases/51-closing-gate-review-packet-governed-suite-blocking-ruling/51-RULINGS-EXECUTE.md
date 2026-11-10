@@ -2018,3 +2018,70 @@ exits 0. The orchestrator's own run of `51-REVIEW-FIX-CHECK.py.txt` printed the 
 the four deviations as reported; none changes a committed figure, test or assertion. Commit
 `51-23-SUMMARY.md` with this ruling, track by hand, then code review round 8
 (`51-REVIEW-R8.md`, IDs CR51R8-, base 7ad1ff2a72, head c1e4c2e2cc), carrying I-R2-1 (R51-85).
+
+## R51-87, code review round 8 dispositions and the close of the review loop (developer ruling)
+
+**The report.** Code review round 8 (`51-REVIEW-R8.md`, IDs CR51R8-, base 7ad1ff2a72, head
+c1e4c2e2cc, committed e302866802) found 0 Critical, 4 Warning and 4 Info, none giving a wrong
+result at HEAD:
+- **CR51R8-W1:** `51-REVIEW-FIX-CHECK.py.txt` cannot see an unfixed Warning or Info of round 8 or
+  later; with `51-REVIEW-R8.md` committed it still prints `PROBLEMS 0` (orchestrator re-ran it at
+  e302866802).
+- **CR51R8-W2:** the fix-commit rule accepts commits that fixed nothing (8dc6a8b57b, 7f3114cc83,
+  f541477995 each pass); the seven committed pairs are correct.
+- **CR51R8-W3:** the "quoted span" half of CR51R3-I3 was not addressed (`51-REVIEW-R4.md:67`); no
+  ruling accepted it, and the 26-id list counts CR51R3-I3 as fixed.
+- **CR51R8-W4:** the "list absent" and "duplicate row" self-test cases also trip the pinned-order
+  check, so they do not isolate their own guards.
+- **CR51R8-I1:** the check ignores the kind and status labels (the pytest test catches them).
+- **CR51R8-I2:** each id's ruling comes from copies of R51-83's list, not the ruling text.
+- **CR51R8-I3:** a later review re-heading an earlier Critical turns the check red with a
+  misleading message (fails closed).
+- **CR51R8-I4:** the review-heading tests are substring checks, accepting a heading from any past
+  commit.
+Also: I-R2-1 (R51-85) confirmed, wording only; the `51-REVIEW-FIX.md` line naming R7 as the newest
+round is stale once R8 is committed, and no check reads it.
+
+### R51-87, header "Round 8"
+
+**Question as asked:** Code review round 8 found 0 Critical, 4 Warning and 4 Info. Every gap plan so far has led to a review that finds new Warnings, so the loop won't end by itself, and the 51-08 check can't see a round-8 id anyway (CR51R8-W1). The findings: W2, a fix-commit can be any commit, even the review that raised the issue (the 7 real pairs are correct); W4, two self-test cases trip a second guard too; I1-I4, label and heading checks that are weaker than they look. None gives a wrong result at HEAD. How should round 8 close?
+
+**Options offered, in order:**
+
+- `Accept by ruling, stop (Recommended)` -- "No new code. Accept R8's W1-W4 and I1-I4 in a ruling. Amend 51-08 Task 1 so that ids from round 8 on are satisfied by that ruling's list (a grep 51-08 can run). Carry them to the 51-11 packet as text, then go to 51-08. Ends the review loop."
+- `Fix W2/W4 in 51-24` -- "Gap plan 51-24 tightens the fix-commit rule and the two self-test cases, and lists the R8 ids. Review round 9 follows, which will likely find more Warnings."
+- `Hold for me` -- "Change nothing until you have read 51-REVIEW-R8.md."
+
+**Option selected (verbatim):** "Accept by ruling, stop (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R51-87, header "CR51R3-I3"
+
+**Question as asked:** CR51R3-I3: round 4 (51-REVIEW-R4.md:67) says the 'quoted span' half of CR51R3-I3 was 'not addressed; R51-60 did not ask for it'. Nothing re-filed it and no ruling accepts it, so the 26-id list counts it as fixed. How should it be recorded?
+
+**Options offered, in order:**
+
+- `Accept the half, record (Recommended)` -- "Accept the unaddressed half as a residual in the same ruling, listed with the round-8 ids and carried to 51-11 as text. No code change."
+- `Fix it in a gap plan` -- "Address the quoted-span half in a gap plan, which means another plan, execute and review cycle."
+- `Hold for me` -- "Change nothing until you have looked."
+
+**Option selected (verbatim):** "Accept the half, record (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.**
+- **Accepted, no code change:** CR51R8-W1..W4, CR51R8-I1..I4, the unaddressed "quoted span" half of
+  CR51R3-I3, and I-R2-1. The packet's 26-id list, `UNFIXED_IDS`, `UNFIXED_RULING_OF`,
+  `51-REVIEW-FIX.md` and `51-REVIEW-FIX-CHECK.py.txt` are not edited; the stale "newest round R7"
+  line in `51-REVIEW-FIX.md` is superseded by this ruling.
+- **The review loop is closed.** No gap plan 51-24 and no review round 9 before 51-08.
+- **51-08 Task 1 is amended (read with R51-81).** Its unfixed-id precondition is met when (a)
+  `51-REVIEW-FIX-CHECK.py.txt` prints `PROBLEMS 0` for rounds 1-7, and (b) every Warning and Info
+  id of `51-REVIEW-R8.md` appears on the list line below, checked by
+  `grep -c '^\*\*Accepted from round 8 on:\*\* ' $PH/51-RULINGS-EXECUTE.md` printing `1` and, for
+  each `### CR51R8-` heading id of `51-REVIEW-R8.md`, `grep -F` finding it on that line. `$NEWEST`
+  is `51-REVIEW-R8.md` with `critical: 0`.
+- **Carried to the 51-11 packet as text:** this ruling's list, quoted.
+
+**Accepted from round 8 on:** CR51R8-W1, CR51R8-W2, CR51R8-W3, CR51R8-W4, CR51R8-I1, CR51R8-I2, CR51R8-I3, CR51R8-I4, CR51R3-I3 (quoted-span half), I-R2-1

@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 52
-  completed_plans: 48
+  completed_plans: 49
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -80,6 +80,7 @@ progress:
 # 2026-11-10: gap plan 51-22 added after code review round 6 (593b49ff25; R51-75..77) and executed (a353d7d0ed, d245c6a8bd; R51-78..79; SUMMARY committed 0986a89b5a; ROADMAP 18/22 In Progress) -> plans 46/50; percent unchanged (phases).
 # 2026-11-10: gap plan 51-23 added after code review round 7 (d1ab2bb793; R51-80..85) and executed (ea4fef40ef, c1e4c2e2cc; R51-86; SUMMARY committed; ROADMAP 19/23 In Progress) -> plans 47/51; percent unchanged (phases).
 # 2026-11-10: gap plan 51-24 added after 51-08 stopped in Task 2 (R51-88..89; 51-08 Task 1 committed 415664df73, paused at Task 2) and executed (ddb0fd6800; R51-90; SUMMARY committed; ROADMAP 20/24 In Progress) -> plans 48/52; percent unchanged (phases).
+# 2026-11-10: plan 51-08 executed (415664df73, e230b42a67, a272daa2a5; R51-91..92; targeted pass within the 13, pre-registered collected 8895; SUMMARY committed; ROADMAP 21/24 In Progress) -> plans 49/52; percent unchanged (phases). Next: developer's .pytest-temp decision, then 51-09.
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

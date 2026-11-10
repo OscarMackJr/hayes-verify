@@ -1674,3 +1674,37 @@ CR51R6-I1, I2 and I4 are accepted as recorded. I2 and I4 fail closed. The orches
 and code review round 7 follow, all before 51-08. If round 7 finds a further Critical in the same
 check, the orchestrator stops and asks the developer whether to continue hardening or to remove
 the pin mechanism (a non-additive change).
+
+## R51-76, the record-pin check (developer ruling)
+
+**The report.** Gap plan 51-22 was committed at 770365757c and was not executed. Its planner found that
+R51-75's C1 allowlist still admits a ruled form: ruling text placed after a `## note` line inside an
+item body, with the item headings renamed, reads MALFORMED with 0 ruling lines and passes. That is
+the third fail-open form in a row in the same pin check: CR51R5-C1, CR51R6-C1, and now this one.
+R51-75 said that a further Critical in this check is a stop for the developer. Asked alone.
+
+### R51-76, header "Pin check"
+
+**Question as asked:** This is about the record-pin check in the closing gate (tests/v61_closing_gate.py and its tests), and it is now leaking for the third round running. Background: code review round 4 (CR51R4-W1) found that the 51-19 rule ('any non-skeleton copy of the record in its history counts as ruled') would turn the gate permanently red if the skeleton's rendering ever changed after it was committed. That fails closed, and nothing planned before 51-11 changes the rendering. 51-20 fixed it by pinning accepted skeleton blobs. That pin opened a fail-open path: a ruled copy, once pinned, reads as unruled. 51-21 closed one form of it (Critical R5-C1), round 6 found more (Critical R6-C1), and 51-22's planner (plan at 770365757c) has already found another: ruling text placed after a '## note' line inside an item body passes even the planned allow-list. Exploiting any of these needs someone to edit the pinned-id constant in a test file. None is live at HEAD. How should this go?
+
+**Options offered, in order:**
+
+- `Remove the pin (Recommended)` -- "Authorize removing the pin mechanism: 51-20's SKELETON_BLOB_IDS, its flag, clause and two tests; 51-21's C1 elif and test; their pin legs in the 51-20/51-21 rehearsal records, each line quoted in a revised 51-22. That goes back to 51-19's fail-closed rule. CR51R4-W1 is accepted as a known fail-closed limit: the skeleton rendering must not change before 51-11. The heading fixes (W1/W2) are kept, and 51-22 Task 1 still runs. Then review round 7."
+- `Harden once more` -- "Amend R51-75 with a fourth condition (exactly len(ITEM_IDS) lines starting '## ') plus a plant. Additive. Round 7 may find another form."
+- `Run 51-22, accept residual` -- "Execute 51-22 as planned and record the '## note' form as an accepted residual (T-51-258), since it needs an edit to a pinned test constant. Carry it to the 51-11 packet."
+- `Hold for me` -- "Nothing more until you have looked."
+
+**Option selected (verbatim):** "Remove the pin (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.**
+- **51-22 is revised.** Task 1 (CR51R6-W1, the prefix allowlist for headings) stays as planned. Task 2 becomes the authorized removal, and every removed line is quoted old in the plan. The removal covers exactly:
+  - 51-20's `SKELETON_BLOB_IDS`, its flag `SKELETON_PIN_ARMED`, its clause in `record_touched_in_history`, and its two tests;
+  - 51-21's C1 `elif` and its test;
+  - the pin legs of the 51-20 and 51-21 rehearsal records.
+- **Helpers.** Code that only these use, such as helpers, other flags and plant builders, is named line by line in the plan as part of the mechanism. Anything the planner finds used elsewhere, or not plainly part of the mechanism, is not removed. It goes back to the developer as a question.
+- **Stale comments.** Comments that the removal makes stale get an appended correction comment. They are not deleted.
+- **The ledger and the rulings file stay append-only.**
+- **What is accepted.** CR51R4-W1 is accepted as a known fail-closed limit: the skeleton rendering must not change before 51-11. R51-75's C1 part and its I3 part are superseded, and CR51R6-C1 is closed by the removal.
+- **What comes next.** Plan-check, execution, and code review round 7, all before 51-08.

@@ -239,13 +239,13 @@
     },
     {
       "path": "tests/test_v61_closing_gate.py",
-      "seconds": 2.7,
-      "summary_line": "6 passed in 2.70s"
+      "seconds": 15.89,
+      "summary_line": "38 passed in 15.89s"
     },
     {
       "path": "tests/test_v61_closing_packet.py",
-      "seconds": 1.29,
-      "summary_line": "4 passed in 1.29s"
+      "seconds": 160.37,
+      "summary_line": "39 passed in 160.37s"
     },
     {
       "path": "tests/test_v6_closing_gate.py",

@@ -3109,3 +3109,42 @@ render and before every launch.
   numstat `2 1`, hunk `@@ -361 +361,2 @@`; line 362 now names `newest_review_round_open_c`.
 - The five verify node ids: `5 passed in 73.16s (0:01:13)`.
 - `ruff check tests/v61_closing_packet.py tests/test_v61_closing_packet.py`: `All checks passed!`
+
+## 51-08 Task 2 -- ready to freeze
+
+Executor record (51-08 Task 2, D51-03, D51-04; amended by R51-91). It rules on nothing. Resumed
+after R51-88 (51-24 FIG rename) at HEAD `166d6ac4d50abd0a88a1d02e39fffcadfc486b3d`, porcelain
+N0 `268`. The two freeze-fact lines were committed once each with the Task 1 section at
+dc89834497 (R51-88) and are not added again (R51-91, CR5124-I3).
+
+**51-24 review checks (R51-91, CR5124-W1).** `grep -cx '  critical: 0' $PH/51-24-REVIEW.md`
+printed `1`; `grep -c '^  critical: ' $PH/51-24-REVIEW.md` printed `1`;
+`grep -c '^\*\*Accepted from the 51-24 review:\*\* ' $PH/51-RULINGS-EXECUTE.md` printed `1`, and
+`grep -F` found each `### CR5124-` heading id on that line: `FOUND CR5124-W1`,
+`FOUND CR5124-I1`, `FOUND CR5124-I2`, `FOUND CR5124-I3`.
+
+**Packet.** `write_packet()` (11.13 s) reproduced the committed packet byte for byte: sha256
+`d46766034996d356b389a78c02a4e676c5d56d15b476eeff15cc08cb851216ae` before and after, unchanged;
+`git diff --quiet -- $PH/51-REVIEW-PACKET.md` exited 0; `freeze_facts()` read
+`(['415664df7357a97b68dbcd73304b3af6741784ed'], ['51-REVIEW-R8.md'])` and
+`freeze_fact_problems()` returned `[]`. The section `## Self-key fix and HTST-04` shows
+`FIG htst_04_tick_commit = 415664df7357a97b68dbcd73304b3af6741784ed` and
+`FIG newest_review_round_open_c = 0`.
+
+**Rehearsal.** `tests/test_v61_closing_gate.py -k "rehears or gate_fails or skeleton or partial
+or ruling_commit"`: `11 passed, 27 deselected in 11.65s`.
+
+**Wave-merge set** (the ten files of 51-08 Task 2, one background process):
+`401 passed in 475.45s (0:07:55)`.
+
+**Single-file runs.** `tests/test_v61_closing_gate.py`: `38 passed in 15.89s`.
+`tests/test_v61_closing_packet.py`: `39 passed in 160.37s (0:02:40)`.
+
+**Estimate rows** (`tests/suite_estimates.json`, `seconds` and `summary_line` only, CR51-I1 under
+R51-25): `tests/test_v61_closing_gate.py` 2.7 / `6 passed in 2.70s` -> 15.89 /
+`38 passed in 15.89s`; `tests/test_v61_closing_packet.py` 1.29 / `4 passed in 1.29s` -> 160.37 /
+`39 passed in 160.37s` (no `(h:mm:ss)` suffix, HTST-05). sha256
+`077adc349f93236d925334a17bb3ac6c64e9c1f9ec68a47a40002f079de7dd91` ->
+`0d4a65dc4d3b59cbb4b3e4dc13007a560f5a0ff5999ab953bcaa623d10c401a9`, LF 261 -> 261, numstat 4/4.
+After the change, `tests/test_suite_shard_partition.py tests/test_suite_shard_completeness.py
+tests/test_suite_shard_six_tools.py`: `53 passed in 21.90s`.

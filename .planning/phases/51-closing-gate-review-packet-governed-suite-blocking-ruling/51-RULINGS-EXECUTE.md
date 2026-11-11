@@ -2522,3 +2522,31 @@ Asked in call 2 (2026-11-11).
 **Free-text notes (verbatim):** none
 
 **Disposition.** 51-25..51-30 run with `--gaps-only`; 51-09, 51-10 and 51-11 are then dispatched explicitly by id after 51-30's SUMMARY; 51-30's objective states this.
+
+## R51-105, the M19-34 defect or stall question (developer ruling, R51-97)
+
+**The report.** 51-27 Task 1: the developer selected `I ran them` for the keep-awake step; a read-only
+`powercfg /query` afterwards read AC sleep and AC display-off `0x00000000`. 51-27 Task 2 committed
+`51-M19-34-EVIDENCE.md` at 562c3a4e76 (EVIDENCE RECORD CHECK PASS 6): at D
+`14c1f86c4d965ac48054f725118589ca679eb79e` the targeted run read `1 passed in 231.17s (0:03:51)`,
+call 230.81 s, and the Kernel-Power check printed `no Kernel-Power 506/507 events between
+2026-11-11 11:47:34 and 2026-11-11 11:51:26`. No option carried a preference.
+
+### R51-105, header "M19-34 ruling"
+
+**Question as asked:** R51-97: is the M19-34 failure at old F a defect to fix before the re-run, or a stall of the machine? Evidence (51-M19-34-EVIDENCE.md, 562c3a4e76): at D 14c1f86c4d, with AC sleep and display set to never, the targeted run of M19-34 alone read '1 passed in 231.17s (0:03:51)' (call 230.81 s), with no Kernel-Power 506/507 events in its window 11:47:34-11:51:26. The G3 prediction was a pass in 350-470 s. At old F: an 8,065.77 s call ending in TimeoutExpired on a 30 s per-call 'git cat-file commit 42374c381f' with -1805 s left, inside the standby interval 18:26:12 -> 18:56:57 (1,845 s). Call path: _kill_m19_34 -> test_a_required_field_that_is_null_is_refused_unless_null_is_permitted -> run_summary -> demo0_summary.main -> build_summary -> measure_counters -> walk_milestone_commits -> _read_commit_parents -> stream_git_object_provider._run_git (timeout 30).
+
+**Options offered, in order:**
+
+- `Defect` -- "A gap plan written after this ruling fixes the cause before the new F, and the re-run then measures the fixed code. Costs one more plan, its plan-check, execution and review before the rehearsal and the re-freeze."
+- `Stall` -- "No code change; the gap set continues to the 51-28 rehearsal, the 51-29 review and the 51-30 re-freeze. If M19-34 fails again in the re-run, D51-06 applies again at the new F."
+- `Not ruling now` -- "Nothing is decided by inference. The gap set pauses at 51-27: no rehearsal, review or new F."
+
+**Option selected (verbatim):** "Defect"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Per 51-27 Task 3, a fix gap plan (51-31, the next free number) is planned after
+this ruling, plan-checked, executed and added to 51-29's review list; 51-28 starts only after that
+plan's SUMMARY is committed. Nothing in `src`, `tests` or `scripts` changed before or with this
+record. The ruling names M19-34 a defect; what the defect is, and its fix, are not ruled here.

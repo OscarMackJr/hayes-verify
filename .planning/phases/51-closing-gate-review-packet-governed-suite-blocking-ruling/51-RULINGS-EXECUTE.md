@@ -2645,3 +2645,44 @@ own `AskUserQuestion` with R51-107..R51-109; no option carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** 51-34 Task 2 makes exactly the listed line-neutral edits to 51-28 (:5, :6, :43), 51-29 (:5) and 51-30 (:5, :72, :135); afterwards `--gaps-only` orders 51-28..51-30 after 51-34, and 51-09..51-11 still follow by id (R51-104). Until 51-34 Task 2 is committed, 51-31..51-34 are dispatched by explicit id, never by `--gaps-only`.
+
+## R51-110, the R51-106 fix 2 scope (developer ruling)
+
+Raised by the plan-checker over 51-31..51-34 (round 1); asked in one call of the orchestrator's
+own `AskUserQuestion` with R51-110..R51-111; no option carried a preference.
+
+### R51-110, header "Fix 2 scope"
+
+**Question as asked:** R51-106 fix 2 reads 'a walk timeout becomes a named refusal (exit 6) instead of an escaping traceback.' 51-31 converts timeouts only in _read_commit_parents and _is_ancestor_of (the two functions fix 1 names). Two more git calls can still let a raw TimeoutExpired escape main: (a) repository_root_confirmed, called at the top of _default_walk (demo0_summary.py:1271), and (b) anchor_status in measure_pushes (:479, :491), which sits beside the walk rather than in it. Which calls does fix 2 cover?
+
+**Options offered, in order:**
+
+- `Walk incl. root check` -- "Also wrap repository_root_confirmed in _default_walk to raise the WALK_GIT_TIMEOUT refusal, with a test and an in-memory load-bearing leg. anchor_status stays as is, disclosed as an accepted residual."
+- `Walk, root and anchor` -- "Also wrap repository_root_confirmed and both anchor_status calls in measure_pushes, each with a test and a leg. Wider src change, and every git call on the counters path becomes a named refusal."
+- `Only the two named` -- "Keep 51-31 as written: only _read_commit_parents and _is_ancestor_of. repository_root_confirmed and anchor_status stay exposed, disclosed as accepted residuals (T-51-142)."
+
+**Option selected (verbatim):** "Walk incl. root check"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-31 also converts a `TimeoutExpired` from `repository_root_confirmed` in `_default_walk` into the `WALK_GIT_TIMEOUT` refusal, with a test and an in-memory load-bearing leg. `anchor_status` in `measure_pushes` stays as is and is disclosed as an accepted residual.
+
+## R51-111, the 51-29 review surface after the fix plans (developer ruling)
+
+Raised by the plan-checker over 51-31..51-34 (round 1); asked in one call of the orchestrator's
+own `AskUserQuestion` with R51-110..R51-111; no option carried a preference.
+
+### R51-111, header "Review scope"
+
+**Question as asked:** 51-29's code review surface is derived from the fix plans' files_modified. It now pulls in 51-RED-OBSERVATIONS.md (a 3,295-line evidence ledger, also edited by 51-26) and 51-28/29/30-PLAN.md (edited line-neutrally by 51-34). How should the review treat them?
+
+**Options offered, in order:**
+
+- `Code and plans, no ledger` -- "51-29 reviews the code files, the build-check script and the three amended plan lines; the ledger's appended sections are excluded from the review surface (they are tool-output records)."
+- `Everything mechanical` -- "Keep the mechanical surface as derived, ledger included; the reviewer reads the ledger's 51-26 and 51-31..51-34 sections."
+
+**Option selected (verbatim):** "Code and plans, no ledger"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-29's review surface excludes `51-RED-OBSERVATIONS.md`; it covers the code files, the build-check script and the amended 51-28/29/30 plan lines.

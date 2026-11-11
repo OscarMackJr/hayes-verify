@@ -3542,3 +3542,91 @@ a raw TimeoutExpired nor the WALK_GIT_TIMEOUT refusal, so `_run_leg` does not re
 (`test_a_genuine_killer_failure_is_never_retried` pins this). Under `Harness-wide` such a refusal
 could still be read as a kill in an inert mutated leg of M19-19..M19-28, M19-32, M19-33 or M19-34
 (T-51-171, accepted).
+
+## 51-34 -- fix set verified (R51-106)
+
+By the orchestrator at P0 `c611490dedb7e14e0553b1f0d1723d369ddd795c`; runs one process at a time, start 2026-11-11 14:17:34, Run A ended 2026-11-11 14:21:34, Run B ended 2026-11-11 14:31:42. The developer's 51-27 keep-awake settings were in place.
+Quoted from the saved files with CRLF as LF.
+
+Run A, `tests/test_demo0_summary_mutation_kills.py` alone (`-q -rA --durations=0`), final line:
+
+```text
+56 passed in 240.07s (0:04:00)
+```
+
+Run A, `call` seconds of M19-19..M19-36 (as listed by `--durations=0`):
+
+```text
+216.47s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-19]
+2.80s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-20]
+2.89s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-21]
+3.00s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-22]
+0.39s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-23]
+2.98s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-24]
+0.43s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-25]
+3.04s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-26]
+0.09s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-27]
+0.03s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-28]
+0.30s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-29]
+0.46s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-30]
+0.40s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-31]
+0.36s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-32]
+3.05s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-33]
+2.78s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-34]
+0.03s call     tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-36]
+```
+
+Run B, `tests/test_demo0_summary.py tests/test_demo0_terminal_refusals.py tests/test_demo0_terminal_determinism.py tests/test_demo0_terminal_gate_no_ruling.py`, FAILED lines, the two S13 calls and the final line:
+
+```text
+FAILED tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value
+FAILED tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected
+FAILED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+FAILED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+180.03s call     tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+180.03s call     tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+4 failed, 215 passed in 606.71s (0:10:06)
+```
+
+Run C, `--collect-only` over the whole tree, final line:
+
+```text
+8924 tests collected in 8.49s
+```
+
+`51-TARGETED-CHECK.py.txt --self-test` (exit 0):
+
+```text
+ok clean: (0, 0, 0, 0)
+ok one unexpected: (1, 0, 0, 1)
+ok one error: (0, 1, 0, 1)
+ok cut off: (0, 0, 1, 1)
+ok all known: (0, 0, 2, 0)
+ok known plus unexpected: (1, 0, 1, 1)
+ok empty output: (0, 0, 0, 1)
+ok thirteen expected ids loaded: 13
+ok all thirteen known: (0, 13, 0)
+SELF-TEST 9/9
+```
+
+`51-TARGETED-CHECK.py.txt <Run A>` (exit 0):
+
+```text
+UNEXPECTED []
+ERRORS []
+KNOWN FAILED 0
+SUMMARY 56 passed in 240.07s (0:04:00)
+PROBLEMS 0
+```
+
+`51-TARGETED-CHECK.py.txt <Run B>` (exit 0):
+
+```text
+UNEXPECTED []
+ERRORS []
+KNOWN FAILED 4
+SUMMARY 4 failed, 215 passed in 606.71s (0:10:06)
+PROBLEMS 0
+```
+
+**Fix-set collected:** 8924

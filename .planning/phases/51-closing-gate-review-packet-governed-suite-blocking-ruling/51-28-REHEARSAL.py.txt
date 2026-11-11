@@ -1,0 +1,764 @@
+"""51-28-REHEARSAL: the whole post-F path of 51-09..51-11 driven in two throwaway clones of HEAD.
+
+R51-94 (the records commit after F was never rehearsed with real records), G2 (does the
+MISMATCH packet's blocks sweep clear once the records commit exists), R51-103 (51-10 Task 2
+cites the G2 line this driver prints). Nothing is written, committed or run in this worktree:
+every write and commit is inside `<clones>/EQUAL` or `<clones>/MISMATCH`, each made by
+`git clone --local -c core.autocrlf=false` of this repository at HEAD, and every output file is
+under `<clones>`. No reset, checkout, clean, stash or restore is run anywhere.
+
+Each leg: F' (EMS Record 1 alone, the bytes of the record at bd406f0e99), Record 2 alone (the
+bytes at a01c5f0331), then the leg's record:
+  EQUAL     the seven pass-1 files copied to `<clones>/EQUAL-pass-1/` with exactly two lines of
+            shard-1.txt substituted (M19-34's FAILED line becomes PASSED; the final line's
+            `1 failed, 45 passed` becomes `46 passed`), union-check over them, and measure-record
+            run as 51-10 Task 2 writes it with --run-commit F' (never the manifest-writing flag);
+  MISMATCH  the bytes of HEAD:<phase>/51-SUITE-MISMATCH-PASS-1.md with its one
+            `**Run commit F:**` line naming F';
+then write_packet(), the packet and gate test files (PRE-COMMIT), the records commit (record and
+packet together), the same files again (POST-COMMIT), freeze_commit(),
+committed_ruling_problems(), the packet-equals-render flag and the paths of F'..HEAD; then R':
+g.rehearse("all-accept") written with g.write_lf and committed alone, the pure
+ruling_commit_problems over the chain F'..HEAD built with g._commit_row, and the two test files
+once more with -vv -rfE (RULED), each failure classified per quoted problem item.
+
+Known limitation. A clone has no .venv: every subprocess runs this repository's
+.venv/Scripts/python.exe with the clone as its working directory, so tests/*, the
+tests.aa4_suite_netblock plugin, pyproject.toml's basetemp and REPO_ROOT resolve inside the
+clone, while `import hayes_verify` resolves to this worktree's src (an editable install), exactly
+as the real run at F imports it. The driver records hayes_verify.__file__ and refuses unless
+`git diff --quiet HEAD -- src` exits 0 here, so tracked src bytes equal the clone's. Untracked src
+paths (part of N0) are invisible to that diff and are imported identically at F. A test that
+needs a path a clone lacks fails as measured; it is never patched or skipped.
+
+Refusals print `REHEARSAL REFUSED: <reason>` and exit 2. Pass or fail of a test run is read from
+pytest's final summary line in the saved output, never from an exit code. The verdict is
+`REHEARSAL OK` (exit 0) or `REHEARSAL FAIL` (exit 1), preceded by exactly one
+`G2 CLEARS AFTER COMMIT <yes|not-needed|no>` line.
+
+Usage, from the repository root:
+
+    ./.venv/Scripts/python.exe -B <phase dir>/51-28-REHEARSAL.py.txt --clones <dir> \\
+        --pass1 <dir> --base <commit>
+    ./.venv/Scripts/python.exe -B <phase dir>/51-28-REHEARSAL.py.txt --self-test
+
+--self-test exercises the pure parts in memory; it runs no git and no test process.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+PHASE = Path(__file__).resolve().parent
+ROOT = PHASE.parents[2]
+PH_REL = PHASE.relative_to(ROOT).as_posix()
+VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
+N0 = 268
+LEGS = ("EQUAL", "MISMATCH")
+
+EMS_REL = f"{PH_REL}/51-EMS-RECORD.md"
+PACKET_REL = f"{PH_REL}/51-REVIEW-PACKET.md"
+CHECKPOINT_REL = f"{PH_REL}/51-CHECKPOINT-CLOSING-GATE.md"
+MISMATCH_REL = f"{PH_REL}/51-SUITE-MISMATCH.md"
+MISMATCH_SOURCE_REL = f"{PH_REL}/51-SUITE-MISMATCH-PASS-1.md"
+MEASURE_REL = ".planning/suite-runtime/SUITE-MEASURE-PHASE-51.json"
+MANIFEST_REL = "tests/suite_shards.json"
+EMS_RECORD_1_COMMIT = "bd406f0e99"
+EMS_RECORD_2_COMMIT = "a01c5f0331"
+SHARDS = tuple(f"shard-{k}" for k in range(1, 7))
+PASS1_FILES = ("collect-whole.txt", *(f"{name}.txt" for name in SHARDS))
+EXPECTED_PATHS = {
+    "EQUAL": sorted({EMS_REL, PACKET_REL, MEASURE_REL}),
+    "MISMATCH": sorted({EMS_REL, PACKET_REL, MISMATCH_REL}),
+}
+
+M19_34_ID = (
+    "tests/test_demo0_summary_mutation_kills.py::"
+    "test_every_declared_mutant_is_killed_by_its_named_control[M19-34]"
+)
+SUBSTITUTIONS = (
+    (("FAILED " + M19_34_ID).encode("ascii"), ("PASSED " + M19_34_ID).encode("ascii")),
+    (b"1 failed, 45 passed in 10815.00s (3:00:14)", b"46 passed in 10815.00s (3:00:14)"),
+)
+SUMMARY_HEADER = b"short test summary info"
+
+TEST_FILES = ("tests/test_v61_closing_packet.py", "tests/test_v61_closing_gate.py")
+SWEEP_ID = "tests/test_v61_closing_packet.py::test_the_committed_packet_passes_every_sweep"
+G2_TEXT = "blocks: quote SUITE-MISMATCH: git cat-file exited 128"
+RUN_TIMEOUT = 3000
+
+RUN_COMMIT_LINE_RE = re.compile(r"^\*\*Run commit F:\*\* [0-9a-f]{40}$")
+HEX40_RE = re.compile(r"[0-9a-f]{40}")
+FINAL_RE = re.compile(
+    r"^(?:=+ )?(\d+ [a-z]+(?:, \d+ [a-z]+)*) in [0-9.]+ ?s(?: \([0-9:]+\))?(?: =+)?$"
+)
+SECTION_RE = re.compile(r"^_{3,} (\S.*?) _{3,}$")
+BLOCK_RE = re.compile(r"^={5,}")
+STATUS_RE = re.compile(r"^(FAILED|ERROR) (.*)$")
+QUOTED_RE = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
+
+# The code each clone subprocess runs (cwd = the clone, this repository's venv interpreter).
+PROBE_LINES = (
+    "import json",
+    "import sys",
+    "from pathlib import Path",
+    "sys.path.insert(0, str(Path.cwd() / 'tests'))",
+    "import hayes_verify",
+    "import v61_closing_gate as g",
+    "import v61_closing_packet as p",
+    "mode = sys.argv[1]",
+    "out = {}",
+    "if mode == 'root':",
+    "    out = {'packet_root': str(p.REPO_ROOT), 'gate_root': str(g.REPO_ROOT),",
+    "           'hayes': hayes_verify.__file__,",
+    "           'consts': [g.REHEARSAL_TEXT_PROBLEM, g.REHEARSAL_DATE_PROBLEM,",
+    "                      g.DATE_WINDOW_PROBLEM]}",
+    "elif mode == 'write-packet':",
+    "    p.write_packet()",
+    "elif mode == 'records':",
+    "    out = {'freeze': g.freeze_commit(), 'committed': g.committed_ruling_problems(),",
+    "           'render': p.PACKET_PATH.read_bytes() == p.render_packet().encode('utf-8')}",
+    "elif mode == 'write-rehearsal':",
+    "    g.write_lf(g.REPO_ROOT / g.CHECKPOINT_RELATIVE_PATH, g.rehearse('all-accept'))",
+    "elif mode == 'ruled':",
+    "    freeze = sys.argv[2]",
+    "    head = g.packet46.head_commit(g.REPO_ROOT)",
+    "    after = g.packet46._git_out(",
+    "        g.REPO_ROOT, 'rev-list', '--reverse', '--topo-order', freeze + '..' + head",
+    "    )",
+    "    shas = [freeze, *after.decode('ascii').split()]",
+    "    chain = [g._commit_row(sha) for sha in shas]",
+    "    record = g._committed_blob(head, g.CHECKPOINT_RELATIVE_PATH).decode('utf-8')",
+    "    out = {'chain': g.ruling_commit_problems(",
+    "               chain, g.CHECKPOINT_RELATIVE_PATH, g.EMS_RECORD_RELATIVE_PATH,",
+    "               g.RECORDS_PATHS),",
+    "           'committed': g.committed_ruling_problems(),",
+    "           'rehearsal': len(g.rehearsal_problems(record)),",
+    "           'shas': shas}",
+    "else:",
+    "    raise SystemExit('unknown probe mode ' + mode)",
+    "print('PROBE ' + json.dumps(out))",
+    "",
+)
+PROBE_CODE = "\n".join(PROBE_LINES)
+
+
+class LegError(RuntimeError):
+    """A step of a leg could not be completed; the leg is reported and the verdict fails."""
+
+
+class LegRefused(RuntimeError):
+    """A clone is not what the rehearsal requires; the whole run is refused."""
+
+
+# --- pure parts (exercised by --self-test) ----------------------------------------------------
+
+
+def substitute_shard_1(data: bytes) -> tuple[bytes, int]:
+    """Apply the two SUBSTITUTIONS to shard-1.txt's bytes, line endings kept. Raises ValueError
+    unless the summary header occurs once and each old line occurs exactly once after it."""
+    lines = data.split(b"\n")
+    headers = [i for i, line in enumerate(lines) if SUMMARY_HEADER in line]
+    if len(headers) != 1:
+        raise ValueError(f"short test summary header found {len(headers)} times, not once")
+    start = headers[0]
+    for old, new in SUBSTITUTIONS:
+        found = [i for i in range(start + 1, len(lines)) if lines[i].rstrip(b"\r") == old]
+        if len(found) != 1:
+            raise ValueError(f"{old.decode('ascii')!r} found {len(found)} times in the block")
+        index = found[0]
+        ending = b"\r" if lines[index].endswith(b"\r") else b""
+        lines[index] = new + ending
+    return b"\n".join(lines), len(SUBSTITUTIONS)
+
+
+def replace_run_commit(data: bytes, commit: str) -> bytes:
+    """The mismatch record's bytes with its one `**Run commit F:**` line naming `commit`.
+    Raises ValueError unless exactly one such line exists and `commit` is 40 lowercase hex."""
+    if HEX40_RE.fullmatch(commit) is None:
+        raise ValueError(f"{commit!r} is not 40 lowercase hex")
+    lines = data.decode("utf-8").split("\n")
+    found = [i for i, line in enumerate(lines) if RUN_COMMIT_LINE_RE.match(line.rstrip("\r"))]
+    if len(found) != 1:
+        raise ValueError(f"the run commit F line occurs {len(found)} times, not once")
+    index = found[0]
+    ending = "\r" if lines[index].endswith("\r") else ""
+    lines[index] = f"**Run commit F:** {commit}{ending}"
+    return "\n".join(lines).encode("utf-8")
+
+
+def _norm(path: Path) -> str:
+    return os.path.normcase(str(path.resolve()))
+
+
+def clones_problem(clones: Path, root: Path, exists: bool) -> str | None:
+    """None when `clones` lies outside `root` and does not exist yet; else the reason."""
+    target, base = _norm(clones), _norm(root)
+    if target == base or target.startswith(base.rstrip(os.sep) + os.sep):
+        return "the clones path resolves inside this repository"
+    if exists:
+        return "the clones path already exists"
+    return None
+
+
+def read_run(text: str) -> dict:
+    """pytest's final summary line, its counts, the FAILED and ERROR ids of the short summary,
+    and every failure section's text keyed by its title. `final` is None for a cut-off run."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    final = None
+    for line in lines:
+        if FINAL_RE.match(line.strip()):
+            final = line.strip()
+    counts = None
+    if final is not None:
+        counts = {"failed": 0, "passed": 0, "error": 0}
+        for number, word in re.findall(r"(\d+) ([a-z]+)", FINAL_RE.match(final).group(1)):
+            key = "error" if word in ("error", "errors") else word
+            if key in counts:
+                counts[key] += int(number)
+    failed: list[str] = []
+    errors: list[str] = []
+    starts = [i for i, line in enumerate(lines) if "short test summary info" in line]
+    if starts:
+        for line in lines[starts[-1] + 1:]:
+            status = STATUS_RE.match(line)
+            if status:
+                node = status.group(2).split(" - ", 1)[0].strip()
+                (failed if status.group(1) == "FAILED" else errors).append(node)
+    sections: dict[str, str] = {}
+    title = None
+    body: list[str] = []
+    for line in lines:
+        header = SECTION_RE.match(line)
+        if header or BLOCK_RE.match(line):
+            if title is not None:
+                sections[title] = sections.get(title, "") + "\n".join(body)
+            title = header.group(1) if header else None
+            body = []
+            continue
+        if title is not None:
+            body.append(line)
+    if title is not None:
+        sections[title] = sections.get(title, "") + "\n".join(body)
+    return {"final": final, "counts": counts, "failed": failed, "errors": errors,
+            "sections": sections}
+
+
+def run_clean(run: dict) -> bool:
+    """The run's final line exists and reads 0 failed and 0 errors, with no FAILED/ERROR id."""
+    counts = run["counts"]
+    return (
+        counts is not None and counts["failed"] == 0 and counts["error"] == 0
+        and not run["failed"] and not run["errors"]
+    )
+
+
+def _fixed_suffix(template: str) -> str:
+    if not template.startswith("{item}"):
+        raise ValueError(f"{template!r} does not start with {{item}}")
+    return template[len("{item}"):]
+
+
+def quoted_items(section: str) -> list[str]:
+    """Every quoted string on an `E ` line of a failure section, its repr decoded."""
+    items: list[str] = []
+    for line in section.split("\n"):
+        if not line.startswith("E "):
+            continue
+        for raw in QUOTED_RE.findall(line):
+            try:
+                value = ast.literal_eval(raw)
+            except (ValueError, SyntaxError):
+                value = raw[1:-1]
+            items.append(value if isinstance(value, str) else raw[1:-1])
+    return items
+
+
+def section_explained(section: str, text_problem: str, date_tpl: str, window_tpl: str) -> bool:
+    """True only when the section holds no `truncated`, has at least one quoted item, and every
+    quoted item is a rehearsal mark: the text problem, or the fixed suffix of either template."""
+    if "truncated" in section:
+        return False
+    items = quoted_items(section)
+    suffixes = (_fixed_suffix(date_tpl), _fixed_suffix(window_tpl))
+    return bool(items) and all(
+        item == text_problem or item.endswith(suffixes) for item in items
+    )
+
+
+def classify(run: dict, consts: list[str]) -> list[str]:
+    """The unexplained ids of a RULED run: every ERROR id, every FAILED id with no section, and
+    every FAILED id whose section is not explained by rehearsal marks alone."""
+    text_problem, date_tpl, window_tpl = consts
+    unexplained = list(run["errors"])
+    for node in run["failed"]:
+        section = run["sections"].get(node.split("::")[-1])
+        if section is None or not section_explained(section, text_problem, date_tpl, window_tpl):
+            unexplained.append(node)
+    if run["counts"] is None:
+        unexplained.append("<no final summary line: the run is cut off>")
+    return unexplained
+
+
+def g2_outcome(pre: dict | None, post: dict | None) -> str:
+    """`not-needed` when MISMATCH PRE-COMMIT read 0 failed; `yes` when it failed exactly the
+    sweep test, its section holds G2_TEXT, and POST-COMMIT read 0 failed; else `no`."""
+    if pre is None or post is None:
+        return "no"
+    if run_clean(pre):
+        return "not-needed"
+    section = pre["sections"].get(SWEEP_ID.split("::")[-1], "")
+    if (
+        pre["counts"] is not None and pre["counts"]["failed"] == 1 and pre["counts"]["error"] == 0
+        and pre["failed"] == [SWEEP_ID] and not pre["errors"] and G2_TEXT in section
+        and run_clean(post)
+    ):
+        return "yes"
+    return "no"
+
+
+# --- subprocess helpers ------------------------------------------------------------------------
+
+
+def _env() -> dict[str, str]:
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
+def git(cwd: Path, *args: str, ok_codes: tuple[int, ...] = (0,)) -> bytes:
+    """Run git in `cwd`, bytes out; raise LegError on an exit code outside `ok_codes`."""
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, env=_env(), check=False)
+    if done.returncode not in ok_codes:
+        reason = done.stderr.decode("utf-8", errors="replace").strip()
+        raise LegError(f"git {' '.join(args)} exited {done.returncode}: {reason}")
+    return done.stdout
+
+
+def git_code(cwd: Path, *args: str) -> int:
+    return subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, env=_env(), check=False
+    ).returncode
+
+
+def venv_run(cwd: Path, args: list[str], timeout: int = RUN_TIMEOUT) -> tuple[int, bytes]:
+    try:
+        done = subprocess.run(
+            [str(VENV_PY), "-B", *args], cwd=cwd, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, env=_env(), check=False, timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise LegError(f"{args[:3]} timed out after {timeout} s") from error
+    return done.returncode, done.stdout
+
+
+def probe(clone: Path, *args: str) -> dict:
+    code, out = venv_run(clone, ["-c", PROBE_CODE, *args], timeout=900)
+    text = out.decode("utf-8", errors="replace")
+    found = [line for line in text.splitlines() if line.startswith("PROBE ")]
+    if len(found) != 1:
+        raise LegError(f"probe {args} exited {code} without one PROBE line: {text[-800:]}")
+    return json.loads(found[0][len("PROBE "):])
+
+
+def commit_alone(clone: Path, paths: list[str], message: str) -> str:
+    """Commit exactly `paths` in the clone; raise unless the commit lists exactly them."""
+    git(clone, "add", "--", *paths)
+    git(clone, "commit", "-q", "-m", message, "--", *paths)
+    names = git(clone, "show", "--name-only", "--format=", "HEAD").decode("utf-8").split("\n")
+    listed = sorted(name for name in names if name)
+    if listed != sorted(paths):
+        raise LegError(f"commit {message!r} lists {listed}, not {sorted(paths)}")
+    return git(clone, "rev-parse", "HEAD").decode("ascii").strip()
+
+
+def write_and_check(clone: Path, rel: str, data: bytes) -> None:
+    path = clone / rel
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_bytes(data)
+    temporary.replace(path)
+    if path.read_bytes() != data:
+        raise LegError(f"{rel}: written bytes differ")
+
+
+def run_tests(clone: Path, flag: str, out: Path, label: str) -> dict:
+    _, data = venv_run(
+        clone, ["-m", "pytest", flag, "-rfE", "-p", "tests.aa4_suite_netblock", *TEST_FILES]
+    )
+    out.write_bytes(data)
+    run = read_run(out.read_bytes().decode("utf-8", errors="replace"))
+    print(f"{label} final: {run['final']}")
+    print(f"{label} output: {out}")
+    for node in run["failed"]:
+        print(f"{label} FAILED {node}")
+    for node in run["errors"]:
+        print(f"{label} ERROR {node}")
+    return run
+
+
+# --- the legs ----------------------------------------------------------------------------------
+
+
+def local_date() -> str:
+    """Today's local calendar date, YYYY-MM-DD, for measure-record's --measured-on."""
+    return datetime.datetime.now(datetime.UTC).astimezone().date().isoformat()
+
+
+def equal_record(clone: Path, clones: Path, pass1: Path, f_prime: str, facts: dict) -> str:
+    dest = clones / "EQUAL-pass-1"
+    dest.mkdir()
+    for name in PASS1_FILES:
+        (dest / name).write_bytes((pass1 / name).read_bytes())
+    data, count = substitute_shard_1((dest / "shard-1.txt").read_bytes())
+    (dest / "shard-1.txt").write_bytes(data)
+    facts["substitutions"] = count
+    print(f"SUBSTITUTIONS {count}")
+    runs: list[str] = []
+    for name in SHARDS:
+        runs += ["--run", str(dest / f"{name}.txt")]
+    code, out = venv_run(clone, [
+        "scripts/suite_shard_tools.py", "union-check", "--whole", str(dest / "collect-whole.txt"),
+        *runs,
+    ])
+    lines = out.decode("utf-8", errors="replace").splitlines()
+    for line in lines:
+        print(f"union-check: {line}")
+    print(f"union-check exit {code}")
+    facts["union_ok"] = "PROBLEMS 0" in [line.strip() for line in lines]
+    manifest = clones / "EQUAL-manifest-pass-1.json"
+    manifest.write_bytes(git(clone, "show", f"{f_prime}:{MANIFEST_REL}"))
+    code, out = venv_run(clone, [
+        "scripts/suite_shard_tools.py", "measure-record", "--manifest", str(manifest),
+        "--whole", str(dest / "collect-whole.txt"), *runs, "--run-commit", f_prime,
+        "--run-order", ",".join(SHARDS), "--measured-on", local_date(),
+        "--pass-number", "1", "--phase", "51", "--write-record", MEASURE_REL,
+    ])
+    for line in out.decode("utf-8", errors="replace").splitlines():
+        print(f"measure-record: {line}")
+    print(f"measure-record exit {code}")
+    return MEASURE_REL
+
+
+def mismatch_record(clone: Path, f_prime: str) -> str:
+    source = git(clone, "show", f"HEAD:{MISMATCH_SOURCE_REL}")
+    write_and_check(clone, MISMATCH_REL, replace_run_commit(source, f_prime))
+    print(f"MISMATCH record written from HEAD:{MISMATCH_SOURCE_REL}, F line names {f_prime}")
+    return MISMATCH_REL
+
+
+def run_leg(leg: str, clones: Path, pass1: Path, head: str) -> dict:
+    facts: dict = {"leg": leg}
+    clone = clones / leg
+    print(f"== LEG {leg} ==")
+    git(clones, "clone", "-q", "--local", "-c", "core.autocrlf=false", str(ROOT), str(clone))
+    clone_head = git(clone, "rev-parse", "HEAD").decode("ascii").strip()
+    autocrlf = git(clone, "config", "core.autocrlf").decode("ascii").strip()
+    print(f"clone HEAD {clone_head} core.autocrlf {autocrlf}")
+    if clone_head != head:
+        raise LegRefused(f"{leg}: clone HEAD {clone_head} is not HEAD {head}")
+    if autocrlf != "false":
+        raise LegRefused(f"{leg}: clone core.autocrlf is {autocrlf!r}, not 'false'")
+    root = probe(clone, "root")
+    print(f"REPO_ROOT {root['packet_root']} gate {root['gate_root']}")
+    print(f"hayes_verify.__file__ {root['hayes']}")
+    if {_norm(Path(root["packet_root"])), _norm(Path(root["gate_root"]))} != {_norm(clone)}:
+        raise LegRefused(f"{leg}: REPO_ROOT is not the clone")
+    consts = root["consts"]
+    ems_1 = git(clone, "show", f"{EMS_RECORD_1_COMMIT}:{EMS_REL}")
+    write_and_check(clone, EMS_REL, ems_1)
+    f_prime = commit_alone(clone, [EMS_REL], "rehearsal 51-28: F' -- EMS record 1 alone")
+    if git(clone, "show", f"HEAD:{EMS_REL}") != ems_1:
+        raise LegError("F': the committed EMS record differs from record 1's bytes")
+    facts["f_prime"] = f_prime
+    print(f"F' {f_prime}")
+    ems_2 = git(clone, "show", f"{EMS_RECORD_2_COMMIT}:{EMS_REL}")
+    write_and_check(clone, EMS_REL, ems_2)
+    record_2 = commit_alone(clone, [EMS_REL], "rehearsal 51-28: EMS record 2 alone")
+    if git(clone, "show", f"HEAD:{EMS_REL}") != ems_2:
+        raise LegError("record 2: the committed EMS record differs from records 1 and 2's bytes")
+    print(f"RECORD 2 {record_2}")
+    if leg == "EQUAL":
+        record_rel = equal_record(clone, clones, pass1, f_prime, facts)
+    else:
+        record_rel = mismatch_record(clone, f_prime)
+    probe(clone, "write-packet")
+    facts["pre"] = run_tests(clone, "-q", clones / f"r51-28-{leg}-pre-commit.txt", "PRE-COMMIT")
+    records = commit_alone(
+        clone, [record_rel, PACKET_REL], "rehearsal 51-28: records commit (record and packet)"
+    )
+    print(f"RECORDS COMMIT {records}")
+    facts["post"] = run_tests(
+        clone, "-q", clones / f"r51-28-{leg}-post-commit.txt", "POST-COMMIT"
+    )
+    state = probe(clone, "records")
+    facts["freeze_ok"] = state["freeze"] == f_prime
+    facts["committed"] = state["committed"]
+    facts["render"] = state["render"]
+    print(f"freeze_commit() == F' {facts['freeze_ok']} ({state['freeze']})")
+    print(f"committed_ruling_problems() {state['committed']}")
+    print(f"packet equals render {state['render']}")
+    names = git(clone, "log", "--format=", "--name-only", f"{f_prime}..HEAD").decode("utf-8")
+    facts["paths"] = sorted({name for name in names.split("\n") if name})
+    print(f"F'..HEAD paths {facts['paths']}")
+    probe(clone, "write-rehearsal")
+    r_prime = commit_alone(clone, [CHECKPOINT_REL], "rehearsal 51-28: R' -- marked rehearsal")
+    print(f"R' {r_prime}")
+    ruled = probe(clone, "ruled", f_prime)
+    facts["chain"] = ruled["chain"]
+    facts["rehearsal"] = ruled["rehearsal"]
+    print(f"R' chain ruling_commit_problems {ruled['chain']}")
+    print(f"R' chain shas {ruled['shas']}")
+    print(f"R' committed_ruling_problems() {ruled['committed']}")
+    print(f"R' rehearsal_problems count {ruled['rehearsal']}")
+    run = run_tests(clone, "-vv", clones / f"r51-28-{leg}-ruled.txt", "RULED")
+    unexplained = classify(run, consts)
+    facts["unexplained"] = unexplained
+    print(f"UNEXPLAINED {len(unexplained)}")
+    for node in unexplained:
+        print(f"UNEXPLAINED {node}")
+    return facts
+
+
+def leg_ok(facts: dict | None) -> list[str]:
+    """The reasons a leg fails the verdict; [] when it passes."""
+    if facts is None:
+        return ["the leg did not complete"]
+    leg = facts["leg"]
+    reasons: list[str] = []
+    if not run_clean(facts["post"]):
+        reasons.append("POST-COMMIT did not read 0 failed and 0 errors")
+    if not facts["freeze_ok"]:
+        reasons.append("freeze_commit() is not F'")
+    if facts["committed"] != []:
+        reasons.append("committed_ruling_problems() is not []")
+    if facts["render"] is not True:
+        reasons.append("the committed packet is not the renderer's output")
+    if facts["paths"] != EXPECTED_PATHS[leg]:
+        reasons.append("F'..HEAD does not name exactly the three paths")
+    if facts["chain"] != []:
+        reasons.append("the R' chain is not []")
+    if facts["rehearsal"] == 0:
+        reasons.append("rehearsal_problems of R' is 0")
+    if facts["unexplained"]:
+        reasons.append("UNEXPLAINED is not 0")
+    pre = facts["pre"]
+    if leg == "EQUAL":
+        if not run_clean(pre):
+            reasons.append("EQUAL PRE-COMMIT did not read 0 failed")
+        if not facts.get("union_ok"):
+            reasons.append("union-check did not print PROBLEMS 0")
+        if facts.get("substitutions") != 2:
+            reasons.append("SUBSTITUTIONS is not 2")
+    else:
+        if pre["counts"] is None or pre["errors"] or not set(pre["failed"]) <= {SWEEP_ID}:
+            reasons.append("MISMATCH PRE-COMMIT failed outside the sweep test")
+        print(f"G2 PRE-COMMIT {pre['final']} {pre['failed']}")
+    return reasons
+
+
+# --- refusals and main -------------------------------------------------------------------------
+
+
+def refusal(args: argparse.Namespace) -> str | None:
+    if _norm(Path(sys.executable)) != _norm(VENV_PY):
+        return f"interpreter {sys.executable} is not {VENV_PY}"
+    problem = clones_problem(Path(args.clones), ROOT, Path(args.clones).exists())
+    if problem:
+        return problem
+    missing = [name for name in PASS1_FILES if not (Path(args.pass1) / name).is_file()]
+    if missing:
+        return f"pass-1 files missing: {missing}"
+    try:
+        porcelain = git(ROOT, "status", "--porcelain")
+    except LegError as error:
+        return str(error)
+    count = len([line for line in porcelain.split(b"\n") if line])
+    if count != N0:
+        return f"porcelain count {count}, not {N0}"
+    if git_code(ROOT, "diff", "--quiet", "HEAD", "--", "src") != 0:
+        return "git diff --quiet HEAD -- src is not 0"
+    if git_code(ROOT, "cat-file", "-e", f"{args.base}^{{commit}}") != 0:
+        return f"--base {args.base} is not a commit"
+    if git_code(ROOT, "diff", "--quiet", args.base, "HEAD", "--", "tests", "scripts") != 0:
+        return f"git diff --quiet {args.base} HEAD -- tests scripts is not 0"
+    return None
+
+
+def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(encoding="ascii", errors="backslashreplace", line_buffering=True)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--clones")
+    parser.add_argument("--pass1")
+    parser.add_argument("--base")
+    args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    if not (args.clones and args.pass1 and args.base):
+        print("REHEARSAL REFUSED: --clones, --pass1 and --base are required")
+        return 2
+    reason = refusal(args)
+    if reason:
+        print(f"REHEARSAL REFUSED: {reason}")
+        return 2
+    head = git(ROOT, "rev-parse", "HEAD").decode("ascii").strip()
+    clones = Path(args.clones).resolve()
+    clones.mkdir(parents=True)
+    print(f"HEAD {head} base {args.base} N0 {N0}")
+    results: dict[str, dict | None] = {}
+    for leg in LEGS:
+        try:
+            results[leg] = run_leg(leg, clones, Path(args.pass1).resolve(), head)
+        except LegRefused as error:
+            print(f"REHEARSAL REFUSED: {error}")
+            return 2
+        except (LegError, ValueError, OSError, KeyError) as error:
+            print(f"LEG {leg} ERROR: {error}")
+            results[leg] = None
+    reasons: list[str] = []
+    for leg in LEGS:
+        reasons += [f"{leg}: {reason}" for reason in leg_ok(results[leg])]
+    mismatch = results["MISMATCH"]
+    outcome = g2_outcome(
+        None if mismatch is None else mismatch["pre"],
+        None if mismatch is None else mismatch["post"],
+    )
+    print(f"G2 CLEARS AFTER COMMIT {outcome}")
+    for reason in reasons:
+        print(f"FAIL {reason}")
+    if reasons:
+        print("REHEARSAL FAIL")
+        return 1
+    print("REHEARSAL OK")
+    return 0
+
+
+# --- self-test ---------------------------------------------------------------------------------
+
+ST_TEXT = "record: the rehearsal tag REHEARSAL_TEXT is present"
+ST_DATE = "{item}: provenance is dated SYNTHETIC_PROVENANCE_DATE, the rehearsal's date"
+ST_WINDOW = "{item}: provenance date is before PHASE_OPENING_DATE or after today"
+ST_CONSTS = [ST_TEXT, ST_DATE, ST_WINDOW]
+
+
+def _shard_1(extra: bytes = b"", drop_failed: bool = False) -> bytes:
+    failed = b"" if drop_failed else b"FAILED " + M19_34_ID.encode("ascii") + b"\r\n"
+    return (
+        b"head line\r\n"
+        b"=========================== short test summary info ===========================\r\n"
+        b"PASSED tests/test_a.py::test_one\r\n" + failed + extra
+        + b"1 failed, 45 passed in 10815.00s (3:00:14)\r\n"
+    )
+
+
+def _run_text(failed: list[str], sections: dict[str, list[str]], final: str) -> str:
+    lines = ["============================= FAILURES ============================="]
+    for title, body in sections.items():
+        lines += [f"_________________ {title} _________________", "", *body, ""]
+    lines.append("=========================== short test summary info ===========================")
+    lines += [f"FAILED {node} - AssertionError" for node in failed]
+    lines.append(final)
+    return "\n".join(lines) + "\n"
+
+
+def _raises(call) -> bool:
+    try:
+        call()
+    except ValueError:
+        return True
+    return False
+
+
+def self_test() -> int:
+    cases: list[tuple[str, bool]] = []
+    data, count = substitute_shard_1(_shard_1())
+    cases.append((
+        "substitution applied once",
+        count == 2 and data.count(b"\r\n") == _shard_1().count(b"\r\n")
+        and b"PASSED " + M19_34_ID.encode("ascii") + b"\r\n" in data
+        and b"\n46 passed in 10815.00s (3:00:14)\r\n" in data and b"FAILED " not in data,
+    ))
+    cases.append(("substitution, zero matches raises",
+                  _raises(lambda: substitute_shard_1(_shard_1(drop_failed=True)))))
+    twice = b"FAILED " + M19_34_ID.encode("ascii") + b"\r\n"
+    cases.append(("substitution, two matches raises",
+                  _raises(lambda: substitute_shard_1(_shard_1(extra=twice)))))
+    outside = twice + _shard_1(drop_failed=True)
+    cases.append(("substitution, old line only outside the block raises",
+                  _raises(lambda: substitute_shard_1(outside))))
+    old, new = "a" * 40, "b" * 40
+    record = f"# rec\r\n\r\n**Run commit F:** {old}\r\nrest\r\n".encode()
+    cases.append(("F line, one line replaced",
+                  replace_run_commit(record, new) == record.replace(old.encode(), new.encode())))
+    two = record + f"**Run commit F:** {old}\n".encode()
+    cases.append(("F line, two lines raises", _raises(lambda: replace_run_commit(two, new))))
+    cases.append(("F line, zero lines raises",
+                  _raises(lambda: replace_run_commit(b"# rec\n", new))))
+    cases.append(("clones inside the repository refused",
+                  clones_problem(ROOT / "scratch" / "clones", ROOT, False) is not None))
+    cases.append(("clones that exist refused",
+                  clones_problem(ROOT.parent / "elsewhere-r51-28", ROOT, True) is not None))
+    cases.append(("clones outside and new accepted",
+                  clones_problem(ROOT.parent / "elsewhere-r51-28", ROOT, False) is None))
+    node = "tests/test_v61_closing_gate.py::test_x"
+    date_item = ST_DATE.format(item="SELFKEY")
+    mark_only = [f"E       AssertionError: assert [{date_item!r}, {ST_TEXT!r}] == []"]
+    run = read_run(_run_text([node], {"test_x": mark_only}, "1 failed, 78 passed in 5.00s"))
+    cases.append(("rehearsal mark only explained", classify(run, ST_CONSTS) == []))
+    other = ["E       AssertionError: assert ['SELFKEY: provenance not relayed'] == []"]
+    run = read_run(_run_text([node], {"test_x": other}, "1 failed, 78 passed in 5.00s"))
+    cases.append(("no rehearsal mark unexplained", classify(run, ST_CONSTS) == [node]))
+    both = [f"E       AssertionError: assert [{ST_TEXT!r}, 'chain: no freeze commit F'] == []"]
+    run = read_run(_run_text([node], {"test_x": both}, "1 failed, 78 passed in 5.00s"))
+    cases.append(("mark plus unrelated problem unexplained", classify(run, ST_CONSTS) == [node]))
+    cut = [*mark_only, "E         ...Full output truncated (3 lines hidden), use '-vv' to show"]
+    run = read_run(_run_text([node], {"test_x": cut}, "1 failed, 78 passed in 5.00s"))
+    cases.append(("mark only but truncated unexplained", classify(run, ST_CONSTS) == [node]))
+    bare = ["E       assert 0 == 1"]
+    run = read_run(_run_text([node], {"test_x": bare}, "1 failed, 78 passed in 5.00s"))
+    cases.append(("no quoted item unexplained", classify(run, ST_CONSTS) == [node]))
+    window = [f"E         {ST_WINDOW.format(item='G_P47')!r},"]
+    run = read_run(_run_text([node], {"test_x": window}, "1 failed, 78 passed in 5.00s"))
+    cases.append(("window mark on a -vv diff line explained", classify(run, ST_CONSTS) == []))
+    clean = read_run(_run_text([], {}, "79 passed in 5.00s"))
+    sweep = [f"E       AssertionError: assert [{G2_TEXT!r}] == []"]
+    failing = read_run(_run_text(
+        [SWEEP_ID], {SWEEP_ID.split("::")[-1]: sweep}, "1 failed, 78 passed in 5.00s"
+    ))
+    cases.append(("G2 yes", g2_outcome(failing, clean) == "yes"))
+    cases.append(("G2 not-needed", g2_outcome(clean, clean) == "not-needed"))
+    unrelated = read_run(_run_text(
+        [SWEEP_ID], {SWEEP_ID.split("::")[-1]: other}, "1 failed, 78 passed in 5.00s"
+    ))
+    cases.append(("G2 no (wrong problem)", g2_outcome(unrelated, clean) == "no"))
+    cases.append(("G2 no (post-commit still fails)", g2_outcome(failing, failing) == "no"))
+    cut_off = read_run("=== short test summary info ===\nFAILED x\n")
+    cases.append(("cut-off run is not clean", not run_clean(cut_off) and cut_off["final"] is None))
+    cases.append(("final line read with decorations",
+                  read_run("===== 79 passed in 512.30s (0:08:32) =====\n")["counts"]
+                  == {"failed": 0, "passed": 79, "error": 0}))
+    try:
+        compile(PROBE_CODE, "<probe>", "exec")
+        compiles = True
+    except SyntaxError:
+        compiles = False
+    cases.append(("clone probe code compiles", compiles))
+    passed = 0
+    for name, ok in cases:
+        print(f"case {'ok  ' if ok else 'FAIL'} {name}")
+        passed += ok
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -39,4 +39,19 @@ feature/ems-aa3-archive-applicability-authority
 
 ## Record 2
 
-Not performed.
+- Date: 2026-11-10
+- This repository's HEAD when the record was taken: `bd406f0e9961b162d44e5929153ab072d73c1c4e`
+
+Command, exactly as the developer ran it:
+
+```
+git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse --abbrev-ref HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' status --porcelain | wc -l
+```
+
+Printed lines, exactly as printed:
+
+```
+953901077f2a04fb3c7e335dfce392ca89950d3e
+feature/ems-aa3-archive-applicability-authority
+118
+```

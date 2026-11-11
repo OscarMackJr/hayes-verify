@@ -2550,3 +2550,37 @@ call 230.81 s, and the Kernel-Power check printed `no Kernel-Power 506/507 event
 this ruling, plan-checked, executed and added to 51-29's review list; 51-28 starts only after that
 plan's SUMMARY is committed. Nothing in `src`, `tests` or `scripts` changed before or with this
 record. The ruling names M19-34 a defect; what the defect is, and its fix, are not ruled here.
+
+## R51-106, which M19-34 defects the fix plan targets (developer ruling, after R51-105)
+
+**The report.** After R51-105 ("Defect"), the developer asked for defect options to rule on. A
+read-only gsd-planner analysis proposed four; the orchestrator re-checked its key claims in code and
+output: `time.get_clock_info('monotonic')` reports `implementation='GetTickCount64()'` and
+`subprocess._time` is `time.monotonic`; `stream_git_object_provider._run_git` has no `try` around
+`subprocess.run` (timeout at :210); `demo0_summary.main` catches only `Demo0SummaryRefusedError` and
+`Demo0SummaryInvalidError`; the old failure is in the unmutated leg
+(`tests/test_demo0_summary_mutation_kills.py:947`); the shard-1 traceback shows
+`<Popen: returncode: 0 ...>`. Asked as one multi-select question; no option carried a preference.
+
+### R51-106, header "Defect pick"
+
+**Question as asked:** R51-105 ruled M19-34 a Defect. Which defect(s) should fix plan 51-31 target? Mechanics, checked in code: the 30 s per-call git timeout (stream_git_object_provider._run_git:203-211) runs on time.monotonic = GetTickCount64, which counts standby. The old call spent about 8,019 of 8,066 s in standby. git likely exited 0 (repr shows returncode 0); only the final handle poll lost. The TimeoutExpired escaped demo0_summary.main as a traceback (it catches only its two refusal errors). Variants left out: changing the stream provider itself breaks the TARGET-02 byte pin (b2abf6084a) and override 9. Dropping the per-parent merge-base could make the two S13 timeout ids start passing, which would fail the V61 union check. Pick one or more; choose Other to type 'Not ruling now' or your own reading.
+
+**Options offered, in order (multi-select):**
+
+- `Suspend-blind git timeout` -- "src/, demo0_summary.py seam only (~20-40 lines): _read_commit_parents and _is_ancestor_of re-issue the same read-only git call a bounded number of times on TimeoutExpired. The pinned provider is untouched. Tolerates a bounded number of suspensions; demo0_git_reader calls in the same build still refuse under standby."
+- `Walk timeout escapes unnamed` -- "src/, demo0_summary.py only: a walk timeout becomes a named refusal (exit 6) instead of an escaping traceback. Reclassifies the failure without preventing it: M19-34 would still fail under standby, as an AssertionError."
+- `Harness treats env as failure` -- "tests/ only: the mutation-kill harness, or _kill_m19_34 alone, retries a killer leg a bounded number of times on TimeoutExpired. No product change; every other milestone-walking test stays exposed. Each retry adds ~230 s."
+- `Whole-history walk per build` -- "src/, small: memoize _default_walk per (root, head, baseline) within a process, so repeat builds skip the 2,961-commit walk (~218 s each). Shrinks exposure without removing it; shifts shard seconds. The first walk in a process is still fully exposed."
+
+**Option selected (verbatim):** "Suspend-blind git timeout, Walk timeout escapes unnamed, Harness treats env as failure, Whole-history walk per build"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** All four selected. Fix planning (51-31 onward) covers all four, each in the form its
+option text names: the demo0_summary seam retry (not the pinned stream provider), the named walk
+refusal, the bounded killer-leg retry on TimeoutExpired, and the in-process memo of `_default_walk`.
+The excluded variants stay excluded: no change to `stream_git_object_provider.py` (TARGET-02 pin
+b2abf6084a, override 9) and no removal of the per-parent merge-base (S13 ids, V61 union check).
+`V61_EXPECTED_FAILED_IDS` is never edited (R51-95). Nothing in `src`, `tests` or `scripts` changed
+before or with this record.

@@ -2325,3 +2325,32 @@ re-rendered packet and `51-SUITE-MISMATCH.md` stay uncommitted on disk as measur
 plan(s) fixing the EMS FIG blob id, then a new F, new EMS records 1 and 2 and the six shards
 re-run. The D51-06 question on `M19-34` (diagnose, fix and re-run, or carry) has not been asked;
 this ruling does not answer it, and it is asked before the gap plans are written.
+
+## R51-95, the D51-06 mismatch at F bd406f0e99 (developer ruling)
+
+**The report.** As in R51-94: union-check over the six shards at F
+`bd406f0e9961b162d44e5929153ab072d73c1c4e` printed `PROBLEMS 1`, the one unexpected id being
+M19-34; the measured record is `51-SUITE-MISMATCH.md` (on disk, not committed under R51-94).
+Shard 1 read `1 failed, 45 passed in 10815.00s (3:00:14)`; its slowest-durations line reads
+`8065.77s call ...[M19-34]`; the failure line reads `subprocess.TimeoutExpired: Command '['git',
+'-C', 'C:\\temp\\standars\\hayes-verify', ..., 'cat-file', 'commit',
+'42374c381fea4e51e9a962c89b46f9832bc4a472']' timed out after -1805.0940000000046 seconds`.
+
+### R51-95, header "M19-34" (D51-06, 51-10 Task 3)
+
+**Question as asked:** D51-06: at F bd406f0e99, the governed suite failed 14 tests: all 13 V61_EXPECTED_FAILED_IDS plus one unexpected one, tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-34] (union-check: PROBLEMS 1, absent []). That single call took 8,066 s and ended in subprocess.TimeoutExpired on a 'git cat-file commit 42374c381f' call with -1805 s left, which looks like a machine stall or sleep, though it hasn't been diagnosed. It made shard 1 take 10,815 s (the other 45 tests took about 2,750 s). A new F and a six-shard re-run are already coming under R51-94. What should be done about M19-34?
+
+**Options offered, in order:**
+
+- `Diagnose, fix, re-run` -- "Gap plans first diagnose M19-34 (stall or real defect) and fix it if it's a defect. The R51-94 re-run then checks whether the failed set equals the 13. No list edit."
+- `Carry to the gate` -- "M19-34 is not diagnosed or fixed. If it fails again in the R51-94 re-run, the mismatch is quoted in the packet as measured and HGATE-02 stays unmet until a later run."
+- `Not ruling now` -- "Nothing is decided. The gap plans cover only the R51-94 EMS FIG fix and M19-34 stays open; planning pauses until you rule."
+
+**Option selected (verbatim):** "Diagnose, fix, re-run"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Per 51-10 Task 3, committed at once; this plan set stops. The gap plans (with
+R51-94's EMS FIG fix) diagnose M19-34 first, fix it only if it is a defect, then a new F, new EMS
+records and the six shards re-run; `V61_EXPECTED_FAILED_IDS` is not edited. Nothing was re-run or
+edited before this record.

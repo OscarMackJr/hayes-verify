@@ -3470,3 +3470,75 @@ FAILED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_
 ```text
 1 passed in 208.43s (0:03:28)
 ```
+
+## 51-33 -- killer legs retried on an environmental timeout (R51-106 fix 3, R51-107, R51-108)
+
+P0 `7af153b41d17c658418c22e83477205689e80996`; N0 268.
+
+The ruling check (Task 1, first command, before any edit; exit 0):
+
+```text
+FIX3 RULINGS True {'Fix 3 place': [['Harness-wide']], 'Fix 3 key': [['Raw and walk refusal']]}
+```
+
+**RED** (Task 1; `test_a_raw_git_timeout_in_a_killer_leg_is_retried` and
+`test_a_named_walk_timeout_in_a_killer_leg_is_retried` appended to
+`tests/test_demo0_summary_mutation_kills.py`; neither reads a Task 2 name; `$SP/r51-33-red.txt`).
+In each, the M19-34 fake's first unmutated leg escapes the generic test at `:947`
+(`killer()  # unmutated: passes against the real system`), so no retry happens:
+
+```text
+E           subprocess.TimeoutExpired: Command '['git']' timed out after 30 seconds
+E           AssertionError: ('authority_record', '/ems/latest_tag', 6, 'Demo0SummaryRefusedError: walk_milestone_commits: WALK_GIT_TIMEOUT: git cat-file commit timed out')
+FAILED tests/test_demo0_summary_mutation_kills.py::test_a_raw_git_timeout_in_a_killer_leg_is_retried
+FAILED tests/test_demo0_summary_mutation_kills.py::test_a_named_walk_timeout_in_a_killer_leg_is_retried
+2 failed in 0.42s
+```
+
+**GREEN** (Task 2; `KILLER_LEG_TIMEOUT_ATTEMPTS` (3), `_KillerLegTimeoutPersisted(RuntimeError)`,
+`_is_environmental_timeout`, `_run_leg` and six tests appended; the six R51-107 lines read
+`_run_leg(killer)`). The eight new ids, `[M19-01]`, `[M19-13]`, `[M19-23]`, `[M19-35]`, the
+ledger and restore tests (`$SP/r51-33-green.txt`):
+
+```text
+14 passed in 0.92s
+```
+
+The Task 2 verify, nine ids (`$SP/r51-33-verify9.txt`):
+
+```text
+9 passed in 0.39s
+```
+
+`tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record`
+(`$SP/r51-33-sweep.txt`):
+
+```text
+1 passed in 23.31s
+```
+
+`tests/test_lint_line_length_regression.py` (`$SP/r51-33-lines.txt`):
+
+```text
+8 passed in 2.57s
+```
+
+`--collect-only -q -q tests/test_demo0_summary_mutation_kills.py` (`$SP/r51-33-collect.txt`):
+
+```text
+tests/test_demo0_summary_mutation_kills.py: 56
+```
+
+Removed-line check (S11, R51-107), run against HEAD before the commit; the plan's post-commit
+`HEAD~1 HEAD` form is run after it:
+
+```text
+6 ['-        observed = killer()', '-            mutated_observed = killer()', '-        killer()  # passes unmutated', '-            killer()  # ALSO passes under the mutation -- the disclosed, inert finding', '-    killer()  # unmutated: passes against the real system', '-        killer()']
+```
+
+Disclosed, not closed (R51-108): a demo0_git_reader timeout surfaces as the IN-05 text
+`TimeoutExpired: ` inside another refusal (for example `HAYES_REPOSITORY_UNRESOLVED`); it is neither
+a raw TimeoutExpired nor the WALK_GIT_TIMEOUT refusal, so `_run_leg` does not retry it
+(`test_a_genuine_killer_failure_is_never_retried` pins this). Under `Harness-wide` such a refusal
+could still be read as a kill in an inert mutated leg of M19-19..M19-28, M19-32, M19-33 or M19-34
+(T-51-171, accepted).

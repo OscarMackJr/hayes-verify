@@ -928,10 +928,10 @@ def test_every_declared_mutant_is_killed_by_its_named_control(mutant: Mutant) ->
     killer = _KILLERS[mutant.mutant_id]
 
     if mutant.kind == "input":
-        observed = killer()
+        observed = _run_leg(killer)
         assert observed == mutant.message_substring, (mutant.mutant_id, observed)
         with apply_mutant(mutant):
-            mutated_observed = killer()
+            mutated_observed = _run_leg(killer)
         assert mutated_observed != mutant.message_substring, (
             mutant.mutant_id,
             "mutation did not change the observed reason",
@@ -939,14 +939,14 @@ def test_every_declared_mutant_is_killed_by_its_named_control(mutant: Mutant) ->
         return
 
     if mutant.kind == "surviving":
-        killer()  # passes unmutated
+        _run_leg(killer)  # passes unmutated
         with apply_mutant(mutant):
-            killer()  # ALSO passes under the mutation -- the disclosed, inert finding
+            _run_leg(killer)  # ALSO passes under the mutation -- the disclosed, inert finding
         return
 
-    killer()  # unmutated: passes against the real system
+    _run_leg(killer)  # unmutated: passes against the real system
     with apply_mutant(mutant), pytest.raises(AssertionError) as excinfo:
-        killer()
+        _run_leg(killer)
     assert mutant.message_substring in str(excinfo.value), str(excinfo.value)
 
 
@@ -1088,3 +1088,239 @@ def test_walk_target_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> No
 
     monkeypatch.undo()
     assert _walk_targeting_mutants((planted,)) == ["M19-99"]
+
+
+# ---- 51-33: a killer leg is retried on an environmental timeout (R51-106 fix 3) ----------------
+# R51-107 `Harness-wide`: every killer leg of the generic test runs through `_run_leg`. R51-108
+# `Raw and walk refusal`: the key is a raw TimeoutExpired or the WALK_GIT_TIMEOUT refusal only; a
+# demo0_git_reader `TimeoutExpired: ` refusal is not retried (disclosed, not closed).
+
+
+def test_a_raw_git_timeout_in_a_killer_leg_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    mutant = next(mt for mt in _MUTANTS if mt.mutant_id == "M19-34")
+    record: list[str] = []
+
+    def fake() -> None:
+        if m.INPUT_NULL_PERMITTED_POINTERS is _REPLACEMENTS["M19-34"]:
+            record.append("mutated")
+            raise AssertionError(("authority_record", "/ems/latest_tag", 6, "refused"))
+        if not record:
+            record.append("unmutated-timeout")
+            raise m.stream_git_object_provider.subprocess.TimeoutExpired(["git"], 30)
+        record.append("unmutated-ok")
+
+    monkeypatch.setitem(_KILLERS, "M19-34", fake)
+    test_every_declared_mutant_is_killed_by_its_named_control(mutant)
+    assert record == ["unmutated-timeout", "unmutated-ok", "mutated"], record
+
+
+def test_a_named_walk_timeout_in_a_killer_leg_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
+    mutant = next(mt for mt in _MUTANTS if mt.mutant_id == "M19-34")
+    record: list[str] = []
+    walk_refusal = (
+        f"Demo0SummaryRefusedError: walk_milestone_commits: {m.WALK_GIT_TIMEOUT}: "
+        "git cat-file commit timed out"
+    )
+
+    def fake() -> None:
+        if m.INPUT_NULL_PERMITTED_POINTERS is _REPLACEMENTS["M19-34"]:
+            record.append("mutated")
+            raise AssertionError(("authority_record", "/ems/latest_tag", 6, "refused"))
+        if not record:
+            record.append("unmutated-timeout")
+            raise AssertionError(("authority_record", "/ems/latest_tag", 6, walk_refusal))
+        record.append("unmutated-ok")
+
+    monkeypatch.setitem(_KILLERS, "M19-34", fake)
+    test_every_declared_mutant_is_killed_by_its_named_control(mutant)
+    assert record == ["unmutated-timeout", "unmutated-ok", "mutated"], record
+
+
+KILLER_LEG_TIMEOUT_ATTEMPTS: Final[int] = 3
+
+
+class _KillerLegTimeoutPersisted(RuntimeError):
+    """A killer leg's environmental timeout outlasted every attempt: an error, never a kill."""
+
+
+def _is_environmental_timeout(exc: BaseException) -> bool:
+    """R51-108 `Raw and walk refusal`: a raw TimeoutExpired, or the WALK_GIT_TIMEOUT refusal (in a
+    killer's AssertionError, carried by stderr); nothing else, so a demo0_git_reader
+    `TimeoutExpired: ` refusal is not retried (disclosed, not closed)."""
+    return isinstance(exc, m.stream_git_object_provider.subprocess.TimeoutExpired) or (
+        m.WALK_GIT_TIMEOUT in str(exc)
+    )
+
+
+def _run_leg(leg: object) -> object:
+    """Runs one killer leg, re-running it on an environmental timeout (R51-106 fix 3, R51-107
+    `Harness-wide`), `KILLER_LEG_TIMEOUT_ATTEMPTS` attempts in all. Any other `Exception` is
+    re-raised at once; a `BaseException` such as `pytest.fail.Exception` is never caught. A timeout
+    that persists raises `_KillerLegTimeoutPersisted`: not an `AssertionError`, so never a kill."""
+    attempts = KILLER_LEG_TIMEOUT_ATTEMPTS
+    last: Exception | None = None
+    for _attempt in range(attempts):
+        try:
+            return leg()
+        except Exception as exc:
+            if not _is_environmental_timeout(exc):
+                raise
+            last = exc
+    raise _KillerLegTimeoutPersisted(
+        f"killer leg {getattr(leg, '__name__', leg)!r}: an environmental timeout persisted "
+        f"through {attempts} attempt(s); counted neither as a kill nor as a pass"
+    ) from last
+
+
+def _m19_34_mutant() -> Mutant:
+    return next(mt for mt in _MUTANTS if mt.mutant_id == "M19-34")
+
+
+def _walk_timeout_failure() -> AssertionError:
+    """The shape a converted walk timeout leaves in the M19-34 killer: its AssertionError holds
+    stderr, and stderr holds the WALK_GIT_TIMEOUT refusal. It also names `authority_record`,
+    M19-34's message_substring, so only the retry key stops it from reading as a kill."""
+    refusal = (
+        f"Demo0SummaryRefusedError: walk_milestone_commits: {m.WALK_GIT_TIMEOUT}: "
+        "git cat-file commit timed out"
+    )
+    return AssertionError(("authority_record", "/ems/latest_tag", 6, refusal))
+
+
+def _leg_failing_first(exc: Exception) -> tuple[object, list[int]]:
+    calls: list[int] = []
+
+    def leg() -> str:
+        calls.append(1)
+        if len(calls) == 1:
+            raise exc
+        return "passed"
+
+    return leg, calls
+
+
+def _leg_always_failing(fail: object) -> tuple[object, list[int]]:
+    calls: list[int] = []
+
+    def leg() -> None:
+        calls.append(1)
+        fail()
+
+    return leg, calls
+
+
+def _m19_34_fake_timing_out_when_mutated(record: list[str]) -> object:
+    def fake() -> None:
+        if m.INPUT_NULL_PERMITTED_POINTERS is _REPLACEMENTS["M19-34"]:
+            record.append("mutated")
+            raise _walk_timeout_failure()
+        record.append("unmutated-ok")
+
+    return fake
+
+
+def test_a_persisting_environmental_timeout_is_never_counted_as_a_kill(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[int] = []
+
+    def leg() -> None:
+        calls.append(1)
+        raise _walk_timeout_failure()
+
+    with pytest.raises(_KillerLegTimeoutPersisted) as excinfo:
+        _run_leg(leg)
+    assert len(calls) == KILLER_LEG_TIMEOUT_ATTEMPTS == 3, calls
+    assert not isinstance(excinfo.value, AssertionError)
+    assert m.WALK_GIT_TIMEOUT in str(excinfo.value.__cause__)
+
+    record: list[str] = []
+    monkeypatch.setitem(_KILLERS, "M19-34", _m19_34_fake_timing_out_when_mutated(record))
+    with pytest.raises(_KillerLegTimeoutPersisted):
+        test_every_declared_mutant_is_killed_by_its_named_control(_m19_34_mutant())
+    assert record == ["unmutated-ok"] + ["mutated"] * KILLER_LEG_TIMEOUT_ATTEMPTS, record
+
+
+def test_a_genuine_killer_failure_is_never_retried() -> None:
+    residual = (
+        "Demo0SummaryRefusedError: measure_counters: HAYES_REPOSITORY_UNRESOLVED: "
+        "TimeoutExpired: Command 'git' timed out after 30 seconds"
+    )
+
+    def genuine_kill() -> None:
+        raise AssertionError(
+            ("authority_record", "/ems/latest_tag", 6, "INPUT_REQUIRED_FIELD_NULL")
+        )
+
+    def did_not_raise() -> None:
+        pytest.fail("DID NOT RAISE Demo0SummaryRefusedError")
+
+    def git_reader_residual() -> None:
+        # R51-108: the disclosed residual -- a demo0_git_reader timeout inside another refusal.
+        raise AssertionError(("authority_record", "/ems/latest_tag", 6, residual))
+
+    for fail, expected in (
+        (genuine_kill, AssertionError),
+        (did_not_raise, pytest.fail.Exception),
+        (git_reader_residual, AssertionError),
+    ):
+        leg, calls = _leg_always_failing(fail)
+        with pytest.raises(expected):
+            _run_leg(leg)
+        assert calls == [1], (fail.__name__, calls)
+
+
+def test_the_walk_timeout_reason_appears_in_no_mutant_message() -> None:
+    for mt in _MUTANTS:
+        assert m.WALK_GIT_TIMEOUT not in mt.message_substring, mt.mutant_id
+        assert "TimeoutExpired" not in mt.message_substring, mt.mutant_id
+
+
+def test_killer_leg_retry_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(globals(), "KILLER_LEG_TIMEOUT_ATTEMPTS", 1)
+    leg, calls = _leg_failing_first(_walk_timeout_failure())
+    with pytest.raises(_KillerLegTimeoutPersisted):
+        _run_leg(leg)
+    assert calls == [1], calls
+
+    monkeypatch.undo()
+    leg, calls = _leg_failing_first(_walk_timeout_failure())
+    assert _run_leg(leg) == "passed"
+    assert calls == [1, 1], calls
+
+
+def test_killer_leg_timeout_key_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    timeout_expired = m.stream_git_object_provider.subprocess.TimeoutExpired
+    monkeypatch.setitem(globals(), "_is_environmental_timeout", lambda exc: False)
+    leg, calls = _leg_failing_first(timeout_expired(["git"], 30))
+    with pytest.raises(timeout_expired):
+        _run_leg(leg)
+    assert calls == [1], calls
+
+    monkeypatch.undo()
+    leg, calls = _leg_failing_first(timeout_expired(["git"], 30))
+    assert _run_leg(leg) == "passed"
+    assert calls == [1, 1], calls
+
+
+def test_killer_leg_persisting_error_kind_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class _CountedAsKill(AssertionError):
+        """The disarm: a persisting timeout that IS an AssertionError naming `authority_record`."""
+
+        def __init__(self, *args: object) -> None:
+            super().__init__("authority_record", *args)
+
+    record: list[str] = []
+    monkeypatch.setitem(_KILLERS, "M19-34", _m19_34_fake_timing_out_when_mutated(record))
+    monkeypatch.setitem(globals(), "_KillerLegTimeoutPersisted", _CountedAsKill)
+    test_every_declared_mutant_is_killed_by_its_named_control(_m19_34_mutant())  # a "kill"
+    assert record == ["unmutated-ok"] + ["mutated"] * KILLER_LEG_TIMEOUT_ATTEMPTS, record
+
+    monkeypatch.undo()
+    record.clear()
+    monkeypatch.setitem(_KILLERS, "M19-34", _m19_34_fake_timing_out_when_mutated(record))
+    with pytest.raises(_KillerLegTimeoutPersisted):
+        test_every_declared_mutant_is_killed_by_its_named_control(_m19_34_mutant())
+    assert record == ["unmutated-ok"] + ["mutated"] * KILLER_LEG_TIMEOUT_ATTEMPTS, record

@@ -2354,3 +2354,56 @@ Shard 1 read `1 failed, 45 passed in 10815.00s (3:00:14)`; its slowest-durations
 R51-94's EMS FIG fix) diagnose M19-34 first, fix it only if it is a defect, then a new F, new EMS
 records and the six shards re-run; `V61_EXPECTED_FAILED_IDS` is not edited. Nothing was re-run or
 edited before this record.
+
+## R51-96..98, gap-plan design forks after R51-94 and R51-95 (developer rulings)
+
+Asked 2026-11-10 in one call of the orchestrator's own `AskUserQuestion` during
+`/gsd-plan-phase 51 --gaps`, after the orchestrator read `freeze_commit` and `freeze_commit_from`
+(`tests/v61_closing_gate.py:1651-1679`) and the record path constants (`:1618-1620`). The first
+option of each question carried "(Recommended)", the orchestrator's recommendation.
+
+### R51-96, header "Pass-1 aside"
+
+**Question as asked:** Pass-1 records (from old F bd406f0e99): 51-EMS-RECORD.md now holds Records 1 and 2 at the old F, and 51-SUITE-MISMATCH.md plus the re-rendered packet sit uncommitted on disk. The gate code reads F from whatever measurement or mismatch record is committed at the canonical path, and the EMS check expects one F per file. How should the pass-1 records be handled before the new F?
+
+**Options offered, in order:**
+
+- `Rename pass-1 aside (Recommended)` -- "Commit the pass-1 mismatch record as 51-SUITE-MISMATCH-PASS-1.md and copy the EMS records to 51-EMS-RECORD-PASS-1.md. Reset 51-EMS-RECORD.md to its unperformed skeleton and restore the packet to HEAD. No gate-code paths change, and 51-09..51-11 re-run unchanged at the new F."
+- `Discard pass-1 on disk` -- "Delete the uncommitted mismatch record and restore the packet. Reset 51-EMS-RECORD.md to its skeleton; the old records survive only in git history (a01c5f0331). The measured pass-1 mismatch is then never committed."
+- `Make paths per-pass` -- "Change the gate and packet modules so record paths carry a pass number. A larger code change under tests/, with more review exposure before the new F."
+
+**Option selected (verbatim):** "Rename pass-1 aside (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The gap set commits the pass-1 mismatch record as `51-SUITE-MISMATCH-PASS-1.md`, copies the EMS records to `51-EMS-RECORD-PASS-1.md`, resets `51-EMS-RECORD.md` to its unperformed skeleton and restores the packet to HEAD, all before the new F; gate-code record paths are unchanged.
+
+### R51-97, header "M19-34 call"
+
+**Question as asked:** M19-34 diagnosis (R51-95 says fix only if it is a defect). Once the gap plan has its evidence (a targeted run of the single test, timing, and the code path behind the git cat-file timeout with -1805 s left), who decides whether it is a defect or a stall?
+
+**Options offered, in order:**
+
+- `Developer checkpoint (Recommended)` -- "A blocking checkpoint:decision shows you the evidence. You rule defect (a fix plan follows) or stall (no code change). Nothing is fixed before your ruling."
+- `Orchestrator decides` -- "The orchestrator classifies it from the evidence and proceeds. A defect gets fixed in the same gap set; a stall gets no change. Recorded as an agent pick."
+
+**Option selected (verbatim):** "Developer checkpoint (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The gap set holds a blocking `checkpoint:decision` on the M19-34 evidence; nothing is fixed before the developer rules defect or stall.
+
+### R51-98, header "51-09 check"
+
+**Question as asked:** 51-09 Task 3's acceptance line 'git diff --quiet F -- scripts tests' compares F with the working tree, so it printed EXIT=1 on the four pre-existing Wave 2D/demo3 edits (N0). Should the gap set correct that line before 51-09 runs again?
+
+**Options offered, in order:**
+
+- `Amend line-neutrally (Recommended)` -- "Change it to 'git diff --quiet F HEAD -- scripts tests' plus porcelain N0, editing only that line so no cited line numbers shift."
+- `Leave it, report again` -- "Keep the plan text as is. The re-run will print EXIT=1 again for the same four paths, and that gets reported as known."
+
+**Option selected (verbatim):** "Amend line-neutrally (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The gap set replaces only that acceptance line of 51-09 Task 3 with `git diff --quiet F HEAD -- scripts tests` plus porcelain N0, keeping the line count unchanged.

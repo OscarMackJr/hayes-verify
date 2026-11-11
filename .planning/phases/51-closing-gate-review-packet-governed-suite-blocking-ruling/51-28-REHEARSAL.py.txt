@@ -29,7 +29,21 @@ clone, while `import hayes_verify` resolves to this worktree's src (an editable 
 as the real run at F imports it. The driver records hayes_verify.__file__ and refuses unless
 `git diff --quiet HEAD -- src` exits 0 here, so tracked src bytes equal the clone's. Untracked src
 paths (part of N0) are invisible to that diff and are imported identically at F. A test that
-needs a path a clone lacks fails as measured; it is never patched or skipped.
+needs a path a clone lacks fails as measured; it is never patched or skipped. Under R51-113
+(`Named clone limitation`) the one failure that import causes,
+tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants, is
+excused only as the named clone limitation (is_clone_limitation, limitation_ids): its whole
+section must be the single `hayes_verify resolved outside the repository root: <this worktree's
+src file>` assertion plus pytest's `+ where`/`+ and` expansion lines quoting only that file and
+the clone root, and the probe's hayes_verify.__file__ must be this worktree's. Each excusal is
+printed on its own `CLONE LIMITATION <LABEL> <node id>` line per run (PRE-COMMIT, POST-COMMIT,
+RULED); any other failure counts against the verdict, and G2 `yes` means 0 failed apart from
+that limitation. The selfkey test is not exercised here; it runs for real at F in this worktree.
+
+Full diffs (R51-112). A -vv `Full diff:` block is rebuilt whole from its `+` lines with
+ast.literal_eval, so a problem string pytest wraps across adjacent literals is read as one item;
+`truncated`, an unparseable block, a `-` side other than `[]`, a non-diff line or any later `E `
+line leaves the test unexplained.
 
 Refusals print `REHEARSAL REFUSED: <reason>` and exit 2. Pass or fail of a test run is read from
 pytest's final summary line in the saved output, never from an exit code. The verdict is
@@ -96,6 +110,34 @@ SWEEP_ID = "tests/test_v61_closing_packet.py::test_the_committed_packet_passes_e
 G2_TEXT = "blocks: quote SUITE-MISMATCH: git cat-file exited 128"
 RUN_TIMEOUT = 3000
 
+# R51-113 `Named clone limitation`: the one failure excused, and only in its measured shape.
+SELFKEY_ID = (
+    "tests/test_v61_closing_packet.py::"
+    "test_the_selfkey_outcome_also_needs_the_round_two_plants"
+)
+LIMITATION_MESSAGE = "hayes_verify resolved outside the repository root: "
+WORKTREE_HAYES = ROOT / "src" / "hayes_verify" / "__init__.py"
+# Every rule below is armed. A key is set False only in memory, by the RULE LEGS check.
+RULES_ARMED = {
+    "lim_truncated": True,
+    "lim_count": True,
+    "lim_first_line": True,
+    "lim_second_line": True,
+    "lim_prefix": True,
+    "lim_error": True,
+    "lim_quoted": True,
+    "lim_allowed": True,
+    "ids_selfkey": True,
+    "ids_pin": True,
+    "ids_match": True,
+    "diff_shape": True,
+    "diff_minus": True,
+    "diff_parse": True,
+    "items_head": True,
+    "items_later_e": True,
+    "explained_truncated": True,
+}
+
 RUN_COMMIT_LINE_RE = re.compile(r"^\*\*Run commit F:\*\* [0-9a-f]{40}$")
 HEX40_RE = re.compile(r"[0-9a-f]{40}")
 FINAL_RE = re.compile(
@@ -105,6 +147,8 @@ SECTION_RE = re.compile(r"^_{3,} (\S.*?) _{3,}$")
 BLOCK_RE = re.compile(r"^={5,}")
 STATUS_RE = re.compile(r"^(FAILED|ERROR) (.*)$")
 QUOTED_RE = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
+FULL_DIFF_RE = re.compile(r"^E\s+Full diff:$")
+DIFF_LINE_RE = re.compile(r"^E {2,}([-+]) (.*)$")
 
 # The code each clone subprocess runs (cwd = the clone, this repository's venv interpreter).
 PROBE_LINES = (
@@ -262,6 +306,74 @@ def run_clean(run: dict) -> bool:
     )
 
 
+def is_clone_limitation(section: str, hayes_file: str, clone_root: str) -> bool:
+    """True only for the named clone limitation (R51-113): no `truncated`; at least three `E `
+    lines; the first is the `_require_in_repo` assertion naming `hayes_file`; the second is
+    `assert False`; every later `E ` line is a `+` expansion line with no `Error` that quotes at
+    least one item, each item `hayes_file` or `clone_root` (either slash form)."""
+    armed = RULES_ARMED
+    if armed["lim_truncated"] and "truncated" in section:
+        return False
+    lines = [line for line in section.split("\n") if line.startswith("E ")]
+    if armed["lim_count"] and len(lines) < 3:
+        return False
+    first = "E       AssertionError: " + LIMITATION_MESSAGE + hayes_file
+    if armed["lim_first_line"] and (not lines or lines[0] != first):
+        return False
+    if armed["lim_second_line"] and (len(lines) < 2 or lines[1] != "E       assert False"):
+        return False
+    allowed = {
+        hayes_file, clone_root, hayes_file.replace("\\", "/"), clone_root.replace("\\", "/")
+    }
+    for line in lines[2:]:
+        if armed["lim_prefix"] and not line.startswith("E        + "):
+            return False
+        if armed["lim_error"] and "Error" in line:
+            return False
+        items = quoted_items(line)
+        if armed["lim_quoted"] and not items:
+            return False
+        if armed["lim_allowed"] and any(item not in allowed for item in items):
+            return False
+    return True
+
+
+def limitation_ids(run: dict, hayes_file: str, clone_root: str) -> list[str]:
+    """The FAILED ids excused as the named clone limitation: [] unless `hayes_file` (the probe's
+    hayes_verify.__file__) is this worktree's; only SELFKEY_ID, only with a section, and only
+    when is_clone_limitation holds. A missing section is skipped, never raised."""
+    armed = RULES_ARMED
+    if armed["ids_pin"] and _norm(Path(hayes_file)) != _norm(WORKTREE_HAYES):
+        return []
+    kept: list[str] = []
+    for node in run["failed"]:
+        if armed["ids_selfkey"] and node != SELFKEY_ID:
+            continue
+        section = run["sections"].get(node.split("::")[-1])
+        if section is None:
+            continue
+        if armed["ids_match"] and not is_clone_limitation(section, hayes_file, clone_root):
+            continue
+        kept.append(node)
+    return kept
+
+
+def limitation_lines(label: str, ids: list[str] | tuple[str, ...]) -> list[str]:
+    """One `CLONE LIMITATION <LABEL> <node id>` line per excused id; nothing is dropped."""
+    return [f"CLONE LIMITATION {label} {node}" for node in ids]
+
+
+def clean_except(run: dict, limited: list[str] | tuple[str, ...]) -> bool:
+    """The run's final line exists with 0 errors and no ERROR id, every FAILED id is in
+    `limited`, and the failed count equals the number of FAILED ids in `limited`."""
+    counts = run["counts"]
+    excused = [node for node in run["failed"] if node in limited]
+    return (
+        counts is not None and counts["error"] == 0 and not run["errors"]
+        and len(excused) == len(run["failed"]) and counts["failed"] == len(excused)
+    )
+
+
 def _fixed_suffix(template: str) -> str:
     if not template.startswith("{item}"):
         raise ValueError(f"{template!r} does not start with {{item}}")
@@ -283,24 +395,75 @@ def quoted_items(section: str) -> list[str]:
     return items
 
 
+def full_diff_items(lines: list[str]) -> list[str] | None:
+    """The items of a -vv `Full diff:` block (its `E ` lines): None when a line is not a `-` or
+    `+` diff line, when the `-` side is not exactly `[]`, or when the `+` lines joined do not
+    parse with ast.literal_eval to a list of str; else that list, wrapped literals read whole."""
+    armed = RULES_ARMED
+    plus: list[str] = []
+    minus: list[str] = []
+    for line in lines:
+        match = DIFF_LINE_RE.match(line)
+        if match is None:
+            if armed["diff_shape"]:
+                return None
+            continue
+        (plus if match.group(1) == "+" else minus).append(match.group(2))
+    if armed["diff_minus"] and [payload.strip() for payload in minus] != ["[]"]:
+        return None
+    try:
+        value = ast.literal_eval("\n".join(plus))
+    except (ValueError, SyntaxError):
+        value = None
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        return None if armed["diff_parse"] else []
+    return value
+
+
+def section_items(section: str) -> list[str] | None:
+    """The problem items of a failure section: with no `Full diff:` line, quoted_items; else the
+    quoted items above the first `Full diff:` line plus full_diff_items of the consecutive `E `
+    lines after it. None when any later `E ` line follows that block, or the block is None."""
+    armed = RULES_ARMED
+    lines = section.split("\n")
+    marks = [index for index, line in enumerate(lines) if FULL_DIFF_RE.match(line)]
+    if not marks:
+        return quoted_items(section)
+    start = marks[0]
+    head = quoted_items("\n".join(lines[:start])) if armed["items_head"] else []
+    end = start + 1
+    while end < len(lines) and lines[end].startswith("E "):
+        end += 1
+    if armed["items_later_e"] and any(line.startswith("E ") for line in lines[end:]):
+        return None
+    diff = full_diff_items(lines[start + 1:end])
+    return None if diff is None else head + diff
+
+
 def section_explained(section: str, text_problem: str, date_tpl: str, window_tpl: str) -> bool:
-    """True only when the section holds no `truncated`, has at least one quoted item, and every
-    quoted item is a rehearsal mark: the text problem, or the fixed suffix of either template."""
-    if "truncated" in section:
+    """True only when the section holds no `truncated`, has at least one item, and every item
+    (section_items) is a rehearsal mark: the text problem, or the fixed suffix of either
+    template."""
+    if RULES_ARMED["explained_truncated"] and "truncated" in section:
         return False
-    items = quoted_items(section)
+    items = section_items(section)
     suffixes = (_fixed_suffix(date_tpl), _fixed_suffix(window_tpl))
     return bool(items) and all(
         item == text_problem or item.endswith(suffixes) for item in items
     )
 
 
-def classify(run: dict, consts: list[str]) -> list[str]:
+def classify(
+    run: dict, consts: list[str], limited: list[str] | tuple[str, ...] = ()
+) -> list[str]:
     """The unexplained ids of a RULED run: every ERROR id, every FAILED id with no section, and
-    every FAILED id whose section is not explained by rehearsal marks alone."""
+    every FAILED id whose section is not explained by rehearsal marks alone. An id in `limited`
+    (the named clone limitation, already reported on its own line) is skipped."""
     text_problem, date_tpl, window_tpl = consts
     unexplained = list(run["errors"])
     for node in run["failed"]:
+        if node in limited:
+            continue
         section = run["sections"].get(node.split("::")[-1])
         if section is None or not section_explained(section, text_problem, date_tpl, window_tpl):
             unexplained.append(node)
@@ -309,18 +472,29 @@ def classify(run: dict, consts: list[str]) -> list[str]:
     return unexplained
 
 
-def g2_outcome(pre: dict | None, post: dict | None) -> str:
-    """`not-needed` when MISMATCH PRE-COMMIT read 0 failed; `yes` when it failed exactly the
-    sweep test, its section holds G2_TEXT, and POST-COMMIT read 0 failed; else `no`."""
+def g2_outcome(
+    pre: dict | None,
+    post: dict | None,
+    pre_limited: list[str] | tuple[str, ...] = (),
+    post_limited: list[str] | tuple[str, ...] = (),
+) -> str:
+    """Under R51-113: `not-needed` when MISMATCH PRE-COMMIT read 0 failed apart from the named
+    clone limitation (`pre_limited`); `yes` when PRE-COMMIT has a final line, 0 errors, and its
+    FAILED ids outside `pre_limited` are exactly the sweep test (count 1 plus the limited ids),
+    the sweep section holds G2_TEXT, and POST-COMMIT read 0 failed apart from `post_limited`;
+    else `no`."""
     if pre is None or post is None:
         return "no"
-    if run_clean(pre):
+    if clean_except(pre, pre_limited):
         return "not-needed"
+    counts = pre["counts"]
+    rest = [node for node in pre["failed"] if node not in pre_limited]
+    excused = [node for node in pre["failed"] if node in pre_limited]
     section = pre["sections"].get(SWEEP_ID.split("::")[-1], "")
     if (
-        pre["counts"] is not None and pre["counts"]["failed"] == 1 and pre["counts"]["error"] == 0
-        and pre["failed"] == [SWEEP_ID] and not pre["errors"] and G2_TEXT in section
-        and run_clean(post)
+        counts is not None and counts["error"] == 0 and not pre["errors"]
+        and rest == [SWEEP_ID] and counts["failed"] == 1 + len(excused)
+        and G2_TEXT in section and clean_except(post, post_limited)
     ):
         return "yes"
     return "no"
@@ -390,18 +564,23 @@ def write_and_check(clone: Path, rel: str, data: bytes) -> None:
         raise LegError(f"{rel}: written bytes differ")
 
 
-def run_tests(clone: Path, flag: str, out: Path, label: str) -> dict:
+def run_tests(
+    clone: Path, flag: str, out: Path, label: str, hayes_file: str, clone_root: str
+) -> dict:
     _, data = venv_run(
         clone, ["-m", "pytest", flag, "-rfE", "-p", "tests.aa4_suite_netblock", *TEST_FILES]
     )
     out.write_bytes(data)
     run = read_run(out.read_bytes().decode("utf-8", errors="replace"))
+    run["limited"] = limitation_ids(run, hayes_file, clone_root)
     print(f"{label} final: {run['final']}")
     print(f"{label} output: {out}")
     for node in run["failed"]:
         print(f"{label} FAILED {node}")
     for node in run["errors"]:
         print(f"{label} ERROR {node}")
+    for line in limitation_lines(label, run["limited"]):
+        print(line)
     return run
 
 
@@ -491,13 +670,16 @@ def run_leg(leg: str, clones: Path, pass1: Path, head: str) -> dict:
     else:
         record_rel = mismatch_record(clone, f_prime)
     probe(clone, "write-packet")
-    facts["pre"] = run_tests(clone, "-q", clones / f"r51-28-{leg}-pre-commit.txt", "PRE-COMMIT")
+    pin = (root["hayes"], root["packet_root"])
+    facts["pre"] = run_tests(
+        clone, "-q", clones / f"r51-28-{leg}-pre-commit.txt", "PRE-COMMIT", *pin
+    )
     records = commit_alone(
         clone, [record_rel, PACKET_REL], "rehearsal 51-28: records commit (record and packet)"
     )
     print(f"RECORDS COMMIT {records}")
     facts["post"] = run_tests(
-        clone, "-q", clones / f"r51-28-{leg}-post-commit.txt", "POST-COMMIT"
+        clone, "-q", clones / f"r51-28-{leg}-post-commit.txt", "POST-COMMIT", *pin
     )
     state = probe(clone, "records")
     facts["freeze_ok"] = state["freeze"] == f_prime
@@ -519,8 +701,8 @@ def run_leg(leg: str, clones: Path, pass1: Path, head: str) -> dict:
     print(f"R' chain shas {ruled['shas']}")
     print(f"R' committed_ruling_problems() {ruled['committed']}")
     print(f"R' rehearsal_problems count {ruled['rehearsal']}")
-    run = run_tests(clone, "-vv", clones / f"r51-28-{leg}-ruled.txt", "RULED")
-    unexplained = classify(run, consts)
+    run = run_tests(clone, "-vv", clones / f"r51-28-{leg}-ruled.txt", "RULED", *pin)
+    unexplained = classify(run, consts, run["limited"])
     facts["unexplained"] = unexplained
     print(f"UNEXPLAINED {len(unexplained)}")
     for node in unexplained:
@@ -534,8 +716,11 @@ def leg_ok(facts: dict | None) -> list[str]:
         return ["the leg did not complete"]
     leg = facts["leg"]
     reasons: list[str] = []
-    if not run_clean(facts["post"]):
-        reasons.append("POST-COMMIT did not read 0 failed and 0 errors")
+    post = facts["post"]
+    if not clean_except(post, post["limited"]):
+        reasons.append(
+            "POST-COMMIT did not read 0 failed and 0 errors apart from the named clone limitation"
+        )
     if not facts["freeze_ok"]:
         reasons.append("freeze_commit() is not F'")
     if facts["committed"] != []:
@@ -552,15 +737,21 @@ def leg_ok(facts: dict | None) -> list[str]:
         reasons.append("UNEXPLAINED is not 0")
     pre = facts["pre"]
     if leg == "EQUAL":
-        if not run_clean(pre):
-            reasons.append("EQUAL PRE-COMMIT did not read 0 failed")
+        if not clean_except(pre, pre["limited"]):
+            reasons.append(
+                "EQUAL PRE-COMMIT did not read 0 failed apart from the named clone limitation"
+            )
         if not facts.get("union_ok"):
             reasons.append("union-check did not print PROBLEMS 0")
         if facts.get("substitutions") != 2:
             reasons.append("SUBSTITUTIONS is not 2")
     else:
-        if pre["counts"] is None or pre["errors"] or not set(pre["failed"]) <= {SWEEP_ID}:
-            reasons.append("MISMATCH PRE-COMMIT failed outside the sweep test")
+        rest = {node for node in pre["failed"] if node not in pre["limited"]}
+        if pre["counts"] is None or pre["errors"] or not rest <= {SWEEP_ID}:
+            reasons.append(
+                "MISMATCH PRE-COMMIT failed outside the sweep test, apart from the named clone"
+                " limitation"
+            )
         print(f"G2 PRE-COMMIT {pre['final']} {pre['failed']}")
     return reasons
 
@@ -631,6 +822,8 @@ def main(argv: list[str]) -> int:
     outcome = g2_outcome(
         None if mismatch is None else mismatch["pre"],
         None if mismatch is None else mismatch["post"],
+        () if mismatch is None else mismatch["pre"]["limited"],
+        () if mismatch is None else mismatch["post"]["limited"],
     )
     print(f"G2 CLEARS AFTER COMMIT {outcome}")
     for reason in reasons:
@@ -676,6 +869,173 @@ def _raises(call) -> bool:
     except ValueError:
         return True
     return False
+
+
+def _lim_section(
+    hayes: str,
+    root: str,
+    first: str | None = None,
+    second: str = "E       assert False",
+    extra: tuple[str, ...] = (),
+    plain: tuple[str, ...] = (),
+    expansions: bool = True,
+) -> str:
+    """The measured selfkey section shape (R51-112), built from `hayes` and `root`."""
+    lines = [
+        "    def _require_in_repo(path: Path, name: str) -> Path:",
+        *plain,
+        first or "E       AssertionError: " + LIMITATION_MESSAGE + hayes,
+        second,
+    ]
+    posix_h, posix_r = hayes.replace("\\", "/"), root.replace("\\", "/")
+    if expansions:
+        obj = "<built-in method startswith of str object at 0x0000023C1C1E8030>"
+        lines += [
+            f"E        +  where False = {obj}({root!r})",
+            f"E        +    where {obj} = {hayes!r}.startswith",
+            f"E        +      where {hayes!r} = str(WindowsPath({posix_h!r}))",
+            f"E        +    and   {root!r} = str(WindowsPath({posix_r!r}))",
+        ]
+    lines += [*extra, "", "tests\\test_aa4_launcher_purity.py:70: AssertionError"]
+    return "\n".join(lines)
+
+
+def _new_cases() -> list[tuple[str, bool]]:
+    """The 51-35 cases (R51-112, R51-113)."""
+    cases: list[tuple[str, bool]] = []
+    marks = [ST_DATE.format(item=key) for key in ("SELFKEY", "DEBT_NOOWN", "IN48")]
+    header = [
+        f"E       assert [{marks[0]!r}, {marks[1]!r}, {marks[2]!r}] == []",
+        "E         ",
+        f"E         Left contains 3 more items, first extra item: {marks[0]!r}",
+        "E         ",
+        "E         Full diff:",
+    ]
+    block = [
+        "E         - []",
+        "E         + [",
+        (
+            "E         +     \"SELFKEY: provenance is dated SYNTHETIC_PROVENANCE_DATE, "
+            "the rehearsal's \""
+        ),
+        "E         +     'date',",
+        "E         +     'DEBT_NOOWN: provenance is dated SYNTHETIC_PROVENANCE_DATE, the '",
+        "E         +     \"rehearsal's date\",",
+        (
+            "E         +     \"IN48: provenance is dated SYNTHETIC_PROVENANCE_DATE, "
+            "the rehearsal's date\","
+        ),
+        "E         + ]",
+    ]
+    node = "tests/test_v61_closing_gate.py::test_x"
+    final = "1 failed, 78 passed in 5.00s"
+
+    def unexplained(body: list[str]) -> bool:
+        run = read_run(_run_text([node], {"test_x": body}, final))
+        return classify(run, ST_CONSTS) == [node]
+
+    whole = read_run(_run_text([node], {"test_x": header + block}, final))
+    cases.append(("wrapped -vv full diff of marks explained", classify(whole, ST_CONSTS) == []))
+    odd = [*block[:-1], "E         +     'chain: no freeze commit F',", block[-1]]
+    cases.append(("wrapped full diff with an unrelated item unexplained",
+                  unexplained(header + odd)))
+    head_odd = [f"E       assert [{marks[0]!r}, 'chain: no freeze commit F'] == []", *header[1:]]
+    cases.append(("unrelated problem above the full diff unexplained",
+                  unexplained(head_odd + block)))
+    cases.append(("full diff that does not parse unexplained",
+                  unexplained(header + block[:-1])))
+    minus = ["E         - ['x']", *block[1:]]
+    cases.append(("full diff whose minus side is not [] unexplained",
+                  unexplained(header + minus)))
+    marker = [*block[:3], "E         ?                                  ^", *block[3:]]
+    cases.append(("full diff with a ? marker line unexplained", unexplained(header + marker)))
+    later = [*block, "", f"E       {marks[2]!r}"]
+    cases.append(("E line after the full diff block unexplained",
+                  unexplained(header + later)))
+    cut = ["    note: output truncated", *header, *block]
+    cases.append(("wrapped full diff of marks but truncated unexplained", unexplained(cut)))
+
+    hayes = str(WORKTREE_HAYES)
+    root = str(ROOT.parent / "elsewhere-r51-28" / "EQUAL")
+    other = str(ROOT.parent / "other-tree" / "src" / "hayes_verify" / "__init__.py")
+    other_first = "E       AssertionError: " + LIMITATION_MESSAGE + other
+    exact = _lim_section(hayes, root)
+    cases.append(("exact clone limitation section excused",
+                  is_clone_limitation(exact, hayes, root)))
+    foreign_line = "E        +  where x = f('C:\\\\elsewhere\\\\x.py')"
+    foreign = _lim_section(hayes, root, extra=(foreign_line,))
+    cases.append(("limitation plus an expansion line quoting a foreign item not excused",
+                  not is_clone_limitation(foreign, hayes, root)))
+    cases.append(("limitation naming a different path not excused",
+                  not is_clone_limitation(_lim_section(hayes, root, first=other_first),
+                                          hayes, root)))
+    cases.append(("limitation with another clone root not excused",
+                  not is_clone_limitation(exact, hayes, root + "-2")))
+    cases.append(("limitation section with truncated not excused",
+                  not is_clone_limitation(
+                      _lim_section(hayes, root, plain=("    note: output truncated",)),
+                      hayes, root)))
+    cases.append(("limitation with too few E lines not excused",
+                  not is_clone_limitation(_lim_section(hayes, root, expansions=False),
+                                          hayes, root)))
+    cases.append(("limitation with another second line not excused",
+                  not is_clone_limitation(_lim_section(hayes, root, second="E       assert True"),
+                                          hayes, root)))
+    cases.append(("limitation plus a line without the expansion prefix not excused",
+                  not is_clone_limitation(
+                      _lim_section(hayes, root, extra=(f"E       where x = f({hayes!r})",)),
+                      hayes, root)))
+    cases.append(("limitation with Error in an expansion line not excused",
+                  not is_clone_limitation(
+                      _lim_section(hayes, root,
+                                   extra=(f"E        +  where KeyError = f({hayes!r})",)),
+                      hayes, root)))
+    cases.append(("limitation with an expansion line quoting nothing not excused",
+                  not is_clone_limitation(
+                      _lim_section(hayes, root, extra=("E        +  where x = f(y)",)),
+                      hayes, root)))
+
+    short = SELFKEY_ID.split("::")[-1]
+    other_node = "tests/test_v61_closing_packet.py::test_other"
+    run = read_run(_run_text([other_node], {"test_other": exact.split("\n")}, final))
+    cases.append(("same message on another test not excused",
+                  limitation_ids(run, hayes, root) == []))
+    run = read_run(_run_text([SELFKEY_ID], {short: _lim_section(other, root).split("\n")},
+                             final))
+    cases.append(("limitation pin outside this worktree not excused",
+                  limitation_ids(run, other, root) == []))
+    run = read_run(_run_text([SELFKEY_ID], {}, final))
+    cases.append(("missing selfkey section not excused", limitation_ids(run, hayes, root) == []))
+    bad = _lim_section(hayes, root, first=other_first)
+    run = read_run(_run_text([SELFKEY_ID], {short: bad.split("\n")}, final))
+    cases.append(("limitation_ids with a non-matching section not excused",
+                  limitation_ids(run, hayes, root) == []))
+    cases.append(("limitation reported on its own line",
+                  limitation_lines("RULED", [SELFKEY_ID])
+                  == ["CLONE LIMITATION RULED " + SELFKEY_ID]))
+
+    sweep = [f"E       AssertionError: assert [{G2_TEXT!r}] == []"]
+    sk_body = ["E       AssertionError: x"]
+    tag = SWEEP_ID.split("::")[-1]
+    pre = read_run(_run_text([SWEEP_ID, SELFKEY_ID], {tag: sweep, short: sk_body},
+                             "2 failed, 77 passed in 5.00s"))
+    post = read_run(_run_text([SELFKEY_ID], {short: sk_body}, "1 failed, 78 passed in 5.00s"))
+    lim = [SELFKEY_ID]
+    cases.append(("G2 yes with the limitation in both runs",
+                  g2_outcome(pre, post, lim, lim) == "yes"))
+    cases.append(("G2 not-needed when pre-commit fails only the limitation",
+                  g2_outcome(post, post, lim, lim) == "not-needed"))
+    y_node = "tests/test_v61_closing_gate.py::test_y"
+    post_bad = read_run(_run_text([SELFKEY_ID, y_node], {short: sk_body, "test_y": sk_body},
+                                  "2 failed, 77 passed in 5.00s"))
+    cases.append(("G2 no when post-commit has a non-limitation failure",
+                  g2_outcome(pre, post_bad, lim, lim) == "no"))
+    pre_bad = read_run(_run_text([SWEEP_ID, SELFKEY_ID, y_node],
+                                 {tag: sweep, short: sk_body, "test_y": sk_body},
+                                 "3 failed, 76 passed in 5.00s"))
+    cases.append(("G2 no when pre-commit fails another test besides the sweep and the limitation",
+                  g2_outcome(pre_bad, post, lim, lim) == "no"))
+    return cases
 
 
 def self_test() -> int:
@@ -752,6 +1112,7 @@ def self_test() -> int:
     except SyntaxError:
         compiles = False
     cases.append(("clone probe code compiles", compiles))
+    cases += _new_cases()
     passed = 0
     for name, ok in cases:
         print(f"case {'ok  ' if ok else 'FAIL'} {name}")

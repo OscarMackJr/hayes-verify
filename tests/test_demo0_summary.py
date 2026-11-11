@@ -1108,3 +1108,312 @@ def test_walk_root_check_timeout_refusal_is_load_bearing(
             repository_root=tmp_path, head_commit=_WALK_SHA_A, baseline_commit=_WALK_SHA_C
         )
     assert armed.calls == [("rev-parse", "--show-toplevel")]
+
+
+# ---- 51-32: the milestone walk memoized per process (R51-106 fix 4) ----
+
+_WALK_HISTORY_PARENTS = {_WALK_SHA_A: _WALK_SHA_B, _WALK_SHA_B: _WALK_SHA_C}
+_WALK_ABC = {
+    "commits": (_WALK_SHA_A, _WALK_SHA_B),
+    "merge_commits": (),
+    "boundary_commits": (_WALK_SHA_B,),
+}
+
+
+def _walk_history_rule(verb: str, args: tuple, repository_root: Path) -> object:
+    """A three-commit history for `_RecordingWalkGit`: A's parent is B, B's parent is C (the
+    baseline). `merge-base --is-ancestor P C` exits 0 when P == C, else 1."""
+    if verb == "cat-file" and args[0] == "commit":
+        body = b"tree " + b"d" * 40 + b"\n"
+        parent = _WALK_HISTORY_PARENTS.get(args[1])
+        if parent is not None:
+            body += b"parent " + parent.encode("ascii") + b"\n"
+        return (0, body + b"\nm\n", "")
+    if verb == "merge-base" and args[0] == "--is-ancestor":
+        return (0, b"", "") if args[1] == args[2] else (1, b"", "")
+    return (128, b"", "unexpected call")
+
+
+def _root_is_confirmed(repository_root: Path) -> bool:
+    return True
+
+
+def _install_walk_history(monkeypatch: pytest.MonkeyPatch) -> _RecordingWalkGit:
+    """An empty walk memo, a confirmed root and the recording history fake, all in memory."""
+    monkeypatch.setattr(m, "_WALK_MEMO", {}, raising=False)
+    monkeypatch.setattr(m, "repository_root_confirmed", _root_is_confirmed)
+    fake = _RecordingWalkGit(rule=_walk_history_rule)
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", fake)
+    return fake
+
+
+def _memo_walk(root: Path, head: str = _WALK_SHA_A, baseline: str = _WALK_SHA_C) -> dict:
+    return m._default_walk(repository_root=root, head_commit=head, baseline_commit=baseline)
+
+
+def test_a_repeated_walk_in_one_process_reads_git_once(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake = _install_walk_history(monkeypatch)
+    first = _memo_walk(tmp_path)
+    after_first = len(fake.calls)
+    second = _memo_walk(tmp_path)
+    assert first == second == _WALK_ABC
+    assert len(fake.calls) == after_first
+
+
+def test_a_walk_with_another_root_head_or_baseline_is_walked_afresh(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake = _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    other_root = tmp_path / "other"
+    other_root.mkdir()
+
+    before = len(fake.calls)
+    assert _memo_walk(other_root) == _WALK_ABC
+    assert len(fake.calls) > before, "another root was served the primed walk"
+
+    before = len(fake.calls)
+    assert _memo_walk(tmp_path, head=_WALK_SHA_B)["commits"] == (_WALK_SHA_B,)
+    assert len(fake.calls) > before, "another head was served the primed walk"
+
+    before = len(fake.calls)
+    assert _memo_walk(tmp_path, baseline=_WALK_SHA_B)["commits"] == (_WALK_SHA_A,)
+    assert len(fake.calls) > before, "another baseline was served the primed walk"
+
+
+class _CallRecord:
+    """A stand-in callable that records its positional arguments and returns `result`."""
+
+    def __init__(self, result: object) -> None:
+        self.calls: list[tuple] = []
+        self._result = result
+
+    def __call__(self, *args: object, **kwargs: object) -> object:
+        self.calls.append(args)
+        return self._result
+
+
+def _history_subprocess_run(record: list) -> object:
+    """A stand-in for `subprocess.run`, reached through the real provider `_run_git`: it answers
+    `cat-file commit` and `merge-base --is-ancestor` from `_walk_history_rule` with
+    `subprocess.CompletedProcess` objects and records every argv."""
+
+    def run(argv: list, **kwargs: object) -> subprocess.CompletedProcess:
+        record.append(tuple(argv))
+        verb = "cat-file" if "cat-file" in argv else "merge-base"
+        at = argv.index(verb)
+        rc, out, err = _walk_history_rule(verb, tuple(argv[at + 1 :]), Path(argv[2]))
+        return subprocess.CompletedProcess(argv, rc, stdout=out, stderr=err.encode("ascii"))
+
+    return run
+
+
+def test_a_rebound_walk_reader_is_never_served_a_memoized_walk(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    real_run_git = m.stream_git_object_provider._run_git
+    fake = _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    primed_calls = len(fake.calls)
+
+    rebound_walk = {"commits": ("rebound",), "merge_commits": (), "boundary_commits": ()}
+    walker = _CallRecord(rebound_walk)
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(m, "walk_milestone_commits", walker)
+        assert _memo_walk(tmp_path) == rebound_walk
+        assert len(walker.calls) == 1
+    finally:
+        mp.undo()
+
+    reader = _CallRecord(())
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(m, "_read_commit_parents", reader)
+        assert _memo_walk(tmp_path)["commits"] == (_WALK_SHA_A,)
+        assert reader.calls == [(_WALK_SHA_A,)]
+    finally:
+        mp.undo()
+
+    ancestor = _CallRecord(True)
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(m, "_is_ancestor_of", ancestor)
+        assert _memo_walk(tmp_path)["boundary_commits"] == (_WALK_SHA_A,)
+        assert ancestor.calls == [(_WALK_SHA_B, _WALK_SHA_C)]
+    finally:
+        mp.undo()
+
+    walk_git = _RecordingWalkGit(rule=_walk_history_rule)
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(m, "_run_walk_git", walk_git)
+        assert _memo_walk(tmp_path) == _WALK_ABC
+        assert len(walk_git.calls) == primed_calls
+    finally:
+        mp.undo()
+
+    provider_git = _RecordingWalkGit(rule=_walk_history_rule)
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(m.stream_git_object_provider, "_run_git", provider_git)
+        assert _memo_walk(tmp_path) == _WALK_ABC
+        assert len(provider_git.calls) == primed_calls
+    finally:
+        mp.undo()
+
+    run_a: list = []
+    run_b: list = []
+    mp = pytest.MonkeyPatch()
+    try:
+        mp.setattr(m.stream_git_object_provider, "_run_git", real_run_git)
+        mp.setattr(m.stream_git_object_provider.subprocess, "run", _history_subprocess_run(run_a))
+        assert _memo_walk(tmp_path) == _WALK_ABC
+        assert len(run_a) == primed_calls
+        assert _memo_walk(tmp_path) == _WALK_ABC
+        assert len(run_a) == primed_calls, "the subprocess.run binding was not memoized"
+        mp.setattr(m.stream_git_object_provider.subprocess, "run", _history_subprocess_run(run_b))
+        assert _memo_walk(tmp_path) == _WALK_ABC
+        assert len(run_b) == primed_calls
+        assert len(run_a) == primed_calls
+    finally:
+        mp.undo()
+
+
+def test_a_refused_walk_is_not_memoized_and_a_served_walk_is_a_copy(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _install_walk_history(monkeypatch)
+    refused: list[str] = []
+
+    def first_head_read_fails(verb: str, args: tuple, repository_root: Path) -> object:
+        if verb == "cat-file" and args[1] == _WALK_SHA_A and not refused:
+            refused.append(args[1])
+            return (128, b"", "fatal: first read")
+        return _walk_history_rule(verb, args, repository_root)
+
+    fake = _RecordingWalkGit(rule=first_head_read_fails)
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", fake)
+    with pytest.raises(m.Demo0SummaryRefusedError, match=r"failed \(rc=128\)"):
+        _memo_walk(tmp_path)
+    assert m._WALK_MEMO == {}
+
+    served = _memo_walk(tmp_path)
+    assert served == _WALK_ABC
+    assert len(m._WALK_MEMO) == 1
+    served["commits"] = ("replaced",)
+    again = _memo_walk(tmp_path)
+    assert again == _WALK_ABC
+    assert again is not served
+
+
+def test_a_memo_hit_still_refuses_an_unconfirmed_root(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake = _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    primed_calls = len(fake.calls)
+    monkeypatch.setattr(m, "repository_root_confirmed", lambda repository_root: False)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="is False"):
+        _memo_walk(tmp_path)
+    assert len(fake.calls) == primed_calls
+
+
+def test_walk_memo_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    disarmed = _install_walk_history(monkeypatch)
+    monkeypatch.setattr(m, "_walk_memo_key", lambda **kwargs: object())
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    after_first = len(disarmed.calls)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    assert len(disarmed.calls) > after_first
+
+    monkeypatch.undo()
+    armed = _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    after_first = len(armed.calls)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    assert len(armed.calls) == after_first
+
+
+def _arguments_only_key(*, repository_root: Path, head_commit: str, baseline_commit: str) -> tuple:
+    return (str(repository_root), head_commit, baseline_commit)
+
+
+def test_walk_memo_key_callables_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _install_walk_history(monkeypatch)
+    monkeypatch.setattr(m, "_walk_memo_key", _arguments_only_key)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    disarmed_reader = _CallRecord(())
+    monkeypatch.setattr(m, "_read_commit_parents", disarmed_reader)
+    assert _memo_walk(tmp_path) == _WALK_ABC, "the stale primed walk was not served"
+    assert disarmed_reader.calls == []
+
+    monkeypatch.undo()
+    _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    armed_reader = _CallRecord(())
+    monkeypatch.setattr(m, "_read_commit_parents", armed_reader)
+    assert _memo_walk(tmp_path)["commits"] == (_WALK_SHA_A,)
+    assert armed_reader.calls == [(_WALK_SHA_A,)]
+
+
+def test_walk_memo_key_arguments_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    original_key = m._walk_memo_key
+
+    def primed_arguments_key(
+        *, repository_root: Path, head_commit: str, baseline_commit: str
+    ) -> tuple:
+        return original_key(
+            repository_root=tmp_path, head_commit=_WALK_SHA_A, baseline_commit=_WALK_SHA_C
+        )
+
+    disarmed = _install_walk_history(monkeypatch)
+    monkeypatch.setattr(m, "_walk_memo_key", primed_arguments_key)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    primed_calls = len(disarmed.calls)
+    assert _memo_walk(tmp_path, head=_WALK_SHA_B) == _WALK_ABC
+    assert len(disarmed.calls) == primed_calls
+
+    monkeypatch.undo()
+    armed = _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    primed_calls = len(armed.calls)
+    assert _memo_walk(tmp_path, head=_WALK_SHA_B)["commits"] == (_WALK_SHA_B,)
+    assert len(armed.calls) > primed_calls
+
+
+def test_walk_memo_copy_is_load_bearing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    _install_walk_history(monkeypatch)
+    monkeypatch.setattr(m, "_copy_walk", lambda walk: walk)
+    served = _memo_walk(tmp_path)
+    served["commits"] = ("replaced",)
+    assert _memo_walk(tmp_path)["commits"] == ("replaced",)
+
+    monkeypatch.undo()
+    _install_walk_history(monkeypatch)
+    served = _memo_walk(tmp_path)
+    served["commits"] = ("replaced",)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+
+
+def test_walk_memo_root_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _install_walk_history(monkeypatch)
+    monkeypatch.setattr(m, "_walk_root_confirmed", lambda repository_root: True)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    monkeypatch.setattr(m, "repository_root_confirmed", lambda repository_root: False)
+    assert _memo_walk(tmp_path) == _WALK_ABC, "the unconfirmed root was not served the memo"
+
+    monkeypatch.undo()
+    _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    monkeypatch.setattr(m, "repository_root_confirmed", lambda repository_root: False)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="is False"):
+        _memo_walk(tmp_path)

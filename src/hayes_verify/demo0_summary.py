@@ -1303,19 +1303,54 @@ def remote_tracking_refs(containing_refs) -> tuple[str, ...]:
     return tuple(sorted(refnames))
 
 
+_WALK_MEMO: dict[tuple, dict] = {}
+
+
+def _copy_walk(walk: dict) -> dict:
+    """A shallow copy of a walk dict. Its values are tuples, so the copy shares nothing mutable
+    with `walk`."""
+    return dict(walk)
+
+
+def _walk_memo_key(*, repository_root: Path, head_commit: str, baseline_commit: str) -> tuple:
+    """The `_WALK_MEMO` key: the resolved root, `head_commit`, `baseline_commit`, and the objects
+    currently bound to every name the walk reaches, read at call time (R51-106 fix 4)."""
+    return (
+        str(Path(repository_root).resolve()),
+        head_commit,
+        baseline_commit,
+        walk_milestone_commits,
+        _read_commit_parents,
+        _is_ancestor_of,
+        _run_walk_git,
+        stream_git_object_provider._run_git,
+        stream_git_object_provider.subprocess.run,
+    )
+
+
 def _default_walk(*, repository_root: Path, head_commit: str, baseline_commit: str) -> dict:
     """`repository_root_confirmed` is checked once here -- the one call site both
-    `measure_merges` and `measure_pushes` share via `measure_counters`'s single walk."""
+    `measure_merges` and `measure_pushes` share via `measure_counters`'s single walk.
+    After that check, a walk is served as a copy from `_WALK_MEMO` under `_walk_memo_key` when
+    present, and otherwise walked and stored, so one process walks each key once
+    (R51-106 fix 4)."""
     if not _walk_root_confirmed(repository_root):
         raise Demo0SummaryRefusedError(
             f"walk_milestone_commits: repository_root_confirmed({repository_root}) is False"
         )
-    return walk_milestone_commits(
+    key = _walk_memo_key(
+        repository_root=repository_root, head_commit=head_commit, baseline_commit=baseline_commit
+    )
+    if key in _WALK_MEMO:
+        return _copy_walk(_WALK_MEMO[key])
+    walk = walk_milestone_commits(
         head_commit=head_commit,
         baseline_commit=baseline_commit,
         read_parents=lambda sha: _read_commit_parents(sha, repository_root=repository_root),
         is_ancestor=lambda a, b: _is_ancestor_of(a, b, repository_root=repository_root),
     )
+    _WALK_MEMO[key] = _copy_walk(walk)
+    return _copy_walk(walk)
 
 
 _PUSHES_LIMITATION: Final[str] = (

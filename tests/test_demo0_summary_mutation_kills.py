@@ -1031,3 +1031,60 @@ def test_the_mutation_harness_restores_every_attribute() -> None:
             pass
         restored = getattr(module, mutant.target)
         assert restored is originals[(id(module), mutant.target)], mutant.mutant_id
+
+
+# ---- 51-32: no mutant may lie in or under the memoized milestone walk (R51-106 fix 4) ----
+
+_WALK_PATH_SYMBOLS: Final[frozenset[str]] = frozenset(
+    {
+        "_default_walk",
+        "walk_milestone_commits",
+        "_read_commit_parents",
+        "_is_ancestor_of",
+        "_run_walk_git",
+        "_walk_root_confirmed",
+        "_require_walk_sha",
+        "_WALK_COMMIT_SHA_RE",
+        "_WALK_GIT_TIMEOUT_ERRORS",
+        "WALK_GIT_TIMEOUT_ATTEMPTS",
+        "_WALK_MEMO",
+        "_walk_memo_key",
+        "_copy_walk",
+        "repository_root_confirmed",
+        "resolve_head_commit",
+        "BASELINE_COMMIT",
+        "measure_counters",
+        "measure_merges",
+        "measure_pushes",
+        "stream_git_object_provider",
+    }
+)
+
+
+def _walk_targeting_mutants(mutants) -> list[str]:
+    """The sorted ids of mutants whose target module is neither `demo0_summary` nor
+    `demo0_report`, or whose target is a walk-path symbol (`_WALK_PATH_SYMBOLS`, read at call
+    time). A memoized walk could hide such a mutant's effect from its killer."""
+    return sorted(
+        mt.mutant_id
+        for mt in mutants
+        if (_mutant_module(mt) is not m and _mutant_module(mt) is not r)
+        or mt.target in _WALK_PATH_SYMBOLS
+    )
+
+
+def test_no_declared_mutant_targets_the_memoized_walk() -> None:
+    assert _walk_targeting_mutants(_MUTANTS) == []
+    missing = sorted(name for name in _WALK_PATH_SYMBOLS if not hasattr(m, name))
+    assert missing == [], missing
+
+
+def test_walk_target_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    planted = Mutant("M19-99", "function", "_read_commit_parents", "x", "x", "x")
+    assert _walk_targeting_mutants((planted,)) == ["M19-99"]
+
+    monkeypatch.setitem(globals(), "_WALK_PATH_SYMBOLS", frozenset())
+    assert _walk_targeting_mutants((planted,)) == []
+
+    monkeypatch.undo()
+    assert _walk_targeting_mutants((planted,)) == ["M19-99"]

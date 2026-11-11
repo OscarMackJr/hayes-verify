@@ -3385,3 +3385,88 @@ EXIT=0
 ```text
 1 passed in 207.44s (0:03:27)
 ```
+
+## 51-32 -- the milestone walk is memoized per process (R51-106 fix 4)
+
+P0 `d95113f8254e618d7014ea215394a378dd3a306b`; N0 268.
+
+**RED** (Task 1; `test_a_repeated_walk_in_one_process_reads_git_once` appended to
+`tests/test_demo0_summary.py`, no `src` edit; `$SP/r51-32-red.txt`). The second same-argument walk
+repeats every git read of the first (3 calls, then 6), so the call-count assertion fails; the
+`_WALK_MEMO` patch uses `raising=False`, so no AttributeError stands in for it:
+
+```text
+E       AssertionError: assert 6 == 3
+1 failed in 0.45s
+```
+
+**GREEN** (Task 2; `_WALK_MEMO`, `_copy_walk`, `_walk_memo_key` and the memo in `_default_walk`
+after its root check; the ten `tests/test_demo0_summary.py` tests and the two
+`tests/test_demo0_summary_mutation_kills.py` tests, with 51-31's seven; `$SP/r51-32-green.txt`):
+
+```text
+19 passed in 1.32s
+```
+
+The Task 2 verify, the twelve new ids alone (`$SP/r51-32-verify12.txt`):
+
+```text
+12 passed in 0.51s
+```
+
+Pins, 51-31's seven nodes (sanctioned-reader, Phase 15 discovery, claim-gate, three crash-matrix,
+consumption sweep; `$SP/r51-32-pins.txt`):
+
+```text
+7 passed in 26.08s
+```
+
+`test_the_mutation_ledger_matches_the_registry` and
+`test_the_mutation_harness_restores_every_attribute` (`$SP/r51-32-harness-pins.txt`):
+
+```text
+2 passed in 0.35s
+```
+
+`tests/test_lint_line_length_regression.py` alone (`$SP/r51-32-lines.txt`):
+
+```text
+8 passed in 2.61s
+```
+
+### 51-32 Task 3 (orchestrator): miss-then-hit builds, the determinism file, the real walk
+
+P0 `d95113f8254e618d7014ea215394a378dd3a306b`; before-build at P0 `BUILD 0 207.75`; nothing committed between the builds.
+Quoted from the saved files with CRLF as LF.
+
+`51-31-BUILD-CHECK.py.txt --double <SP>/r51-32-build-after-1.json <SP>/r51-32-build-after-2.json`:
+
+```text
+BUILD 1 0 223.34
+BUILD 2 0 2.67
+EXIT=0
+```
+
+`--compare <before> <after-1> <after-2>`:
+
+```text
+BUILD EQUAL True
+COMMITTED SUMMARY e25c85e54d570d48d0c4ed705643b1c3eb866471340845e6be2b2bc9feaee2a3 True
+EXIT=0
+```
+
+`tests/test_demo0_terminal_determinism.py` (`-rA --durations=0`; the two S13 call durations, the FAILED lines and the final line):
+
+```text
+180.05s call     tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+180.03s call     tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+FAILED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+FAILED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+2 failed, 12 passed in 362.75s (0:06:02)
+```
+
+`tests/test_demo0_summary.py::test_the_real_milestone_walk_agrees_with_git_rev_list` (final line):
+
+```text
+1 passed in 208.43s (0:03:28)
+```

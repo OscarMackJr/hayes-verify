@@ -1171,12 +1171,50 @@ def _require_walk_sha(sha: str) -> str:
     return sha
 
 
+WALK_GIT_TIMEOUT: Final[str] = "WALK_GIT_TIMEOUT"
+WALK_GIT_TIMEOUT_ATTEMPTS: Final[int] = 3
+_WALK_GIT_TIMEOUT_ERRORS: Final[tuple[type[BaseException], ...]] = (
+    stream_git_object_provider.subprocess.TimeoutExpired,
+)
+
+
+def _run_walk_git(verb: str, *args: str, repository_root: Path) -> tuple[int, bytes, str]:
+    """One read-only walk git call through the provider's private runner, re-issued with the same
+    arguments when it times out, up to `WALK_GIT_TIMEOUT_ATTEMPTS` attempts in all (R51-106 fix
+    1). When every attempt timed out it raises `Demo0SummaryRefusedError` naming
+    `WALK_GIT_TIMEOUT` (fix 2). A non-zero return code is not a timeout: it is returned from the
+    first attempt and never re-issued."""
+    for _attempt in range(WALK_GIT_TIMEOUT_ATTEMPTS):
+        try:
+            return stream_git_object_provider._run_git(
+                verb, *args, repository_root=repository_root
+            )
+        except _WALK_GIT_TIMEOUT_ERRORS:
+            continue
+    raise Demo0SummaryRefusedError(
+        f"walk_milestone_commits: {WALK_GIT_TIMEOUT}: git {verb} {' '.join(args)} timed out "
+        f"on each of {WALK_GIT_TIMEOUT_ATTEMPTS} attempts"
+    )
+
+
+def _walk_root_confirmed(repository_root: Path) -> bool:
+    """`repository_root_confirmed(repository_root)`, with a timeout of its git call turned into
+    the `WALK_GIT_TIMEOUT` refusal (R51-110). A conversion only: the call is not re-issued."""
+    try:
+        return repository_root_confirmed(repository_root)
+    except _WALK_GIT_TIMEOUT_ERRORS as exc:
+        raise Demo0SummaryRefusedError(
+            f"walk_milestone_commits: {WALK_GIT_TIMEOUT}: "
+            f"repository_root_confirmed({repository_root}) timed out"
+        ) from exc
+
+
 def _read_commit_parents(sha: str, *, repository_root: Path) -> tuple[str, ...]:
     """The parent lines of the commit object named `sha`, read via
     `stream_git_object_provider._run_git("cat-file", "commit", sha, ...)` and parsed up to the
     first blank line (the end of the commit header)."""
     _require_walk_sha(sha)
-    returncode, stdout, stderr = stream_git_object_provider._run_git(
+    returncode, stdout, stderr = _run_walk_git(
         "cat-file", "commit", sha, repository_root=repository_root
     )
     if returncode != 0:
@@ -1198,7 +1236,7 @@ def _is_ancestor_of(a: str, b: str, *, repository_root: Path) -> bool:
     True, exit 1 is False, anything else raises `Demo0SummaryRefusedError`."""
     _require_walk_sha(a)
     _require_walk_sha(b)
-    returncode, _stdout, stderr = stream_git_object_provider._run_git(
+    returncode, _stdout, stderr = _run_walk_git(
         "merge-base", "--is-ancestor", a, b, repository_root=repository_root
     )
     if returncode == 0:
@@ -1268,7 +1306,7 @@ def remote_tracking_refs(containing_refs) -> tuple[str, ...]:
 def _default_walk(*, repository_root: Path, head_commit: str, baseline_commit: str) -> dict:
     """`repository_root_confirmed` is checked once here -- the one call site both
     `measure_merges` and `measure_pushes` share via `measure_counters`'s single walk."""
-    if not repository_root_confirmed(repository_root):
+    if not _walk_root_confirmed(repository_root):
         raise Demo0SummaryRefusedError(
             f"walk_milestone_commits: repository_root_confirmed({repository_root}) is False"
         )

@@ -934,3 +934,177 @@ def test_a_remote_tracking_ref_containing_a_milestone_commit_counts_as_a_push(
     _throwaway_git(root, "update-ref", "-d", "refs/remotes/origin/main")
     after = m.measure_pushes(repository_root=root, head_commit=c2, baseline_commit=c0)
     assert after["value"] == 0
+
+
+# ---- 51-31: walk git timeouts re-issued, then a named refusal (R51-106 fixes 1-2, R51-110) ----
+
+_WALK_SHA_A = "a" * 40
+_WALK_SHA_B = "b" * 40
+_WALK_SHA_C = "c" * 40
+_WALK_TIMEOUT = "timeout"
+_WALK_COMMIT_BODY = b"tree " + b"d" * 40 + b"\nparent " + _WALK_SHA_B.encode("ascii") + b"\n\nm\n"
+
+
+def _walk_timeout() -> BaseException:
+    """The TimeoutExpired the walk catches, reached through the provider module's own
+    `subprocess` binding (the `tests/test_demo1b_run.py:2358` precedent)."""
+    return m.stream_git_object_provider.subprocess.TimeoutExpired(["git"], 30)
+
+
+class _RecordingWalkGit:
+    """A stand-in for `stream_git_object_provider._run_git`, installed in memory only.
+
+    `calls` records `(verb, *args)` for every call. With `rule`, `rule(verb, args,
+    repository_root)` gives each outcome; otherwise outcomes come from `script` in order and the
+    last one repeats. An outcome is `_WALK_TIMEOUT` (raise `_walk_timeout()`) or a
+    `(returncode, stdout, stderr)` triple."""
+
+    def __init__(self, script: tuple = (), rule=None) -> None:
+        self.calls: list[tuple[str, ...]] = []
+        self._script = list(script)
+        self._rule = rule
+
+    def __call__(self, verb: str, *args: str, repository_root: Path) -> tuple[int, bytes, str]:
+        self.calls.append((verb, *args))
+        if self._rule is not None:
+            outcome = self._rule(verb, args, repository_root)
+        elif len(self._script) > 1:
+            outcome = self._script.pop(0)
+        else:
+            outcome = self._script[0]
+        if isinstance(outcome, str):
+            raise _walk_timeout()
+        return outcome
+
+
+def _rev_parse_times_out(verb: str, args: tuple, repository_root: Path) -> object:
+    if verb == "rev-parse":
+        return _WALK_TIMEOUT
+    return (128, b"", "unexpected call after the root check")
+
+
+def test_a_walk_git_read_that_times_out_once_is_reissued(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parents_fake = _RecordingWalkGit((_WALK_TIMEOUT, (0, _WALK_COMMIT_BODY, "")))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", parents_fake)
+    assert m._read_commit_parents(_WALK_SHA_A, repository_root=REPO_ROOT) == (_WALK_SHA_B,)
+    assert parents_fake.calls == [("cat-file", "commit", _WALK_SHA_A)] * 2
+
+    ancestor_fake = _RecordingWalkGit((_WALK_TIMEOUT, (0, b"", "")))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", ancestor_fake)
+    assert m._is_ancestor_of(_WALK_SHA_A, _WALK_SHA_B, repository_root=REPO_ROOT) is True
+    assert ancestor_fake.calls == [("merge-base", "--is-ancestor", _WALK_SHA_A, _WALK_SHA_B)] * 2
+
+
+def test_a_walk_git_read_that_keeps_timing_out_is_a_named_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parents_fake = _RecordingWalkGit((_WALK_TIMEOUT,))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", parents_fake)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="WALK_GIT_TIMEOUT"):
+        m._read_commit_parents(_WALK_SHA_A, repository_root=REPO_ROOT)
+
+    ancestor_fake = _RecordingWalkGit((_WALK_TIMEOUT,))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", ancestor_fake)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="WALK_GIT_TIMEOUT"):
+        m._is_ancestor_of(_WALK_SHA_A, _WALK_SHA_B, repository_root=REPO_ROOT)
+
+    assert m.WALK_GIT_TIMEOUT == "WALK_GIT_TIMEOUT"
+    assert m.WALK_GIT_TIMEOUT_ATTEMPTS >= 2
+    assert len(parents_fake.calls) == m.WALK_GIT_TIMEOUT_ATTEMPTS
+    assert len(ancestor_fake.calls) == m.WALK_GIT_TIMEOUT_ATTEMPTS
+
+    failing_fake = _RecordingWalkGit(((128, b"", "fatal: x"),))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", failing_fake)
+    with pytest.raises(m.Demo0SummaryRefusedError, match=r"failed \(rc=128\)"):
+        m._read_commit_parents(_WALK_SHA_A, repository_root=REPO_ROOT)
+    assert failing_fake.calls == [("cat-file", "commit", _WALK_SHA_A)]
+
+
+def test_a_walk_timeout_in_a_build_is_refused_with_exit_six(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    original = m.stream_git_object_provider._run_git
+
+    def cat_file_commit_times_out(verb: str, args: tuple, repository_root: Path) -> object:
+        if verb == "cat-file" and args[0] == "commit":
+            return _WALK_TIMEOUT
+        return original(verb, *args, repository_root=repository_root)
+
+    fake = _RecordingWalkGit(rule=cat_file_commit_times_out)
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", fake)
+    output = tmp_path / "demo_0_summary.json"
+
+    exit_code = m.main(["--output", str(output)])
+
+    stderr = capsys.readouterr().err
+    assert exit_code == m.EXIT_SUMMARY_REFUSED
+    assert "Demo0SummaryRefusedError" in stderr
+    assert "WALK_GIT_TIMEOUT" in stderr
+    assert not output.exists()
+
+
+def test_a_root_check_timeout_in_the_walk_is_a_named_refusal(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake = _RecordingWalkGit(rule=_rev_parse_times_out)
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", fake)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="WALK_GIT_TIMEOUT"):
+        m._default_walk(
+            repository_root=tmp_path, head_commit=_WALK_SHA_A, baseline_commit=_WALK_SHA_C
+        )
+    assert fake.calls == [("rev-parse", "--show-toplevel")]
+
+
+def test_walk_git_timeout_retry_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(m, "WALK_GIT_TIMEOUT_ATTEMPTS", 1)
+    disarmed = _RecordingWalkGit((_WALK_TIMEOUT, (0, _WALK_COMMIT_BODY, "")))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", disarmed)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="WALK_GIT_TIMEOUT"):
+        m._read_commit_parents(_WALK_SHA_A, repository_root=REPO_ROOT)
+    assert len(disarmed.calls) == 1
+
+    monkeypatch.undo()
+    armed = _RecordingWalkGit((_WALK_TIMEOUT, (0, _WALK_COMMIT_BODY, "")))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", armed)
+    assert m._read_commit_parents(_WALK_SHA_A, repository_root=REPO_ROOT) == (_WALK_SHA_B,)
+    assert len(armed.calls) == 2
+
+
+def test_walk_git_timeout_refusal_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(m, "_WALK_GIT_TIMEOUT_ERRORS", ())
+    disarmed = _RecordingWalkGit((_WALK_TIMEOUT,))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", disarmed)
+    with pytest.raises(m.stream_git_object_provider.subprocess.TimeoutExpired):
+        m._read_commit_parents(_WALK_SHA_A, repository_root=REPO_ROOT)
+    assert len(disarmed.calls) == 1
+
+    monkeypatch.undo()
+    armed = _RecordingWalkGit((_WALK_TIMEOUT,))
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", armed)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="WALK_GIT_TIMEOUT"):
+        m._read_commit_parents(_WALK_SHA_A, repository_root=REPO_ROOT)
+    assert len(armed.calls) == m.WALK_GIT_TIMEOUT_ATTEMPTS
+
+
+def test_walk_root_check_timeout_refusal_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(m, "_WALK_GIT_TIMEOUT_ERRORS", ())
+    disarmed = _RecordingWalkGit(rule=_rev_parse_times_out)
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", disarmed)
+    with pytest.raises(m.stream_git_object_provider.subprocess.TimeoutExpired):
+        m._default_walk(
+            repository_root=tmp_path, head_commit=_WALK_SHA_A, baseline_commit=_WALK_SHA_C
+        )
+    assert disarmed.calls == [("rev-parse", "--show-toplevel")]
+
+    monkeypatch.undo()
+    armed = _RecordingWalkGit(rule=_rev_parse_times_out)
+    monkeypatch.setattr(m.stream_git_object_provider, "_run_git", armed)
+    with pytest.raises(m.Demo0SummaryRefusedError, match="WALK_GIT_TIMEOUT"):
+        m._default_walk(
+            repository_root=tmp_path, head_commit=_WALK_SHA_A, baseline_commit=_WALK_SHA_C
+        )
+    assert armed.calls == [("rev-parse", "--show-toplevel")]

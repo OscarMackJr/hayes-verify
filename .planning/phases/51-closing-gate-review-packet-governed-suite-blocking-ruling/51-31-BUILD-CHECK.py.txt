@@ -1,0 +1,224 @@
+"""51-31-BUILD-CHECK: a fresh DEMO-0 summary build at one HEAD is unchanged by the fix plans, and
+the committed summary does not move.
+
+R51-106 (fixes 1 and 2 in 51-31, fix 4 in 51-32) changes how the milestone walk reads git, not
+what a build emits. This script builds the summary into paths outside the repository and compares
+builds made at the same HEAD before and after a fix, modulo `VOLATILE_FIELD_POINTERS` (through
+`hayes_verify.demo0_summary.strip_volatile_fields`). It never writes the committed
+`generated/demo/demo_0_summary.json`: every build passes `--output`, and an output path that
+resolves inside this repository is refused.
+
+Modes:
+
+    --build <out>             one `main(["--output", out])` call; prints `BUILD <exit> <seconds>`
+    --double <out1> <out2>    two `main` calls in this one process; prints `BUILD 1 <exit>
+                              <seconds>` and `BUILD 2 <exit> <seconds>`; exit 0 only if both 0
+    --compare <a> <b> [...]   prints `BUILD EQUAL True|False` (on False, the top-level keys that
+                              differ) and `COMMITTED SUMMARY <sha256> True|False`; exit 0 only if
+                              both are True
+    --self-test               synthetic checks of the comparison and the path refusal; prints
+                              `SELF-TEST <n> passed` and exits 0 only if all pass
+
+`COMMITTED SUMMARY ... True` means the committed file's sha256 equals `COMMITTED_SUMMARY_SHA256`
+and `git diff --quiet HEAD -- generated/demo/demo_0_summary.json` exits 0. A refusal prints
+`BUILD CHECK REFUSED: <reason>` and exits 2: when the interpreter is not this repository's
+`.venv/Scripts/python.exe` (resolved), when an output path resolves inside this repository, or
+on a usage error. Any other failure exits 1.
+
+Run from the repository root:
+
+    ./.venv/Scripts/python.exe -B <phase dir>/51-31-BUILD-CHECK.py.txt --self-test
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+PHASE = Path(__file__).resolve().parent
+ROOT = PHASE.parents[2]
+VENV_PYTHON = ROOT / ".venv" / "Scripts" / "python.exe"
+COMMITTED_SUMMARY_RELATIVE = "generated/demo/demo_0_summary.json"
+COMMITTED_SUMMARY_SHA256 = "e25c85e54d570d48d0c4ed705643b1c3eb866471340845e6be2b2bc9feaee2a3"
+EXIT_REFUSED = 2
+
+
+class Refused(Exception):
+    """A refusal: printed as `BUILD CHECK REFUSED: <reason>`, exit 2."""
+
+
+def interpreter_ok() -> bool:
+    try:
+        return Path(sys.executable).resolve() == VENV_PYTHON.resolve()
+    except OSError:
+        return False
+
+
+def require_outside_repository(out: str) -> Path:
+    path = Path(out).resolve()
+    root = ROOT.resolve()
+    if path == root or root in path.parents:
+        raise Refused(f"output path is inside this repository: {path}")
+    return path
+
+
+def build_once(out: Path) -> tuple[int, float]:
+    from hayes_verify import demo0_summary
+
+    started = time.monotonic()
+    exit_code = demo0_summary.main(["--output", str(out)])
+    return exit_code, time.monotonic() - started
+
+
+def canonical(record: object) -> str:
+    return json.dumps(record, sort_keys=True, ensure_ascii=True)
+
+
+def compare_records(records: list[dict]) -> tuple[bool, list[str]]:
+    from hayes_verify.demo0_summary import strip_volatile_fields
+
+    stripped = [strip_volatile_fields(record) for record in records]
+    first = stripped[0]
+    equal = all(canonical(other) == canonical(first) for other in stripped[1:])
+    differing: set[str] = set()
+    if not equal:
+        keys: set[str] = set()
+        for record in stripped:
+            keys.update(record)
+        for key in keys:
+            values = {canonical(record.get(key, "<absent>")) for record in stripped}
+            if len(values) > 1:
+                differing.add(key)
+    return equal, sorted(differing)
+
+
+def committed_summary() -> tuple[str, bool]:
+    path = ROOT / COMMITTED_SUMMARY_RELATIVE
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    diff = subprocess.run(
+        ["git", "diff", "--quiet", "HEAD", "--", COMMITTED_SUMMARY_RELATIVE],
+        cwd=str(ROOT),
+        capture_output=True,
+        check=False,
+    )
+    return digest, digest == COMMITTED_SUMMARY_SHA256 and diff.returncode == 0
+
+
+def mode_build(args: list[str]) -> int:
+    if len(args) != 1:
+        raise Refused("usage: --build <out>")
+    out = require_outside_repository(args[0])
+    exit_code, seconds = build_once(out)
+    print(f"BUILD {exit_code} {seconds:.2f}")
+    return 0 if exit_code == 0 else 1
+
+
+def mode_double(args: list[str]) -> int:
+    if len(args) != 2:
+        raise Refused("usage: --double <out1> <out2>")
+    outs = [require_outside_repository(arg) for arg in args]
+    codes: list[int] = []
+    for index, out in enumerate(outs, 1):
+        exit_code, seconds = build_once(out)
+        codes.append(exit_code)
+        print(f"BUILD {index} {exit_code} {seconds:.2f}")
+    return 0 if codes == [0, 0] else 1
+
+
+def mode_compare(args: list[str]) -> int:
+    if len(args) < 2:
+        raise Refused("usage: --compare <a> <b> [<c> ...]")
+    records = [json.loads(Path(arg).read_text(encoding="utf-8")) for arg in args]
+    equal, differing = compare_records(records)
+    print(f"BUILD EQUAL {equal}")
+    if not equal:
+        print(f"DIFFERING TOP-LEVEL KEYS {differing}")
+    digest, committed_ok = committed_summary()
+    print(f"COMMITTED SUMMARY {digest} {committed_ok}")
+    return 0 if equal and committed_ok else 1
+
+
+def synthetic_record(built_at: str, other: str) -> dict:
+    from hayes_verify.demo0_summary import VOLATILE_FIELD_POINTERS
+
+    record: dict = {"other": other}
+    for pointer in sorted(VOLATILE_FIELD_POINTERS):
+        tokens = pointer.split("/")[1:]
+        node = record
+        for token in tokens[:-1]:
+            node = node.setdefault(token, {})
+        node[tokens[-1]] = 0
+    record["reconciliation_evidence"]["built_at_utc"] = built_at
+    return record
+
+
+def mode_self_test(args: list[str]) -> int:
+    if args:
+        raise Refused("usage: --self-test")
+    results: list[tuple[str, bool]] = []
+
+    first = synthetic_record("2026-01-01T00:00:00Z", "same")
+    second = synthetic_record("2026-02-02T00:00:00Z", "same")
+    equal, _ = compare_records([first, second])
+    results.append(("records differing only at built_at_utc compare equal", equal))
+
+    third = synthetic_record("2026-01-01T00:00:00Z", "changed")
+    equal, differing = compare_records([first, copy.deepcopy(third)])
+    results.append(
+        ("records differing at a non-volatile key compare unequal", not equal)
+    )
+    results.append(("the differing top-level key is named", differing == ["other"]))
+
+    try:
+        require_outside_repository(str(ROOT / "generated" / "demo" / "demo_0_summary.json"))
+        refused = False
+    except Refused:
+        refused = True
+    results.append(("an output path inside the repository is refused", refused))
+
+    try:
+        require_outside_repository(str(Path(tempfile.gettempdir()) / "r51-31-self.json"))
+        accepted = True
+    except Refused:
+        accepted = False
+    results.append(("an output path outside the repository is accepted", accepted))
+
+    for label, ok in results:
+        print(f"{'ok' if ok else 'FAILED'}: {label}")
+    passed = sum(1 for _label, ok in results if ok)
+    if passed == len(results):
+        print(f"SELF-TEST {passed} passed")
+        return 0
+    print(f"SELF-TEST {passed} passed, {len(results) - passed} failed")
+    return 1
+
+
+MODES = {
+    "--build": mode_build,
+    "--double": mode_double,
+    "--compare": mode_compare,
+    "--self-test": mode_self_test,
+}
+
+
+def main(argv: list[str]) -> int:
+    try:
+        if not interpreter_ok():
+            raise Refused(f"interpreter {sys.executable} is not {VENV_PYTHON}")
+        if not argv or argv[0] not in MODES:
+            raise Refused("usage: one of " + ", ".join(MODES))
+        return MODES[argv[0]](argv[1:])
+    except Refused as exc:
+        print(f"BUILD CHECK REFUSED: {exc}")
+        return EXIT_REFUSED
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

@@ -3293,3 +3293,95 @@ script (it is outside the permitted paths).
 
 **Estimate row** (`tests/suite_estimates.json`; `seconds` and `summary_line` only):
 `{"path": "tests/test_v61_closing_packet.py", "seconds": 166.90, "summary_line": "41 passed in 166.90s"}`.
+
+## 51-31 -- walk git timeouts re-issued, then a named refusal (R51-106 fixes 1 and 2, R51-110)
+
+P0 `ab00030fca731266d179877f94fdc8ce2335611c`; N0 268. Ruling check, the plan's first command,
+run before any edit:
+
+```text
+FIX2 SCOPE RULING True [['Walk incl. root check']]
+```
+
+**RED** (Task 1; the four new tests appended to `tests/test_demo0_summary.py`, no `src` edit;
+`$SP/r51-31-red.txt`). Each failure ends in `subprocess.TimeoutExpired: Command '['git']' timed
+out after 30 seconds`, raised by the in-memory fake and escaping the call under test:
+
+```text
+FAILED tests/test_demo0_summary.py::test_a_walk_git_read_that_times_out_once_is_reissued
+FAILED tests/test_demo0_summary.py::test_a_walk_git_read_that_keeps_timing_out_is_a_named_refusal
+FAILED tests/test_demo0_summary.py::test_a_walk_timeout_in_a_build_is_refused_with_exit_six
+FAILED tests/test_demo0_summary.py::test_a_root_check_timeout_in_the_walk_is_a_named_refusal
+4 failed in 1.23s
+```
+
+Escape points, from the tracebacks: the first two through `_read_commit_parents`
+(`demo0_summary.py:1179`); the third through `main` (`:2583`) -> `build_summary` (`:2197`) ->
+`measure_counters` (`:1386`) -> `_default_walk` -> `walk_milestone_commits` (`:1236`) ->
+`_read_commit_parents` (`:1179`); the fourth through `_default_walk` (`:1271`) ->
+`repository_root_confirmed` (`stream_git_object_provider.py:224`). In the RED file
+`TimeoutExpired` counts 8, and ImportError, ModuleNotFoundError, AttributeError, NameError and
+`ERROR collecting` count 0.
+
+**GREEN** (Task 2; `_run_walk_git`, `_walk_root_confirmed` and three constants in section E.1,
+three call lines changed, three load-bearing legs appended; the Task 2 verify, eight node ids,
+`$SP/r51-31-green.txt`):
+
+```text
+8 passed in 1.77s
+```
+
+**Pins** (`$SP/r51-31-pins.txt`; sanctioned-reader, Phase 15 discovery, claim-gate, three
+crash-matrix, consumption sweep):
+
+```text
+7 passed in 37.14s
+```
+
+**Lines** (`tests/test_lint_line_length_regression.py` alone, `$SP/r51-31-lines.txt`):
+
+```text
+8 passed in 4.52s
+```
+
+**Self-test** (`./.venv/Scripts/python.exe -B $PH/51-31-BUILD-CHECK.py.txt --self-test`, exit 0):
+
+```text
+SELF-TEST 5 passed
+```
+
+### 51-31 Task 3 (orchestrator): same-HEAD build pair and the real walk
+
+P0 `ab00030fca731266d179877f94fdc8ce2335611c`; both builds at P0, nothing committed between them.
+Quoted from the saved files with CRLF as LF and each tab (from the shell's `time` output) as one space.
+
+Before-build (precondition, nothing edited), `python -m hayes_verify.demo0_summary --output <SP>/r51-31-build-before.json`:
+
+```text
+
+real 3m27.028s
+user 0m0.015s
+sys 0m0.000s
+EXIT=0
+```
+
+After-build (Tasks 1-2 applied, uncommitted), `51-31-BUILD-CHECK.py.txt --build <SP>/r51-31-build-after.json`:
+
+```text
+BUILD 0 209.30
+EXIT=0
+```
+
+`51-31-BUILD-CHECK.py.txt --compare <before> <after>`:
+
+```text
+BUILD EQUAL True
+COMMITTED SUMMARY e25c85e54d570d48d0c4ed705643b1c3eb866471340845e6be2b2bc9feaee2a3 True
+EXIT=0
+```
+
+`tests/test_demo0_summary.py::test_the_real_milestone_walk_agrees_with_git_rev_list` (final line):
+
+```text
+1 passed in 207.44s (0:03:27)
+```

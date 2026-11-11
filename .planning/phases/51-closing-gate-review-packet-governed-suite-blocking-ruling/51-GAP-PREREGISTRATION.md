@@ -1,0 +1,89 @@
+# Phase 51 gap set after R51-94..98 -- pre-registered ground truth
+
+Status: measured by the orchestrator on 2026-11-10, before any gap planner or executor was
+dispatched, read-only. It rules on nothing. Under R51-97 the developer, not this file, rules
+whether M19-34 is a defect or a stall. Figures an executor derives later are compared with these;
+they are not evidence for themselves.
+
+## G1. The EMS FIG source cites a full blob id; the checker compares short ids
+
+- `tests/v61_closing_packet.py:612` (`_ems_figs`): `source = f"{g.EMS_RECORD_RELATIVE_PATH}@{packet46.blob_id(ems_record)}"`, a 40-character id.
+- `tests/v61_closing_packet.py:534` (`_measured_figs`, the MEASURED state): `source = f"{g.MEASURE_RELATIVE_PATH}@{packet46.blob_id(record_json.encode('utf-8'))}"`, also a 40-character id.
+- `tests/test_v61_closing_packet.py:855-860` (`fig_source_problems`): the cited id must be in a list of `packet46.short(...)` values, and `tests/v6_closing_packet.py:142-143` defines `short` as `commit[:10]`.
+- Prediction: `test_every_figure_traces_to_its_source` fails on every FIG line rendered by `_ems_figs` (COMPARED state) and by `_measured_figs` (MEASURED state). On the equal path, the 51-10 records commit would therefore have been blocked the same way the mismatch path was.
+- Measured at old F (pre-commit run of 51-10 Task 2, R51-94): `2 failed, 75 passed in 175.40s`; the EMS line read `ems_verdict: 1c27d8c006b0adc67a394b2289b645848b77990a is not the blob of .../51-EMS-RECORD.md`.
+
+## G2. The second R51-94 failure: the quoted mismatch blob is absent before its commit
+
+- `test_the_committed_packet_passes_every_sweep` read `blocks: quote SUITE-MISMATCH: git cat-file exited 128`.
+- `git hash-object` of the on-disk `51-SUITE-MISMATCH.md` gives `17bb4e550a7051d1fc9de432ce207d16b3a715e8`; the packet cites `17bb4e550a`. The blob was not in the object store because the file was uncommitted.
+- Not verified: that this clears once the record is committed with the packet. A rehearsal must show it before the new F.
+
+## G3. M19-34 at old F: the failing call and the machine's power state
+
+The shard-1 output (`$SP/pass-1/shard-1.txt`, scratchpad of the session that ran it) reads
+`1 failed, 45 passed in 10815.00s (3:00:14)`, `8065.77s call ...[M19-34]`, and
+`subprocess.TimeoutExpired: Command '[... 'cat-file', 'commit', '42374c381fea4e51e9a962c89b46f9832bc4a472']' timed out after -1805.0940000000046 seconds`.
+The file's modification time is 2026-11-10 18:56:59.6 (local time).
+
+Call path, from the shard-1 traceback: `_kill_m19_34` (`tests/test_demo0_summary_mutation_kills.py:564-568`)
+-> `test_a_required_field_that_is_null_is_refused_unless_null_is_permitted` (`tests/test_demo0_terminal_refusals.py:477`)
+-> `run_summary` (`:276`) -> `demo0_summary.main` (`:2583`) -> `build_summary` (`:2197`) -> `measure_counters` (`:1386`)
+-> `walk_milestone_commits` (`:1236`) -> `_read_commit_parents` (`:1179`)
+-> `stream_git_object_provider._run_git` (`:203`, `timeout=GIT_SUBPROCESS_TIMEOUT_SECONDS`, which is `30` at `:140`).
+In CPython 3.12 on Windows, `Popen._wait` raises `TimeoutExpired(self.args, timeout)` with the remaining time
+it was given, so a negative figure means the 30 s budget had already been overrun by 1805 s when the wait ran.
+
+Windows System log, `Microsoft-Windows-Kernel-Power` 506 (entering Modern Standby) and 507 (exiting), from
+2026-11-10 15:50 local time, read with `Get-WinEvent`:
+
+```
+2026-11-10 16:06:45 506
+2026-11-10 16:10:48 507
+2026-11-10 16:14:45 506
+2026-11-10 16:15:08 507
+2026-11-10 16:39:40 506
+2026-11-10 16:40:49 507
+2026-11-10 16:43:18 506
+2026-11-10 18:26:12 507
+2026-11-10 18:26:12 506
+2026-11-10 18:56:57 507
+2026-11-10 18:57:45 506
+2026-11-10 19:10:56 507
+2026-11-10 19:35:52 506
+2026-11-10 19:37:24 507
+2026-11-10 19:52:32 506
+2026-11-10 20:38:42 507
+2026-11-10 20:54:23 506
+2026-11-10 20:58:11 507
+2026-11-10 21:13:18 506
+2026-11-10 21:40:34 507
+2026-11-10 21:55:52 506
+2026-11-10 21:57:35 507
+2026-11-10 22:13:05 506
+2026-11-10 22:27:28 507
+2026-11-10 22:42:39 506
+2026-11-10 22:43:48 507
+2026-11-10 22:59:00 506
+2026-11-10 23:08:58 507
+```
+
+Observations, not conclusions:
+
+- The standby interval 18:26:12 -> 18:56:57 is 1845 s. 30 s + 1805 s = 1835 s. Shard 1's output was last written at 18:56:59, two seconds after that exit.
+- The connectivity events read `Disconnected, Reason: Adaptive Connected Standby` at 16:43:25 and `Disconnected, Reason: Policy Setting` at 18:26:29.
+- Standby intervals sum to roughly 8,400 s inside shard 1's run (about 15:56 to 18:57), against a reported 10,815 s.
+- Shards 2-6 also overlap standby intervals (for example 19:52:32 -> 20:38:42 during shard 3), yet their seconds (1216, 1528, 1061, 832, 1683) are within the Phase 45 shape. So standby did not freeze every run equally; the evidence does not by itself say why.
+- The other mutation killers that walk the milestone (M19-19..M19-26, M19-33) took 352-466 s each in the same shard. Prediction for a targeted run of M19-34 alone at the current HEAD, with the machine kept awake: it passes in roughly 350-470 s.
+
+## G4. Record locations that bind the pass-1 aside (R51-96)
+
+- `tests/v61_closing_gate.py:1618-1620`: `MEASURE_RELATIVE_PATH` `.planning/suite-runtime/SUITE-MEASURE-PHASE-51.json`; `MISMATCH_RELATIVE_PATH` `$PH/51-SUITE-MISMATCH.md`; `EMS_RECORD_RELATIVE_PATH` `$PH/51-EMS-RECORD.md`.
+- `freeze_commit()` (`:1674-1679`) reads F from the measurement record committed at HEAD, else from the mismatch record's single `**Run commit F:**` line, never from HEAD itself. So a pass-1 mismatch record committed at the canonical path would name the old F.
+- `tests/v61_closing_packet.py:1742-1750` (`suite_inputs`) reads both records from the working tree, so an uncommitted `51-SUITE-MISMATCH.md` on disk puts the packet into the MISMATCH state.
+
+## G5. State at the time of measurement
+
+- HEAD `a7a53eb4dd` (R51-96..98). Old F `bd406f0e9961b162d44e5929153ab072d73c1c4e`; EMS Record 2 `a01c5f0331`; R51-94 `b6b349a63a`; R51-95 `3c2e35c2b8`.
+- Porcelain 270: N0 (268) plus ` M` on `51-REVIEW-PACKET.md` (re-rendered by 51-10 Task 2) and `??` on `51-SUITE-MISMATCH.md` (51-09 Task 3). This file makes it 271 until it is committed.
+- Whole-tree collection at old F: 8895; per shard `[46, 1506, 1190, 1497, 1305, 3351]`. Any test the gap set adds changes the count, so the new F needs a new pre-registered count.

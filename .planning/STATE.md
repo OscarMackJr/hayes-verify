@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 62
-  completed_plans: 54
+  completed_plans: 55
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -88,6 +88,7 @@ progress:
 # 2026-11-11: R51-106 (all four defect readings, fb6b1092bc), G6 pre-registration aec34f7a49, R51-107..109 82ea395111, R51-110..111 44f29fa5fd; fix plans 51-31..51-34 added (plan-checker passed round 2) -> ROADMAP 24/34 In Progress, plans 52/62; percent unchanged (phases). Next: 51-31..51-34 by explicit id; --gaps-only only after 51-34 Task 2 (R51-109).
 # 2026-11-11: 51-31 executed (a9a5948c53; R51-106 fixes 1+2, R51-110; RED 4, GREEN 8, BUILD EQUAL True, real walk 1 passed; SUMMARY committed); ROADMAP 25/34 In Progress -> plans 53/62; percent unchanged (phases).
 # 2026-11-11: 51-32 executed (7c1e1e08e3; R51-106 fix 4; miss 223.34 s, hit 2.67 s, BUILD EQUAL True; determinism 2 failed (S13, 180 s), 12 passed; SUMMARY committed); ROADMAP 26/34 In Progress -> plans 54/62; percent unchanged (phases).
+# 2026-11-11: 51-33 executed (cb591b8e9b; R51-106 fix 3, R51-107, R51-108; RED 2, GREEN 14, six killer() lines only, collects 56; SUMMARY committed); ROADMAP 27/34 In Progress -> plans 55/62; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

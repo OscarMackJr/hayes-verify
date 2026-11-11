@@ -2282,3 +2282,46 @@ at each session's start. 51-09's precondition asks only that it hold no dangling
 
 **Disposition.** Nothing is deleted. 51-09's orchestrator re-checks `.pytest-temp` for dangling
 links as part of its preconditions, immediately before showing the developer the EMS command.
+
+## R51-94, the blocked 51-10 records commit (developer ruling)
+
+**The report.** 51-09 ran the six shards at F `bd406f0e9961b162d44e5929153ab072d73c1c4e`;
+union-check printed `PROBLEMS 1` (unexpected
+`tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-34]`,
+absent none); `51-SUITE-MISMATCH.md` was written from saved tool output (MISMATCH RECORD CHECK PASS
+blocks 7 runs 1) and is not committed. 51-10 Task 1: EMS record 2 committed alone at
+`a01c5f0331f27316d1c0d7fca064560d9a50b914` (parent F); `51-EMS-CHECK.py.txt --require-taken 2`
+printed `RECORDS EQUAL`, `PROBLEMS 0`. 51-10 Task 2 (mismatch path, `measure-record` not run):
+`write_packet()` re-rendered the packet; the pre-commit run of `tests/test_v61_closing_packet.py
+tests/test_v61_closing_gate.py` read `2 failed, 75 passed in 175.40s`:
+
+- `test_the_committed_packet_passes_every_sweep`: `blocks: quote SUITE-MISMATCH: git cat-file exited 128`
+- `test_every_figure_traces_to_its_source`: `ems_verdict: 1c27d8c006b0adc67a394b2289b645848b77990a is
+  not the blob of .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-EMS-RECORD.md`
+
+Orchestrator reading (not a ruling): `_ems_figs` (`tests/v61_closing_packet.py:612`) writes
+`packet46.blob_id(ems_record)` in full, while `fig_source_problems`
+(`tests/test_v61_closing_packet.py:855-860`) compares `packet46.short(...)` (10 characters); the
+cited blob is correct (HEAD, disk and the FIG all `1c27d8c006...`). The first failure is the
+uncommitted mismatch record's blob `17bb4e550a` absent from the object store; expected, not
+verified, to clear on commit.
+
+### R51-94, header "Records fix"
+
+**Question as asked:** 51-10's records commit is blocked. In the pre-commit run of the packet and gate tests, 2 of 77 failed. (1) test_every_figure_traces_to_its_source: a renderer defect. _ems_figs (tests/v61_closing_packet.py:612) cites the EMS record's full blob id, but the checker compares against 10-character short ids, so it can never pass. Fixing it is a one-line edit under tests/, which 51-10 forbids after F. (2) test_the_committed_packet_passes_every_sweep: the quoted mismatch record isn't committed yet, so its blob doesn't exist; this probably clears on commit but is unverified. The D51-06 mismatch (M19-34, unexpected) is a separate question, still to be asked. How should the blocked records commit be handled?
+
+**Options offered, in order:**
+
+- `Gap plan, new F` -- "Commit this answer to 51-RULINGS-EXECUTE.md now and stop this plan set. Plan a gap that fixes the EMS FIG blob id, then a new F, new EMS records and a re-run of all six shards (about 2.6 h or more). This also covers the diagnose-and-re-run path for M19-34 if you choose that."
+- `Commit, disclose 2` -- "Make the records commit anyway, with the two failing tests disclosed as measured, and carry them to the gate. This departs from 51-10 ('a failure is a stop ... never patched'), and Task 2's verify will not read 6 passed."
+- `Not ruling now` -- "Nothing is decided. The phase pauses here with Record 2 committed and the packet and mismatch record uncommitted on disk."
+
+**Option selected (verbatim):** "Gap plan, new F"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** This plan set (51-10 onward) stops. No records commit is made at this F; the
+re-rendered packet and `51-SUITE-MISMATCH.md` stay uncommitted on disk as measured. Next: gap
+plan(s) fixing the EMS FIG blob id, then a new F, new EMS records 1 and 2 and the six shards
+re-run. The D51-06 question on `M19-34` (diagnose, fix and re-run, or carry) has not been asked;
+this ruling does not answer it, and it is asked before the gap plans are written.

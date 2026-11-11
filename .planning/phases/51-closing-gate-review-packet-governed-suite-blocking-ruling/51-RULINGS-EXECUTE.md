@@ -2686,3 +2686,37 @@ own `AskUserQuestion` with R51-110..R51-111; no option carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** 51-29's review surface excludes `51-RED-OBSERVATIONS.md`; it covers the code files, the build-check script and the amended 51-28/29/30 plan lines.
+
+## R51-112, the 51-28 rehearsal verdict FAIL (developer instruction)
+
+**The report.** 51-28 Task 2 ran `51-28-REHEARSAL.py.txt` (driver committed at b94182cbb8) over two
+`git clone --local` copies at `b94182cbb826464c2045c6ed9103174379288424`; it printed `REHEARSAL FAIL`
+(exit 1). Measured by the orchestrator from the saved outputs (read only, nothing committed):
+
+- Both legs: `freeze_commit() == F' True`, `committed_ruling_problems() []`, `packet equals render True`,
+  R' chain `ruling_commit_problems []`, `R' rehearsal_problems count 25`; EQUAL leg union-check
+  `PROBLEMS 0` (failed 13), measure-record `RECORD pass 1 collected 8895` and `CEILING shard-1`.
+- `tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants` failed in
+  every run (pre-commit, post-commit, ruled; both legs) with `hayes_verify resolved outside the
+  repository root: C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`: in a clone the
+  editable install imports this worktree's `src` (the plan's stated clone limitation).
+- `tests/test_v61_closing_gate.py::test_the_record_at_head_carries_no_mark_of_a_rehearsal` failed under
+  R' (as designed) but the driver printed it `UNEXPLAINED`: in the `-vv` full diff pytest wraps each
+  problem string across two lines (`...the rehearsal's '` / `'date'`), so a per-item suffix match fails.
+- G2: MISMATCH pre-commit `2 failed, 77 passed` (the quote-blocks sweep test and the selfkey test);
+  post-commit `1 failed, 78 passed` (selfkey only), so the sweep failure cleared after the commit; the
+  driver nonetheless printed `G2 CLEARS AFTER COMMIT no`, because it requires post-commit 0 failed.
+- Outputs kept under `<SP>/r51-28-clones` (orchestrator scratchpad); not deleted.
+
+The orchestrator offered two routes: a gap plan fixing the driver and a re-run, or recording the run
+as measured with developer rulings on G2 and the two failures.
+
+### R51-112, developer instruction typed in the main session
+
+**Instruction (verbatim):** "plan a gap plan to fix the driver and re-run"
+
+**Disposition.** A gap plan (51-35) fixes `51-28-REHEARSAL.py.txt` so that (a) the selfkey import-root
+failure is handled as a named clone limitation rather than counted against the verdict, without
+hiding any other failure, and (b) problem items are matched across `-vv` line wraps; then 51-28
+Task 2 is re-run with a fresh clones directory. No gate, packet, src or test file changes under this
+instruction. The first run's outputs stay as measured and are cited in the ledger.

@@ -87,3 +87,16 @@ Observations, not conclusions:
 - HEAD `a7a53eb4dd` (R51-96..98). Old F `bd406f0e9961b162d44e5929153ab072d73c1c4e`; EMS Record 2 `a01c5f0331`; R51-94 `b6b349a63a`; R51-95 `3c2e35c2b8`.
 - Porcelain 270: N0 (268) plus ` M` on `51-REVIEW-PACKET.md` (re-rendered by 51-10 Task 2) and `??` on `51-SUITE-MISMATCH.md` (51-09 Task 3). This file makes it 271 until it is committed.
 - Whole-tree collection at old F: 8895; per shard `[46, 1506, 1190, 1497, 1305, 3351]`. Any test the gap set adds changes the count, so the new F needs a new pre-registered count.
+
+## G6. Pins on the R51-106 fix surface (measured 2026-11-11 before the fix planner was dispatched)
+
+Appended after R51-106; G1-G5 above are unchanged.
+
+- `tests/test_demo0_summary.py:54-56`: `SANCTIONED_SUBPROCESS_READERS = frozenset({"hayes_verify.demo0_git_reader", "hayes_verify.stream_git_object_provider"})`; `assert_reach_only_sanctioned_subprocess_readers` (`:739`) fails any reached first-party module other than those two that imports `subprocess` directly. So `demo0_summary.py` must not `import subprocess`.
+- `src/hayes_verify/demo0_summary.py` is 2600 lines; the walk symbols are `_read_commit_parents` (`:1174`), `_is_ancestor_of` (`:1196`), `walk_milestone_commits` (`:1214`) and `_default_walk` (`:1268`, called at `:1301`, `:1335`, `:1386`). It has no `functools` or `lru_cache` use today.
+- `tests/test_run_service_crash_matrix.py:5840` and `:6326` name `("hayes_verify/demo0_summary.py", "resolve_provenance_value", "globals", "globals()")`; the crash matrix scans `src/` modules, so a new module-level cache or global in `demo0_summary.py` may meet its rules.
+- `tests/test_demo1a_checkpoint_ancestry.py:386` lists `("src/hayes_verify/demo0_summary.py", False)`.
+- `tests/test_demo0_summary_mutation_kills.py:79` and `:903` bind the harness to `19-MUTATION-LEDGER.md`.
+- `tests/test_suite_shard_signed_list.py:381` records that `tests/test_demo0_summary_mutation_kills.py` (2862.69 s alone) cannot be split.
+- `tests/test_suite_shard_six_measurement.py:53-54` names the two `test_demo0_summary.py` provenance ids among the expected failures.
+- The stream provider `src/hayes_verify/stream_git_object_provider.py` is excluded from change by R51-106 (TARGET-02 pin b2abf6084a, override 9).

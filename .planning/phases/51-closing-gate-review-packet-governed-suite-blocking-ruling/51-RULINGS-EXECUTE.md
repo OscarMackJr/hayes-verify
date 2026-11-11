@@ -2720,3 +2720,29 @@ failure is handled as a named clone limitation rather than counted against the v
 hiding any other failure, and (b) problem items are matched across `-vv` line wraps; then 51-28
 Task 2 is re-run with a fresh clones directory. No gate, packet, src or test file changes under this
 instruction. The first run's outputs stay as measured and are cited in the ledger.
+
+## R51-113, the 51-35 route for the selfkey import-root failure (developer ruling)
+
+Raised by the 51-35 planner: the disposition text of R51-112 was the orchestrator's wording, and a
+planning measurement (a throwaway clone with `PYTHONPATH=<clone>/src`: the packet and gate files read
+`79 passed in 168.67s`) showed a second route. Asked in one call of the orchestrator's own
+`AskUserQuestion`; no option carried a preference.
+
+### R51-113, header "51-35 route"
+
+**Question as asked:** R51-112's disposition (a) says the selfkey import-root failure is "handled as a named clone limitation". A planning measurement shows that binding each clone to its own src (PYTHONPATH) removes the failure: the two files read '79 passed' in a clone. Which route does 51-35 take?
+
+**Options offered, in order:**
+
+- `Clone imports its src` -- "Every clone subprocess runs with PYTHONPATH=<clone>/src; the driver refuses a leg whose hayes_verify is not the clone's. No failure is excused, and G2 'yes' requires POST-COMMIT 0 failed. The selfkey test (the store import-closure gate) runs for real in the rehearsal."
+- `Named clone limitation` -- "The clone keeps importing this worktree's src. The selfkey failure is excused only when its whole section holds that single 'resolved outside the repository root' assertion naming this worktree's src. G2 'yes' then means '0 failed apart from the named clone limitation'. The selfkey test is never exercised in the rehearsal."
+
+**Option selected (verbatim):** "Named clone limitation"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-35 keeps the clones importing this worktree's `src`. The driver excuses the
+selfkey failure only when the failing test's whole section holds that single `resolved outside the
+repository root` assertion naming this worktree's `src`; any other content in that section, or any
+other failure, counts against the verdict. G2 `yes` means 0 failed apart from that named clone
+limitation. The selfkey test is not exercised in the rehearsal; it runs for real at F in this worktree.

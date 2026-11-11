@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 58
-  completed_plans: 51
+  completed_plans: 52
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -84,6 +84,7 @@ progress:
 # 2026-11-11: 51-09 ran the six shards at old F bd406f0e99 (union-check PROBLEMS 1, M19-34 unexpected; mismatch recorded, uncommitted); 51-10 EMS record 2 a01c5f0331 (RECORDS EQUAL), records commit blocked (2 failed); R51-94 b6b349a63a, R51-95 3c2e35c2b8, R51-96..98 a7a53eb4dd, pre-registration 260cea3ad1, R51-99..104 15e0910b2f; gap plans 51-25..51-30 added (plan-checker passed round 3; commit 5107208579; ROADMAP 21/30 In Progress) -> plans 49/58; percent unchanged (phases). Next: /gsd-execute-phase 51 --gaps-only, then 51-09, 51-10, 51-11 by id (R51-104).
 # 2026-11-11: 51-25 executed by the orchestrator (aside 33092e47a8, amendments 70c8ed69eb; R51-96, R51-98, R51-100..R51-103; 77 passed, sweep 29 passed; SUMMARY committed); ROADMAP 22/30 In Progress -> plans 50/58; percent unchanged (phases).
 # 2026-11-11: 51-26 executed (b12d8f7a1e; R51-94, R51-99; RED 49, GREEN 41/38 passed; 51-21 rehearsal FAIL pre-existing, carried to 51-29; SUMMARY committed); ROADMAP 23/30 In Progress -> plans 51/58; percent unchanged (phases).
+# 2026-11-11: 51-27 executed by the orchestrator (keep-awake 'I ran them'; evidence 562c3a4e76, M19-34 alone 1 passed in 231.17s; R51-105 'Defect' 8e7388045f; fix plan 51-31 to be planned; SUMMARY committed); ROADMAP 24/30 In Progress -> plans 52/58; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

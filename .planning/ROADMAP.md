@@ -2300,7 +2300,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-24-PLAN.md -- gap: FIG newest_review_round_critical renamed newest_review_round_open_c, packet re-rendered (R51-88..R51-90) (HGATE-01, HTST-04)
 - [x] 51-25-PLAN.md -- gap: pass-1 records set aside (51-SUITE-MISMATCH-PASS-1.md, 51-EMS-RECORD-PASS-1.md), EMS record reset to the skeleton, packet restored by hand; line-neutral amendments of 51-09/51-10 (R51-96, R51-98, R51-100..R51-103) (HGATE-02, HGATE-01) -- not autonomous
 - [x] 51-26-PLAN.md -- gap: suite and EMS FIG sources cite short blob ids, RED test and in-memory disarm leg, two authorized expected values (R51-94, R51-99) (HGATE-01, HGATE-02)
-- [ ] 51-27-PLAN.md -- gap: M19-34 evidence (targeted run, Kernel-Power events, call path) and the blocking defect/stall checkpoint; keep-awake prepared for the developer; no fix pre-written (R51-95, R51-97) (HGATE-02) -- not autonomous
+- [x] 51-27-PLAN.md -- gap: M19-34 evidence (targeted run, Kernel-Power events, call path) and the blocking defect/stall checkpoint; keep-awake prepared for the developer; no fix pre-written (R51-95, R51-97) (HGATE-02) -- not autonomous
 - [ ] 51-28-PLAN.md -- gap: the post-F path rehearsed in git clone --local copies before F, EQUAL and MISMATCH states plus a rehearsal-marked R'; settles G2 (R51-94, R51-103) (HGATE-02, HGATE-01) -- not autonomous
 - [ ] 51-29-PLAN.md -- gap: code review of the gap diff with an explicit file list to 51-29-REVIEW.md, every finding disposed by the developer (HGATE-01, HGATE-02) -- not autonomous
 - [ ] 51-30-PLAN.md -- gap: re-freeze -- keep-awake checkpoint, gap set shown closed, wave-merge set, targeted pass within the 13, collected count and run order re-registered; then 51-09..51-11 by id (R51-94, R51-104) (HGATE-02) -- not autonomous
@@ -2362,7 +2362,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 23/30 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 24/30 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

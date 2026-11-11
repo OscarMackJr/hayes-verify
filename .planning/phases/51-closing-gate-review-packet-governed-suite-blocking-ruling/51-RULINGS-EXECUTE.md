@@ -2584,3 +2584,64 @@ The excluded variants stay excluded: no change to `stream_git_object_provider.py
 b2abf6084a, override 9) and no removal of the per-parent merge-base (S13 ids, V61 union check).
 `V61_EXPECTED_FAILED_IDS` is never edited (R51-95). Nothing in `src`, `tests` or `scripts` changed
 before or with this record.
+
+## R51-107, the R51-106 fix 3 placement (developer ruling)
+
+Raised by the fix planner for 51-31..51-34 after R51-106; asked in one call of the orchestrator's
+own `AskUserQuestion` with R51-107..R51-109; no option carried a preference.
+
+### R51-107, header "Fix 3 place"
+
+**Question as asked:** R51-106 fix 3: where should the killer-leg retry live?
+
+**Options offered, in order:**
+
+- `Harness-wide` -- "The six killer() calls of test_every_declared_mutant_is_killed_by_its_named_control (:931, :934, :942, :944, :947, :949) become _run_leg(killer), line-neutral. This authorizes those six existing lines under S11. Every walking killer is covered."
+- `_kill_m19_34 only` -- "Only _kill_m19_34's body (:565-568) changes, line-neutral; the generic test is untouched. M19-19..M19-26 and M19-33 stay exposed to a standby timeout."
+
+**Option selected (verbatim):** "Harness-wide"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-33 changes the six `killer()` calls of `test_every_declared_mutant_is_killed_by_its_named_control` (`:931, :934, :942, :944, :947, :949`) to `_run_leg(killer)`, line-neutral; S11 is satisfied for exactly those six lines.
+
+## R51-108, the R51-106 fix 3 retry key (developer ruling)
+
+Raised by the fix planner for 51-31..51-34 after R51-106; asked in one call of the orchestrator's
+own `AskUserQuestion` with R51-107..R51-109; no option carried a preference.
+
+### R51-108, header "Fix 3 key"
+
+**Question as asked:** Which failures count as an environmental timeout for that retry?
+
+**Options offered, in order:**
+
+- `Raw and walk refusal` -- "A raw TimeoutExpired, or the WALK_GIT_TIMEOUT refusal from 51-31. A demo0_git_reader timeout (the IN-05 'TimeoutExpired: ' text inside a refusal such as HAYES_REPOSITORY_UNRESOLVED) is not retried, and in an inert M19-34 mutated leg it could still read as a kill, as it can today."
+- `Also git-reader text` -- "Also retries when the failure text contains 'TimeoutExpired: ', which closes that path too. It adds one test (collected 8918, targeted pass 2847)."
+
+**Option selected (verbatim):** "Raw and walk refusal"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The retry keys on a raw `TimeoutExpired` or the `WALK_GIT_TIMEOUT` refusal only; a `demo0_git_reader` timeout inside another refusal is not retried, and that residual path is disclosed, not closed. Predicted collected count 8917, targeted pass `4 failed, 2846 passed` (to be measured in 51-34 and 51-30).
+
+## R51-109, how 51-28..51-30 wait for 51-31..51-34 (developer ruling)
+
+Raised by the fix planner for 51-31..51-34 after R51-106; asked in one call of the orchestrator's
+own `AskUserQuestion` with R51-107..R51-109; no option carried a preference.
+
+### R51-109, header "Fix order"
+
+**Question as asked:** R51-105 named one fix plan, and 51-28 checks 'the fix plan its disposition names'; R51-106 made it 51-31..51-34, and 51-28..51-30 share waves 24-26 with them. How should 51-28..51-30 wait?
+
+**Options offered, in order:**
+
+- `Amend and re-wave` -- "51-34 Task 2 edits line-neutrally: 51-28 :5 wave 28, :6 depends_on 51-34, :43 names 51-31..51-34; 51-29 :5 wave 29; 51-30 :5 wave 30, :72 the new targeted count, :135 names 51-31..51-34. Then --gaps-only runs as R51-104 says."
+- `Amend text, run by id` -- "Only 51-28 :43 and 51-30 :72 and :135 are edited. 51-28, 51-29 and 51-30 are then dispatched by id."
+- `Rule the reading only` -- "No planning edit. The ruling records that 'the fix plan' means 51-31..51-34 and that 2826 reads as 2826 plus the added tests. Dispatch by id."
+
+**Option selected (verbatim):** "Amend and re-wave"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-34 Task 2 makes exactly the listed line-neutral edits to 51-28 (:5, :6, :43), 51-29 (:5) and 51-30 (:5, :72, :135); afterwards `--gaps-only` orders 51-28..51-30 after 51-34, and 51-09..51-11 still follow by id (R51-104). Until 51-34 Task 2 is committed, 51-31..51-34 are dispatched by explicit id, never by `--gaps-only`.

@@ -12,7 +12,7 @@ state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 58
+  total_plans: 62
   completed_plans: 52
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
@@ -85,6 +85,7 @@ progress:
 # 2026-11-11: 51-25 executed by the orchestrator (aside 33092e47a8, amendments 70c8ed69eb; R51-96, R51-98, R51-100..R51-103; 77 passed, sweep 29 passed; SUMMARY committed); ROADMAP 22/30 In Progress -> plans 50/58; percent unchanged (phases).
 # 2026-11-11: 51-26 executed (b12d8f7a1e; R51-94, R51-99; RED 49, GREEN 41/38 passed; 51-21 rehearsal FAIL pre-existing, carried to 51-29; SUMMARY committed); ROADMAP 23/30 In Progress -> plans 51/58; percent unchanged (phases).
 # 2026-11-11: 51-27 executed by the orchestrator (keep-awake 'I ran them'; evidence 562c3a4e76, M19-34 alone 1 passed in 231.17s; R51-105 'Defect' 8e7388045f; fix plan 51-31 to be planned; SUMMARY committed); ROADMAP 24/30 In Progress -> plans 52/58; percent unchanged (phases).
+# 2026-11-11: R51-106 (all four defect readings, fb6b1092bc), G6 pre-registration aec34f7a49, R51-107..109 82ea395111, R51-110..111 44f29fa5fd; fix plans 51-31..51-34 added (plan-checker passed round 2) -> ROADMAP 24/34 In Progress, plans 52/62; percent unchanged (phases). Next: 51-31..51-34 by explicit id; --gaps-only only after 51-34 Task 2 (R51-109).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

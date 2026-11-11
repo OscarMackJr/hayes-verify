@@ -464,6 +464,17 @@ EMS_CHECK_PATH: Final[Path] = g.PHASE_DIR / "51-EMS-CHECK.py.txt"
 EMS_COMMAND: Final[str] = f"./.venv/Scripts/python.exe {EMS_CHECK_RELATIVE_PATH}"
 EMS_REQUIRED: Final[frozenset[int]] = frozenset({1, 2})
 MEASURE_TOOL: Final[str] = "./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record"
+# R51-94, G1: suite and EMS FIG sources cite the 10-character blob id every checker compares.
+FIG_SOURCE_SHORT_ARMED: Final[bool] = True
+
+
+def _fig_source(path: str, data: bytes) -> str:
+    """`<path>@<id>`: the short blob id of `data` while FIG_SOURCE_SHORT_ARMED, else the full
+    id (read at call time, so a test can disarm it in memory)."""
+    ident = packet46.blob_id(data)
+    if FIG_SOURCE_SHORT_ARMED:
+        ident = packet46.short(ident)
+    return f"{path}@{ident}"
 
 
 class SuiteStateError(ValueError):
@@ -531,7 +542,7 @@ def _measured_figs(record_json: str) -> list[str]:
         record = json.loads(record_json)
         run = _measured_run(record)
         command = measure_command(record, run)
-        source = f"{g.MEASURE_RELATIVE_PATH}@{packet46.blob_id(record_json.encode('utf-8'))}"
+        source = _fig_source(g.MEASURE_RELATIVE_PATH, record_json.encode("utf-8"))
         rows: list[tuple[str, object]] = [
             ("suite_run_commit", run["run_commit"]),
             ("suite_collected_total", run["collected_total"]),
@@ -609,7 +620,7 @@ def _ems_figs(ems_record: bytes) -> list[str]:
     report, problems = ems_check().check(ems_record, EMS_REQUIRED)
     if problems:
         raise SuiteStateError(f"the EMS record check reports {problems}")
-    source = f"{g.EMS_RECORD_RELATIVE_PATH}@{packet46.blob_id(ems_record)}"
+    source = _fig_source(g.EMS_RECORD_RELATIVE_PATH, ems_record)
     verdict = report[2]
     rows = [("ems_verdict", verdict.replace(" ", "_"))]
     for line in report[3:]:

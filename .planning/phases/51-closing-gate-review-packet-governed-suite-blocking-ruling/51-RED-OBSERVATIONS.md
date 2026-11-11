@@ -3208,3 +3208,88 @@ collection error.
 **Pre-registered collected at F:** 8895
 
 **Registered run order:** shard-1,shard-2,shard-3,shard-4,shard-5,shard-6
+
+## 51-26 -- FIG sources cite short ids (R51-94, G1)
+
+P0 `66a038d50f1ab672a343dca33727942810f6d23c`, N0 268. First command, the R51-99 F1 assertion
+(objective, Authorization paragraph), exit 0: `F1 RULING True`.
+
+**RED** (Task 1, before any renderer change; `-p tests.aa4_suite_netblock`, the one node
+`test_rendered_suite_and_ems_figures_trace_to_their_sources`). Final line: `1 failed in 2.01s`.
+The failure is the MEASURED+COMPARED case's `assert fig_source_problems(text) == []`:
+
+```text
+E           AssertionError: assert ['suite_run_c...51.json', ...] == []
+E             Left contains 49 more items, first extra item: 'suite_run_commit: bfeae462a476b69531b16076cfbabf64623de4a2 is not the blob of .planning/suite-runtime/SUITE-MEASURE-PHASE-51.json'
+```
+
+The `-vv` re-run (`1 failed in 1.71s`) lists all 49 items, each `<name>: <40 hex> is not the blob
+of <path>`: 48 cite `bfeae462a476b69531b16076cfbabf64623de4a2` for
+`.planning/suite-runtime/SUITE-MEASURE-PHASE-51.json` and 1 (`ems_verdict`) cites
+`c3dd0dbaaa9d61599c9ce73db1384c8880e5d7a3` for `$PH/51-EMS-RECORD.md`. No ImportError,
+ModuleNotFoundError, AttributeError, NameError or collection error in the output (count 0).
+
+**Forced failures** (whole packet test file after the renderer change, before the two
+authorized lines; final line `2 failed, 38 passed in 159.58s (0:02:39)`):
+
+```text
+tests\test_v61_closing_packet.py:314: AssertionError
+E             At index 1 diff: 'bfeae462a4' != 'bfeae462a476b69531b16076cfbabf64623de4a2'
+FAILED tests/test_v61_closing_packet.py::test_the_suite_figure_judge_is_load_bearing
+tests\test_v61_closing_packet.py:451: AssertionError
+E                 At index 1 diff: 'c3dd0dbaaa' != 'c3dd0dbaaa9d61599c9ce73db1384c8880e5d7a3'
+FAILED tests/test_v61_closing_packet.py::test_the_ems_section_quotes_the_committed_check_verdict
+```
+
+Under R51-99 (F1, "Both renderers + both values") only, `:312` became
+`blob = packet46.short(packet46.blob_id(measured_json.encode("utf-8")))` and `:450` became
+`ident = packet46.short(packet46.blob_id(record))`.
+
+**GREEN** (each one background process, `-p tests.aa4_suite_netblock`):
+
+```text
+Task 1 node after the renderer change: 1 passed in 1.79s
+Task 2 verify (5 nodes): 5 passed in 16.29s
+tests/test_v61_closing_packet.py: 41 passed in 166.90s (0:02:46)
+tests/test_v61_closing_gate.py: 38 passed in 16.91s
+tests/test_lint_line_length_regression.py + the estimates-file node: 9 passed in 2.62s
+tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record: 1 passed in 21.85s
+```
+
+Ruff on the two Python files: `All checks passed!`.
+
+**Packet.** `p.PACKET_PATH.read_bytes() == p.render_packet().encode("utf-8")`: `True`; sha256
+`d46766034996d356b389a78c02a4e676c5d56d15b476eeff15cc08cb851216ae`; `write_packet()` not run.
+
+**Committed proofs** (`./.venv/Scripts/python.exe -B`), at P0 and after the change:
+
+```text
+51-ITEMS-CHECK (default)        P0 PROBLEMS 0      after PROBLEMS 0
+51-ITEMS-CHECK --packet-table   P0 PROBLEMS 0      after PROBLEMS 0
+51-ITEMS-CHECK --packet         P0 PROBLEMS 0      after PROBLEMS 0
+51-20-REHEARSAL                 P0 REHEARSAL OK    after REHEARSAL OK
+51-21-REHEARSAL                 P0 REHEARSAL FAIL  after REHEARSAL FAIL (byte-identical output)
+51-22-REHEARSAL                 P0 REHEARSAL OK    after REHEARSAL OK
+```
+
+51-21-REHEARSAL already failed at P0, before any 51-26 edit. Every test line in it passed. The
+failure is its GROWN line: its synthetic section uses ids R51-97 and R51-98, and the real
+`### R51-97, header "M19-34 call"` (committed at a7a53eb4dd) now opens a second block. The P0
+and post-change outputs are byte-identical:
+
+```text
+HEAD test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+LOST changed ['R45-05', 'R45-07', 'R48-08', 'R48-11'] lost []
+RULED record PERFORMED
+RULED test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN rulings +14 own ['### R51-97, header "M19-34 call"', '### R51-97, header "rehearsal one"'] pair unbound coarse 3 loose named split {'selection': 19, 'named': 8, 'unbound': 18} problems []
+GROWN test_a_ruling_block_opens_only_at_a_heading_naming_no_second_ruling passed
+GROWN test_a_ruling_block_opens_only_at_its_own_heading passed
+REHEARSAL FAIL
+```
+
+51-22-REHEARSAL already uses R51-997/R51-998, so it is unaffected. 51-26 does not edit the 51-21
+script (it is outside the permitted paths).
+
+**Estimate row** (`tests/suite_estimates.json`; `seconds` and `summary_line` only):
+`{"path": "tests/test_v61_closing_packet.py", "seconds": 166.90, "summary_line": "41 passed in 166.90s"}`.

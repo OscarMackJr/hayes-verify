@@ -309,7 +309,7 @@ def test_the_suite_figure_judge_is_load_bearing() -> None:
     assert figs["shard_3_seconds"] == "1648.17"
     assert figs["shard_6_skipped"] == "1"
     assert figs["suite_shards_at_or_over_ceiling"] == "none"
-    blob = packet46.blob_id(measured_json.encode("utf-8"))
+    blob = packet46.short(packet46.blob_id(measured_json.encode("utf-8")))
     for fig in p.fig_lines(measured_section):
         assert (fig.path, fig.ident) == (g.MEASURE_RELATIVE_PATH, blob), fig.name
         assert fig.command.startswith(p.MEASURE_TOOL + " "), fig.name
@@ -447,7 +447,7 @@ def test_the_ems_section_quotes_the_committed_check_verdict() -> None:
         section = p.render_ems_section("MEASURED", record)
         assert _figs(section) == rows
         for fig in p.fig_lines(section):
-            ident = packet46.blob_id(record)
+            ident = packet46.short(packet46.blob_id(record))
             assert (fig.path, fig.ident) == (g.EMS_RECORD_RELATIVE_PATH, ident)
             assert fig.command == p.EMS_COMMAND
         assert (p.EMS_DIFFER_STATEMENT in section) == (verdict == "RECORDS DIFFER")
@@ -2757,3 +2757,83 @@ def test_the_unfixed_review_ids_are_listed_with_their_rulings(
         p.unfixed_review_lines()
     monkeypatch.undo()
     assert p.unfixed_review_lines() == listed
+
+
+# ---------------------------------------------------------------------------------------------
+# 51-26 (R51-94, G1): the suite and EMS FIG lines cite the short blob id fig_source_problems
+# compares. The synthetic records are served as the HEAD blobs of their paths, in memory, as they
+# will be once the records are committed; nothing is written.
+# ---------------------------------------------------------------------------------------------
+
+
+def _ems_records() -> tuple[bytes, bytes]:
+    ems = p.ems_check()
+    taken = ems._taken([ems.SIM_HEAD, ems.SIM_BRANCH, ems.SIM_COUNT])
+    equal = ems._text(taken, copy.copy(taken))
+    differ = ems._text(taken, ems._taken([b"3" * 40, ems.SIM_BRANCH, ems.SIM_COUNT]))
+    return equal, differ
+
+
+def _serve(monkeypatch: pytest.MonkeyPatch, served: dict[str, bytes]) -> None:
+    original = g._committed_blob
+
+    def committed_blob(commit: str, path: str) -> bytes | None:
+        return served[path] if path in served else original(commit, path)
+
+    monkeypatch.setattr(g, "_committed_blob", committed_blob)
+
+
+def test_rendered_suite_and_ems_figures_trace_to_their_sources(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    measured_json = _json(_record())
+    equal, differ = _ems_records()
+    served = {g.MEASURE_RELATIVE_PATH: measured_json.encode("utf-8")}
+    _serve(monkeypatch, served)
+    suite = p.render_suite_section("MEASURED", measured_json, None)
+    mismatch = p.render_suite_section("MISMATCH", None, SYNTHETIC_MISMATCH)
+
+    served[g.EMS_RECORD_RELATIVE_PATH] = equal
+    for state, section, count in (("MEASURED", suite, 49), ("MISMATCH", mismatch, 1)):
+        text = "\n\n".join([section, p.render_ems_section(state, equal)])
+        assert len(p.fig_lines(text)) == count, state
+        assert fig_source_problems(text) == []
+
+    served[g.EMS_RECORD_RELATIVE_PATH] = differ
+    text = p.render_ems_section("MEASURED", differ)
+    assert len(p.fig_lines(text)) == 2
+    assert fig_source_problems(text) == []
+
+
+def test_fig_source_short_ids_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    measured_json = _json(_record())
+    equal, _ = _ems_records()
+    served = {
+        g.MEASURE_RELATIVE_PATH: measured_json.encode("utf-8"),
+        g.EMS_RECORD_RELATIVE_PATH: equal,
+    }
+
+    def render() -> str:
+        suite = p.render_suite_section("MEASURED", measured_json, None)
+        return "\n\n".join([suite, p.render_ems_section("MEASURED", equal)])
+
+    _serve(monkeypatch, served)
+    armed = render()
+    assert len(p.fig_lines(armed)) == 49
+    assert all(len(fig.ident) == 10 for fig in p.fig_lines(armed))
+    assert fig_source_problems(armed) == []
+
+    # Disarmed in memory, every suite and EMS FIG cites the full id the checker cannot match.
+    monkeypatch.setattr(p, "FIG_SOURCE_SHORT_ARMED", False)
+    found = fig_source_problems(render())
+    assert len(found) == 49
+    paths = (g.MEASURE_RELATIVE_PATH, g.EMS_RECORD_RELATIVE_PATH)
+    for problem in found:
+        prefix = problem[: problem.index(" of ") + len(" of ")]
+        assert re.fullmatch(r"[a-z0-9_]+: [0-9a-f]{40} is not the blob of ", prefix), problem
+        assert problem[len(prefix):] in paths, problem
+
+    monkeypatch.undo()
+    assert p.FIG_SOURCE_SHORT_ARMED is True
+    _serve(monkeypatch, served)
+    assert fig_source_problems(render()) == []

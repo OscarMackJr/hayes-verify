@@ -2407,3 +2407,118 @@ option of each question carried "(Recommended)", the orchestrator's recommendati
 **Free-text notes (verbatim):** none
 
 **Disposition.** The gap set replaces only that acceptance line of 51-09 Task 3 with `git diff --quiet F HEAD -- scripts tests` plus porcelain N0, keeping the line count unchanged.
+
+## R51-99, gap-plan forks F1, F5, F2, F4, F3 and the run order (developer rulings)
+
+Raised by the gap planner (F1-F4) and the plan-checker (F5 from its B3, run order from its W2) over
+51-25..51-30. Asked in two calls of the orchestrator's own `AskUserQuestion`; no option carried a
+preference. Each ruling has its own heading below.
+
+### R51-99, header "F1 FIG fix"
+
+Asked in call 1 (2026-11-10).
+
+**Question as asked:** F1 (before 51-26): R51-94 named only the EMS FIG blob id. The same full-id defect is in _measured_figs (tests/v61_closing_packet.py:534, the MEASURED/equal path), and fixing both changes two existing expected values in tests/test_v61_closing_packet.py: line 312 'blob = packet46.blob_id(measured_json...)' and line 450 'ident = packet46.blob_id(record)'. Under S11 changing an existing expected value is a stop unless authorized. What is authorized?
+
+**Options offered, in order:**
+
+- `Both renderers + both values` -- "Fix :534 and :612 to cite short ids, and change the expected values at :312 and :450 to match. Without the :534 fix, the equal path is blocked the same way the mismatch path was (G1)."
+- `EMS only (:612)` -- "Fix only what R51-94 named. On the equal path, the records commit is then predicted to fail test_every_figure_traces_to_its_source again."
+- `Not ruling now` -- "51-26 does not start; the gap set pauses after 51-25."
+
+**Option selected (verbatim):** "Both renderers + both values"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-26 fixes `tests/v61_closing_packet.py:534` and `:612` to cite short blob ids and changes the expected values at `tests/test_v61_closing_packet.py:312` and `:450` to match; S11 is satisfied for exactly those two values.
+
+### R51-100, header "F5 porcelain"
+
+Asked in call 1 (2026-11-10).
+
+**Question as asked:** F5 (checker B3, before 51-25): R51-98 amends 51-09 line 186 to 'git diff --quiet F HEAD -- scripts tests' plus porcelain N0 on 'either path'. On the mismatch path, 51-09 Task 3 leaves '?? 51-SUITE-MISMATCH.md' uncommitted, so porcelain is N0+1 and the new line would fail falsely. How should the porcelain clause read?
+
+**Options offered, in order:**
+
+- `N0, or N0+1 with mismatch` -- "Equal path: N0. Mismatch path: N0+1, where the one extra is exactly '?? 51-SUITE-MISMATCH.md'. Still a single line, so the edit stays line-neutral."
+- `Drop the porcelain clause` -- "Line 186 keeps only 'git diff --quiet F HEAD -- scripts tests' exits 0; the porcelain count is checked elsewhere in 51-09 (Task 2)."
+- `Not ruling now` -- "51-25 does not start."
+
+**Option selected (verbatim):** "N0, or N0+1 with mismatch"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The R51-98 replacement of 51-09 line 186 reads porcelain N0 on the equal path and N0+1 on the mismatch path, the one extra being exactly `?? 51-SUITE-MISMATCH.md`; still one line.
+
+### R51-101, header "F2 51-08 refs"
+
+Asked in call 1 (2026-11-10).
+
+**Question as asked:** F2 (before 51-09 re-runs): 51-09 line 86 says the last commit 'names 51-08's SUMMARY commit', and Task 2 checks 'the pre-registered count' from 51-08's ledger (8895 at the old F). After the gap set, these should point to 51-30's SUMMARY and 51-30's re-registered count. How?
+
+**Options offered, in order:**
+
+- `Amend line-neutrally` -- "Replace the 51-08 references in 51-09 with their 51-30 equivalents, one line each, with a line-count and changed-index verify. Committed before the new F."
+- `Rule the reading only` -- "Leave the text. This ruling records that, for the pass-2 run, '51-08' in those lines means 51-30's SUMMARY commit and re-registered count."
+- `Not ruling now` -- "51-30 stops at its precondition."
+
+**Option selected (verbatim):** "Amend line-neutrally"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The 51-08 references in 51-09 that bind the pass-2 run are replaced one line each with their 51-30 equivalents, under a line-count and changed-index verify, committed before the new F.
+
+### R51-102, header "F4 line 224"
+
+Asked in call 1 (2026-11-10).
+
+**Question as asked:** F4 (before 51-09): 51-09's threat row T-51-66 (line 224) still quotes the working-tree command 'git diff --quiet F -- scripts tests'. R51-98 named only line 186. Amend line 224 the same way?
+
+**Options offered, in order:**
+
+- `Amend line 224 too` -- "Line-neutral replacement with 'git diff --quiet F HEAD -- scripts tests', matching line 186."
+- `Leave line 224` -- "Keep the row as written. It is a threat-row description; the executable check is line 186."
+- `Not ruling now` -- "51-30 stops at its precondition."
+
+**Option selected (verbatim):** "Amend line 224 too"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-09 line 224 (T-51-66) is replaced line-neutrally to quote `git diff --quiet F HEAD -- scripts tests`.
+
+### R51-103, header "F3 pre-commit"
+
+Asked in call 2 (2026-11-11).
+
+**Question as asked:** F3 (51-10 Task 2, mismatch path): 51-10 requires the packet and gate tests to read 0 failed BEFORE the records commit. The quote-blocks sweep reads the quoted mismatch record from git, so before its commit it fails by construction. Predicted: 1 failed, 78 passed before the commit and 79 passed after. 51-28's clone rehearsal will measure this before the new F. How should 51-10 handle it?
+
+**Options offered, in order:**
+
+- `Allow that one, if rehearsed` -- "Amend 51-10 line-neutrally: before the commit, 0 failed except exactly the quote-blocks sweep failure on the uncommitted mismatch blob, and only if 51-28 measured that it clears after the commit. After the commit, all tests must pass (Task 2's verify)."
+- `Run tests after commit only` -- "Amend 51-10 so the full packet and gate run happens right after the records commit. Any failure there is a stop shown to you, never patched."
+- `Decide after 51-28` -- "Ask again with 51-28's measured numbers before 51-30 freezes."
+- `Not ruling now` -- "51-30 stops at its precondition."
+
+**Option selected (verbatim):** "Allow that one, if rehearsed"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-10 is amended line-neutrally: on the mismatch path the pre-commit run may show exactly the quote-blocks sweep failure on the uncommitted mismatch blob, and only if 51-28 measured that it clears after the commit; any other failure is a stop, and the post-commit verify must pass in full.
+
+### R51-104, header "Run order"
+
+Asked in call 2 (2026-11-11).
+
+**Question as asked:** W2 (dispatch order): 51-09..51-11 are waves 9-11 and have no SUMMARY; the gap plans are waves 21-26. A plain /gsd-execute-phase 51 would run 51-09 before the pass-1 aside. How should the order be fixed without editing 51-09..11's frontmatter (R51-96 says they re-run unchanged)?
+
+**Options offered, in order:**
+
+- `Gaps first, then by id` -- "Run 51-25..51-30 with --gaps-only, then dispatch 51-09, 51-10 and 51-11 explicitly by id after 51-30's SUMMARY. 51-30's objective states this."
+- `Edit 51-09..11 depends_on` -- "Make 51-09 depend on 51-30 in its frontmatter (a line-neutral edit), so a plain execute-phase orders it correctly."
+- `Not ruling now` -- "Execution waits."
+
+**Option selected (verbatim):** "Gaps first, then by id"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-25..51-30 run with `--gaps-only`; 51-09, 51-10 and 51-11 are then dispatched explicitly by id after 51-30's SUMMARY; 51-30's objective states this.

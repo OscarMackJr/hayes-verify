@@ -2746,3 +2746,195 @@ selfkey failure only when the failing test's whole section holds that single `re
 repository root` assertion naming this worktree's `src`; any other content in that section, or any
 other failure, counts against the verdict. G2 `yes` means 0 failed apart from that named clone
 limitation. The selfkey test is not exercised in the rehearsal; it runs for real at F in this worktree.
+
+## R51-114, CR5129-W1 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-W1 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-114, header "CR5129-W1"
+
+**Question as asked:** CR5129-W1 (src/hayes_verify/demo0_summary.py:1315-1329, :1306): the walk memo key's docstring claims it covers every name the walk reaches, but it omits _require_walk_sha, _WALK_COMMIT_SHA_RE, WALK_GIT_TIMEOUT_ATTEMPTS, _WALK_GIT_TIMEOUT_ERRORS and the provider's ALLOWED_GIT_VERBS, GIT_CONFIG_OVERRIDES, GIT_SUBPROCESS_TIMEOUT_SECONDS, _git_env/os.environ. The memo is process-wide and never cleared, so changing one of these can silently return an earlier walk. Mutants are only partly guarded (_WALK_PATH_SYMBOLS); no current test is affected; no 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan widens the key or corrects the docstring, then another review round and a rehearsal re-run before 51-30."
+- `Accept, recorded` -- "No code change; the finding is recorded as accepted (T-51-152 already accepts the unkeyed bindings)."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-W1 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-115, CR5129-W2 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-W2 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-115, header "CR5129-W2"
+
+**Question as asked:** CR5129-W2 (51-28-REHEARSAL.py.txt:79, :776-777): the rehearsal driver hardcodes N0 = 268, so it cannot be re-run while the porcelain count differs (an uncommitted review file made it 269). The recorded G2 'yes' stands; 51-10 reads only that recorded line; no 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan makes the count a parameter or derives it, then a review round and a rehearsal re-run before 51-30."
+- `Accept, recorded` -- "No change; recorded as accepted. A future re-run is made from a clean tree."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-W2 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-116, CR5129-I1 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-I1 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-116, header "CR5129-I1"
+
+**Question as asked:** CR5129-I1 (demo0_summary.py:1309-1312, :1352): _copy_walk is a shallow dict copy. On the real path every walk value is a tuple, so nothing mutable leaks through the memo; the claim fails only if the walk function is replaced by one returning lists. No 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan deep-copies or asserts immutability, then a review round and a rehearsal re-run."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-I1 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-117, CR5129-I2 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-I2 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-117, header "CR5129-I2"
+
+**Question as asked:** CR5129-I2 (tests/test_demo0_summary_mutation_kills.py:1146-1152): _is_environmental_timeout matches the WALK_GIT_TIMEOUT token anywhere in the error text. Safe (a timeout never counts as a kill), but a genuine failure mentioning the token is reported as a persisted timeout, which can mislead triage. No 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan narrows the match, then a review round and a rehearsal re-run."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-I2 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-118, CR5129-I3 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-I3 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-118, header "CR5129-I3"
+
+**Question as asked:** CR5129-I3 (51-28-REHEARSAL.py.txt:98-104, :210, :309-358, :475): the recorded G2 'yes' rests on two things the rehearsal did not prove: M19-34 was substituted FAILED->PASSED in the shard-1 input, and the selfkey test was excused as the named clone limitation (never shown passing after the commit). Both are disclosed and bounded. No 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan addresses it, then a review round and a rehearsal re-run."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-I3 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-119, CR5129-I4 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-I4 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-119, header "CR5129-I4"
+
+**Question as asked:** CR5129-I4 (51-28-REHEARSAL.py.txt:443-453): the rehearsal classifier counts an item as explained if it merely ends with a template's fixed suffix. No 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan tightens the match, then a review round and a rehearsal re-run."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-I4 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-120, CR5129-I5 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-I5 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-120, header "CR5129-I5"
+
+**Question as asked:** CR5129-I5 (51-31-BUILD-CHECK.py.txt:72-77, :123-133, :102-113): in --double mode the second build's walk comes from the memo, so 'equal' does not show two independent walks agree; its git diff call also inherits the caller's environment (an exported GIT_DIR could redirect it). No 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan addresses it, then a review round and a rehearsal re-run."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-I5 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-121, CR5129-I6 disposition (developer ruling, 51-29 Task 2)
+
+Finding CR5129-I6 of `51-29-REVIEW.md` (committed f1efdff109; round 1, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (four findings per call); no option
+carried a preference.
+
+### R51-121, header "CR5129-I6"
+
+**Question as asked:** CR5129-I6 (51-29-PLAN.md:92): the REVIEW SURFACE check globs 51-3[1-9]-PLAN.md, wider than the 51-31..51-35 scope its prose states; a future 51-36..51-39 plan could make it fail on re-run. Correct at 73ea3f787c. No 51-09..11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan narrows the glob line-neutrally, then a review round and a rehearsal re-run."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-30."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129-I6 is fixed before the new F by a further gap plan written after this ruling;
+then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
+51-28 driver re-run at the new HEAD, before 51-30.

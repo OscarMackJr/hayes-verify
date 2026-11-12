@@ -3142,3 +3142,45 @@ Raised by the CR5129 gap planner as a Q8 stop; asked with R51-129; no option car
 
 **Disposition.** The R2 review surface excludes `51-RED-OBSERVATIONS.md`, including the CR5129-I3
 record; it covers the code files, the two driver scripts and the amended 51-10, 51-29 and 51-30 lines.
+
+## R51-131, self-test cases in the CR5129 driver and build-check fixes (developer ruling)
+
+Raised by the plan-checker over 51-36..51-40 (round 1) as a developer fork; asked in one call of the
+orchestrator's own `AskUserQuestion` with R51-132; no option carried a preference.
+
+### R51-131, header "Self-tests"
+
+**Question as asked:** R51-123, R51-119 and R51-127 name no self-test cases. Plan 51-37 adds 9 cases to the rehearsal driver's --self-test (50 -> 59) and 7 to the build check's (5 -> 12); 51-40 pins 59/59. These are the named checks the T-51-337..344 mitigations cite. They are not pytest tests, so the 5-test count is unaffected. Are they within the rulings?
+
+**Options offered, in order:**
+
+- `Within the rulings` -- "Self-test cases in the two .py.txt scripts are covered by the routes, as 51-35's new cases were. The plans state the counts 59 and 12, and those figures are recorded."
+- `Rule each count` -- "Each script's new case count needs its own ruling. The orchestrator asks again with the case lists before the revision."
+
+**Option selected (verbatim):** "Within the rulings"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** New `--self-test` cases in `51-28-REHEARSAL.py.txt` and `51-31-BUILD-CHECK.py.txt` are
+within R51-119, R51-123 and R51-127; the plans state the resulting totals (59 and 12, or as restated by
+the revision) and the records carry them. The pytest test count stays exactly 5 (R51-122, R51-124, R51-125).
+
+## R51-132, 51-29 :95 after the R51-121 glob edit (developer ruling)
+
+Raised by the plan-checker over 51-36..51-40 (round 1) as a developer fork; asked with R51-131; no option
+carried a preference.
+
+### R51-132, header "51-29 :95"
+
+**Question as asked:** Once 51-29 :92 narrows to 51-3[1-5] (R51-121), the acceptance prose at 51-29 :95 still reads 'any fix plan 51-31..51-39'. R51-121 authorizes only the glob edit. What happens to :95?
+
+**Options offered, in order:**
+
+- `Leave for R2` -- "No :95 edit. If the R2 reviewer raises the mismatch, it is ruled then."
+- `Edit :95 now` -- "51-38 also edits 51-29 :95 line-neutrally to read 51-31..51-35, and the amend check covers that line too."
+
+**Option selected (verbatim):** "Leave for R2"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-29 :95 is not edited by the CR5129 gap set; if the R2 review raises it, it is ruled then.

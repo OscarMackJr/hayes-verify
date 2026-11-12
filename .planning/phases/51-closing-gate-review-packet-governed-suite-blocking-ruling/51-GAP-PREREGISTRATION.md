@@ -128,3 +128,29 @@ Appended after R51-122..128 (51dcc1dbef); G1-G6 above are unchanged. Measured by
 - Plan files, all LF only: 51-09 229 lines, 51-10 230, 51-28 285, 51-29 200 (`:92` globs
   `51-3[1-9]-PLAN.md`), 51-30 260 (`:5` wave 30, `:6` depends_on `["51-29"]`, `:72` targeted
   `4 failed, 2853 passed`).
+
+## G8. Pins on the CR5129R2 fix surface (measured 2026-11-12 before the CR5129R2 gap planner was dispatched)
+
+Appended after R51-133..R51-150 (db7c7bab1c); G1-G7 above are unchanged. Measured by the orchestrator.
+
+- HEAD `db7c7bab1c`; `git status --porcelain | wc -l` prints `268`; no venv python process running.
+- Plan files, all LF with 0 CR: 51-10 230 lines, 51-29 200, 51-30 260, 51-40 232.
+  - 51-30 `:134` "By the orchestrator. Record P0 and N0 (268). ..."; `:136-137` precondition (b) "For the
+    newest `51-29-REVIEW*.md` file, `grep -c '^  critical: '` prints `1` and `grep -cx '  critical: 0'`
+    prints `1`"; `:167` and `:208` "... porcelain 268; S7 holds."
+  - 51-29 `:95` "... plus the `files_modified` of any fix plan `51-31..51-39` less ..."
+  - 51-10 `:129` (as amended by 51-38) "... run `tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants`
+    alone and report its result by that id ..." with no command or interpreter.
+- `src/hayes_verify/demo0_summary.py` is 2693 lines: `_WALK_MEMO` `:1306`, `_copy_walk` `:1309`,
+  `_walk_memo_key` `:1315`, `_default_walk` `:1351`. R51-144 and R51-145 change docstrings only.
+- `51-28-REHEARSAL.py.txt` is 1216 lines: `RULES_ARMED` `:121`, `count_porcelain` `:259`,
+  `porcelain_problem` `:264`, `_ITEM_ID_RE` `:458`, `_mark_explained` `:461`, `section_explained` `:471`,
+  `porcelain_now` `:555`, `refusal` `:795`, `main` `:813`, `_cr5129_cases` `:1088`, `self_test` `:1131`;
+  `--self-test` prints `SELF-TEST 59/59`.
+- `51-31-BUILD-CHECK.py.txt` is 426 lines: `build_once` `:90`, `_git_env` `:120`, `committed_summary`
+  `:125`, `mode_double` `:147`, `child_build_argv` `:163`, `mode_independent` `:168`, `mode_compare`
+  `:201`, `mode_self_test` `:228`, `MODES` `:404`; `--self-test` prints `SELF-TEST 14 passed`.
+- `51-38-AMEND-CHECK.py.txt --self-test` prints `SELF-TEST 6/6`; its `EDITS` hold only the 51-38 edits.
+- `tests/v61_closing_gate.py:93` defines `ITEM_IDS` (25 ids per the R2 review).
+- No pytest test is added by the CR5129R2 fixes (R51-144, R51-145, R51-150): collected counts stay
+  65 and 57, and 51-30 `:72` (targeted `4 failed, 2858 passed`) is unchanged.

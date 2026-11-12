@@ -3094,3 +3094,51 @@ Raised as R51-122; asked in call 2; no option carried a preference.
 (depends_on), `:72` (the new counts: 5 added tests, targeted `4 failed, 2858 passed`) and `:135`
 (naming the new plan(s)); afterwards `--gaps-only` runs the fix, the R2 review round, the 51-28 re-run
 and 51-30 in order, and 51-09..51-11 still follow by id (R51-104).
+
+## R51-129, how 51-29 leaves the --gaps-only order (developer ruling)
+
+Raised by the CR5129 gap planner as a Q8 stop: 51-29 has no SUMMARY (frontmatter `wave: 29`,
+`depends_on: ["51-28"]`, `gap_closure: true`), so every `--gaps-only` run would dispatch it first and
+re-run its Task 1, which writes `51-29-REVIEW.md`, whose CR5129- ids R51-114..128 cite; R51-128 names
+only 51-30's lines. Asked in one call of the orchestrator's own `AskUserQuestion` with R51-130; no option
+carried a preference.
+
+### R51-129, header "51-29 order"
+
+**Question as asked:** 51-29 is still open: it has no SUMMARY, and its frontmatter is wave 29, depends_on 51-28. Every --gaps-only run would dispatch it first, and that would re-run its Task 1, which writes 51-29-REVIEW.md (the cited CR5129- ids). R51-128 names only 51-30's lines. How should 51-29 leave the --gaps-only order before the R2 review, the 51-28 re-run and 51-30?
+
+**Options offered, in order:**
+
+- `Close 51-29 first` -- "No 51-29 frontmatter edit. After the fix plans, and before --gaps-only is first used, the orchestrator writes and commits 51-29-SUMMARY.md, recording round 1, R51-114..128 and the fix plans. Separate plans 51-39 (R2 review) and 51-40 (51-28 re-run) carry their own SUMMARYs, then 51-30."
+- `Re-wave 51-29 too` -- "The fix set's last task also edits 51-29 :5 and :6 line-neutrally, placing it after the re-run plan and before 51-30. Under --gaps-only, 51-29 runs only so it can be closed. Hazard: its Task 1 must not re-run. This adds two 51-29 lines no ruling names."
+- `51-29 hosts R2 + re-run` -- "No 51-39 or 51-40. 51-29 :5 and :6 and 51-30 are re-waved after the fix plans. 51-29's Task 2 loop (:122-128) does R2 to 51-29-REVIEW-R2.md, the rulings and the 51-28 re-run. Same Task 1 hazard."
+
+**Option selected (verbatim):** "Close 51-29 first"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-29's frontmatter is not edited. After the fix plans, and before `--gaps-only` is
+first used, the orchestrator writes and commits `51-29-SUMMARY.md` (round 1, R51-114..128 and later
+rulings, the fix plans). The R2 review (51-39) and the 51-28 re-run (51-40) are separate gap plans with
+their own SUMMARYs; `--gaps-only` then runs 51-39, 51-40 and 51-30 in order. The fix plans are dispatched
+by explicit id.
+
+## R51-130, whether the R2 review surface includes the CR5129-I3 ledger record (developer ruling)
+
+Raised by the CR5129 gap planner as a Q8 stop; asked with R51-129; no option carried a preference.
+
+### R51-130, header "R2 ledger"
+
+**Question as asked:** R51-111 excluded 51-RED-OBSERVATIONS.md from the 51-29 review surface. The CR5129-I3 fix (R51-126) is a written record appended to that ledger. Does the R2 review surface include it?
+
+**Options offered, in order:**
+
+- `Exclude ledger` -- "R51-111 as written. R2 reviews the code, the two driver scripts and the amended 51-10, 51-29 and 51-30 lines. The I3 record is not reviewed."
+- `New I3 section only` -- "R2's fixed path list adds the ledger, and the reviewer reads only the section appended for CR5129-I3, by its heading."
+
+**Option selected (verbatim):** "Exclude ledger"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The R2 review surface excludes `51-RED-OBSERVATIONS.md`, including the CR5129-I3
+record; it covers the code files, the two driver scripts and the amended 51-10, 51-29 and 51-30 lines.

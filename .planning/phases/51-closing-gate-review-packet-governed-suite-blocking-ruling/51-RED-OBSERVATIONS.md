@@ -3630,3 +3630,125 @@ PROBLEMS 0
 ```
 
 **Fix-set collected:** 8924
+
+## 51-28 -- post-F rehearsal in clones
+
+Run by the orchestrator (51-28 Task 2, performed under 51-35 Task 2; R51-112 "and re-run", R51-113)
+with the driver fixed at `92dde0e14348f9bd33e658ac30f9942cdc444a35`, `<CLONES>` =
+`<SP>/r51-28-clones-2`, `--base` P0, `<PASS1>` the old session's `pass-1` (seven files listed and
+present). Driver output saved to `<SP>/r51-28-rehearsal-2.txt`, quoted below with CRLF as LF.
+
+**51-28 rehearsal HEAD:** 92dde0e14348f9bd33e658ac30f9942cdc444a35
+
+**51-28 G2 clears after commit:** yes
+
+Driver self-test at P0: `SELF-TEST 50/50`.
+
+```
+HEAD 92dde0e14348f9bd33e658ac30f9942cdc444a35 base 92dde0e14348f9bd33e658ac30f9942cdc444a35 N0 268
+== LEG EQUAL ==
+clone HEAD 92dde0e14348f9bd33e658ac30f9942cdc444a35 core.autocrlf false
+REPO_ROOT C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\EQUAL gate C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\EQUAL
+hayes_verify.__file__ C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py
+F' 78f776601563f03a16ed90bd074255bed16811c3
+RECORD 2 99388bc1d0c215737900fc120f2a1da3ac987c15
+SUBSTITUTIONS 2
+union-check: whole 8895 runs [46, 1506, 1190, 1497, 1305, 3351] failed 13
+union-check: PROBLEMS 0
+union-check exit 0
+measure-record: RECORD pass 1 collected 8895
+measure-record: CEILING shard-1
+measure-record exit 1
+PRE-COMMIT final: 1 failed, 78 passed in 157.66s (0:02:37)
+PRE-COMMIT output: C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\r51-28-EQUAL-pre-commit.txt
+PRE-COMMIT FAILED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+CLONE LIMITATION PRE-COMMIT tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+RECORDS COMMIT b24b1aa613e05c8c3a81ea3e6f474c2c90c72d14
+POST-COMMIT final: 1 failed, 78 passed in 164.17s (0:02:44)
+POST-COMMIT output: C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\r51-28-EQUAL-post-commit.txt
+POST-COMMIT FAILED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+CLONE LIMITATION POST-COMMIT tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+freeze_commit() == F' True (78f776601563f03a16ed90bd074255bed16811c3)
+committed_ruling_problems() []
+packet equals render True
+F'..HEAD paths ['.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-EMS-RECORD.md', '.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-PACKET.md', '.planning/suite-runtime/SUITE-MEASURE-PHASE-51.json']
+R' f4320a1f023206f7fb6ef956d026cbad5508c548
+R' chain ruling_commit_problems []
+R' chain shas ['78f776601563f03a16ed90bd074255bed16811c3', '99388bc1d0c215737900fc120f2a1da3ac987c15', 'b24b1aa613e05c8c3a81ea3e6f474c2c90c72d14', 'f4320a1f023206f7fb6ef956d026cbad5508c548']
+R' committed_ruling_problems() []
+R' rehearsal_problems count 25
+RULED final: ================== 2 failed, 77 passed in 162.58s (0:02:42) ===================
+RULED output: C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\r51-28-EQUAL-ruled.txt
+RULED FAILED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+RULED FAILED tests/test_v61_closing_gate.py::test_the_record_at_head_carries_no_mark_of_a_rehearsal
+CLONE LIMITATION RULED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+UNEXPLAINED 0
+== LEG MISMATCH ==
+clone HEAD 92dde0e14348f9bd33e658ac30f9942cdc444a35 core.autocrlf false
+REPO_ROOT C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\MISMATCH gate C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\MISMATCH
+hayes_verify.__file__ C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py
+F' a5b574a7de721e2223e94520dda77f1d47cb8660
+RECORD 2 e07b057fb5c62bedae727bef985f071b92f96f3d
+MISMATCH record written from HEAD:.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-SUITE-MISMATCH-PASS-1.md, F line names a5b574a7de721e2223e94520dda77f1d47cb8660
+PRE-COMMIT final: 2 failed, 77 passed in 158.11s (0:02:38)
+PRE-COMMIT output: C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\r51-28-MISMATCH-pre-commit.txt
+PRE-COMMIT FAILED tests/test_v61_closing_packet.py::test_the_committed_packet_passes_every_sweep
+PRE-COMMIT FAILED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+CLONE LIMITATION PRE-COMMIT tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+RECORDS COMMIT 47eaac1321c40345b9a3fea8345885d4a6343beb
+POST-COMMIT final: 1 failed, 78 passed in 164.14s (0:02:44)
+POST-COMMIT output: C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\r51-28-MISMATCH-post-commit.txt
+POST-COMMIT FAILED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+CLONE LIMITATION POST-COMMIT tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+freeze_commit() == F' True (a5b574a7de721e2223e94520dda77f1d47cb8660)
+committed_ruling_problems() []
+packet equals render True
+F'..HEAD paths ['.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-EMS-RECORD.md', '.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-REVIEW-PACKET.md', '.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-SUITE-MISMATCH.md']
+R' 24c833375e5dd37435c6c3996a344480d6aa3c21
+R' chain ruling_commit_problems []
+R' chain shas ['a5b574a7de721e2223e94520dda77f1d47cb8660', 'e07b057fb5c62bedae727bef985f071b92f96f3d', '47eaac1321c40345b9a3fea8345885d4a6343beb', '24c833375e5dd37435c6c3996a344480d6aa3c21']
+R' committed_ruling_problems() []
+R' rehearsal_problems count 25
+RULED final: ================== 2 failed, 77 passed in 163.85s (0:02:43) ===================
+RULED output: C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\89b91c3a-9704-452e-9b37-a327af620484\scratchpad\r51-28-clones-2\r51-28-MISMATCH-ruled.txt
+RULED FAILED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+RULED FAILED tests/test_v61_closing_gate.py::test_the_record_at_head_carries_no_mark_of_a_rehearsal
+CLONE LIMITATION RULED tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants
+UNEXPLAINED 0
+G2 PRE-COMMIT 2 failed, 77 passed in 158.11s (0:02:38) ['tests/test_v61_closing_packet.py::test_the_committed_packet_passes_every_sweep', 'tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants']
+G2 CLEARS AFTER COMMIT yes
+REHEARSAL OK
+EXIT=0
+```
+
+Prediction versus measured:
+
+- Every 51-35 re-run prediction held: clone HEAD P0 and `core.autocrlf false` in both legs;
+  `hayes_verify.__file__` this worktree's file in both legs; EQUAL `SUBSTITUTIONS 2`, union-check
+  `failed 13` and `PROBLEMS 0`, measure-record `RECORD pass 1 collected 8895`, `CEILING shard-1`,
+  exit 1; EQUAL PRE-COMMIT and POST-COMMIT `1 failed, 78 passed`; MISMATCH PRE-COMMIT
+  `2 failed, 77 passed`, POST-COMMIT `1 failed, 78 passed`; RULED `2 failed, 77 passed` in both
+  legs with `UNEXPLAINED 0`; six clone-limitation lines, each the selfkey test; G2 `yes`;
+  `REHEARSAL OK`, exit 0.
+- 51-28's own predictions do not hold as written and are superseded by R51-113, recorded, not
+  adjusted: EQUAL `79 passed` before and after the records commit measured `1 failed, 78 passed`
+  each; MISMATCH before the commit predicted `1 failed, 78 passed` measured `2 failed, 77 passed`;
+  after the commit predicted `79 passed` measured `1 failed, 78 passed`. In every run the one
+  failure beyond the prediction is
+  `tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants`,
+  the named clone limitation (the clone imports this worktree's `src`).
+- Under R51-113, 51-28's truths :16-17, :18 and :19, its acceptance line :236 and its threat row
+  T-51-114 are read, for this rehearsal only, as "0 failed apart from the named clone
+  limitation"; 51-28-PLAN.md is not edited. At the real F the selfkey test runs in this worktree
+  and must pass, and 51-10's R51-103 exception reads the newest G2 line above.
+- R': the failing tests are the rehearsal-mark test (explained) and the named limitation, as the
+  51-35 prediction states; 51-28 predicted the mark test only.
+
+**First run (R51-112), not counted:** the first run of this task used driver `b94182cbb8`, with
+outputs in `<RUN1>` (`<SP>/r51-28-clones` and `<SP>/r51-28-rehearsal.txt`), and printed
+`REHEARSAL FAIL` (exit 1) and `G2 CLEARS AFTER COMMIT no`; its MISMATCH pre-commit read
+`2 failed, 77 passed` and post-commit `1 failed, 78 passed` (selfkey only). The two R51-112 causes:
+the selfkey import-root failure (the clone imports this worktree's `src`), counted against the
+verdict; and the `-vv` full diff wrapping each rehearsal-mark item across lines, so the
+rehearsal-mark test was reported unexplained. The fix is 51-35 Task 1's commit
+`92dde0e14348f9bd33e658ac30f9942cdc444a35`; the route is R51-113 ("Named clone limitation").

@@ -28,7 +28,8 @@ tests.aa4_suite_netblock plugin, pyproject.toml's basetemp and REPO_ROOT resolve
 clone, while `import hayes_verify` resolves to this worktree's src (an editable install), exactly
 as the real run at F imports it. The driver records hayes_verify.__file__ and refuses unless
 `git diff --quiet HEAD -- src` exits 0 here, so tracked src bytes equal the clone's. Untracked src
-paths (part of N0) are invisible to that diff and are imported identically at F. A test that
+paths (part of N0, the porcelain count measured at start, then required unchanged after each leg
+and at the end) are invisible to that diff and are imported identically at F. A test that
 needs a path a clone lacks fails as measured; it is never patched or skipped. Under R51-113
 (`Named clone limitation`) the one failure that import causes,
 tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants, is
@@ -76,7 +77,6 @@ PHASE = Path(__file__).resolve().parent
 ROOT = PHASE.parents[2]
 PH_REL = PHASE.relative_to(ROOT).as_posix()
 VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
-N0 = 268
 LEGS = ("EQUAL", "MISMATCH")
 
 EMS_REL = f"{PH_REL}/51-EMS-RECORD.md"
@@ -136,6 +136,8 @@ RULES_ARMED = {
     "items_head": True,
     "items_later_e": True,
     "explained_truncated": True,
+    "porcelain_unchanged": True,
+    "explained_prefix": True,
 }
 
 RUN_COMMIT_LINE_RE = re.compile(r"^\*\*Run commit F:\*\* [0-9a-f]{40}$")
@@ -251,6 +253,19 @@ def clones_problem(clones: Path, root: Path, exists: bool) -> str | None:
         return "the clones path resolves inside this repository"
     if exists:
         return "the clones path already exists"
+    return None
+
+
+def count_porcelain(data: bytes) -> int:
+    """The number of non-empty lines of `git status --porcelain` output, split on LF."""
+    return len([line for line in data.split(b"\n") if line])
+
+
+def porcelain_problem(start: int, now: int) -> str | None:
+    """The reason when the porcelain count `now` differs from `start`, the count measured when
+    the rehearsal started (R51-123); None when they are equal or the rule is disarmed."""
+    if now != start and RULES_ARMED["porcelain_unchanged"]:
+        return f"porcelain count {now}, not {start} measured at start"
     return None
 
 
@@ -440,16 +455,29 @@ def section_items(section: str) -> list[str] | None:
     return None if diff is None else head + diff
 
 
+_ITEM_ID_RE = re.compile(r"[A-Z][A-Z0-9_]*")
+
+
+def _mark_explained(item: str, suffix: str) -> bool:
+    """True when `item` ends with a template's fixed `suffix` and, while the prefix rule is
+    armed, the text before that suffix is an item id (R51-119)."""
+    if not item.endswith(suffix):
+        return False
+    if RULES_ARMED["explained_prefix"]:
+        return _ITEM_ID_RE.fullmatch(item[: len(item) - len(suffix)]) is not None
+    return True
+
+
 def section_explained(section: str, text_problem: str, date_tpl: str, window_tpl: str) -> bool:
     """True only when the section holds no `truncated`, has at least one item, and every item
     (section_items) is a rehearsal mark: the text problem, or the fixed suffix of either
-    template."""
+    template, and the text before that suffix is an item id."""
     if RULES_ARMED["explained_truncated"] and "truncated" in section:
         return False
     items = section_items(section)
     suffixes = (_fixed_suffix(date_tpl), _fixed_suffix(window_tpl))
     return bool(items) and all(
-        item == text_problem or item.endswith(suffixes) for item in items
+        item == text_problem or any(_mark_explained(item, s) for s in suffixes) for item in items
     )
 
 
@@ -522,6 +550,11 @@ def git_code(cwd: Path, *args: str) -> int:
     return subprocess.run(
         ["git", *args], cwd=cwd, capture_output=True, env=_env(), check=False
     ).returncode
+
+
+def porcelain_now() -> int:
+    """This worktree's porcelain count now; git runs with every GIT_* variable removed."""
+    return count_porcelain(git(ROOT, "status", "--porcelain"))
 
 
 def venv_run(cwd: Path, args: list[str], timeout: int = RUN_TIMEOUT) -> tuple[int, bytes]:
@@ -768,13 +801,6 @@ def refusal(args: argparse.Namespace) -> str | None:
     missing = [name for name in PASS1_FILES if not (Path(args.pass1) / name).is_file()]
     if missing:
         return f"pass-1 files missing: {missing}"
-    try:
-        porcelain = git(ROOT, "status", "--porcelain")
-    except LegError as error:
-        return str(error)
-    count = len([line for line in porcelain.split(b"\n") if line])
-    if count != N0:
-        return f"porcelain count {count}, not {N0}"
     if git_code(ROOT, "diff", "--quiet", "HEAD", "--", "src") != 0:
         return "git diff --quiet HEAD -- src is not 0"
     if git_code(ROOT, "cat-file", "-e", f"{args.base}^{{commit}}") != 0:
@@ -801,11 +827,30 @@ def main(argv: list[str]) -> int:
     if reason:
         print(f"REHEARSAL REFUSED: {reason}")
         return 2
+    try:
+        n0 = porcelain_now()
+    except LegError as error:
+        print(f"REHEARSAL REFUSED: {error}")
+        return 2
     head = git(ROOT, "rev-parse", "HEAD").decode("ascii").strip()
     clones = Path(args.clones).resolve()
     clones.mkdir(parents=True)
-    print(f"HEAD {head} base {args.base} N0 {N0}")
+    print(f"HEAD {head} base {args.base} N0 {n0} (measured at start)")
     results: dict[str, dict | None] = {}
+    porcelain_reasons: list[str] = []
+
+    def check_porcelain(label: str) -> None:
+        try:
+            count = porcelain_now()
+        except LegError as error:
+            print(f"PORCELAIN {label} unreadable")
+            porcelain_reasons.append(f"PORCELAIN: {label}: {error}")
+            return
+        print(f"PORCELAIN {label} {count}")
+        problem = porcelain_problem(n0, count)
+        if problem is not None:
+            porcelain_reasons.append(f"PORCELAIN: {problem}")
+
     for leg in LEGS:
         try:
             results[leg] = run_leg(leg, clones, Path(args.pass1).resolve(), head)
@@ -815,7 +860,9 @@ def main(argv: list[str]) -> int:
         except (LegError, ValueError, OSError, KeyError) as error:
             print(f"LEG {leg} ERROR: {error}")
             results[leg] = None
-    reasons: list[str] = []
+        check_porcelain(f"AFTER {leg}")
+    check_porcelain("FINAL")
+    reasons: list[str] = list(porcelain_reasons)
     for leg in LEGS:
         reasons += [f"{leg}: {reason}" for reason in leg_ok(results[leg])]
     mismatch = results["MISMATCH"]
@@ -1038,6 +1085,49 @@ def _new_cases() -> list[tuple[str, bool]]:
     return cases
 
 
+def _cr5129_cases() -> list[tuple[str, bool]]:
+    """The 51-37 cases (R51-123, R51-119)."""
+    cases: list[tuple[str, bool]] = []
+    source = Path(__file__).read_text(encoding="utf-8")
+    cases.append(("no N0 literal in the driver", re.search(r"(?m)^N0 = \d+$", source) is None))
+    cases.append(("porcelain count reads non-empty lines",
+                  count_porcelain(b" M a\n?? b\n") == 2 and count_porcelain(b"") == 0))
+    cases.append(("unchanged porcelain accepted", porcelain_problem(268, 268) is None))
+    changed = porcelain_problem(268, 269)
+    cases.append(("changed porcelain refused, naming both counts",
+                  changed is not None and "268" in changed and "269" in changed))
+    saved = RULES_ARMED["porcelain_unchanged"]
+    try:
+        RULES_ARMED["porcelain_unchanged"] = False
+        disarmed = porcelain_problem(268, 269) is None
+    finally:
+        RULES_ARMED["porcelain_unchanged"] = saved
+    cases.append(("porcelain rule disarmed lets a change through", disarmed))
+
+    node ="tests/test_v61_closing_gate.py::test_x"
+    final = "1 failed, 78 passed in 5.00s"
+
+    def classified(item: str) -> list[str]:
+        body = [f"E       AssertionError: assert [{item!r}] == []"]
+        return classify(read_run(_run_text([node], {"test_x": body}, final)), ST_CONSTS)
+
+    foreign = "not an item" + _fixed_suffix(ST_DATE)
+    cases.append(("date mark behind a foreign prefix unexplained",
+                  classified(foreign) == [node]))
+    cases.append(("window mark with an empty item unexplained",
+                  classified(ST_WINDOW.format(item="")) == [node]))
+    cases.append(("date mark with an underscore-digit item id explained",
+                  classified(ST_DATE.format(item="P50_14")) == []))
+    saved = RULES_ARMED["explained_prefix"]
+    try:
+        RULES_ARMED["explained_prefix"] = False
+        prefix_disarmed = classified(foreign) == []
+    finally:
+        RULES_ARMED["explained_prefix"] = saved
+    cases.append(("prefix rule disarmed explains a foreign prefix", prefix_disarmed))
+    return cases
+
+
 def self_test() -> int:
     cases: list[tuple[str, bool]] = []
     data, count = substitute_shard_1(_shard_1())
@@ -1113,6 +1203,7 @@ def self_test() -> int:
         compiles = False
     cases.append(("clone probe code compiles", compiles))
     cases += _new_cases()
+    cases += _cr5129_cases()
     passed = 0
     for name, ok in cases:
         print(f"case {'ok  ' if ok else 'FAIL'} {name}")

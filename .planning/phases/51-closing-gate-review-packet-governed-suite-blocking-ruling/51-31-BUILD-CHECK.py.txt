@@ -11,13 +11,28 @@ resolves inside this repository is refused.
 Modes:
 
     --build <out>             one `main(["--output", out])` call; prints `BUILD <exit> <seconds>`
-    --double <out1> <out2>    two `main` calls in this one process; prints `BUILD 1 <exit>
-                              <seconds>` and `BUILD 2 <exit> <seconds>`; exit 0 only if both 0
+    --double <out1> <out2>    a memo-hit check: two `main` calls in this one process, so build 2
+                              is served build 1's milestone walk from `_WALK_MEMO`; prints
+                              `MEMO-HIT CHECK: ...` first, then `BUILD 1 <exit> <seconds>` and
+                              `BUILD 2 <exit> <seconds>`; exit 0 only if both 0. Equality shows a
+                              memo hit reproduces a build, not that two walks agree
+    --independent <out1> <out2>
+                              two independent builds: two separate `--build` child processes of
+                              this script, each a full walk (about 7-8 min in all); prints
+                              `CHILD <n> EXIT <rc> <last line>` (or `CHILD <n> TIMEOUT`) and,
+                              when both exit 0, `INDEPENDENT EQUAL True|False` (on False, the
+                              top-level keys that differ); exit 0 only if both exit 0 and equal.
+                              It writes its two outputs only to the given paths, which must lie
+                              outside this repository
     --compare <a> <b> [...]   prints `BUILD EQUAL True|False` (on False, the top-level keys that
                               differ) and `COMMITTED SUMMARY <sha256> True|False`; exit 0 only if
                               both are True
-    --self-test               synthetic checks of the comparison and the path refusal; prints
-                              `SELF-TEST <n> passed` and exits 0 only if all pass
+    --self-test               synthetic checks of the comparison, the path refusal, the git
+                              environment and the modes; prints `SELF-TEST <n> passed` and exits
+                              0 only if all pass
+
+Every git call and every child process runs with the `GIT_*` variables removed from its
+environment (`_git_env`, R51-127).
 
 `COMMITTED SUMMARY ... True` means the committed file's sha256 equals `COMMITTED_SUMMARY_SHA256`
 and `git diff --quiet HEAD -- generated/demo/demo_0_summary.json` exits 0. A refusal prints
@@ -32,9 +47,12 @@ Run from the repository root:
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
+import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -99,6 +117,11 @@ def compare_records(records: list[dict]) -> tuple[bool, list[str]]:
     return equal, sorted(differing)
 
 
+def _git_env() -> dict[str, str]:
+    """This process's environment with every GIT_* variable removed (R51-127)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def committed_summary() -> tuple[str, bool]:
     path = ROOT / COMMITTED_SUMMARY_RELATIVE
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -106,6 +129,7 @@ def committed_summary() -> tuple[str, bool]:
         ["git", "diff", "--quiet", "HEAD", "--", COMMITTED_SUMMARY_RELATIVE],
         cwd=str(ROOT),
         capture_output=True,
+        env=_git_env(),
         check=False,
     )
     return digest, digest == COMMITTED_SUMMARY_SHA256 and diff.returncode == 0
@@ -124,12 +148,54 @@ def mode_double(args: list[str]) -> int:
     if len(args) != 2:
         raise Refused("usage: --double <out1> <out2>")
     outs = [require_outside_repository(arg) for arg in args]
+    print(
+        "MEMO-HIT CHECK: build 2 is served build 1's milestone walk from _WALK_MEMO; equality"
+        " shows a memo hit reproduces a build, not that two walks agree"
+    )
     codes: list[int] = []
     for index, out in enumerate(outs, 1):
         exit_code, seconds = build_once(out)
         codes.append(exit_code)
         print(f"BUILD {index} {exit_code} {seconds:.2f}")
     return 0 if codes == [0, 0] else 1
+
+
+def child_build_argv(out: Path) -> list[str]:
+    """A separate `--build <out>` process of this script on this repository's venv python."""
+    return [str(VENV_PYTHON), "-B", str(Path(__file__).resolve()), "--build", str(out)]
+
+
+def mode_independent(args: list[str]) -> int:
+    if len(args) != 2:
+        raise Refused("usage: --independent <out1> <out2>")
+    outs = [require_outside_repository(arg) for arg in args]
+    codes: list[int | None] = []
+    for index, out in enumerate(outs, 1):
+        try:
+            done = subprocess.run(
+                child_build_argv(out),
+                cwd=str(ROOT),
+                env=_git_env(),
+                capture_output=True,
+                text=True,
+                timeout=1800,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"CHILD {index} TIMEOUT")
+            codes.append(None)
+            continue
+        last = ((done.stdout or "").strip().splitlines() or [""])[-1]
+        print(f"CHILD {index} EXIT {done.returncode} {last}")
+        codes.append(done.returncode)
+    if codes != [0, 0]:
+        return 1
+    records = [json.loads(out.read_text(encoding="utf-8")) for out in outs]
+    equal, differing = compare_records(records)
+    print(f"INDEPENDENT EQUAL {equal}")
+    if not equal:
+        print(f"DIFFERING TOP-LEVEL KEYS {differing}")
+    return 0 if equal else 1
 
 
 def mode_compare(args: list[str]) -> int:
@@ -190,6 +256,141 @@ def mode_self_test(args: list[str]) -> int:
         accepted = False
     results.append(("an output path outside the repository is accepted", accepted))
 
+    # 51-37 cases (R51-127, R51-131). Every patch is in memory and restored in `finally`.
+    planted = {
+        "GIT_DIR": "C:/r51-37-nowhere/.git",
+        "GIT_WORK_TREE": "C:/r51-37-nowhere",
+        "GIT_INDEX_FILE": "C:/r51-37-nowhere/index",
+    }
+
+    def plant() -> dict[str, str | None]:
+        saved = {key: os.environ.get(key) for key in planted}
+        os.environ.update(planted)
+        return saved
+
+    def unplant(saved: dict[str, str | None]) -> None:
+        for key, value in saved.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def committed_summary_git_env() -> dict[str, str]:
+        """The environment committed_summary's git call would see, with GIT_* planted."""
+        calls: list[dict] = []
+        real_run = subprocess.run
+
+        def recorder(args, **kwargs):
+            calls.append(kwargs)
+            return subprocess.CompletedProcess(args, 0)
+
+        saved = plant()
+        subprocess.run = recorder
+        try:
+            committed_summary()
+            return dict(calls[0].get("env", os.environ))
+        finally:
+            subprocess.run = real_run
+            unplant(saved)
+
+    env = committed_summary_git_env()
+    results.append((
+        "committed_summary runs git with no GIT_ variable",
+        not any(key.startswith("GIT_") for key in env),
+    ))
+
+    results.append(("--independent is a registered mode", "--independent" in MODES))
+
+    namespace = globals()
+    real_build_once = namespace["build_once"]
+    captured = io.StringIO()
+    temp = Path(tempfile.gettempdir())
+    namespace["build_once"] = lambda out: (0, 0.0)
+    try:
+        with contextlib.redirect_stdout(captured):
+            mode_double([str(temp / "r51-37-double-1.json"), str(temp / "r51-37-double-2.json")])
+    finally:
+        namespace["build_once"] = real_build_once
+    first_line = (captured.getvalue().splitlines() or [""])[0]
+    results.append((
+        "--double first prints the memo-hit label", first_line.startswith("MEMO-HIT CHECK")
+    ))
+
+    saved = plant()
+    try:
+        scrubbed = _git_env()
+        g1 = (
+            not any(key.startswith("GIT_") for key in scrubbed)
+            and scrubbed.get("PATH") == os.environ["PATH"]
+        )
+    finally:
+        unplant(saved)
+    results.append(("git env drops every GIT_ variable and keeps PATH", g1))
+
+    real_git_env = namespace["_git_env"]
+    namespace["_git_env"] = lambda: dict(os.environ)
+    try:
+        leaked = committed_summary_git_env()
+    finally:
+        namespace["_git_env"] = real_git_env
+    results.append(("scrub disarmed lets GIT_DIR through", "GIT_DIR" in leaked))
+
+    probe_out = Path(tempfile.gettempdir()) / "r51-37-child.json"
+    results.append((
+        "child build is a separate --build process of this script on the venv python",
+        child_build_argv(probe_out)
+        == [str(VENV_PYTHON), "-B", str(Path(__file__).resolve()), "--build", str(probe_out)],
+    ))
+
+    def run_independent(outs: list[str], records: list[dict]) -> tuple[object, list, str]:
+        """mode_independent with subprocess.run recorded; each child writes the next record."""
+        calls: list[list[str]] = []
+        real_run = subprocess.run
+
+        def recorder(argv, **kwargs):
+            calls.append(list(argv))
+            Path(argv[-1]).write_text(json.dumps(records[len(calls) - 1]), encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, stdout="BUILD 0 1.00\n", stderr="")
+
+        out = io.StringIO()
+        subprocess.run = recorder
+        try:
+            with contextlib.redirect_stdout(out):
+                try:
+                    result: object = mode_independent(outs)
+                except Refused as exc:
+                    result = exc
+        finally:
+            subprocess.run = real_run
+        return result, calls, out.getvalue()
+
+    inside = str(ROOT / "generated" / "r51-37-inside.json")
+    with tempfile.TemporaryDirectory(prefix="r51-37-") as scratch:
+        outside = [str(Path(scratch) / "a.json"), str(Path(scratch) / "b.json")]
+        result, calls, _ = run_independent([inside, outside[1]], [])
+        results.append((
+            "independent refuses an inside-repository output before any child starts",
+            isinstance(result, Refused) and calls == [],
+        ))
+        same = [
+            synthetic_record("2026-01-01T00:00:00Z", "same"),
+            synthetic_record("2026-02-02T00:00:00Z", "same"),
+        ]
+        result, calls, text = run_independent(outside, same)
+        results.append((
+            "independent equal builds exit 0",
+            result == 0 and len(calls) == 2 and "INDEPENDENT EQUAL True" in text.splitlines(),
+        ))
+        differ = [
+            synthetic_record("2026-01-01T00:00:00Z", "same"),
+            synthetic_record("2026-01-01T00:00:00Z", "changed"),
+        ]
+        result, calls, text = run_independent(outside, differ)
+        results.append((
+            "independent differing builds exit 1",
+            result == 1 and "INDEPENDENT EQUAL False" in text.splitlines(),
+        ))
+
     for label, ok in results:
         print(f"{'ok' if ok else 'FAILED'}: {label}")
     passed = sum(1 for _label, ok in results if ok)
@@ -203,6 +404,7 @@ def mode_self_test(args: list[str]) -> int:
 MODES = {
     "--build": mode_build,
     "--double": mode_double,
+    "--independent": mode_independent,
     "--compare": mode_compare,
     "--self-test": mode_self_test,
 }

@@ -3802,3 +3802,49 @@ Task 3 (orchestrator, HEAD still P0 ca8f0dc202, one test process at a time, each
   FAILED exactly `test_every_provenance_entry_resolves_to_the_emitted_value` and
   `test_a_stale_provenance_value_is_detected` (the two DEMO0_PROVENANCE_IDS).
 - Collect-only over both files: `122 tests collected`.
+
+## 51-37 -- CR5129-W2, I4, I5: rehearsal driver and build check (R51-123, R51-119, R51-127)
+
+P0 `eb30ea93426e45426fe4d94c93216126c9143087`, N0 268 (measured at dispatch).
+
+Task 1, `51-28-REHEARSAL.py.txt` (R51-123 `Measure at start`, R51-119 prefix shape). Old
+self-test (`<SP>/r51-37-old-selftest.txt`): `SELF-TEST 50/50`.
+
+RED, cases (a), (f), (g) and (h) added in `_cr5129_cases` with the implementation unchanged
+(`<SP>/r51-37-red-driver.txt`), final line `SELF-TEST 51/54`, no Traceback; `case FAIL` exactly:
+
+- `no N0 literal in the driver`
+- `date mark behind a foreign prefix unexplained`
+- `window mark with an empty item unexplained`
+
+GREEN, after the fix (`<SP>/r51-37-new-driver.txt`): `SELF-TEST 59/59`; kept cases `KEPT 50 []`.
+
+Task 2, `51-31-BUILD-CHECK.py.txt` (R51-127 `Independent builds + env`, R51-131 totals). Old
+self-test (`<SP>/r51-37-old-build-selftest.txt`): `SELF-TEST 5 passed`.
+
+RED, cases r1-r3 added with the implementation unchanged (`<SP>/r51-37-red-build.txt`), final
+line `SELF-TEST 5 passed, 3 failed`, no Traceback, no `except NameError`; `FAILED:` exactly:
+
+- `committed_summary runs git with no GIT_ variable`
+- `--independent is a registered mode`
+- `--double first prints the memo-hit label`
+
+GREEN, after the fix (`<SP>/r51-37-new-build.txt`): `SELF-TEST 14 passed`; kept cases
+`KEPT 5 []`. The inside-repository refusal (`--independent generated/x1.json <SP>/x2.json`, no
+build started) printed `BUILD CHECK REFUSED: output path is inside this repository: ...` and
+exited 2; `generated/x1.json` does not exist.
+
+Task 3 (orchestrator, HEAD still P0 eb30ea9342, no other venv python), first real builds under 51-36's
+widened key and tuple copy:
+
+- `--independent` (`r51-37-independent.txt`, outputs `r51-37-indep-1.json`, `r51-37-indep-2.json` in the
+  orchestrator scratchpad), exit 0:
+  - `CHILD 1 EXIT 0 BUILD 0 301.03`
+  - `CHILD 2 EXIT 0 BUILD 0 305.25`
+  - `INDEPENDENT EQUAL True`
+- Each child took about 301-305 s, above the 210-225 s the plan predicted from 51-32; recorded, not a stop.
+- `--compare` of the two outputs (`r51-37-compare.txt`), exit 0:
+  - `BUILD EQUAL True`
+  - `COMMITTED SUMMARY e25c85e54d570d48d0c4ed705643b1c3eb866471340845e6be2b2bc9feaee2a3 True`
+- Orchestrator re-run of both self-tests before the build: driver `SELF-TEST 59/59`, build check
+  `SELF-TEST 14 passed`.

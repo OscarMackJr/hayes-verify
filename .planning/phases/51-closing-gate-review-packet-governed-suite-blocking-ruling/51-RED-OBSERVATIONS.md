@@ -3916,3 +3916,41 @@ reads three templates as shape-only`. No argument was added (`add_argument(` cou
 route is unchanged (R51-113). The `clones\b` line count of the driver is one higher than at P0: the
 one added line is the self-test argv `--clones` that the plan's r1 case names; no existing line
 naming the clones changed.
+
+## 51-43 -- CR5129R2-I5, I6: build check distinct paths, missing output, import root (R51-138, R51-139, R51-150)
+
+Self-test final lines of `51-31-BUILD-CHECK.py.txt`:
+
+- old script (P0, 51-37's script): `SELF-TEST 14 passed`
+- Task 1 RED (`r51-43-red-1.txt`): `SELF-TEST 14 passed, 3 failed`, no Traceback
+- Task 1 GREEN (`r51-43-green-1.txt`): `SELF-TEST 19 passed`
+- Task 2 RED (`r51-43-red-2.txt`): `SELF-TEST 19 passed, 2 failed`, no Traceback
+- Task 2 GREEN (`r51-43-green-2.txt`): `SELF-TEST 23 passed`
+
+The five RED `FAILED:` labels, each failing on its own False result:
+
+- Task 1: `independent refuses duplicate output paths before any child starts` (two recorded
+  children ran and the result was 0)
+- Task 1: `compare refuses duplicate input paths` (the file was compared with itself; git was a
+  recorder in memory)
+- Task 1: `independent refuses a child that exits 0 without writing its output` (the result was
+  the FileNotFoundError from reading the missing output)
+- Task 2: `a foreign hayes_verify import root is refused before building` (the stub build ran)
+- Task 2: `build_once prints the import root first` (nothing was printed)
+
+Kept cases:
+
+- `KEPT 14 []` (old output against `r51-43-green-1.txt`, and again against `r51-43-green-2.txt`)
+- `KEPT 19 []` (`r51-43-green-1.txt` against `r51-43-green-2.txt`)
+
+Command-line refusal, `--independent` with the same scratchpad path twice (exit 2, no child
+started, the path was never written):
+
+    BUILD CHECK REFUSED: paths are not distinct: ['<SP>\\r51-43-x.json']
+
+New disarm cases, each set through `globals()` in memory and restored in `finally`: `distinct rule
+disarmed lets a duplicate through`, `missing-output rule disarmed lets FileNotFoundError through`
+and `import-root rule disarmed lets a foreign root build`. `this repository's demo0_summary import
+root accepted` runs `import_root_problem` on the real module of this venv. No real build or real
+git call was run; `--double`'s code, `--build`'s `BUILD` line and `COMMITTED_SUMMARY_SHA256` are
+unchanged.

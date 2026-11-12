@@ -40,6 +40,15 @@ and `git diff --quiet HEAD -- generated/demo/demo_0_summary.json` exits 0. A ref
 `.venv/Scripts/python.exe` (resolved), when an output path resolves inside this repository, or
 on a usage error. Any other failure exits 1.
 
+`--independent` and `--compare` refuse paths that are not distinct (two that resolve to the same
+file), before any child starts or any file is read; and an `--independent` child that exits 0
+without writing its output is refused, naming the missing path (R51-138).
+
+Every build (`build_once`, so `--build`, `--double` and each `--independent` child) first prints
+`IMPORT ROOT <resolved hayes_verify.demo0_summary.__file__>` and refuses an import root that does
+not lie under this repository's `src` (T-1-28, R51-139). `--build`'s last line stays
+`BUILD <exit> <seconds>`.
+
 Run from the repository root:
 
     ./.venv/Scripts/python.exe -B <phase dir>/51-31-BUILD-CHECK.py.txt --self-test
@@ -87,9 +96,41 @@ def require_outside_repository(out: str) -> Path:
     return path
 
 
+def distinct_problem(paths: list[Path]) -> str | None:
+    """The refusal reason when two of `paths` resolve to the same file (R51-138), else None."""
+    seen: set[Path] = set()
+    duplicates: list[Path] = []
+    for path in paths:
+        resolved = Path(path).resolve()
+        if resolved in seen:
+            duplicates.append(resolved)
+        seen.add(resolved)
+    if duplicates:
+        return f"paths are not distinct: {sorted(set(map(str, duplicates)))}"
+    return None
+
+
+def missing_outputs(outs: list[Path]) -> list[Path]:
+    """The entries of `outs` that are not files (R51-138)."""
+    return [out for out in outs if not Path(out).is_file()]
+
+
+def import_root_problem(module_file: str) -> str | None:
+    """The refusal reason unless `module_file` lies under this repository's src (R51-139)."""
+    path = Path(module_file).resolve()
+    src = (ROOT / "src").resolve()
+    if src in path.parents:
+        return None
+    return f"hayes_verify.demo0_summary is imported from {path}, not under {src}"
+
+
 def build_once(out: Path) -> tuple[int, float]:
     from hayes_verify import demo0_summary
 
+    print(f"IMPORT ROOT {Path(demo0_summary.__file__).resolve()}")
+    problem = import_root_problem(demo0_summary.__file__)
+    if problem is not None:
+        raise Refused(problem)
     started = time.monotonic()
     exit_code = demo0_summary.main(["--output", str(out)])
     return exit_code, time.monotonic() - started
@@ -169,6 +210,9 @@ def mode_independent(args: list[str]) -> int:
     if len(args) != 2:
         raise Refused("usage: --independent <out1> <out2>")
     outs = [require_outside_repository(arg) for arg in args]
+    problem = distinct_problem(outs)
+    if problem is not None:
+        raise Refused(problem)
     codes: list[int | None] = []
     for index, out in enumerate(outs, 1):
         try:
@@ -190,6 +234,10 @@ def mode_independent(args: list[str]) -> int:
         codes.append(done.returncode)
     if codes != [0, 0]:
         return 1
+    absent = missing_outputs(outs)
+    if absent:
+        missing = ", ".join(str(out) for out in absent)
+        raise Refused(f"a child exited 0 without writing {missing}")
     records = [json.loads(out.read_text(encoding="utf-8")) for out in outs]
     equal, differing = compare_records(records)
     print(f"INDEPENDENT EQUAL {equal}")
@@ -201,7 +249,11 @@ def mode_independent(args: list[str]) -> int:
 def mode_compare(args: list[str]) -> int:
     if len(args) < 2:
         raise Refused("usage: --compare <a> <b> [<c> ...]")
-    records = [json.loads(Path(arg).read_text(encoding="utf-8")) for arg in args]
+    paths = [Path(arg).resolve() for arg in args]
+    problem = distinct_problem(paths)
+    if problem is not None:
+        raise Refused(problem)
+    records = [json.loads(path.read_text(encoding="utf-8")) for path in paths]
     equal, differing = compare_records(records)
     print(f"BUILD EQUAL {equal}")
     if not equal:
@@ -389,6 +441,144 @@ def mode_self_test(args: list[str]) -> int:
         results.append((
             "independent differing builds exit 1",
             result == 1 and "INDEPENDENT EQUAL False" in text.splitlines(),
+        ))
+
+    # 51-43 cases (R51-138, R51-139, R51-150).
+    def run_independent_any(
+        outs: list[str], records: list[dict | None]
+    ) -> tuple[object, list, str]:
+        """run_independent, but a None record writes nothing and any exception is the result."""
+        calls: list[list[str]] = []
+        real_run = subprocess.run
+
+        def recorder(argv, **kwargs):
+            calls.append(list(argv))
+            record = records[len(calls) - 1]
+            if record is not None:
+                Path(argv[-1]).write_text(json.dumps(record), encoding="utf-8")
+            return subprocess.CompletedProcess(argv, 0, stdout="BUILD 0 1.00\n", stderr="")
+
+        out = io.StringIO()
+        subprocess.run = recorder
+        try:
+            with contextlib.redirect_stdout(out):
+                try:
+                    result: object = mode_independent(outs)
+                except Exception as exc:  # noqa: BLE001 - a wrong exception is a False result
+                    result = exc
+        finally:
+            subprocess.run = real_run
+        return result, calls, out.getvalue()
+
+    with tempfile.TemporaryDirectory(prefix="r51-43-") as scratch:
+        dup = str(Path(scratch) / "a.json")
+        pair = [
+            synthetic_record("2026-01-01T00:00:00Z", "same"),
+            synthetic_record("2026-01-01T00:00:00Z", "same"),
+        ]
+        result, calls, _ = run_independent_any([dup, dup], pair)
+        results.append((
+            "independent refuses duplicate output paths before any child starts",
+            isinstance(result, Refused) and calls == [],
+        ))
+
+        Path(dup).write_text(json.dumps(pair[0]), encoding="utf-8")
+        real_run = subprocess.run
+        subprocess.run = lambda args, **kwargs: subprocess.CompletedProcess(args, 0)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                try:
+                    result = mode_compare([dup, str(Path(scratch) / "." / "a.json")])
+                except Exception as exc:  # noqa: BLE001 - a wrong exception is a False result
+                    result = exc
+        finally:
+            subprocess.run = real_run
+        results.append(("compare refuses duplicate input paths", isinstance(result, Refused)))
+
+        silent = [str(Path(scratch) / "c.json"), str(Path(scratch) / "d.json")]
+        result, calls, _ = run_independent_any(silent, [pair[0], None])
+        results.append((
+            "independent refuses a child that exits 0 without writing its output",
+            isinstance(result, Refused) and str(Path(silent[1]).resolve()) in str(result),
+        ))
+
+        real_distinct = namespace["distinct_problem"]
+        namespace["distinct_problem"] = lambda paths: None
+        try:
+            result, calls, _ = run_independent_any([dup, dup], pair)
+        finally:
+            namespace["distinct_problem"] = real_distinct
+        results.append((
+            "distinct rule disarmed lets a duplicate through", result == 0 and len(calls) == 2
+        ))
+
+        real_missing = namespace["missing_outputs"]
+        namespace["missing_outputs"] = lambda outs: []
+        silent = [str(Path(scratch) / "e.json"), str(Path(scratch) / "f.json")]
+        try:
+            result, calls, _ = run_independent_any(silent, [pair[0], None])
+        finally:
+            namespace["missing_outputs"] = real_missing
+        results.append((
+            "missing-output rule disarmed lets FileNotFoundError through",
+            isinstance(result, FileNotFoundError),
+        ))
+
+        from hayes_verify import demo0_summary as d0
+
+        real_file, real_main = d0.__file__, d0.main
+        foreign = str(
+            Path(tempfile.gettempdir()) / "r51-43-elsewhere" / "src" / "hayes_verify"
+            / "demo0_summary.py"
+        )
+        build_out = Path(tempfile.gettempdir()) / "r51-43-build.json"
+        main_calls: list[list[str]] = []
+
+        def main_recorder(argv):
+            main_calls.append(list(argv))
+            return 0
+
+        def stub_build(module_file: str) -> tuple[object, list, str]:
+            """build_once with demo0_summary's file and main replaced in memory."""
+            main_calls.clear()
+            captured = io.StringIO()
+            d0.__file__, d0.main = module_file, main_recorder
+            try:
+                with contextlib.redirect_stdout(captured):
+                    try:
+                        result: object = build_once(build_out)
+                    except Exception as exc:  # noqa: BLE001 - a wrong exception is False
+                        result = exc
+            finally:
+                d0.__file__, d0.main = real_file, real_main
+            return result, list(main_calls), captured.getvalue()
+
+        result, calls, _ = stub_build(foreign)
+        results.append((
+            "a foreign hayes_verify import root is refused before building",
+            isinstance(result, Refused) and calls == [],
+        ))
+
+        result, calls, text = stub_build(real_file)
+        results.append((
+            "build_once prints the import root first",
+            (text.splitlines() or [""])[0] == "IMPORT ROOT " + str(Path(real_file).resolve()),
+        ))
+
+        results.append((
+            "this repository's demo0_summary import root accepted",
+            import_root_problem(d0.__file__) is None,
+        ))
+
+        real_import_root = namespace["import_root_problem"]
+        namespace["import_root_problem"] = lambda module_file: None
+        try:
+            result, calls, _ = stub_build(foreign)
+        finally:
+            namespace["import_root_problem"] = real_import_root
+        results.append((
+            "import-root rule disarmed lets a foreign root build",
+            isinstance(result, tuple) and result[0] == 0 and len(calls) == 1,
         ))
 
     for label, ok in results:

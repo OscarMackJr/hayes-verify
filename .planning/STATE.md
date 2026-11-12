@@ -12,7 +12,7 @@ state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 63
+  total_plans: 68
   completed_plans: 58
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
@@ -93,6 +93,7 @@ progress:
 # 2026-11-11: 51-28 rehearsal run 1 REHEARSAL FAIL (driver b94182cbb8; not committed as a ledger section yet); R51-112 c5bddb9f82, R51-113 1269dac822; gap plan 51-35 added (plan-checker passed round 3) -> ROADMAP 28/35 In Progress, plans 56/63; percent unchanged (phases).
 # 2026-11-11: 51-35 executed (driver 92dde0e143, self-test 50/50, RULE LEGS 17; 51-28 re-run REHEARSAL OK, G2 yes, ledger 0f37e0a205; SUMMARY committed); ROADMAP 29/35 In Progress -> plans 57/63; percent unchanged (phases).
 # 2026-11-11: 51-28 closed out by hand (driver b94182cbb8, run 1 FAIL not counted; re-run under 51-35 REHEARSAL OK, G2 yes; SUMMARY committed); ROADMAP 30/35 In Progress -> plans 58/63; percent unchanged (phases).
+# 2026-11-11: 51-29 round-1 review f1efdff109 (0 C, 2 W, 6 I); R51-114..121 Fix before F 6fcd53b733; routes R51-122..128 51dcc1dbef, G7 433ea092a2, planner stops R51-129..130 8135a202a0, checker forks R51-131..132 341a8181f1; gap plans 51-36..51-40 added 9784b08316 (plan-checker passed round 2) -> ROADMAP 30/40 In Progress, plans 58/68; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

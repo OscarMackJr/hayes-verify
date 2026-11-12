@@ -3643,3 +3643,46 @@ Raised by the CR5129R2 gap planner as a Q8 stop; asked with R51-151; no option c
 **Disposition.** 51-30 `:251`, 51-39 `:181` and 51-40 `:102-103` are not edited. At 51-39's close and at
 51-40 Task 1 check 3 the orchestrator checks every `51-29-REVIEW*.md` file (each must hold exactly one
 `  critical: 0` line) and records that it did so.
+
+## R51-153, the 51-40 lines outside R51-151 that describe the 51-37 driver (developer ruling)
+
+Raised by the plan-checker over 51-41..51-44 (round 1) as a developer fork; asked in one call of the
+orchestrator's own `AskUserQuestion` with R51-154; no option carried a preference.
+
+### R51-153, header "51-40 prose"
+
+**Question as asked:** After 51-44's R51-151 edits, three other 51-40 lines still describe the 51-37 driver: :32 ('The driver is the one 51-37 committed'), :96 (read_first '51-37-SUMMARY.md (the driver commit and its self-test line)') and :229 (threat row T-51-359, 'among SELF-TEST 59/59'). No check is affected, because :107 then names the new driver commit directly. The risk is stale prose at 51-40 dispatch. R51-151 named only :64, :107, :109 and :120. What happens to these?
+
+**Options offered, in order:**
+
+- `Leave, note at dispatch` -- "No edit. The orchestrator's 51-40 dispatch prompt says that :32, :96 and :229 describe the superseded 51-37 driver, and that :107, :109 and :120 rule (R51-151)."
+- `Also edit :32 and :96` -- "51-44 also edits 51-40 :32 and :96 line-neutrally to name the 51-42 driver and its SUMMARY. :229 (threat-row prose) stays. The amend check covers both lines."
+- `Edit :32, :96 and :229` -- "51-44 also edits all three line-neutrally, :229 included. The amend check covers them."
+
+**Option selected (verbatim):** "Leave, note at dispatch"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-40 `:32`, `:96` and `:229` are not edited. When the orchestrator dispatches 51-40, its
+prompt states that those lines describe the superseded 51-37 driver and that `:107`, `:109` and `:120`
+(as amended by 51-44 under R51-151) rule.
+
+## R51-154, whether the R3 surface includes 51-44-AMEND-CHECK.py.txt (developer ruling)
+
+Raised by the plan-checker over 51-41..51-44 (round 1); asked with R51-153; no option carried a preference.
+
+### R51-154, header "R3 surface"
+
+**Question as asked:** The R3 review surface lists 8 paths, including 51-44-AMEND-CHECK.py.txt (the new script that checks these plan edits). The R2 surface left out 51-38's amend script; that was the planner's choice then, not a ruling (R51-130 ruled only the ledger). Keep it in R3?
+
+**Options offered, in order:**
+
+- `Keep, 8 paths` -- "R3 reviews 51-44-AMEND-CHECK.py.txt too, since a mitigation relies on it."
+- `Exclude, 7 paths` -- "Matches the R2 precedent. The amend script is not reviewed."
+
+**Option selected (verbatim):** "Keep, 8 paths"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The R3 review surface is the eight paths 51-44's output lists, `51-44-AMEND-CHECK.py.txt`
+included; `51-RED-OBSERVATIONS.md` stays excluded (R51-130).

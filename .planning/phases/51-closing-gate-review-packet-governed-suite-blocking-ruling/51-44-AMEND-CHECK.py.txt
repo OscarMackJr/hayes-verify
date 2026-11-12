@@ -1,0 +1,266 @@
+"""51-44 amendment check: line-scoped, line-neutral planning edits, verified on raw bytes.
+
+Usage (this repository's venv interpreter only):
+    .venv/Scripts/python.exe -B 51-44-AMEND-CHECK.py.txt --base <commit>
+    .venv/Scripts/python.exe -B 51-44-AMEND-CHECK.py.txt --self-test
+
+Rules. Each EDITS row is (file name, line number, needle, replacement). The needle is scoped to
+its named line, not to the whole file (51-30 :167 and :208 are byte-identical lines):
+- for each row in order, the named line, as already edited by earlier rows of the same file,
+  must hold the needle exactly once; the replacement is applied within that line only;
+- a needle or replacement holding LF, an empty needle, or a replacement equal to its needle is a
+  problem;
+- the disk bytes must equal the expected bytes, hold no CR byte, keep the old line count, and
+  change exactly the listed line numbers, compared line by line.
+
+--base reads each file at <commit> with git show (GIT_* removed from the environment, never
+decoded) and the work-tree bytes, prints `PROBLEM <file>: <problem>` for each problem, prints
+`PROBLEM driver pin: <problem>` for each driver pin problem (DRIVER_COMMIT must be the commit
+that last modified 51-28-REHEARSAL.py.txt at HEAD, with a subject starting fix(51-42):, and
+DRIVER_TOTAL must be a full pass), then `AMEND CHECK <True|False> <rows>`; exit 0 only on True.
+
+Rulings: R51-140 (51-29 :95 reads 51-31..51-35), R51-143 (51-30 precondition (b) checks every
+round), R51-147 (51-10 :129 names the selfkey command and 1 passed), R51-148 (51-30 :134, :167,
+:208 mark 268 as the pre-registered baseline), R51-151 (51-40 :64, :107, :109, :120 name the
+51-42 driver commit and its committed self-test total).
+
+--self-test runs ten cases on synthetic bytes or values and prints `SELF-TEST <n>/<t>`.
+"""
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+PH_REL = ".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling"
+DRIVER_REL = f"{PH_REL}/51-28-REHEARSAL.py.txt"
+BT = b"\x60"
+PY = b"py" + b"test"
+
+DRIVER_COMMIT = "8d8c7e9992dbe5c060e24ca7b6b06f790796521c"
+DRIVER_TOTAL = "SELF-TEST 72/72"
+
+SELFKEY_ID = (b"tests/test_v61_closing_packet.py::"
+              b"test_the_selfkey_outcome_also_needs_the_round_two_plants")
+
+BASELINE_NOTE = b"the pre-registered porcelain baseline of G5/G7, not a measured value"
+
+EDITS: list[tuple[str, int, bytes, bytes]] = [
+    ("51-10-PLAN.md", 129,
+     BT + SELFKEY_ID + BT + b" alone and report its result by that id (R51-126:",
+     BT + b"./.venv/Scripts/python.exe -m " + PY + b" -q -p tests.aa4_suite_netblock "
+     + SELFKEY_ID + BT + b" alone, expecting " + BT + b"1 passed" + BT
+     + b", and report its result by that id (R51-126, R51-147:"),
+    ("51-29-PLAN.md", 95,
+     b"fix plan " + BT + b"51-31..51-39" + BT,
+     b"fix plan " + BT + b"51-31..51-35" + BT),
+    ("51-30-PLAN.md", 134, b"N0 (268).", b"N0 (268, " + BASELINE_NOTE + b")."),
+    ("51-30-PLAN.md", 136,
+     b"For the newest " + BT + b"51-29-REVIEW*.md" + BT + b" file,",
+     b"For every " + BT + b"51-29-REVIEW*.md" + BT
+     + b" file (every round; none is selected as newest, R51-143),"),
+    ("51-30-PLAN.md", 137,
+     b"prints " + BT + b"1" + BT + b";",
+     b"prints " + BT + b"1" + BT + b" in each such file;"),
+    ("51-30-PLAN.md", 167, b"porcelain 268;", b"porcelain 268 (" + BASELINE_NOTE + b");"),
+    ("51-30-PLAN.md", 208, b"porcelain 268;", b"porcelain 268 (" + BASELINE_NOTE + b");"),
+    ("51-40-PLAN.md", 64,
+     b"SELF-TEST 59/59" + BT + b" (51-37).",
+     DRIVER_TOTAL.encode("ascii") + BT + b" (51-42, R51-151)."),
+    ("51-40-PLAN.md", 107, b"<51-37 driver commit>", DRIVER_COMMIT.encode("ascii")),
+    ("51-40-PLAN.md", 109, b"SELF-TEST 59/59", DRIVER_TOTAL.encode("ascii")),
+    ("51-40-PLAN.md", 120, b"SELF-TEST 59/59", DRIVER_TOTAL.encode("ascii")),
+]
+
+
+def driver_pin_problems(pinned_commit: str, pinned_total: str, last_commit: str,
+                        subject: str) -> list[str]:
+    """Pure: the problems of a driver pin against the driver's last commit and its subject."""
+    problems: list[str] = []
+    if not re.fullmatch(r"[0-9a-f]{40}", pinned_commit):
+        problems.append(f"pinned commit {pinned_commit!r} is not 40 lowercase hex")
+    if pinned_commit != last_commit:
+        problems.append(f"pinned commit {pinned_commit} != driver's last commit {last_commit}")
+    if not subject.startswith("fix(51-42):"):
+        problems.append(f"driver's last commit subject {subject!r} does not start fix(51-42):")
+    if not re.fullmatch(r"SELF-TEST (\d+)/\1", pinned_total):
+        problems.append(f"pinned total {pinned_total!r} is not a full pass")
+    return problems
+
+
+def refuse_foreign_interpreter() -> None:
+    want = (REPO / ".venv" / "Scripts" / "python.exe").resolve()
+    if Path(sys.executable).resolve() != want:
+        print(f"AMEND CHECK REFUSED: interpreter {sys.executable} is not {want}")
+        raise SystemExit(2)
+
+
+def git_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+
+
+def git_out(args: list[str]) -> bytes | None:
+    proc = subprocess.run(["git", *args], capture_output=True, env=git_env(), cwd=str(REPO),
+                          check=False)
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def git_show_bytes(base: str, rel: str) -> bytes | None:
+    return git_out(["show", f"{base}:{rel}"])
+
+
+def check_lines(old: bytes, disk: bytes,
+                rows: list[tuple[int, bytes, bytes]]) -> tuple[bool, int, list[int], list[str]]:
+    """Return (ok, old line count, changed line numbers, problems) for one file."""
+    problems: list[str] = []
+    lines = old.split(b"\n")
+    for line_no, needle, repl in rows:
+        if not needle or b"\n" in needle or b"\n" in repl or repl == needle:
+            problems.append(f"line {line_no}: needle or replacement is malformed")
+            continue
+        if not 1 <= line_no <= len(lines):
+            problems.append(f"line {line_no}: no such line")
+            continue
+        k = lines[line_no - 1].count(needle)
+        if k != 1:
+            problems.append(f"line {line_no}: needle occurs {k} times")
+            continue
+        lines[line_no - 1] = lines[line_no - 1].replace(needle, repl, 1)
+    expected = b"\n".join(lines)
+    if disk != expected:
+        problems.append("disk bytes differ from the expected bytes")
+    if b"\r" in disk:
+        problems.append("disk bytes hold a CR byte")
+    old_count = old.count(b"\n")
+    disk_count = disk.count(b"\n")
+    if disk_count != old_count:
+        problems.append(f"line count {disk_count} != {old_count}")
+    old_lines = old.split(b"\n")
+    new_lines = disk.split(b"\n")
+    changed = [i + 1 for i, (a, b) in enumerate(zip(old_lines, new_lines)) if a != b]
+    if len(old_lines) != len(new_lines):
+        changed.append(-1)
+    want = sorted({r[0] for r in rows})
+    if changed != want:
+        problems.append(f"changed lines {changed} != {want}")
+    return (not problems, old_count, changed, problems)
+
+
+def rows_by_file(edits: list[tuple[str, int, bytes, bytes]]
+                 ) -> dict[str, list[tuple[int, bytes, bytes]]]:
+    by_file: dict[str, list[tuple[int, bytes, bytes]]] = {}
+    for name, line_no, needle, repl in edits:
+        by_file.setdefault(name, []).append((line_no, needle, repl))
+    return by_file
+
+
+def run_base(base: str) -> int:
+    rows = []
+    all_ok = True
+    for name, file_rows in rows_by_file(EDITS).items():
+        rel = f"{PH_REL}/{name}"
+        old = git_show_bytes(base, rel)
+        if old is None:
+            print(f"PROBLEM {name}: git show {base}:{rel} failed")
+            all_ok = False
+            continue
+        disk = (REPO / rel).read_bytes()
+        ok, lines, changed, problems = check_lines(old, disk, file_rows)
+        for p in problems:
+            print(f"PROBLEM {name}: {p}")
+        all_ok = all_ok and ok
+        rows.append((name, lines, changed))
+    last = git_out(["log", "-1", "--format=%H", "HEAD", "--", DRIVER_REL])
+    last_commit = last.decode("ascii").strip() if last is not None else ""
+    subj = git_out(["log", "-1", "--format=%s", last_commit]) if last_commit else None
+    subject = subj.decode("utf-8", "replace").strip() if subj is not None else ""
+    for p in driver_pin_problems(DRIVER_COMMIT, DRIVER_TOTAL, last_commit, subject):
+        print(f"PROBLEM driver pin: {p}")
+        all_ok = False
+    print(f"AMEND CHECK {all_ok} {rows}")
+    return 0 if all_ok else 1
+
+
+def apply_rows(old: bytes, rows: list[tuple[int, bytes, bytes]]) -> bytes:
+    lines = old.split(b"\n")
+    for line_no, needle, repl in rows:
+        lines[line_no - 1] = lines[line_no - 1].replace(needle, repl, 1)
+    return b"\n".join(lines)
+
+
+def self_test() -> int:
+    cases: list[tuple[str, bool]] = []
+    old = b"alpha\nbeta XX gamma\ndelta YY eps\nzeta\n"
+    two = [(2, b"XX", b"X2"), (3, b"YY", b"Y2")]
+    right = apply_rows(old, two)
+    # 1. a middle edit on each of two adjacent lines passes
+    cases.append(("a middle edit on each of two adjacent lines passes",
+                  check_lines(old, right, two)[0] is True))
+    # 2. byte-identical lines edited by line number pass
+    same = b"head\nporcelain 268; S7\nmid\nporcelain 268; S7\ntail\n"
+    same_rows = [(2, b"268;", b"268 (base);"), (4, b"268;", b"268 (base);")]
+    cases.append(("byte-identical lines edited by line number pass",
+                  check_lines(same, apply_rows(same, same_rows), same_rows)[0] is True))
+    # 3. an edit on an unlisted line fails
+    extra = right.replace(b"alpha", b"alphA", 1)
+    cases.append(("an edit on an unlisted line fails", check_lines(old, extra, two)[0] is False))
+    # 4. a CR byte fails
+    cr = right.replace(b"zeta\n", b"zeta\r\n", 1)
+    cases.append(("a CR byte fails", check_lines(old, cr, two)[0] is False))
+    # 5. a changed line count fails
+    cases.append(("a changed line count fails",
+                  check_lines(old, right + b"eta\n", two)[0] is False))
+    # 6. a twice-edited line checked against the pre-first-edit base fails
+    pre_first = b"one\nrun the id alone (R1:) done\nthree\n"
+    first = pre_first.replace(b"the id alone (R1:)", b"`ID` alone and report (R1:", 1)
+    second_rows = [(2, b"`ID` alone and report (R1:", b"`cmd ID` alone, expecting (R1, R2:")]
+    second = apply_rows(first, second_rows)
+    case6 = (check_lines(first, second, second_rows)[0] is True
+             and check_lines(pre_first, second, second_rows)[0] is False
+             and "line 2: needle occurs 0 times"
+             in check_lines(pre_first, second, second_rows)[3])
+    cases.append(("a twice-edited line checked against the pre-first-edit base fails", case6))
+    # 7. a needle occurring twice in its line fails
+    dbl = b"alpha\nbeta XX gamma XX\ndelta\n"
+    dbl_rows = [(2, b"XX", b"ZZ")]
+    dbl_disk = dbl.replace(b"XX", b"ZZ", 1)
+    cases.append(("a needle occurring twice in its line fails",
+                  check_lines(dbl, dbl_disk, dbl_rows)[0] is False))
+    # 8. negative control: a wrong EDITS row built in memory reports False
+    wrong = [(2, b"XX", b"WW"), (3, b"YY", b"Y2")]
+    cases.append(("a wrong EDITS row reports False", check_lines(old, right, wrong)[0] is False))
+    # 9. a driver commit pin that is not the driver's last commit is reported
+    c1, c2 = "a" * 40, "b" * 40
+    subj = "fix(51-42): driver"
+    case9 = (driver_pin_problems(c1, "SELF-TEST 72/72", c2, subj) != []
+             and driver_pin_problems(c1, "SELF-TEST 72/72", c1, "fix(51-41): other") != []
+             and driver_pin_problems(c1.upper(), "SELF-TEST 72/72", c1.upper(), subj) != []
+             and driver_pin_problems(c1, "SELF-TEST 72/72", c1, subj) == [])
+    cases.append(("a driver commit pin that is not the driver's last commit is reported", case9))
+    # 10. a driver total that is not a full pass is reported
+    case10 = (driver_pin_problems(c1, "SELF-TEST 71/72", c1, subj) != []
+              and driver_pin_problems(c1, "72/72", c1, subj) != [])
+    cases.append(("a driver total that is not a full pass is reported", case10))
+    passed = 0
+    for label, ok in cases:
+        print(f"case {'ok' if ok else 'FAIL'}: {label}")
+        passed += ok
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) == 10 else 1
+
+
+def main(argv: list[str]) -> int:
+    refuse_foreign_interpreter()
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 2 and argv[0] == "--base":
+        return run_base(argv[1])
+    print("usage: --base <commit> | --self-test")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

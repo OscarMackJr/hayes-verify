@@ -1307,8 +1307,10 @@ _WALK_MEMO: dict[tuple, dict] = {}
 
 
 def _copy_walk(walk: dict) -> dict:
-    """A copy of a walk dict in which every value is copied into a new tuple, so the copy shares
-    no mutable container with `walk`, whatever function produced it (R51-124)."""
+    """A copy of a walk dict in which each value is converted with `tuple()` (R51-124). A
+    `walk_milestone_commits` substitute must return flat sequences of str (R51-145); for those,
+    the copy shares no mutable container with `walk`. `tuple()` copies one level only, and it
+    turns a str into its characters and a dict into its keys."""
     return {k: tuple(v) for k, v in walk.items()}
 
 
@@ -1320,7 +1322,9 @@ def _walk_memo_key(*, repository_root: Path, head_commit: str, baseline_commit: 
     (`_require_walk_sha`, `_WALK_COMMIT_SHA_RE`, `WALK_GIT_TIMEOUT_ATTEMPTS`,
     `_WALK_GIT_TIMEOUT_ERRORS`); the provider's verb allowlist, `-c` overrides, per-call timeout
     and `_git_env`; and a snapshot of the environment `_git_env()` builds for the child git. All
-    are read at call time; rebinding a name to an equal value keeps the key.
+    are read at call time. Equality is by value, so rebinding a name to an equal value keeps the
+    key, including an equal value of another type (`3.0` or `True` for `3` or `1`). Every covered
+    name must stay hashable: an unhashable rebinding makes the lookup raise `TypeError` (R51-144).
 
     It does not hold `repository_root_confirmed`, which runs on every call before the lookup;
     `Demo0SummaryRefusedError`, which only shapes a refusal, and a refusal is never stored;

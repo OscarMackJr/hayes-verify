@@ -2311,7 +2311,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-35-PLAN.md -- gap: the rehearsal driver excuses only the named selfkey clone limitation (reported per run) and reads -vv wrapped diffs whole; then 51-28 Task 2 re-runs over r51-28-clones-2 (R51-112, R51-113) (HGATE-02) -- not autonomous
 - [x] 51-36-PLAN.md -- gap: walk memo key widened to every name the walk reaches plus a _git_env snapshot, _copy_walk tuple-normalized, killer-leg timeout matched on the refusal prefix; 5 tests (CR5129-W1, I1, I2; R51-122, R51-124, R51-125) (HGATE-02) -- not autonomous
 - [x] 51-37-PLAN.md -- gap: rehearsal driver measures its porcelain baseline at start and matches template prefixes; build check gains --independent, relabels --double, scrubs GIT_* (CR5129-W2, I4, I5; R51-123, R51-127, R51-131) (HGATE-02) -- not autonomous
-- [ ] 51-38-PLAN.md -- gap: CR5129-I3 ledger record, 51-10 :129 and 51-29 :92 line-neutral, 51-30 re-waved after 51-40 (R51-121, R51-126, R51-128) (HGATE-02)
+- [x] 51-38-PLAN.md -- gap: CR5129-I3 ledger record, 51-10 :129 and 51-29 :92 line-neutral, 51-30 re-waved after 51-40 (R51-121, R51-126, R51-128) (HGATE-02)
 - [ ] 51-39-PLAN.md -- gap: review round R2 to 51-29-REVIEW-R2.md (CR5129R2-, fixed surface, no ledger) and developer rulings (R51-129, R51-130) (HGATE-02) -- not autonomous
 - [ ] 51-40-PLAN.md -- gap: 51-28 driver re-run 2 at the new HEAD over r51-28-clones-3, G2 re-established (R51-114..121) (HGATE-02) -- not autonomous
 
@@ -2372,7 +2372,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 32/40 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 33/40 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

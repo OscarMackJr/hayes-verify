@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 68
-  completed_plans: 60
+  completed_plans: 61
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -96,6 +96,7 @@ progress:
 # 2026-11-11: 51-29 round-1 review f1efdff109 (0 C, 2 W, 6 I); R51-114..121 Fix before F 6fcd53b733; routes R51-122..128 51dcc1dbef, G7 433ea092a2, planner stops R51-129..130 8135a202a0, checker forks R51-131..132 341a8181f1; gap plans 51-36..51-40 added 9784b08316 (plan-checker passed round 2) -> ROADMAP 30/40 In Progress, plans 58/68; percent unchanged (phases).
 # 2026-11-11: 51-36 executed (17a7508251; R51-122, R51-124, R51-125; RED 5, GREEN 34/88, mutation kills 57 passed 346.66 s with 36 mutants, determinism 2 failed (S13) 12 passed, summary file 2 failed (provenance) 63 passed; SUMMARY 578cf1f6cb); ROADMAP 31/40 In Progress -> plans 59/68; percent unchanged (phases).
 # 2026-11-11: 51-37 executed (21086c21b7; R51-123, R51-119, R51-127; driver RED 51/54 GREEN 59/59, build check RED 5+3 GREEN 14; independent builds EQUAL True 301/305 s, committed summary unchanged; SUMMARY 709882f67b); ROADMAP 32/40 In Progress -> plans 60/68; percent unchanged (phases).
+# 2026-11-11: 51-38 executed (522dcff2de I3 record + 51-10 :129 + 51-29 :92; 62eb7c05a3 51-30 re-waved to 36 after 51-40, targeted 2858; AMEND CHECK 1/2 True, SELF-TEST 6/6; SUMMARY 65b38c1c92; R51-121, R51-126, R51-128); ROADMAP 33/40 In Progress -> plans 61/68; percent unchanged (phases). Next: orchestrator commits 51-29-SUMMARY.md (R51-129) before any --gaps-only.
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

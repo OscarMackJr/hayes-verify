@@ -3434,3 +3434,164 @@ carried a preference.
 plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
 until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
 fixed list (51-39 Task 2).
+
+## Routes for the CR5129R2 fixes (R51-143..R51-150)
+
+Asked by the orchestrator before the CR5129R2 gap planner was dispatched, in two calls of its own
+`AskUserQuestion` (R51-143..R51-146 in call 1, R51-147..R51-150 in call 2); no option carried a
+preference. CR5129R2-I4..I7 (R51-137..R51-140) were not asked a route: each takes the fix its finding
+names (I4: membership in the real `ITEM_IDS`; I5: refuse duplicate outputs and a missing child output;
+I6: refuse unless the build imports `hayes_verify` from this repository's `src`; I7: 51-29 :95 edited
+line-neutrally to `51-31..51-35`).
+
+## R51-143, the CR5129R2-W1 fix route (developer ruling, after R51-133)
+
+Asked in call 1 of the two calls above; no option carried a preference.
+
+### R51-143, header "R2-W1"
+
+**Question as asked:** CR5129R2-W1 (R51-133, Fix before F): 51-30 :136-137 precondition (b) reads 'the newest 51-29-REVIEW*.md', and a name sort resolves that to round 1. Making the edit line-neutral is part of this ruling. Which route?
+
+**Options offered, in order:**
+
+- `Check every round` -- "51-30 :136-137 is edited line-neutrally so that every 51-29-REVIEW*.md must hold exactly one '  critical: 0' line. No 'newest' selection at all. 0 tests."
+- `Highest round number` -- "The line names the file with the highest round number (round 1 = 51-29-REVIEW.md, else the R<n> suffix), compared numerically. Edited line-neutrally. 0 tests."
+
+**Option selected (verbatim):** "Check every round"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-30 :136-137 is edited line-neutrally so that precondition (b) requires every `51-29-REVIEW*.md` file to hold exactly one `  critical: 0` line; no file is selected as newest. No test is added.
+
+## R51-144, the CR5129R2-I1 fix route (developer ruling, after R51-134)
+
+Asked in call 1 of the two calls above; no option carried a preference.
+
+### R51-144, header "R2-I1"
+
+**Question as asked:** CR5129R2-I1 (R51-134, Fix before F): the widened memo key raises a bare TypeError on an unhashable rebinding, and treats 3.0 and True as equal to 3 and 1. Which route?
+
+**Options offered, in order:**
+
+- `Docstring only, 0 tests` -- "The _walk_memo_key docstring adds that equality is by value, so equal values of another type share a key, and that covered names must stay hashable. No code or count change."
+- `Type-tagged + 2 tests` -- "Scalar entries are keyed as (type(x), x), so 3.0 and True no longer collide with 3 and 1. Adds 2 tests to tests/test_demo0_summary.py: a pin and its in-memory load-bearing leg. The targeted count becomes 2860."
+
+**Option selected (verbatim):** "Docstring only, 0 tests"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Only the `_walk_memo_key` docstring changes: equality is by value, so equal values of another type share a key, and covered names must stay hashable. No code or test-count change.
+
+## R51-145, the CR5129R2-I2 fix route (developer ruling, after R51-135)
+
+Asked in call 1 of the two calls above; no option carried a preference.
+
+### R51-145, header "R2-I2"
+
+**Question as asked:** CR5129R2-I2 (R51-135, Fix before F): _copy_walk's docstring says 'whatever function produced it', but tuple() copies only one level and turns a str into characters and a dict into its keys. Which route?
+
+**Options offered, in order:**
+
+- `Docstring only, 0 tests` -- "The docstring says each value is converted with tuple(), and that a walk_milestone_commits substitute must return flat sequences of str. No code or count change."
+- `Refuse + 2 tests` -- "_copy_walk raises Demo0SummaryRefusedError unless every value is a list or tuple of str. Adds 2 tests to tests/test_demo0_summary.py: a pin and its in-memory load-bearing leg. src behavior change; the targeted count goes up by 2."
+
+**Option selected (verbatim):** "Docstring only, 0 tests"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Only the `_copy_walk` docstring changes: each value is converted with `tuple()`, and a `walk_milestone_commits` substitute must return flat sequences of str. No code or test-count change.
+
+## R51-146, the CR5129R2-I3 fix route (developer ruling, after R51-136)
+
+Asked in call 1 of the two calls above; no option carried a preference.
+
+### R51-146, header "R2-I3"
+
+**Question as asked:** CR5129R2-I3 (R51-136, Fix before F): the rehearsal driver's porcelain guard compares counts only, and its 'no N0 literal' self-test case matches only '^N0 = \d+$'. Which route?
+
+**Options offered, in order:**
+
+- `Lines + wider regex` -- "The driver keeps the sorted porcelain lines measured at start and requires them unchanged at every check, not just the count. The literal case widens to (?m)^N0\b.*=\s*\d+. Self-test cases are added."
+- `Wider regex only` -- "The count comparison stays as it is, and the reason is recorded. Only the self-test literal case widens to (?m)^N0\b.*=\s*\d+."
+
+**Option selected (verbatim):** "Lines + wider regex"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-28-REHEARSAL.py.txt` keeps the sorted porcelain lines measured at start and requires them unchanged at every check; the no-literal self-test case widens to `(?m)^N0\b.*=\s*\d+`; self-test cases are added (R51-150).
+
+## R51-147, the CR5129R2-I8 fix route (developer ruling, after R51-141)
+
+Asked in call 2 of the two calls above; no option carried a preference.
+
+### R51-147, header "R2-I8"
+
+**Question as asked:** CR5129R2-I8 (R51-141, Fix before F): 51-10 :129's new selfkey step names no command or interpreter, and appears in neither that task's verify nor its acceptance criteria. Edits to 51-10 must stay line-neutral (230 lines). Which route?
+
+**Options offered, in order:**
+
+- `:129 command only` -- "The middle of :129 is edited to give the full command: ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock <id>, expecting '1 passed'. The verify and acceptance lines are unchanged."
+- `:129 + one acceptance line` -- "The same :129 edit, plus a line-neutral edit to the middle of one existing acceptance line in that task, requiring that id to read '1 passed' after the records commit."
+
+**Option selected (verbatim):** ":129 command only"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Only the middle of 51-10 :129 changes, line-neutrally, to give the full command `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock <selfkey id>` and the expected `1 passed`. 51-10's verify and acceptance lines are unchanged; 51-10 stays 230 lines.
+
+## R51-148, the CR5129R2-I9 fix route (developer ruling, after R51-142)
+
+Asked in call 2 of the two calls above; no option carried a preference.
+
+### R51-148, header "R2-I9"
+
+**Question as asked:** CR5129R2-I9 (R51-142, Fix before F): 51-30 :134, :167 and :208 hard-code porcelain 268, the same pattern as CR5129-W2. Which route?
+
+**Options offered, in order:**
+
+- `Mark as baseline` -- "Line-neutral edits at :134, :167 and :208 call 268 the pre-registered baseline (G5/G7), not a measured value. The number stays."
+- `Measure at start` -- "Line-neutral edits make 51-30 record N0 measured at its start and compare against that, with no literal 268, as R51-123 did for the driver."
+
+**Option selected (verbatim):** "Mark as baseline"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-30 :134, :167 and :208 are edited line-neutrally to call 268 the pre-registered baseline (G5/G7) rather than a measured value; the number stays.
+
+## R51-149, how the CR5129R2 fix plans and R3 fit before 51-40 and 51-30 (developer ruling, 51-39 Task 2)
+
+Asked in call 2 of the two calls above; no option carried a preference.
+
+### R51-149, header "R2 order"
+
+**Question as asked:** Order: with no new pytest tests (I1 and I2 are docstring-only), 51-30 :72's counts are unchanged. 51-39 stays open until its R3 round ends. How do the new fix plan(s) and the R3 review fit before 51-40 and 51-30?
+
+**Options offered, in order:**
+
+- `By id inside 51-39` -- "The fix plan(s) (51-41+) are dispatched by explicit id. R3 to 51-29-REVIEW-R3.md follows as 51-39 Task 2's loop. 51-39's SUMMARY closes it, then --gaps-only runs 51-40 and 51-30. 51-40 and 51-30 frontmatter are not edited."
+- `Amend and re-wave` -- "The fix set's last task also edits 51-40 :5 and :6 line-neutrally so that it depends on the last fix plan. 51-39's SUMMARY still precedes --gaps-only."
+
+**Option selected (verbatim):** "By id inside 51-39"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The CR5129R2 fix plan(s), numbered from 51-41, are dispatched by explicit id; the R3 review (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) follows inside 51-39 Task 2's loop; 51-39's SUMMARY is committed when that loop ends; only then does `--gaps-only` run 51-40 and 51-30. 51-40's and 51-30's frontmatter are not edited, and `--gaps-only` is not used while 51-39 or any fix plan lacks a SUMMARY.
+
+## R51-150, self-test cases in the CR5129R2 driver and build-check fixes (developer ruling, 51-39 Task 2)
+
+Asked in call 2 of the two calls above; no option carried a preference.
+
+### R51-150, header "Self-tests"
+
+**Question as asked:** R51-131 covered new self-test cases for the CR5129 round. The R2 fixes add cases to the driver (I3 lines, I4 ITEM_IDS membership) and to the build check (I5 duplicate and missing-output refusals, I6 import-root check). Are those within these rulings?
+
+**Options offered, in order:**
+
+- `Within the rulings` -- "New --self-test cases in the two .py.txt scripts are covered, as under R51-131. The plans state the new totals, and the records carry them."
+- `Rule each count` -- "Each script's new case count needs its own ruling, asked again with the case lists."
+
+**Option selected (verbatim):** "Within the rulings"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** New `--self-test` cases in `51-28-REHEARSAL.py.txt` and `51-31-BUILD-CHECK.py.txt` for CR5129R2-I3..I6 are within R51-136..R51-139 and R51-146; the plans state the resulting totals and the records carry them. No pytest test is added by the CR5129R2 fixes.

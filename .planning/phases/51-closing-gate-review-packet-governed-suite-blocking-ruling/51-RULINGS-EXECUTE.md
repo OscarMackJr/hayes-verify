@@ -3184,3 +3184,253 @@ carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** 51-29 :95 is not edited by the CR5129 gap set; if the R2 review raises it, it is ruled then.
+
+## R51-133, CR5129R2-W1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-W1 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+1 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-133, header "CR5129R2-W1"
+
+**Question as asked:** CR5129R2-W1 (51-30-PLAN.md :136-137, T-51-125 :251): precondition (b) checks 'the newest 51-29-REVIEW*.md' without saying how newest is decided. Sorted by name, 51-29-REVIEW-R2.md comes before 51-29-REVIEW.md, so round 1 would be taken as newest, and a Critical in R2 or a later round would pass (b) unseen. No effect today (R2 has 0 Critical). No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it. Its ordering before 51-40/51-30 is asked separately, then an R3 review round follows."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-W1 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-134, CR5129R2-I1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I1 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+1 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-134, header "CR5129R2-I1"
+
+**Question as asked:** CR5129R2-I1 (demo0_summary.py :1315-1348, :1364): the widened memo key raises a bare TypeError if a keyed name is rebound to an unhashable value (a set or list), or if _git_env is rebound to something that doesn't return a mapping. It also treats 3.0 or True as the same key as 3 or 1. No current test does this. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted (T-51-334 already accepts the unhashable case)."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I1 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-135, CR5129R2-I2 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I2 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+1 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-135, header "CR5129R2-I2"
+
+**Question as asked:** CR5129R2-I2 (demo0_summary.py :1309-1312): the _copy_walk docstring promises a copy 'whatever function produced it', but tuple() copies only one level, and it silently turns a str value into characters and a dict value into its keys. The real walk (tuples of str) is unaffected. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I2 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-136, CR5129R2-I3 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I3 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+1 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-136, header "CR5129R2-I3"
+
+**Question as asked:** CR5129R2-I3 (51-28-REHEARSAL.py.txt :259-269, :830-865, :1092): the porcelain guard compares counts only, so swapping one untracked path for another passes. Measuring at start means nothing anchors the starting state (only 51-40's check does). The 'no N0 literal' self-test case matches only '^N0 = \d+$'. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I3 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-137, CR5129R2-I4 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I4 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+2 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-137, header "CR5129R2-I4"
+
+**Question as asked:** CR5129R2-I4 (51-28-REHEARSAL.py.txt :458-468): _ITEM_ID_RE checks only that the prefix looks like an id ([A-Z][A-Z0-9_]*), not that it is one of the 25 real ITEM_IDS, so any upper-case token passes. All 25 real ids match. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I4 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-138, CR5129R2-I5 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I5 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+2 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-138, header "CR5129R2-I5"
+
+**Question as asked:** CR5129R2-I5 (51-31-BUILD-CHECK.py.txt :168-198, :201-211): '--independent X X' and '--compare' with the same path twice print EQUAL True by comparing a file with itself. A child that exits 0 without writing its output causes an uncaught FileNotFoundError instead of a refusal. The recorded 51-37 run used two distinct paths, so its result stands. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I5 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-139, CR5129R2-I6 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I6 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+2 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-139, header "CR5129R2-I6"
+
+**Question as asked:** CR5129R2-I6 (51-31-BUILD-CHECK.py.txt :117-119, :163-187): the --independent children inherit PYTHONPATH, and nothing checks which hayes_verify they import. That leaves the T-1-28 sibling-worktree shadow undetected. The rehearsal driver does check __file__. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I6 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-140, CR5129R2-I7 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I7 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+2 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-140, header "CR5129R2-I7"
+
+**Question as asked:** CR5129R2-I7 (51-29-PLAN.md :95 vs :92): the acceptance prose at :95 still says '51-31..51-39' while the :92 glob is now '51-3[1-5]'. This is the mismatch R51-132 left for R2 to raise. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan edits :95 line-neutrally, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I7 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-141, CR5129R2-I8 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I8 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+3 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-141, header "CR5129R2-I8"
+
+**Question as asked:** CR5129R2-I8 (51-10-PLAN.md :129 vs :131-140): the new selfkey step at :129 appears in neither that task's verify nor its acceptance criteria, and it names no interpreter and no '-p tests.aa4_suite_netblock'. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I8 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).
+
+## R51-142, CR5129R2-I9 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R2-I9 of `51-29-REVIEW-R2.md` (committed 77e5ec0a08; round R2, `critical: 0`). Asked in call
+3 of three calls of the orchestrator's own `AskUserQuestion` (4, 4 and 2 findings); no option
+carried a preference.
+
+### R51-142, header "CR5129R2-I9"
+
+**Question as asked:** CR5129R2-I9 (51-30-PLAN.md :134, :167, :208): 51-30 still hard-codes porcelain 268, the same pattern as CR5129-W2. These lines were not amended, and the literal may be a deliberate baseline. No 51-30/09/10/11 step fails. Disposition?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan fixes it, then an R3 review round."
+- `Accept, recorded` -- "No change; recorded as accepted."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R2-I9 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R3 (`51-29-REVIEW-R3.md`, ids `CR5129R3-`) on a
+fixed list (51-39 Task 2).

@@ -3877,3 +3877,42 @@ name it`). This section records the two points the 51-28 rehearsal left unproven
 
 R51-113 stands, and the driver's clone route is unchanged (R51-126). Nothing in the driver, `src`
 or `tests` changes under this record.
+
+## 51-42 -- CR5129R2-I3, I4: driver porcelain lines and ITEM_IDS membership (R51-146, R51-137, R51-150)
+
+P0 `88f79ce26ff25e46cac40969cc6bd95b1373ae81`, N0 268 (measured at dispatch). Findings CR5129R2-I3
+and CR5129R2-I4 (`51-29-REVIEW-R2.md`), dispositions R51-136 and R51-137 (Fix before F), route
+R51-146 (`Lines + wider regex`); the I4 fix is membership in the real `ITEM_IDS` (head of the
+CR5129R2 routes). Self-test cases within R51-150. Each output is the driver's `--self-test` run
+with `./.venv/Scripts/python.exe -B`, saved in the executor scratchpad (`r51-42-*.txt`).
+
+Self-test final lines:
+
+- old driver (P0, 51-37's driver): `SELF-TEST 59/59`
+- Task 1 RED (`r51-42-red-1.txt`): `SELF-TEST 59/61`, no Traceback
+- Task 1 GREEN (`r51-42-green-1.txt`): `SELF-TEST 66/66`
+- Task 2 RED (`r51-42-red-2.txt`): `SELF-TEST 66/69`, no Traceback
+- Task 2 GREEN (`r51-42-green-2.txt`): `SELF-TEST 72/72`
+
+The five RED `case FAIL` names, each failing on its own False result:
+
+- Task 1: `swapped untracked path refused at an equal count` (main run in memory with stubs; both
+  counts were 1, so no `FAIL PORCELAIN:` line was printed)
+- Task 1: `N0 literal pattern catches annotated and spaceless forms` (`N0_LITERAL_RE` absent)
+- Task 2: `date mark behind an id-shaped non-member unexplained` (the shape rule explained it)
+- Task 2: `root probe returns ITEM_IDS with the templates` (`list(g.ITEM_IDS)` not in PROBE_CODE)
+- Task 2: `templates without item ids refused` (classify accepted three templates)
+
+Kept cases:
+
+- `KEPT 59 []` (old output against `r51-42-green-1.txt`, and again against `r51-42-green-2.txt`)
+- `KEPT 66 []` (`r51-42-green-1.txt` against `r51-42-green-2.txt`)
+
+Real root probe in this worktree, no clones (read-only): `PROBE CONSTS 4 25 SELFKEY True`.
+
+New disarm cases, each set in memory and restored in `finally`: `porcelain lines rule disarmed lets
+a swap through`, `member rule disarmed explains an id-shaped non-member` and `ids rule disarmed
+reads three templates as shape-only`. No argument was added (`add_argument(` count 4), and the clone
+route is unchanged (R51-113). The `clones\b` line count of the driver is one higher than at P0: the
+one added line is the self-test argv `--clones` that the plan's r1 case names; no existing line
+naming the clones changed.

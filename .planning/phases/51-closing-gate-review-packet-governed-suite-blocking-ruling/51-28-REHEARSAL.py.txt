@@ -20,7 +20,10 @@ packet together), the same files again (POST-COMMIT), freeze_commit(),
 committed_ruling_problems(), the packet-equals-render flag and the paths of F'..HEAD; then R':
 g.rehearse("all-accept") written with g.write_lf and committed alone, the pure
 ruling_commit_problems over the chain F'..HEAD built with g._commit_row, and the two test files
-once more with -vv -rfE (RULED), each failure classified per quoted problem item.
+once more with -vv -rfE (RULED), each failure classified per quoted problem item. A template
+mark is explained only when the text before its fixed suffix is a member of the clone's ITEM_IDS,
+which the root probe returns with the three templates; templates without ids are refused
+(R51-137).
 
 Known limitation. A clone has no .venv: every subprocess runs this repository's
 .venv/Scripts/python.exe with the clone as its working directory, so tests/*, the
@@ -28,8 +31,9 @@ tests.aa4_suite_netblock plugin, pyproject.toml's basetemp and REPO_ROOT resolve
 clone, while `import hayes_verify` resolves to this worktree's src (an editable install), exactly
 as the real run at F imports it. The driver records hayes_verify.__file__ and refuses unless
 `git diff --quiet HEAD -- src` exits 0 here, so tracked src bytes equal the clone's. Untracked src
-paths (part of N0, the porcelain count measured at start, then required unchanged after each leg
-and at the end) are invisible to that diff and are imported identically at F. A test that
+paths (part of N0: the porcelain count and its sorted lines are measured at start, then required
+unchanged after each leg and at the end, R51-123, R51-146) are invisible to that diff and are
+imported identically at F. A test that
 needs a path a clone lacks fails as measured; it is never patched or skipped. Under R51-113
 (`Named clone limitation`) the one failure that import causes,
 tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants, is
@@ -64,7 +68,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import datetime
+import io
 import json
 import os
 import re
@@ -138,6 +144,9 @@ RULES_ARMED = {
     "explained_truncated": True,
     "porcelain_unchanged": True,
     "explained_prefix": True,
+    "porcelain_lines_unchanged": True,
+    "explained_member": True,
+    "consts_ids": True,
 }
 
 RUN_COMMIT_LINE_RE = re.compile(r"^\*\*Run commit F:\*\* [0-9a-f]{40}$")
@@ -151,6 +160,7 @@ STATUS_RE = re.compile(r"^(FAILED|ERROR) (.*)$")
 QUOTED_RE = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
 FULL_DIFF_RE = re.compile(r"^E\s+Full diff:$")
 DIFF_LINE_RE = re.compile(r"^E {2,}([-+]) (.*)$")
+N0_LITERAL_RE = re.compile(r"(?m)^N0\b.*=\s*\d+")
 
 # The code each clone subprocess runs (cwd = the clone, this repository's venv interpreter).
 PROBE_LINES = (
@@ -167,7 +177,7 @@ PROBE_LINES = (
     "    out = {'packet_root': str(p.REPO_ROOT), 'gate_root': str(g.REPO_ROOT),",
     "           'hayes': hayes_verify.__file__,",
     "           'consts': [g.REHEARSAL_TEXT_PROBLEM, g.REHEARSAL_DATE_PROBLEM,",
-    "                      g.DATE_WINDOW_PROBLEM]}",
+    "                      g.DATE_WINDOW_PROBLEM, list(g.ITEM_IDS)]}",
     "elif mode == 'write-packet':",
     "    p.write_packet()",
     "elif mode == 'records':",
@@ -266,6 +276,27 @@ def porcelain_problem(start: int, now: int) -> str | None:
     the rehearsal started (R51-123); None when they are equal or the rule is disarmed."""
     if now != start and RULES_ARMED["porcelain_unchanged"]:
         return f"porcelain count {now}, not {start} measured at start"
+    return None
+
+
+def porcelain_lines(data: bytes) -> tuple[bytes, ...]:
+    """The sorted non-empty lines of `git status --porcelain` output, split on LF."""
+    return tuple(sorted(line for line in data.split(b"\n") if line))
+
+
+def porcelain_lines_problem(
+    start: tuple[bytes, ...], now: tuple[bytes, ...]
+) -> str | None:
+    """The reason when the sorted porcelain lines `now` differ from `start`, the lines measured
+    when the rehearsal started (R51-146), naming at most five removed and five added lines; None
+    when they are equal or the rule is disarmed."""
+    if start != now and RULES_ARMED["porcelain_lines_unchanged"]:
+        def shown(lines: list[bytes]) -> list[str]:
+            return [line.decode("utf-8", errors="backslashreplace") for line in lines[:5]]
+
+        removed = shown(sorted(set(start) - set(now)))
+        added = shown(sorted(set(now) - set(start)))
+        return f"porcelain lines changed since start: removed {removed}, added {added}"
     return None
 
 
@@ -458,42 +489,63 @@ def section_items(section: str) -> list[str] | None:
 _ITEM_ID_RE = re.compile(r"[A-Z][A-Z0-9_]*")
 
 
-def _mark_explained(item: str, suffix: str) -> bool:
+def _mark_explained(item: str, suffix: str, item_ids: frozenset[str] | None) -> bool:
     """True when `item` ends with a template's fixed `suffix` and, while the prefix rule is
-    armed, the text before that suffix is an item id (R51-119)."""
+    armed, the text before that suffix is an item id (R51-119) and, while the member rule is
+    armed and `item_ids` is given, a member of the clone's ITEM_IDS (R51-137)."""
     if not item.endswith(suffix):
         return False
-    if RULES_ARMED["explained_prefix"]:
-        return _ITEM_ID_RE.fullmatch(item[: len(item) - len(suffix)]) is not None
+    if not RULES_ARMED["explained_prefix"]:
+        return True
+    prefix = item[: len(item) - len(suffix)]
+    if _ITEM_ID_RE.fullmatch(prefix) is None:
+        return False
+    if RULES_ARMED["explained_member"] and item_ids is not None:
+        return prefix in item_ids
     return True
 
 
-def section_explained(section: str, text_problem: str, date_tpl: str, window_tpl: str) -> bool:
+def section_explained(
+    section: str,
+    text_problem: str,
+    date_tpl: str,
+    window_tpl: str,
+    item_ids: frozenset[str] | None,
+) -> bool:
     """True only when the section holds no `truncated`, has at least one item, and every item
     (section_items) is a rehearsal mark: the text problem, or the fixed suffix of either
-    template, and the text before that suffix is an item id."""
+    template, and the text before that suffix is a member of `item_ids`, the clone's ITEM_IDS
+    returned by the root probe (R51-137)."""
     if RULES_ARMED["explained_truncated"] and "truncated" in section:
         return False
     items = section_items(section)
     suffixes = (_fixed_suffix(date_tpl), _fixed_suffix(window_tpl))
     return bool(items) and all(
-        item == text_problem or any(_mark_explained(item, s) for s in suffixes) for item in items
+        item == text_problem or any(_mark_explained(item, s, item_ids) for s in suffixes)
+        for item in items
     )
 
 
 def classify(
-    run: dict, consts: list[str], limited: list[str] | tuple[str, ...] = ()
+    run: dict, consts: list, limited: list[str] | tuple[str, ...] = ()
 ) -> list[str]:
     """The unexplained ids of a RULED run: every ERROR id, every FAILED id with no section, and
-    every FAILED id whose section is not explained by rehearsal marks alone. An id in `limited`
-    (the named clone limitation, already reported on its own line) is skipped."""
-    text_problem, date_tpl, window_tpl = consts
+    every FAILED id whose section is not explained by rehearsal marks alone. `consts` holds the
+    three templates and the clone's ITEM_IDS from the root probe; a template mark is explained
+    only behind a member of those ids (R51-137), and three templates alone raise ValueError. An
+    id in `limited` (the named clone limitation, already reported on its own line) is skipped."""
+    if RULES_ARMED["consts_ids"] and len(consts) != 4:
+        raise ValueError("consts must hold the three templates and the item ids")
+    text_problem, date_tpl, window_tpl = consts[:3]
+    item_ids = frozenset(consts[3]) if len(consts) == 4 else None
     unexplained = list(run["errors"])
     for node in run["failed"]:
         if node in limited:
             continue
         section = run["sections"].get(node.split("::")[-1])
-        if section is None or not section_explained(section, text_problem, date_tpl, window_tpl):
+        if section is None or not section_explained(
+            section, text_problem, date_tpl, window_tpl, item_ids
+        ):
             unexplained.append(node)
     if run["counts"] is None:
         unexplained.append("<no final summary line: the run is cut off>")
@@ -552,9 +604,9 @@ def git_code(cwd: Path, *args: str) -> int:
     ).returncode
 
 
-def porcelain_now() -> int:
-    """This worktree's porcelain count now; git runs with every GIT_* variable removed."""
-    return count_porcelain(git(ROOT, "status", "--porcelain"))
+def porcelain_snapshot() -> tuple[bytes, ...]:
+    """This worktree's sorted porcelain lines now; git runs with every GIT_* variable removed."""
+    return porcelain_lines(git(ROOT, "status", "--porcelain"))
 
 
 def venv_run(cwd: Path, args: list[str], timeout: int = RUN_TIMEOUT) -> tuple[int, bytes]:
@@ -828,7 +880,8 @@ def main(argv: list[str]) -> int:
         print(f"REHEARSAL REFUSED: {reason}")
         return 2
     try:
-        n0 = porcelain_now()
+        start = porcelain_snapshot()
+        n0 = len(start)
     except LegError as error:
         print(f"REHEARSAL REFUSED: {error}")
         return 2
@@ -841,15 +894,16 @@ def main(argv: list[str]) -> int:
 
     def check_porcelain(label: str) -> None:
         try:
-            count = porcelain_now()
+            lines = porcelain_snapshot()
         except LegError as error:
             print(f"PORCELAIN {label} unreadable")
             porcelain_reasons.append(f"PORCELAIN: {label}: {error}")
             return
+        count = len(lines)
         print(f"PORCELAIN {label} {count}")
-        problem = porcelain_problem(n0, count)
-        if problem is not None:
-            porcelain_reasons.append(f"PORCELAIN: {problem}")
+        for problem in (porcelain_problem(n0, count), porcelain_lines_problem(start, lines)):
+            if problem is not None:
+                porcelain_reasons.append(f"PORCELAIN: {problem}")
 
     for leg in LEGS:
         try:
@@ -887,7 +941,8 @@ def main(argv: list[str]) -> int:
 ST_TEXT = "record: the rehearsal tag REHEARSAL_TEXT is present"
 ST_DATE = "{item}: provenance is dated SYNTHETIC_PROVENANCE_DATE, the rehearsal's date"
 ST_WINDOW = "{item}: provenance date is before PHASE_OPENING_DATE or after today"
-ST_CONSTS = [ST_TEXT, ST_DATE, ST_WINDOW]
+ST_ITEM_IDS = ("SELFKEY", "IN48", "DEBT_NOOWN", "P50_14", "G_P47")
+ST_CONSTS = [ST_TEXT, ST_DATE, ST_WINDOW, ST_ITEM_IDS]
 
 
 def _shard_1(extra: bytes = b"", drop_failed: bool = False) -> bytes:
@@ -1089,7 +1144,7 @@ def _cr5129_cases() -> list[tuple[str, bool]]:
     """The 51-37 cases (R51-123, R51-119)."""
     cases: list[tuple[str, bool]] = []
     source = Path(__file__).read_text(encoding="utf-8")
-    cases.append(("no N0 literal in the driver", re.search(r"(?m)^N0 = \d+$", source) is None))
+    cases.append(("no N0 literal in the driver", N0_LITERAL_RE.search(source) is None))
     cases.append(("porcelain count reads non-empty lines",
                   count_porcelain(b" M a\n?? b\n") == 2 and count_porcelain(b"") == 0))
     cases.append(("unchanged porcelain accepted", porcelain_problem(268, 268) is None))
@@ -1125,6 +1180,109 @@ def _cr5129_cases() -> list[tuple[str, bool]]:
     finally:
         RULES_ARMED["explained_prefix"] = saved
     cases.append(("prefix rule disarmed explains a foreign prefix", prefix_disarmed))
+    return cases
+
+
+def _cr5129r2_cases() -> list[tuple[str, bool]]:
+    """The 51-42 cases (R51-146, R51-137, R51-150)."""
+    cases: list[tuple[str, bool]] = []
+
+    def run_main(start: bytes, later: bytes) -> list[str]:
+        calls = {"status": 0}
+
+        def fake_git(cwd, *args, ok_codes=(0,)):
+            if args == ("status", "--porcelain"):
+                calls["status"] += 1
+                return start if calls["status"] == 1 else later
+            if args == ("rev-parse", "HEAD"):
+                return b"0" * 40 + b"\n"
+            raise LegError(f"stubbed git {args}")
+
+        def fake_leg(*args, **kwargs):
+            raise LegError("stubbed leg")
+
+        names = ("refusal", "git", "run_leg")
+        saved = {name: globals()[name] for name in names}
+        saved_mkdir = Path.mkdir
+        out = io.TextIOWrapper(io.BytesIO(), encoding="ascii", newline="\n")
+        argv = ["--clones", str(ROOT.parent / "r51-42-never"), "--pass1", "x", "--base", "x"]
+        try:
+            globals()["refusal"] = lambda args: None
+            globals()["git"] = fake_git
+            globals()["run_leg"] = fake_leg
+            Path.mkdir = lambda self, *args, **kwargs: None
+            with contextlib.redirect_stdout(out):
+                main(argv)
+            out.flush()
+            text = out.buffer.getvalue().decode("ascii")
+        finally:
+            globals().update(saved)
+            Path.mkdir = saved_mkdir
+        return text.split("\n")
+
+    swapped = run_main(b"?? a\n", b"?? b\n")
+    cases.append(("swapped untracked path refused at an equal count",
+                  any(line.startswith("FAIL PORCELAIN:") for line in swapped)))
+    pat = globals().get("N0_LITERAL_RE")
+    cases.append(("N0 literal pattern catches annotated and spaceless forms",
+                  pat is not None
+                  and all(pat.search(s) for s in ("N0 = 268\n", "N0: int = 268\n", "N0=268\n"))
+                  and pat.search("N0X = 5\nx = N0\n") is None))
+
+    cases.append(("porcelain lines are the sorted non-empty lines",
+                  porcelain_lines(b"?? b\n M a\n\n") == (b" M a", b"?? b")))
+    cases.append(("unchanged porcelain lines accepted",
+                  porcelain_lines_problem((b"?? a",), (b"?? a",)) is None))
+    changed = porcelain_lines_problem((b"?? a",), (b"?? b",))
+    cases.append(("changed porcelain lines refused, naming a removed and an added line",
+                  isinstance(changed, str) and "?? a" in changed and "?? b" in changed))
+    saved_lines = RULES_ARMED["porcelain_lines_unchanged"]
+    try:
+        RULES_ARMED["porcelain_lines_unchanged"] = False
+        disarmed = run_main(b"?? a\n", b"?? b\n")
+    finally:
+        RULES_ARMED["porcelain_lines_unchanged"] = saved_lines
+    cases.append(("porcelain lines rule disarmed lets a swap through",
+                  not any(line.startswith("FAIL PORCELAIN:") for line in disarmed)))
+    shown = [line for line in swapped if line.startswith("PORCELAIN ")]
+    cases.append(("a swap still prints three count-only PORCELAIN lines",
+                  shown == ["PORCELAIN AFTER EQUAL 1", "PORCELAIN AFTER MISMATCH 1",
+                            "PORCELAIN FINAL 1"]))
+
+    node = "tests/test_v61_closing_gate.py::test_x"
+    final = "1 failed, 78 passed in 5.00s"
+
+    def item_run(item: str) -> dict:
+        body = [f"E       AssertionError: assert [{item!r}] == []"]
+        return read_run(_run_text([node], {"test_x": body}, final))
+
+    non_member = item_run(ST_DATE.format(item="SOMETHING_ELSE"))
+    cases.append(("date mark behind an id-shaped non-member unexplained",
+                  classify(non_member, ST_CONSTS) == [node]))
+    cases.append(("root probe returns ITEM_IDS with the templates",
+                  "list(g.ITEM_IDS)" in PROBE_CODE))
+    cases.append(("templates without item ids refused",
+                  _raises(lambda: classify(non_member, ST_CONSTS[:3]))))
+
+    saved_member = RULES_ARMED["explained_member"]
+    try:
+        RULES_ARMED["explained_member"] = False
+        member_disarmed = classify(non_member, ST_CONSTS) == []
+    finally:
+        RULES_ARMED["explained_member"] = saved_member
+    cases.append(("member rule disarmed explains an id-shaped non-member", member_disarmed))
+    cases.append(("single-letter id-shaped non-member unexplained",
+                  classify(item_run(ST_DATE.format(item="X")), ST_CONSTS) == [node]))
+    saved_ids = RULES_ARMED["consts_ids"]
+    try:
+        RULES_ARMED["consts_ids"] = False
+        try:
+            ids_disarmed = classify(non_member, ST_CONSTS[:3]) == []
+        except ValueError:
+            ids_disarmed = False
+    finally:
+        RULES_ARMED["consts_ids"] = saved_ids
+    cases.append(("ids rule disarmed reads three templates as shape-only", ids_disarmed))
     return cases
 
 
@@ -1204,6 +1362,7 @@ def self_test() -> int:
     cases.append(("clone probe code compiles", compiles))
     cases += _new_cases()
     cases += _cr5129_cases()
+    cases += _cr5129r2_cases()
     passed = 0
     for name, ok in cases:
         print(f"case {'ok  ' if ok else 'FAIL'} {name}")

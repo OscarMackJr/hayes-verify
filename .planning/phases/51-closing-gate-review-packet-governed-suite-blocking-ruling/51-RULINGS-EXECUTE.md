@@ -2938,3 +2938,159 @@ carried a preference.
 **Disposition.** CR5129-I6 is fixed before the new F by a further gap plan written after this ruling;
 then another review round on that plan's diff (`51-29-REVIEW-R2.md`, ids `CR5129R2-`), and a
 51-28 driver re-run at the new HEAD, before 51-30.
+
+## R51-122, the CR5129-W1 fix route (developer ruling, after R51-114)
+
+Raised by the orchestrator before the gap planner for CR5129-W1..I6 was dispatched: R51-114's option
+read "widens the key or corrects the docstring", which leaves a fork (Q8). Asked in call 1 of two
+calls of the orchestrator's own `AskUserQuestion` (R51-122..R51-125 in call 1, R51-126..R51-128 in
+call 2); no option carried a preference.
+
+### R51-122, header "CR5129-W1"
+
+**Question as asked:** CR5129-W1 (R51-114, Fix before F): the walk memo key (demo0_summary.py:1315-1328) omits _require_walk_sha, _WALK_COMMIT_SHA_RE, WALK_GIT_TIMEOUT_ATTEMPTS, _WALK_GIT_TIMEOUT_ERRORS and the provider's ALLOWED_GIT_VERBS, GIT_CONFIG_OVERRIDES, GIT_SUBPROCESS_TIMEOUT_SECONDS, _git_env (and os.environ through it). The ruling's option said 'widens the key or corrects the docstring'. Which route?
+
+**Options offered, in order:**
+
+- `Widen key + 2 tests` -- "Add those 8 objects plus a hashable snapshot of _git_env()'s result to the key. Add 2 tests to tests/test_demo0_summary.py: a pin showing that rebinding an omitted name makes the walk run again, and its in-memory load-bearing leg. src change; T-51-152's 'unkeyed bindings' acceptance narrows."
+- `Docstring only, 0 tests` -- "Key unchanged. The docstring says what the key actually covers (the names this module and _run_git rebind in tests), and the rest stays an accepted residual under T-51-152. No count changes."
+
+**Option selected (verbatim):** "Widen key + 2 tests"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `_walk_memo_key` (`src/hayes_verify/demo0_summary.py`) also holds `_require_walk_sha`,
+`_WALK_COMMIT_SHA_RE`, `WALK_GIT_TIMEOUT_ATTEMPTS`, `_WALK_GIT_TIMEOUT_ERRORS`,
+`stream_git_object_provider.ALLOWED_GIT_VERBS`, `stream_git_object_provider.GIT_CONFIG_OVERRIDES`,
+`stream_git_object_provider.GIT_SUBPROCESS_TIMEOUT_SECONDS`, `stream_git_object_provider._git_env`, and a
+hashable snapshot of `_git_env()`'s result, all read at call time. Exactly 2 tests are added to
+`tests/test_demo0_summary.py`: a pin and its in-memory load-bearing leg. `stream_git_object_provider.py`
+is not modified (R51-106).
+
+## R51-123, the CR5129-W2 fix route (developer ruling, after R51-115)
+
+Raised as R51-122; asked in call 1; no option carried a preference.
+
+### R51-123, header "CR5129-W2"
+
+**Question as asked:** CR5129-W2 (R51-115, Fix before F): 51-28-REHEARSAL.py.txt:79 hardcodes N0 = 268, and :776 checks porcelain == N0. The ruling's option said 'makes the count a parameter or derives it'. Which route?
+
+**Options offered, in order:**
+
+- `Measure at start` -- "The driver measures the porcelain count when it starts, prints it, and requires the count to be unchanged at every later check. There is no literal and no argument."
+- `Required --n0 argument` -- "The orchestrator passes the N0 it measured, and the driver compares against that as it does now. The value is recorded in the command line."
+
+**Option selected (verbatim):** "Measure at start"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-28-REHEARSAL.py.txt` drops the `N0 = 268` literal; it measures the porcelain count
+at start, prints it, and requires it unchanged at every later check. No argument is added.
+
+## R51-124, the CR5129-I1 fix route (developer ruling, after R51-116)
+
+Raised as R51-122; asked in call 1; no option carried a preference.
+
+### R51-124, header "CR5129-I1"
+
+**Question as asked:** CR5129-I1 (R51-116, Fix before F): _copy_walk (demo0_summary.py:1309-1312) is a shallow dict copy. 'Values are tuples' holds only for the real walk_milestone_commits. The ruling's option said 'deep-copies or asserts immutability'. Which route?
+
+**Options offered, in order:**
+
+- `Tuple-normalize + 2 tests` -- "_copy_walk returns {k: tuple(v) for k, v in walk.items()}, which gives identical bytes on the real path. Adds 2 tests to tests/test_demo0_summary.py: a list-returning substitute walk is not shared, plus its in-memory load-bearing leg."
+- `Docstring only, 0 tests` -- "The code is unchanged and the docstring states that the guarantee holds only for the real walk."
+
+**Option selected (verbatim):** "Tuple-normalize + 2 tests"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `_copy_walk` returns `{k: tuple(v) for k, v in walk.items()}`; exactly 2 tests are added
+to `tests/test_demo0_summary.py`: a pin and its in-memory load-bearing leg.
+
+## R51-125, the CR5129-I2 test count (developer ruling, after R51-117)
+
+Raised as R51-122; asked in call 1; no option carried a preference.
+
+### R51-125, header "CR5129-I2"
+
+**Question as asked:** CR5129-I2 (R51-117, Fix before F): _is_environmental_timeout (mutation_kills.py:1146-1152) matches 'WALK_GIT_TIMEOUT' anywhere in the exception text. The fix narrows it to the refusal prefix 'walk_milestone_commits: WALK_GIT_TIMEOUT:'. Should a test pin it?
+
+**Options offered, in order:**
+
+- `Prefix match + 1 test` -- "Adds 1 test to tests/test_demo0_summary_mutation_kills.py: an AssertionError that only quotes the token is not treated as environmental. The existing load-bearing legs cover the key."
+- `Prefix match, 0 tests` -- "Only the one-line match changes. The existing test_killer_leg_timeout_key_is_load_bearing must still pass. No count change."
+
+**Option selected (verbatim):** "Prefix match + 1 test"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `_is_environmental_timeout` matches the refusal prefix
+`walk_milestone_commits: WALK_GIT_TIMEOUT:` instead of the bare token; exactly 1 test is added to
+`tests/test_demo0_summary_mutation_kills.py`.
+
+## R51-126, the CR5129-I3 route (developer ruling, after R51-118)
+
+Raised as R51-122; asked in call 2; no option carried a preference.
+
+### R51-126, header "CR5129-I3"
+
+**Question as asked:** CR5129-I3 (R51-118, Fix before F): the recorded G2 'yes' rests on (a) M19-34 substituted FAILED->PASSED in the shard-1 input, and (b) the selfkey test being excused as the named clone limitation (R51-113), so it was never shown passing after the commit. (a) cannot be removed before F, because no real pass-2 bytes exist yet. The ruling's option said 'addresses it'. Which route?
+
+**Options offered, in order:**
+
+- `Record and make 51-10 name it` -- "No driver route change. The ledger records both unproven points. A line-neutral 51-10 edit makes its post-commit step report test_the_selfkey_outcome_also_needs_the_round_two_plants by id, and a failure there stays a stop. R51-113 stands."
+- `Clone imports its src` -- "Reverses R51-113 for the re-run. Every clone subprocess gets PYTHONPATH=<clone>/src, and the driver refuses a leg whose hayes_verify is not the clone's. No failure is excused, so G2 'yes' needs POST-COMMIT 0 failed. The M19-34 substitution stays and is recorded as unprovable before F."
+- `Both` -- "Clone imports its src for the re-run, and 51-10 is also edited to report the selfkey test by id after the commit."
+
+**Option selected (verbatim):** "Record and make 51-10 name it"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** R51-113 stands; the driver's clone route is unchanged. `51-RED-OBSERVATIONS.md` records
+both unproven points. 51-10 is edited line-neutrally so that its post-commit step reports
+`tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants` by id; a
+failure there remains a stop.
+
+## R51-127, the CR5129-I5 route (developer ruling, after R51-120)
+
+Raised as R51-122; asked in call 2; no option carried a preference.
+
+### R51-127, header "CR5129-I5"
+
+**Question as asked:** CR5129-I5 (R51-120, Fix before F): in 51-31-BUILD-CHECK.py.txt, --double runs main twice in one process, so the second build's walk comes from _WALK_MEMO. Separately, committed_summary's git diff inherits GIT_DIR and GIT_WORK_TREE. No later plan invokes this script. Which route?
+
+**Options offered, in order:**
+
+- `Independent builds + env` -- "A new mode runs two separate --build child processes and compares their outputs, so the two walks are independent. --double is relabelled as a memo-hit check. git runs with GIT_DIR, GIT_WORK_TREE and the other GIT_* variables removed from its environment. The script's self-checks are re-run."
+- `Relabel + env only` -- "No new mode. --double's output and docstring say it shows that a memo hit reproduces the build, and nothing more. The git environment hygiene is added."
+
+**Option selected (verbatim):** "Independent builds + env"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-31-BUILD-CHECK.py.txt` gains a mode that runs two separate `--build` child
+processes and compares their outputs; `--double` is relabelled as a memo-hit check; its `git` calls run
+with `GIT_DIR`, `GIT_WORK_TREE` and the other `GIT_*` variables removed from the environment; the
+script's checks are re-run and their output recorded.
+
+## R51-128, how 51-30 waits for the CR5129 gap set (developer ruling)
+
+Raised as R51-122; asked in call 2; no option carried a preference.
+
+### R51-128, header "Order"
+
+**Question as asked:** Ordering: R51-114..121 put a review round (51-29-REVIEW-R2.md, ids CR5129R2-) and a 51-28 driver re-run at the new HEAD before 51-30. 51-30 is currently wave 30 with depends_on 51-29, and its :72 predicts targeted '4 failed, 2853 passed'. The new tests (2 + 2 + 1 = 5) change that. How should 51-30 wait?
+
+**Options offered, in order:**
+
+- `Amend and re-wave` -- "As R51-109 did. The new gap plan's last task edits 51-30 line-neutrally: :5 wave, :6 depends_on, :72 the new counts (2858 targeted), :135 naming the new plan(s). Then --gaps-only runs the review, the re-run and 51-30 in order."
+- `Run by id` -- "Only 51-30 :72 and :135 are edited. The new plan(s), the review round, the 51-28 re-run and 51-30 are each dispatched by explicit id."
+
+**Option selected (verbatim):** "Amend and re-wave"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The CR5129 gap set's last task edits 51-30 line-neutrally at `:5` (wave), `:6`
+(depends_on), `:72` (the new counts: 5 added tests, targeted `4 failed, 2858 passed`) and `:135`
+(naming the new plan(s)); afterwards `--gaps-only` runs the fix, the R2 review round, the 51-28 re-run
+and 51-30 in order, and 51-09..51-11 still follow by id (R51-104).

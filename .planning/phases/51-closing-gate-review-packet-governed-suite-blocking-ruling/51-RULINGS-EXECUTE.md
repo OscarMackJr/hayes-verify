@@ -3595,3 +3595,51 @@ Asked in call 2 of the two calls above; no option carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** New `--self-test` cases in `51-28-REHEARSAL.py.txt` and `51-31-BUILD-CHECK.py.txt` for CR5129R2-I3..I6 are within R51-136..R51-139 and R51-146; the plans state the resulting totals and the records carry them. No pytest test is added by the CR5129R2 fixes.
+
+## R51-151, how 51-40 meets the CR5129R2 driver (developer ruling)
+
+Raised by the CR5129R2 gap planner as a Q8 stop: 51-40 `:64`, `:109` and `:120` pin `SELF-TEST 59/59`,
+and `:107` pins `git diff --quiet <51-37 driver commit> HEAD -- 51-28-REHEARSAL.py.txt`; after 51-42 the
+driver reads 72/72 at a new commit. Asked in one call of the orchestrator's own `AskUserQuestion` with
+R51-152; no option carried a preference.
+
+### R51-151, header "51-40 pins"
+
+**Question as asked:** 51-40 (the 51-28 re-run, not yet run) pins the current driver: :64, :109 and :120 require 'SELF-TEST 59/59', and :107 requires 'git diff --quiet <51-37 driver commit> HEAD -- 51-28-REHEARSAL.py.txt'. After plan 51-42 changes the driver it reads 72/72 at a new commit, so 51-40 Task 1 checks 6 and 7 would stop as written. R51-149 named only 51-40's frontmatter (not edited). How should 51-40 meet the new driver?
+
+**Options offered, in order:**
+
+- `Amend 51-40's body` -- "Plan 51-44 also edits 51-40 :64, :107, :109 and :120 line-neutrally to name 51-42's driver commit and 72/72. The amend check covers those lines, and 51-40 joins the R3 review surface."
+- `Leave 51-40 as written` -- "No edit. 51-40 Task 1 stops at checks 6 and 7 when it runs, and you rule there."
+- `Dispatch-prompt substitution` -- "No plan edit. When dispatching 51-40, the orchestrator writes 51-42's driver commit and 72/72 into the prompt as a recorded substitution, citing this ruling."
+
+**Option selected (verbatim):** "Amend 51-40's body"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** Plan 51-44 also edits 51-40 `:64`, `:107`, `:109` and `:120` line-neutrally so that they
+name 51-42's driver commit and `SELF-TEST 72/72` (or the driver total 51-42 actually commits, stated in
+51-42's SUMMARY). 51-44's amend check covers those lines; 51-40's frontmatter is not edited (R51-149);
+`51-40-PLAN.md` joins the R3 review surface.
+
+## R51-152, the other single-"newest" round-file selections (developer ruling)
+
+Raised by the CR5129R2 gap planner as a Q8 stop; asked with R51-151; no option carried a preference.
+
+### R51-152, header "Other newest"
+
+**Question as asked:** R51-143 changed only 51-30 :136-137 to 'every round'. Three other places still select a single 'newest' 51-29-REVIEW*.md, which a name sort resolves to round 1: 51-30's T-51-125 threat cell (:251), 51-39 Task 2 acceptance (:181), and 51-40 Task 1 check 3 (:102-103). The planner left all three. What happens to them?
+
+**Options offered, in order:**
+
+- `Leave all three` -- "No edit. T-51-125 cites precondition (b), which now checks every round. The orchestrator checks every round file by hand at 51-39's close and 51-40's check 3, and records it."
+- `Edit all three` -- "Plan 51-44 edits 51-30 :251, 51-39 :181 and 51-40 :102-103 line-neutrally to 'every round file'. The amend check covers them, and 51-39 and 51-40 join the R3 surface."
+- `Only 51-30 :251` -- "Plan 51-44 edits only the T-51-125 cell line-neutrally. 51-39 :181 and 51-40 :102-103 stay, and are checked by hand as in the first option."
+
+**Option selected (verbatim):** "Leave all three"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-30 `:251`, 51-39 `:181` and 51-40 `:102-103` are not edited. At 51-39's close and at
+51-40 Task 1 check 3 the orchestrator checks every `51-29-REVIEW*.md` file (each must hold exactly one
+`  critical: 0` line) and records that it did so.

@@ -1,0 +1,206 @@
+"""51-38 amendment check: line-neutral planning edits, verified on raw bytes.
+
+Usage (this repository's venv interpreter only):
+    .venv/Scripts/python.exe -B 51-38-AMEND-CHECK.py.txt --part <1|2> --base <commit>
+    .venv/Scripts/python.exe -B 51-38-AMEND-CHECK.py.txt --self-test
+
+--part reads each file of the part at <base> as bytes (git show, GIT_* removed from the
+environment, never decoded), requires every needle to occur exactly once on its named line,
+builds the expected bytes by applying the replacements, and requires the disk bytes to equal
+them, to hold no CR byte, to keep the line count, to change exactly the listed lines, and to
+keep each changed line's text before and after its needle. It prints
+`AMEND CHECK <part> <True|False> <rows>` and exits 0 only on True.
+
+--self-test runs six cases on synthetic bytes and prints `SELF-TEST <n>/<t>`; cases 2-6 must
+report False (case 6 is the negative control: a wrong EDITS row built in memory).
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+PH_REL = ".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling"
+BT = b"\x60"
+
+SELFKEY_ID = (b"tests/test_v61_closing_packet.py::"
+              b"test_the_selfkey_outcome_also_needs_the_round_two_plants")
+
+L129_OLD = (b"\n    " + BT + b"committed_ruling_problems()" + BT + b" must be "
+            + BT + b"[]" + BT + b".\n")
+L129_NEW = (b"\n    " + BT + b"committed_ruling_problems()" + BT + b" must be "
+            + BT + b"[]" + BT
+            + b"; then, one process (background), run " + BT + SELFKEY_ID + BT
+            + b" alone and report its result by that id (R51-126: the 51-28 rehearsal never"
+            + b" showed it passing after a records commit); a failure there is a stop shown"
+            + b" to the developer, never patched.\n")
+
+EDITS: dict[int, list[tuple[str, int, bytes, bytes]]] = {
+    1: [
+        ("51-10-PLAN.md", 129, L129_OLD, L129_NEW),
+        ("51-29-PLAN.md", 92, b"51-3[1-9]-PLAN.md", b"51-3[1-5]-PLAN.md"),
+    ],
+    2: [
+        ("51-30-PLAN.md", 5, b"wave: 30", b"wave: 36"),
+        ("51-30-PLAN.md", 6, b'depends_on: ["51-29"]', b'depends_on: ["51-40"]'),
+        ("51-30-PLAN.md", 72, b"the 27 test functions of 51-31..51-33)",
+         b"the 27 test functions of 51-31..51-33 and the 5 of 51-36)"),
+        ("51-30-PLAN.md", 72, BT + b"4 failed, 2853 passed" + BT,
+         BT + b"4 failed, 2858 passed" + BT),
+        ("51-30-PLAN.md", 135, b"for each of 51-31..51-34 the fix plan",
+         b"for each of 51-31..51-34 (and, whatever the ruling, for each of 51-36..51-38)"
+         b" the fix plan"),
+    ],
+}
+
+
+def refuse_foreign_interpreter() -> None:
+    want = (REPO / ".venv" / "Scripts" / "python.exe").resolve()
+    if Path(sys.executable).resolve() != want:
+        print(f"AMEND CHECK REFUSED: interpreter {sys.executable} is not {want}")
+        raise SystemExit(2)
+
+
+def git_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+
+
+def git_show_bytes(base: str, rel: str) -> bytes | None:
+    proc = subprocess.run(["git", "show", f"{base}:{rel}"], capture_output=True,
+                          env=git_env(), cwd=str(REPO))
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def needle_line(data: bytes, idx: int, needle: bytes) -> int:
+    """1-based line number of the needle's first non-newline byte."""
+    lead = len(needle) - len(needle.lstrip(b"\n"))
+    return data.count(b"\n", 0, idx + lead) + 1
+
+
+def check_file(old: bytes, disk: bytes,
+               edits: list[tuple[int, bytes, bytes]]) -> tuple[bool, int, list[int], list[str]]:
+    """Return (ok, old line count, changed line numbers, problems)."""
+    problems: list[str] = []
+    lines = old.count(b"\n")
+    expected = old
+    for line_no, needle, repl in edits:
+        if expected.count(needle) != 1:
+            problems.append(f"line {line_no}: needle occurs {expected.count(needle)} times")
+            continue
+        idx = expected.index(needle)
+        if needle_line(expected, idx, needle) != line_no:
+            problems.append(f"line {line_no}: needle is on line "
+                            f"{needle_line(expected, idx, needle)}")
+            continue
+        core, rcore = needle.strip(b"\n"), repl.strip(b"\n")
+        lead = len(needle) - len(needle.lstrip(b"\n"))
+        same_frame = (lead == len(repl) - len(repl.lstrip(b"\n"))
+                      and len(needle) - len(needle.rstrip(b"\n"))
+                      == len(repl) - len(repl.rstrip(b"\n")))
+        if b"\n" in core or b"\n" in rcore or not same_frame:
+            problems.append(f"line {line_no}: edit is not confined to one line")
+            continue
+        core_idx = idx + lead
+        start = expected.rfind(b"\n", 0, core_idx) + 1
+        end = expected.find(b"\n", core_idx)
+        pre = expected[start:core_idx]
+        post = expected[core_idx + len(core):end]
+        expected = expected[:idx] + repl + expected[idx + len(needle):]
+        new_line = expected[start:expected.find(b"\n", start)]
+        if not (new_line.startswith(pre) and new_line.endswith(post)):
+            problems.append(f"line {line_no}: prefix or suffix of the old line not kept")
+    if disk != expected:
+        problems.append("disk bytes differ from the expected bytes")
+    if b"\r" in disk:
+        problems.append("disk bytes hold a CR byte")
+    disk_lines = disk.count(b"\n")
+    if disk_lines != lines:
+        problems.append(f"line count {disk_lines} != {lines}")
+    old_lines = old.split(b"\n")
+    new_lines = disk.split(b"\n")
+    changed = [i + 1 for i, (a, b) in enumerate(zip(old_lines, new_lines)) if a != b]
+    if len(old_lines) != len(new_lines):
+        changed.append(-1)
+    want = sorted({e[0] for e in edits})
+    if changed != want:
+        problems.append(f"changed lines {changed} != {want}")
+    return (not problems, lines, changed, problems)
+
+
+def run_part(part: int, base: str) -> int:
+    by_file: dict[str, list[tuple[int, bytes, bytes]]] = {}
+    for name, line_no, needle, repl in EDITS[part]:
+        by_file.setdefault(name, []).append((line_no, needle, repl))
+    rows = []
+    all_ok = True
+    for name, edits in by_file.items():
+        rel = f"{PH_REL}/{name}"
+        old = git_show_bytes(base, rel)
+        if old is None:
+            print(f"PROBLEM {name}: git show {base}:{rel} failed")
+            all_ok = False
+            continue
+        disk = (REPO / rel).read_bytes()
+        ok, lines, changed, problems = check_file(old, disk, edits)
+        for p in problems:
+            print(f"PROBLEM {name}: {p}")
+        all_ok = all_ok and ok
+        rows.append((name, lines, changed))
+    print(f"AMEND CHECK {part} {all_ok} {rows}")
+    return 0 if all_ok else 1
+
+
+def apply_edits(old: bytes, edits: list[tuple[int, bytes, bytes]]) -> bytes:
+    out = old
+    for _, needle, repl in edits:
+        out = out.replace(needle, repl, 1)
+    return out
+
+
+def self_test() -> int:
+    old = b"alpha\nbeta XX gamma\ndelta\n"
+    good = [(2, b"XX", b"YY")]
+    right = apply_edits(old, good)
+    cases = []
+    # 1. a correct one-line middle edit passes
+    cases.append(("correct middle edit passes", check_file(old, right, good)[0] is True))
+    # 2. an extra changed line fails
+    extra = right.replace(b"alpha", b"alphA", 1)
+    cases.append(("extra changed line fails", check_file(old, extra, good)[0] is False))
+    # 3. a CR byte fails
+    cr = right.replace(b"delta\n", b"delta\r\n", 1)
+    cases.append(("CR byte fails", check_file(old, cr, good)[0] is False))
+    # 4. a needle found 0 or 2 times fails
+    twice = b"alpha XX\nbeta XX gamma\ndelta\n"
+    zero = b"alpha\nbeta gamma\ndelta\n"
+    four = (check_file(twice, apply_edits(twice, good), good)[0] is False
+            and check_file(zero, zero, good)[0] is False)
+    cases.append(("needle found 0 or 2 times fails", four))
+    # 5. a changed line count fails
+    longer = right + b"epsilon\n"
+    cases.append(("changed line count fails", check_file(old, longer, good)[0] is False))
+    # 6. negative control: a wrong EDITS row built in memory reports False
+    wrong_row = [(2, b"XX", b"ZZ")]
+    cases.append(("wrong EDITS row reports False", check_file(old, right, wrong_row)[0] is False))
+    passed = 0
+    for label, ok in cases:
+        print(f"case {'ok' if ok else 'FAIL'}: {label}")
+        passed += ok
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) == 6 else 1
+
+
+def main(argv: list[str]) -> int:
+    refuse_foreign_interpreter()
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 4 and argv[0] == "--part" and argv[2] == "--base" and argv[1] in ("1", "2"):
+        return run_part(int(argv[1]), argv[3])
+    print("usage: --part <1|2> --base <commit> | --self-test")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

@@ -3848,3 +3848,32 @@ widened key and tuple copy:
   - `COMMITTED SUMMARY e25c85e54d570d48d0c4ed705643b1c3eb866471340845e6be2b2bc9feaee2a3 True`
 - Orchestrator re-run of both self-tests before the build: driver `SELF-TEST 59/59`, build check
   `SELF-TEST 14 passed`.
+
+## 51-38 -- what the 51-28 rehearsal did not prove (CR5129-I3, R51-126)
+
+P0 `1de8ff5921f1f3d34a7e224bd85d9ca7c03987fc`, N0 268 (measured at dispatch). Finding CR5129-I3
+(`51-29-REVIEW.md`), disposition R51-118 (Fix before F) and route R51-126 (`Record and make 51-10
+name it`). This section records the two points the 51-28 rehearsal left unproven.
+
+1. The shard-1 input was substituted. In the copy of pass-1's shard-1 output that the driver feeds
+   the EQUAL leg, the M19-34 line was changed from FAILED to PASSED (`51-28-REHEARSAL.py.txt`,
+   `SUBSTITUTIONS` and `substitute_shard_1`, at `:102` and `:212` of the driver at P0). So the EQUAL
+   leg was never rehearsed against real pass-2 bytes. This cannot be removed before F, because no
+   pass-2 bytes exist until the governed suite runs at F; that is the premise of R51-126's question.
+2. The selfkey test was excused. The test
+   `tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants`
+   was excused as the named clone limitation (R51-113) in the PRE-COMMIT, POST-COMMIT and RULED runs
+   of the 51-35 re-run (driver committed at 92dde0e143; `is_clone_limitation` and `limitation_ids`).
+   In the original 51-28 run (driver committed at b94182cbb8, before R51-113) it failed in every run
+   and was counted against the verdict, as R51-112's measured report records ("pre-commit,
+   post-commit, ruled; both legs", 51-RULINGS-EXECUTE.md § R51-112); this ledger records only the
+   MISMATCH pre-commit and post-commit results of that run (51-RED-OBSERVATIONS.md :3747-3752). So
+   no rehearsal has shown the selfkey test passing after a records commit. In this worktree the
+   test imports `hayes_verify` in-repo and runs normally; only a clone imports this worktree's
+   `src`.
+3. What follows from it. 51-10 line 129, as amended by 51-38 Task 1, makes 51-10's post-commit step
+   run the selfkey test alone, by that id, after the records commit and report its result by that
+   id; a failure there is a stop shown to the developer, never patched.
+
+R51-113 stands, and the driver's clone route is unchanged (R51-126). Nothing in the driver, `src`
+or `tests` changes under this record.

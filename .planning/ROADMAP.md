@@ -2317,7 +2317,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-41-PLAN.md -- gap: _walk_memo_key and _copy_walk docstrings state value equality, hashability and flat str sequences (CR5129R2-I1, I2; R51-144, R51-145) (HGATE-02)
 - [x] 51-42-PLAN.md -- gap: rehearsal driver compares sorted porcelain lines and a wider no-literal regex; marks explained only for real ITEM_IDS (CR5129R2-I3, I4; R51-146, R51-137, R51-150) (HGATE-02)
 - [x] 51-43-PLAN.md -- gap: build check refuses duplicate outputs and a missing child output; build_once checks the hayes_verify import root (CR5129R2-I5, I6; R51-138, R51-139, R51-150) (HGATE-02)
-- [ ] 51-44-PLAN.md -- gap: line-neutral edits 51-30 every-round and baseline, 51-29 :95, 51-10 :129 command, 51-40 driver pins; 51-44-AMEND-CHECK (CR5129R2-W1, I7, I8, I9; R51-143, R51-140, R51-147, R51-148, R51-151) (HGATE-02)
+- [x] 51-44-PLAN.md -- gap: line-neutral edits 51-30 every-round and baseline, 51-29 :95, 51-10 :129 command, 51-40 driver pins; 51-44-AMEND-CHECK (CR5129R2-W1, I7, I8, I9; R51-143, R51-140, R51-147, R51-148, R51-151) (HGATE-02)
 
 ## Progress
 
@@ -2376,7 +2376,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 37/44 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 38/44 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

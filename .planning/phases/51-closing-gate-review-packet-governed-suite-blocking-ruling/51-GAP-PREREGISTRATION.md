@@ -100,3 +100,31 @@ Appended after R51-106; G1-G5 above are unchanged.
 - `tests/test_suite_shard_signed_list.py:381` records that `tests/test_demo0_summary_mutation_kills.py` (2862.69 s alone) cannot be split.
 - `tests/test_suite_shard_six_measurement.py:53-54` names the two `test_demo0_summary.py` provenance ids among the expected failures.
 - The stream provider `src/hayes_verify/stream_git_object_provider.py` is excluded from change by R51-106 (TARGET-02 pin b2abf6084a, override 9).
+
+## G7. Pins on the CR5129 fix surface (measured 2026-11-11 before the CR5129 gap planner was dispatched)
+
+Appended after R51-122..128 (51dcc1dbef); G1-G6 above are unchanged. Measured by the orchestrator.
+
+- HEAD `51dcc1dbef`; `git status --porcelain | wc -l` prints `268`; no venv python process running.
+- `--collect-only -q` per file: `tests/test_demo0_summary.py` 61, `tests/test_demo0_summary_mutation_kills.py`
+  56 (117 together). After R51-122 (+2), R51-124 (+2) and R51-125 (+1) they must read 65 and 57 (122).
+  `tests/suite_estimates.json` contains no `demo0_summary` string.
+- `src/hayes_verify/demo0_summary.py` is 2673 lines: `_WALK_COMMIT_SHA_RE` `:1165`, `_require_walk_sha`
+  `:1168`, `WALK_GIT_TIMEOUT_ATTEMPTS` `:1175`, `_WALK_GIT_TIMEOUT_ERRORS` `:1176`, `_run_walk_git` `:1181`,
+  `_WALK_MEMO` `:1306`, `_copy_walk` `:1309`, `_walk_memo_key` `:1315` (tuple of 9 at `:1318-1328`),
+  `_default_walk` `:1331`.
+- `src/hayes_verify/stream_git_object_provider.py`: `ALLOWED_GIT_VERBS` `:96` (frozenset),
+  `GIT_CONFIG_OVERRIDES` `:130` (tuple), `GIT_SUBPROCESS_TIMEOUT_SECONDS` `:140` (int), `_git_env` `:185`
+  (returns a dict filtered from `os.environ`), `_run_git` `:194`. Not to be modified (R51-106, R51-122).
+- `tests/test_demo0_summary.py` (1419 lines) memo tests `:1213-1405`; `tests/test_demo0_summary_mutation_kills.py`
+  (1326 lines) `_WALK_PATH_SYMBOLS` `:1038`, `_is_environmental_timeout` `:1146-1152`, killer-leg
+  load-bearing tests `:1279`, `:1292`, `:1306`.
+- `51-28-REHEARSAL.py.txt` (1125 lines): `N0 = 268` at `:79`, checked at `:776-777`; `--self-test` prints
+  `SELF-TEST 50/50`.
+- `51-31-BUILD-CHECK.py.txt` (224 lines): modes `mode_build` `:114`, `mode_double` `:123`, `mode_compare`
+  `:135`, `mode_self_test` `:162`; `committed_summary` `:102-112` runs `git diff` with the inherited
+  environment; `--self-test` prints `SELF-TEST 5 passed`. No 51-09/51-10/51-11/51-28/51-29/51-30 line
+  invokes it.
+- Plan files, all LF only: 51-09 229 lines, 51-10 230, 51-28 285, 51-29 200 (`:92` globs
+  `51-3[1-9]-PLAN.md`), 51-30 260 (`:5` wave 30, `:6` depends_on `["51-29"]`, `:72` targeted
+  `4 failed, 2853 passed`).

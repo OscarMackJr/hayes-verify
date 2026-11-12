@@ -3752,3 +3752,53 @@ the selfkey import-root failure (the clone imports this worktree's `src`), count
 verdict; and the `-vv` full diff wrapping each rehearsal-mark item across lines, so the
 rehearsal-mark test was reported unexplained. The fix is 51-35 Task 1's commit
 `92dde0e14348f9bd33e658ac30f9942cdc444a35`; the route is R51-113 ("Named clone limitation").
+
+## 51-36 -- CR5129-W1, I1, I2: memo key reach, tuple copy, timeout prefix (R51-122, R51-124, R51-125)
+
+P0 `ca8f0dc202b2b01758c0a1576b1369d49eb13ebb`, N0 268. RED run of the five new node ids against
+the code at P0 (`<SP>/r51-36-red.txt`), final line:
+
+    5 failed in 0.59s
+
+Each failing assertion line (no ImportError, AttributeError, NameError, TypeError or collection
+error in the output):
+
+- `test_a_rebound_walk_path_constant_or_git_env_is_never_served_a_memoized_walk`, at the first
+  rebinding: `assert len(fake.calls) > before, f"{name} rebound was served the memoized walk"`
+  -> `AssertionError: _require_walk_sha rebound was served the memoized walk`, `assert 3 > 3`.
+- `test_walk_memo_key_reach_is_load_bearing`, in its armed half:
+  `assert len(armed.calls) > primed_calls, "the widened key served the stale walk"`
+  -> `assert 3 > 3`.
+- `test_a_list_returning_walk_is_never_shared_through_the_memo`, at the tuple equality:
+  `assert served == {"commits": (_WALK_SHA_A,), "merge_commits": (), "boundary_commits": ()}`
+  -> `{'commits': ['aaaa...']} != {'commits': ('aaaa...',)}`.
+- `test_walk_memo_tuple_copy_is_load_bearing`, in its armed half:
+  `assert _memo_walk(tmp_path)["commits"] == (_WALK_SHA_A,)`
+  -> `assert ['aaaa...', 'leaked'] == ('aaaa...',)`.
+- `test_an_assertion_quoting_the_walk_timeout_token_is_not_environmental`, at its first
+  assertion: `assert _is_environmental_timeout(quoting) is False` -> `assert True is False`.
+
+Collected after Task 1: 122 (`tests/test_demo0_summary.py` 65, `tests/test_demo0_summary_mutation_kills.py` 57).
+
+After the Task 2 fix (uncommitted, HEAD still P0), final lines:
+
+- GREEN, `-k "memo or walk or leg or timeout or environmental or killer"` over both files
+  (`<SP>/r51-36-green.txt`): `34 passed, 88 deselected in 214.61s (0:03:34)`
+- 51-31's seven pins (`<SP>/r51-36-pins.txt`): `7 passed in 25.12s`
+- `test_the_expected_ids_add_exactly_the_two_demo0_provenance_ids` (`<SP>/r51-36-shardtool.txt`):
+  `1 passed in 0.24s`
+- `tests/test_lint_line_length_regression.py` (`<SP>/r51-36-lines.txt`): `8 passed in 2.46s`
+- Task 2 verify, eight node ids: `8 passed in 0.40s`
+- `KEY [] 18 True True`; ruff on the three Python files: `All checks passed!`
+
+Task 3 (orchestrator, HEAD still P0 ca8f0dc202, one test process at a time, each run in the background):
+
+- Mutation-kill file alone (`r51-36-mutation-kills.txt`): `57 passed in 346.66s (0:05:46)`; PASSED
+  `test_every_declared_mutant_is_killed_by_its_named_control[...]` ids: 36; M19-34 `call` 3.93 s.
+- Determinism file (`r51-36-determinism.txt`): `2 failed, 12 passed in 364.29s (0:06:04)`; FAILED exactly
+  `test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist` and
+  `test_a_non_volatile_or_sibling_difference_between_builds_is_detected`, each `call` 180.02 s (S13).
+- `tests/test_demo0_summary.py` alone (`r51-36-summary-file.txt`): `2 failed, 63 passed in 326.41s (0:05:26)`;
+  FAILED exactly `test_every_provenance_entry_resolves_to_the_emitted_value` and
+  `test_a_stale_provenance_value_is_detected` (the two DEMO0_PROVENANCE_IDS).
+- Collect-only over both files: `122 tests collected`.

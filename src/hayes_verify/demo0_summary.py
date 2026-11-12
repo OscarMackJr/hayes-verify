@@ -1307,14 +1307,25 @@ _WALK_MEMO: dict[tuple, dict] = {}
 
 
 def _copy_walk(walk: dict) -> dict:
-    """A shallow copy of a walk dict. Its values are tuples, so the copy shares nothing mutable
-    with `walk`."""
-    return dict(walk)
+    """A copy of a walk dict in which every value is copied into a new tuple, so the copy shares
+    no mutable container with `walk`, whatever function produced it (R51-124)."""
+    return {k: tuple(v) for k, v in walk.items()}
 
 
 def _walk_memo_key(*, repository_root: Path, head_commit: str, baseline_commit: str) -> tuple:
-    """The `_WALK_MEMO` key: the resolved root, `head_commit`, `baseline_commit`, and the objects
-    currently bound to every name the walk reaches, read at call time (R51-106 fix 4)."""
+    """The `_WALK_MEMO` key (R51-106 fix 4, R51-122). It holds the resolved root, `head_commit`
+    and `baseline_commit`; the walk's callables (`walk_milestone_commits`,
+    `_read_commit_parents`, `_is_ancestor_of`, `_run_walk_git`, the provider's `_run_git` and
+    the provider's `subprocess.run`); this module's sha check and timeout bindings
+    (`_require_walk_sha`, `_WALK_COMMIT_SHA_RE`, `WALK_GIT_TIMEOUT_ATTEMPTS`,
+    `_WALK_GIT_TIMEOUT_ERRORS`); the provider's verb allowlist, `-c` overrides, per-call timeout
+    and `_git_env`; and a snapshot of the environment `_git_env()` builds for the child git. All
+    are read at call time; rebinding a name to an equal value keeps the key.
+
+    It does not hold `repository_root_confirmed`, which runs on every call before the lookup;
+    `Demo0SummaryRefusedError`, which only shapes a refusal, and a refusal is never stored;
+    `ALLOWED_GIT_ENV_NAMES`, whose effect is in the snapshot; or `refs/replace` and grafts,
+    repository state that no test writes and that the memo, living one process, does not track."""
     return (
         str(Path(repository_root).resolve()),
         head_commit,
@@ -1325,6 +1336,15 @@ def _walk_memo_key(*, repository_root: Path, head_commit: str, baseline_commit: 
         _run_walk_git,
         stream_git_object_provider._run_git,
         stream_git_object_provider.subprocess.run,
+        _require_walk_sha,
+        _WALK_COMMIT_SHA_RE,
+        WALK_GIT_TIMEOUT_ATTEMPTS,
+        _WALK_GIT_TIMEOUT_ERRORS,
+        stream_git_object_provider.ALLOWED_GIT_VERBS,
+        stream_git_object_provider.GIT_CONFIG_OVERRIDES,
+        stream_git_object_provider.GIT_SUBPROCESS_TIMEOUT_SECONDS,
+        stream_git_object_provider._git_env,
+        tuple(sorted(stream_git_object_provider._git_env().items())),
     )
 
 

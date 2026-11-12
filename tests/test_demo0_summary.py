@@ -1417,3 +1417,142 @@ def test_walk_memo_root_check_is_load_bearing(
     monkeypatch.setattr(m, "repository_root_confirmed", lambda repository_root: False)
     with pytest.raises(m.Demo0SummaryRefusedError, match="is False"):
         _memo_walk(tmp_path)
+
+
+# ---- 51-36: memo key reach and tuple copy (R51-122, R51-124) ----
+
+_ORIGINAL_REQUIRE_WALK_SHA = m._require_walk_sha
+_ORIGINAL_GIT_ENV = m.stream_git_object_provider._git_env
+
+
+def _passthrough_walk_sha(sha: str) -> str:
+    """Unequal to `m._require_walk_sha` as an object, identical in effect."""
+    return _ORIGINAL_REQUIRE_WALK_SHA(sha)
+
+
+def _same_git_env() -> dict[str, str]:
+    """Unequal to the provider's `_git_env` as an object; builds the same environment."""
+    return _ORIGINAL_GIT_ENV()
+
+
+def _callables_only_walk_memo_key(
+    *, repository_root: Path, head_commit: str, baseline_commit: str
+) -> tuple:
+    """The 9-tuple `_walk_memo_key` returned before R51-122, read at call time."""
+    return (
+        str(Path(repository_root).resolve()),
+        head_commit,
+        baseline_commit,
+        m.walk_milestone_commits,
+        m._read_commit_parents,
+        m._is_ancestor_of,
+        m._run_walk_git,
+        m.stream_git_object_provider._run_git,
+        m.stream_git_object_provider.subprocess.run,
+    )
+
+
+def test_a_rebound_walk_path_constant_or_git_env_is_never_served_a_memoized_walk(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    provider = m.stream_git_object_provider
+    fake = _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+
+    rebindings = (
+        (m, "_require_walk_sha", _passthrough_walk_sha),
+        (m, "_WALK_COMMIT_SHA_RE", re.compile(r"^[0-9a-f]{40}\Z")),
+        (m, "WALK_GIT_TIMEOUT_ATTEMPTS", m.WALK_GIT_TIMEOUT_ATTEMPTS + 1),
+        (
+            m,
+            "_WALK_GIT_TIMEOUT_ERRORS",
+            m._WALK_GIT_TIMEOUT_ERRORS + (provider.subprocess.TimeoutExpired,),
+        ),
+        (provider, "ALLOWED_GIT_VERBS", frozenset({"cat-file", "merge-base", "rev-parse"})),
+        (provider, "GIT_CONFIG_OVERRIDES", provider.GIT_CONFIG_OVERRIDES + ("core.pager=cat",)),
+        (
+            provider,
+            "GIT_SUBPROCESS_TIMEOUT_SECONDS",
+            provider.GIT_SUBPROCESS_TIMEOUT_SECONDS + 1,
+        ),
+        (provider, "_git_env", _same_git_env),
+    )
+    for target, name, value in rebindings:
+        before = len(fake.calls)
+        mp = pytest.MonkeyPatch()
+        try:
+            mp.setattr(target, name, value)
+            assert _memo_walk(tmp_path) == _WALK_ABC, name
+            assert len(fake.calls) > before, f"{name} rebound was served the memoized walk"
+        finally:
+            mp.undo()
+
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "r51-36-env"))
+    before = len(fake.calls)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    assert len(fake.calls) > before, "a changed git environment was served the memoized walk"
+    before = len(fake.calls)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    assert len(fake.calls) == before, "the same git environment was not served the memo"
+
+
+def test_walk_memo_key_reach_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    three_verbs = frozenset({"cat-file", "merge-base", "rev-parse"})
+    disarmed = _install_walk_history(monkeypatch)
+    monkeypatch.setattr(m, "_walk_memo_key", _callables_only_walk_memo_key)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    primed_calls = len(disarmed.calls)
+    monkeypatch.setattr(m, "WALK_GIT_TIMEOUT_ATTEMPTS", m.WALK_GIT_TIMEOUT_ATTEMPTS + 1)
+    monkeypatch.setattr(m.stream_git_object_provider, "ALLOWED_GIT_VERBS", three_verbs)
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "r51-36-env"))
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    assert len(disarmed.calls) == primed_calls, "the stale primed walk was not served"
+
+    monkeypatch.undo()
+    armed = _install_walk_history(monkeypatch)
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    primed_calls = len(armed.calls)
+    monkeypatch.setattr(m, "WALK_GIT_TIMEOUT_ATTEMPTS", m.WALK_GIT_TIMEOUT_ATTEMPTS + 1)
+    monkeypatch.setattr(m.stream_git_object_provider, "ALLOWED_GIT_VERBS", three_verbs)
+    monkeypatch.setenv("TMPDIR", str(tmp_path / "r51-36-env"))
+    assert _memo_walk(tmp_path) == _WALK_ABC
+    assert len(armed.calls) > primed_calls, "the widened key served the stale walk"
+
+
+def test_a_list_returning_walk_is_never_shared_through_the_memo(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _install_walk_history(monkeypatch)
+    produced = {"commits": [_WALK_SHA_A], "merge_commits": [], "boundary_commits": []}
+    walker = _CallRecord(produced)
+    monkeypatch.setattr(m, "walk_milestone_commits", walker)
+    served = _memo_walk(tmp_path)
+    assert served == {"commits": (_WALK_SHA_A,), "merge_commits": (), "boundary_commits": ()}
+    assert all(type(value) is tuple for value in served.values()), served
+
+    produced["commits"].append("leaked")
+    again = _memo_walk(tmp_path)
+    assert len(walker.calls) == 1
+    assert again["commits"] == (_WALK_SHA_A,)
+
+
+def test_walk_memo_tuple_copy_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _install_walk_history(monkeypatch)
+    monkeypatch.setattr(m, "_copy_walk", dict)
+    produced = {"commits": [_WALK_SHA_A], "merge_commits": [], "boundary_commits": []}
+    monkeypatch.setattr(m, "walk_milestone_commits", _CallRecord(produced))
+    _memo_walk(tmp_path)
+    produced["commits"].append("leaked")
+    assert _memo_walk(tmp_path)["commits"] == [_WALK_SHA_A, "leaked"]
+
+    monkeypatch.undo()
+    _install_walk_history(monkeypatch)
+    produced = {"commits": [_WALK_SHA_A], "merge_commits": [], "boundary_commits": []}
+    monkeypatch.setattr(m, "walk_milestone_commits", _CallRecord(produced))
+    _memo_walk(tmp_path)
+    produced["commits"].append("leaked")
+    assert _memo_walk(tmp_path)["commits"] == (_WALK_SHA_A,)

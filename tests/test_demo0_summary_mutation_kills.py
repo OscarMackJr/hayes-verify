@@ -1146,9 +1146,10 @@ class _KillerLegTimeoutPersisted(RuntimeError):
 def _is_environmental_timeout(exc: BaseException) -> bool:
     """R51-108 `Raw and walk refusal`: a raw TimeoutExpired, or the WALK_GIT_TIMEOUT refusal (in a
     killer's AssertionError, carried by stderr); nothing else, so a demo0_git_reader
-    `TimeoutExpired: ` refusal is not retried (disclosed, not closed)."""
+    `TimeoutExpired: ` refusal is not retried (disclosed, not closed). R51-125: the key is the
+    refusal prefix `walk_milestone_commits: WALK_GIT_TIMEOUT:`, never the bare token."""
     return isinstance(exc, m.stream_git_object_provider.subprocess.TimeoutExpired) or (
-        m.WALK_GIT_TIMEOUT in str(exc)
+        f"walk_milestone_commits: {m.WALK_GIT_TIMEOUT}:" in str(exc)
     )
 
 
@@ -1324,3 +1325,27 @@ def test_killer_leg_persisting_error_kind_is_load_bearing(
     with pytest.raises(_KillerLegTimeoutPersisted):
         test_every_declared_mutant_is_killed_by_its_named_control(_m19_34_mutant())
     assert record == ["unmutated-ok"] + ["mutated"] * KILLER_LEG_TIMEOUT_ATTEMPTS, record
+
+
+# ---- 51-36: the environmental-timeout key is the refusal prefix (R51-125) ----
+
+
+def test_an_assertion_quoting_the_walk_timeout_token_is_not_environmental() -> None:
+    quoting = AssertionError(
+        (
+            "authority_record",
+            "/ems/latest_tag",
+            6,
+            "stderr held no " + m.WALK_GIT_TIMEOUT + " refusal",
+        )
+    )
+    assert _is_environmental_timeout(quoting) is False
+
+    def quote_the_token() -> None:
+        raise quoting
+
+    leg, calls = _leg_always_failing(quote_the_token)
+    with pytest.raises(AssertionError):
+        _run_leg(leg)
+    assert calls == [1], calls
+    assert _is_environmental_timeout(_walk_timeout_failure()) is True

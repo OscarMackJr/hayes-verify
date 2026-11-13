@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 75
-  completed_plans: 68
+  completed_plans: 69
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -106,6 +106,7 @@ progress:
 # 2026-11-12: 51-39 R3 review bf0554bcf9 (0 C/1 W/6 I), all seven Fix before F (R51-155..161 f15a5121bd); routes R51-162..170 27cea3bc0a, G9 ca928bea66, planner stops R51-171..172 c321235203, checker forks R51-173..174 58a0ecca69; gap plans 51-45..51-47 added 92adb4daae (plan-checker passed round 2) -> ROADMAP 38/47 In Progress, plans 66/75; percent unchanged (phases).
 # 2026-11-12: 51-45 done (b4057137c7, SUMMARY 317ebebe9e): build check refuses existing output paths, import root checked before every mode, children's IMPORT ROOT lines printed; SELF-TEST 23 -> 31 passed, KEPT 23 []; R51-171 Adapt the fixtures applied -> ROADMAP 39/47, plans 67/75.
 # 2026-11-12: 51-46 done (driver 59e1c67ca5, SUMMARY e85042af41): driver keeps all-files porcelain entries (-z) and sha256 content digests from start; N0_LITERAL_RE widened to (?mi)^\s*n0\b.*=\s*\d+; SELF-TEST 72 -> 87/87, KEPT 72 []; R51-171 applied; real check ALL FILES 293 293 (G9's 2 not-file paths were C-quoted names) -> ROADMAP 40/47, plans 68/75.
+# 2026-11-12: 51-47 done (5afc9ce37b, SUMMARY c95362cff4): 51-30 (b) highest round reads 0 + ruled earlier Criticals, (a) names 51-41..47; 51-40 pins driver 59e1c67ca5 SELF-TEST 87/87; 51-47-AMEND-CHECK 15/15 (AMEND CHECK True), 51-47-PRECONDITION-B-CHECK 11/11; 51-44 check stale (disclosed). R4 surface 6 paths, B f90482c592, H c95362cff4 -> ROADMAP 41/47, plans 69/75.
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

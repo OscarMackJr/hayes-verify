@@ -4042,3 +4042,43 @@ Asked in call 3 of the three calls above; no option carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** New `--self-test` cases, with in-memory disarm legs, in `51-31-BUILD-CHECK.py.txt`, `51-28-REHEARSAL.py.txt` and the R3 fix set's new amend check are within R51-163..R51-167; the plans state the resulting totals and the records carry them. No pytest test is added by the R3 fixes.
+
+## R51-171, how the existing self-test fixtures meet R51-163 and R51-165 (developer ruling)
+
+Raised by the CR5129R3 gap planner as a Q8 stop (blocks 51-45 and 51-46). Asked in one call of the
+orchestrator's own `AskUserQuestion` with R51-172; no option carried a preference.
+
+### R51-171, header "Q-R3-1"
+
+**Question as asked:** Q-R3-1 (blocks 51-45 and 51-46): R51-163 and R51-165 make existing self-test fixtures fail, although no existing label, assertion or expected outcome needs to change. Build check, measured in memory: 'SELF-TEST 21 passed, 2 failed'. 'independent differing builds exit 1' reuses the a.json/b.json the case before it wrote, and 'distinct rule disarmed lets a duplicate through' reuses the a.json the compare case wrote, so the new existing-path refusal fires on both. Driver, measured in memory: 'SELF-TEST 70/72'. 51-42's run_main stub raises on the new 'status -z --untracked-files=all' call, so main refuses: two swap cases fail, and 'porcelain lines rule disarmed lets a swap through' passes only vacuously. The totals are the same under either option. How may the existing fixtures change?
+
+**Options offered, in order:**
+
+- `Adapt the fixtures` -- "Build check: the two runs use fresh output paths (one existing argument line edited in each case, plus one new 'fresh' line). Driver: run_main also stubs all_files_snapshot (its names tuple gains that name, plus one stub line)."
+- `Insert-only` -- "No existing line is edited. Build check: inserted lines delete the self-test's own scratch outputs before those two runs; --independent itself still deletes nothing. Driver: inserted lines in self_test stub all_files_snapshot around the existing _cr5129r2_cases() call and restore it afterwards (no finally)."
+
+**Option selected (verbatim):** "Adapt the fixtures"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-45 and 51-46 take their plans' `Adapt the fixtures` branch exactly as written: in `51-31-BUILD-CHECK.py.txt` the two named cases use fresh output paths (one existing argument line edited in each, plus one new `fresh` line); in `51-28-REHEARSAL.py.txt` `run_main` also stubs `all_files_snapshot` (its names tuple gains that name, plus one stub line). No existing label, assertion or expected outcome changes; the planned totals stand.
+
+## R51-172, whether the 51-30 (b) command keeps its per-round Critical count match (developer ruling)
+
+Raised by the CR5129R3 gap planner as a Q8 stop (blocks 51-47). Asked with R51-171; no option carried
+a preference.
+
+### R51-172, header "Q-R3-2"
+
+**Question as asked:** Q-R3-2 (blocks 51-47): R51-162 requires every Critical id of an earlier round to appear in 51-RULINGS-EXECUTE.md. As planned, the 51-30 (b) command also requires each earlier round to yield as many '### <id>:' Critical headings as its 'critical: <n>' line says, so a heading it cannot parse fails (b) instead of passing with no ids. That count match is not among R51-162's named assertions. Keep it?
+
+**Options offered, in order:**
+
+- `Keep the count match` -- "51-47 runs as written."
+- `Drop the count match` -- "The planner revises 51-47 first: B_CODE, its length and sha256, row 3's wording, 51-30's expected sha256 and synthetic case k=4 all change."
+
+**Option selected (verbatim):** "Keep the count match"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-47 runs as written: the 51-30 `:137` (b) command also requires each earlier round to yield as many `### <id>:` Critical headings as its `critical: <n>` line states, and fails (b) otherwise.

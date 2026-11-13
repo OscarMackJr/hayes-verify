@@ -32,8 +32,9 @@ clone, while `import hayes_verify` resolves to this worktree's src (an editable 
 as the real run at F imports it. The driver records hayes_verify.__file__ and refuses unless
 `git diff --quiet HEAD -- src` exits 0 here, so tracked src bytes equal the clone's. Untracked src
 paths (part of N0: the porcelain count and its sorted lines are measured at start, then required
-unchanged after each leg and at the end, R51-123, R51-146) are invisible to that diff and are
-imported identically at F. A test that
+unchanged after each leg and at the end, R51-123, R51-146; so are the `--untracked-files=all`
+entries and a sha256 of every listed file, R51-165, while the printed count stays the plain
+porcelain count) are invisible to that diff and are imported identically at F. A test that
 needs a path a clone lacks fails as measured; it is never patched or skipped. Under R51-113
 (`Named clone limitation`) the one failure that import causes,
 tests/test_v61_closing_packet.py::test_the_selfkey_outcome_also_needs_the_round_two_plants, is
@@ -70,6 +71,7 @@ import argparse
 import ast
 import contextlib
 import datetime
+import hashlib
 import io
 import json
 import os
@@ -147,6 +149,8 @@ RULES_ARMED = {
     "porcelain_lines_unchanged": True,
     "explained_member": True,
     "consts_ids": True,
+    "porcelain_all_lines_unchanged": True,
+    "porcelain_digest_unchanged": True,
 }
 
 RUN_COMMIT_LINE_RE = re.compile(r"^\*\*Run commit F:\*\* [0-9a-f]{40}$")
@@ -160,7 +164,7 @@ STATUS_RE = re.compile(r"^(FAILED|ERROR) (.*)$")
 QUOTED_RE = re.compile(r"'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"")
 FULL_DIFF_RE = re.compile(r"^E\s+Full diff:$")
 DIFF_LINE_RE = re.compile(r"^E {2,}([-+]) (.*)$")
-N0_LITERAL_RE = re.compile(r"(?m)^N0\b.*=\s*\d+")
+N0_LITERAL_RE = re.compile(r"(?mi)^\s*n0\b.*=\s*\d+")
 
 # The code each clone subprocess runs (cwd = the clone, this repository's venv interpreter).
 PROBE_LINES = (
@@ -297,6 +301,67 @@ def porcelain_lines_problem(
         removed = shown(sorted(set(start) - set(now)))
         added = shown(sorted(set(now) - set(start)))
         return f"porcelain lines changed since start: removed {removed}, added {added}"
+    return None
+
+
+def porcelain_z_entries(data: bytes) -> tuple[tuple[bytes, ...], tuple[str, ...]]:
+    """The sorted entries and the sorted unique listed paths of `git status --porcelain -z`
+    output. A rename or copy entry (X or Y status `R` or `C`) consumes the next field as its
+    original path and is kept as `entry NUL original`. Paths are decoded strictly as UTF-8; a
+    path that is not UTF-8, or a rename without its original, raises ValueError."""
+    fields = data.split(b"\x00")
+    entries: list[bytes] = []
+    paths: set[str] = set()
+    index = 0
+    while index < len(fields):
+        entry = fields[index]
+        index += 1
+        if not entry:
+            continue
+        names = [entry[3:]]
+        if entry[:1] in (b"R", b"C") or entry[1:2] in (b"R", b"C"):
+            if index >= len(fields) or not fields[index]:
+                raise ValueError(f"rename or copy entry {entry!r} has no original path")
+            names.append(fields[index])
+            entry = entry + b"\x00" + fields[index]
+            index += 1
+        entries.append(entry)
+        for name in names:
+            paths.add(name.decode("utf-8"))
+    return tuple(sorted(entries)), tuple(sorted(paths))
+
+
+def file_digests(root: Path, paths: tuple[str, ...]) -> dict[str, str]:
+    """The sha256 hex of every path under `root` that is a file; other paths are left out."""
+    digests: dict[str, str] = {}
+    for path in paths:
+        target = root / path
+        if target.is_file():
+            digests[path] = hashlib.sha256(target.read_bytes()).hexdigest()
+    return digests
+
+
+def all_lines_problem(start: tuple[bytes, ...], now: tuple[bytes, ...]) -> str | None:
+    """The reason when the sorted all-files porcelain entries `now` differ from `start`, the
+    entries measured when the rehearsal started (R51-165), naming at most five removed and five
+    added entries; None when they are equal or the rule is disarmed."""
+    if start != now and RULES_ARMED["porcelain_all_lines_unchanged"]:
+        def shown(lines: list[bytes]) -> list[str]:
+            return [line.decode("utf-8", errors="backslashreplace") for line in lines[:5]]
+
+        removed = shown(sorted(set(start) - set(now)))
+        added = shown(sorted(set(now) - set(start)))
+        return f"all-files porcelain lines changed since start: removed {removed}, added {added}"
+    return None
+
+
+def digest_problem(start: dict[str, str], now: dict[str, str]) -> str | None:
+    """The reason when a listed file's sha256 differs from start, or a file appears or
+    disappears (R51-165), naming at most five sorted paths; None when they are equal or the rule
+    is disarmed."""
+    if start != now and RULES_ARMED["porcelain_digest_unchanged"]:
+        changed = sorted(path for path in set(start) | set(now) if start.get(path) != now.get(path))
+        return f"content changed since start: {changed[:5]}"
     return None
 
 
@@ -609,6 +674,17 @@ def porcelain_snapshot() -> tuple[bytes, ...]:
     return porcelain_lines(git(ROOT, "status", "--porcelain"))
 
 
+def all_files_snapshot() -> tuple[tuple[bytes, ...], dict[str, str]]:
+    """This worktree's sorted `--untracked-files=all` porcelain entries and the sha256 of every
+    listed file now (R51-165); git runs with every GIT_* variable removed."""
+    data = git(ROOT, "status", "--porcelain", "-z", "--untracked-files=all")
+    try:
+        entries, paths = porcelain_z_entries(data)
+    except ValueError as error:
+        raise LegError(f"all-files porcelain unreadable: {error}") from error
+    return entries, file_digests(ROOT, paths)
+
+
 def venv_run(cwd: Path, args: list[str], timeout: int = RUN_TIMEOUT) -> tuple[int, bytes]:
     try:
         done = subprocess.run(
@@ -882,7 +958,8 @@ def main(argv: list[str]) -> int:
     try:
         start = porcelain_snapshot()
         n0 = len(start)
-    except LegError as error:
+        start_entries, start_digests = all_files_snapshot()
+    except (LegError, OSError) as error:
         print(f"REHEARSAL REFUSED: {error}")
         return 2
     head = git(ROOT, "rev-parse", "HEAD").decode("ascii").strip()
@@ -902,6 +979,16 @@ def main(argv: list[str]) -> int:
         count = len(lines)
         print(f"PORCELAIN {label} {count}")
         for problem in (porcelain_problem(n0, count), porcelain_lines_problem(start, lines)):
+            if problem is not None:
+                porcelain_reasons.append(f"PORCELAIN: {problem}")
+        try:
+            entries, digests = all_files_snapshot()
+        except (LegError, OSError) as error:
+            porcelain_reasons.append(f"PORCELAIN: {label}: all-files snapshot: {error}")
+            return
+        for problem in (
+            all_lines_problem(start_entries, entries), digest_problem(start_digests, digests)
+        ):
             if problem is not None:
                 porcelain_reasons.append(f"PORCELAIN: {problem}")
 
@@ -1201,7 +1288,7 @@ def _cr5129r2_cases() -> list[tuple[str, bool]]:
         def fake_leg(*args, **kwargs):
             raise LegError("stubbed leg")
 
-        names = ("refusal", "git", "run_leg")
+        names = ("refusal", "git", "run_leg", "all_files_snapshot")
         saved = {name: globals()[name] for name in names}
         saved_mkdir = Path.mkdir
         out = io.TextIOWrapper(io.BytesIO(), encoding="ascii", newline="\n")
@@ -1210,6 +1297,7 @@ def _cr5129r2_cases() -> list[tuple[str, bool]]:
             globals()["refusal"] = lambda args: None
             globals()["git"] = fake_git
             globals()["run_leg"] = fake_leg
+            globals()["all_files_snapshot"] = lambda: ((), {})
             Path.mkdir = lambda self, *args, **kwargs: None
             with contextlib.redirect_stdout(out):
                 main(argv)
@@ -1283,6 +1371,146 @@ def _cr5129r2_cases() -> list[tuple[str, bool]]:
     finally:
         RULES_ARMED["consts_ids"] = saved_ids
     cases.append(("ids rule disarmed reads three templates as shape-only", ids_disarmed))
+    return cases
+
+
+def _cr5129r3_cases() -> list[tuple[str, bool]]:
+    """The 51-46 cases (R51-165, R51-166, R51-170)."""
+    cases: list[tuple[str, bool]] = []
+    missing = object()
+
+    def run_main3(snapshots) -> tuple[int, list[str], int]:
+        calls = {"z": 0, "snapshot": 0}
+
+        def fake_git(cwd, *args, ok_codes=(0,)):
+            if args == ("status", "--porcelain"):
+                return b"?? a\n"
+            if args == ("rev-parse", "HEAD"):
+                return b"0" * 40 + b"\n"
+            if args == ("status", "--porcelain", "-z", "--untracked-files=all"):
+                calls["z"] += 1
+                return b"?? r51-46-none/a\x00"
+            raise LegError(f"stubbed git {args}")
+
+        def fake_leg(*args, **kwargs):
+            raise LegError("stubbed leg")
+
+        def fake_snapshot():
+            value = snapshots[min(calls["snapshot"], len(snapshots) - 1)]
+            calls["snapshot"] += 1
+            if isinstance(value, BaseException):
+                raise value
+            return value
+
+        stubs = {"refusal": lambda args: None, "git": fake_git, "run_leg": fake_leg}
+        if snapshots is not None:
+            stubs["all_files_snapshot"] = fake_snapshot
+        saved = {name: globals().get(name, missing) for name in stubs}
+        saved_mkdir = Path.mkdir
+        out = io.TextIOWrapper(io.BytesIO(), encoding="ascii", newline="\n")
+        argv = ["--clones", str(ROOT.parent / "r51-46-never"), "--pass1", "x", "--base", "x"]
+        try:
+            globals().update(stubs)
+            Path.mkdir = lambda self, *args, **kwargs: None
+            with contextlib.redirect_stdout(out):
+                rc = main(argv)
+            out.flush()
+            text = out.buffer.getvalue().decode("ascii")
+        finally:
+            for name, value in saved.items():
+                if value is missing:
+                    globals().pop(name, None)
+                else:
+                    globals()[name] = value
+            Path.mkdir = saved_mkdir
+        return rc, text.split("\n"), calls["z"]
+
+    def refused(lines: list[str]) -> bool:
+        return any(line.startswith("FAIL PORCELAIN:") for line in lines)
+
+    new_file = [((b"?? .vs/a",), {}), ((b"?? .vs/a", b"?? .vs/b"), {})]
+    cases.append(("a new file inside a collapsed untracked folder refused",
+                  refused(run_main3(new_file)[1])))
+    edited = [((b" M CLAUDE.md",), {"CLAUDE.md": "0" * 64}),
+              ((b" M CLAUDE.md",), {"CLAUDE.md": "1" * 64})]
+    cases.append(("a content change to an already-listed path refused",
+                  refused(run_main3(edited)[1])))
+    z_entries = globals().get("porcelain_z_entries")
+    z_data = (b" M CLAUDE.md\x00?? DEMO-0 Current Authority.md\x00"
+              b"?? LLM Prompt \xe2\x80\x94 x.md\x00")
+    z_want = (
+        (b" M CLAUDE.md", b"?? DEMO-0 Current Authority.md", b"?? LLM Prompt \xe2\x80\x94 x.md"),
+        ("CLAUDE.md", "DEMO-0 Current Authority.md", "LLM Prompt \u2014 x.md"),
+    )
+    cases.append((("all-files entries parsed from -z output, spaced and non-ASCII names kept"
+                   " unquoted"), z_entries is not None and z_entries(z_data) == z_want))
+    cases.append((("all-files snapshot runs status -z --untracked-files=all at start and at"
+                   " every check"), run_main3(None)[2] == 4))
+    digests = globals().get("digest_problem")
+    h, k = "0" * 64, "1" * 64
+    cases.append(("content digests compared per path, naming changed, added and removed paths",
+                  digests is not None
+                  and digests({"x.txt": h}, {"x.txt": h}) is None
+                  and "x.txt" in (digests({"x.txt": h}, {"x.txt": k}) or "")
+                  and "new.txt" in (digests({}, {"new.txt": h}) or "")
+                  and "gone.txt" in (digests({"gone.txt": h}, {}) or "")))
+
+    same = ((b"?? .vs/a",), {".vs/a": "0" * 64})
+    three = ["PORCELAIN AFTER EQUAL 1", "PORCELAIN AFTER MISMATCH 1", "PORCELAIN FINAL 1"]
+
+    def shown(lines: list[str]) -> list[str]:
+        return [line for line in lines if line.startswith("PORCELAIN ")]
+
+    unchanged = run_main3([same])[1]
+    cases.append((("an unchanged all-files snapshot adds no FAIL PORCELAIN line and keeps"
+                   " three count-only PORCELAIN lines"),
+                  not refused(unchanged) and shown(unchanged) == three))
+    saved_all = RULES_ARMED["porcelain_all_lines_unchanged"]
+    try:
+        RULES_ARMED["porcelain_all_lines_unchanged"] = False
+        all_disarmed = not refused(run_main3(new_file)[1])
+    finally:
+        RULES_ARMED["porcelain_all_lines_unchanged"] = saved_all
+    cases.append(("all-files lines rule disarmed lets a new file in a collapsed folder through",
+                  all_disarmed))
+    saved_digest = RULES_ARMED["porcelain_digest_unchanged"]
+    try:
+        RULES_ARMED["porcelain_digest_unchanged"] = False
+        digest_disarmed = not refused(run_main3(edited)[1])
+    finally:
+        RULES_ARMED["porcelain_digest_unchanged"] = saved_digest
+    cases.append(("content digest rule disarmed lets a content change through", digest_disarmed))
+    failing = run_main3([same, LegError("stubbed all-files")])[1]
+    cases.append((("an all-files snapshot failure at a check is a FAIL PORCELAIN reason, not"
+                   " a new PORCELAIN line"),
+                  any(line.startswith("FAIL PORCELAIN:") and "all-files snapshot" in line
+                      for line in failing)
+                  and shown(failing) == three))
+    starts = [run_main3([LegError("stubbed all-files")]),
+              run_main3([OSError("stubbed locked file")])]
+    cases.append(("an all-files snapshot failure at start refuses",
+                  all(rc == 2 and any(line.startswith("REHEARSAL REFUSED:") for line in lines)
+                      for rc, lines, _ in starts)))
+    renamed = porcelain_z_entries(b"R  new.txt\x00old.txt\x00?? b\x00")
+    cases.append(("a rename entry lists both paths",
+                  len(renamed[0]) == 2 and renamed[1] == ("b", "new.txt", "old.txt")))
+    own = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    cases.append(("file digests cover existing files only",
+                  file_digests(PHASE, ("51-28-REHEARSAL.py.txt", "r51-46-absent.txt"))
+                  == {"51-28-REHEARSAL.py.txt": own}
+                  and file_digests(ROOT, (PH_REL,)) == {}))
+
+    binding = "n0 = len(" + "start)"
+    cases.append((("widened N0 pattern matches an indented lowercase n0 literal and not the real"
+                   " binding"),
+                  N0_LITERAL_RE.search("        n0 = 268\n") is not None
+                  and N0_LITERAL_RE.search(binding + "\n") is None))
+    source = Path(__file__).read_text(encoding="utf-8")
+    mutant = source.replace(binding, "n0 = 268", 1)
+    cases.append(("an in-memory n0 = 268 mutant of the driver source is caught",
+                  source.count(binding) == 1 and N0_LITERAL_RE.search(mutant) is not None))
+    cases.append(("the old N0 pattern misses the indented mutant (disarm leg)",
+                  re.compile(r"(?m)^N0\b.*=\s*\d+").search(mutant) is None))
     return cases
 
 
@@ -1363,6 +1591,7 @@ def self_test() -> int:
     cases += _new_cases()
     cases += _cr5129_cases()
     cases += _cr5129r2_cases()
+    cases += _cr5129r3_cases()
     passed = 0
     for name, ok in cases:
         print(f"case {'ok  ' if ok else 'FAIL'} {name}")

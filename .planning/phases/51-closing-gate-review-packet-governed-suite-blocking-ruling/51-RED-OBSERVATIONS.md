@@ -4003,3 +4003,66 @@ key `--r51-45-probe` is added to `MODES` in memory and removed in `finally`. Und
 `IMPORT ROOT` line, and the refusal text names the path. No real build or real git call was run;
 `--double`'s code, `build_once`, `--build`'s `BUILD` line, the `CHILD <n> EXIT` line and
 `COMMITTED_SUMMARY_SHA256` are unchanged.
+
+## 51-46 -- CR5129R3-I3, I4: driver all-files porcelain and content digests, widened N0 pattern (R51-165, R51-166, R51-170)
+
+Fixture ruling applied: R51-171 `Adapt the fixtures` (Q-R3-1). In 51-42's `run_main` the names
+tuple `("refusal", "git", "run_leg")` gained `"all_files_snapshot"`, and one line
+`globals()["all_files_snapshot"] = lambda: ((), {})` was added in its `try` beside the other
+stubs; the existing `globals().update(saved)` restores it. No existing case name, assertion or
+expected outcome changed.
+
+Self-test final lines of `51-28-REHEARSAL.py.txt`:
+
+- old driver (P0 3351013561, driver last changed by 8d8c7e9992, `r51-46-old-selftest.txt`):
+  `SELF-TEST 72/72`
+- Task 1 RED (`r51-46-red-1.txt`): `SELF-TEST 72/77`, no Traceback
+- Task 1 GREEN (`r51-46-green-1.txt`): `SELF-TEST 84/84`
+- Task 2 RED (`r51-46-red-2.txt`): `SELF-TEST 84/86`, no Traceback
+- Task 2 GREEN (`r51-46-green-2.txt`): `SELF-TEST 87/87`
+
+The seven RED `case FAIL` names, each failing on its own False result:
+
+- Task 1: `a new file inside a collapsed untracked folder refused` (main never took an all-files
+  snapshot, so no `FAIL PORCELAIN:` line)
+- Task 1: `a content change to an already-listed path refused` (same reason)
+- Task 1: `all-files entries parsed from -z output, spaced and non-ASCII names kept unquoted`
+  (`porcelain_z_entries` absent)
+- Task 1: `all-files snapshot runs status -z --untracked-files=all at start and at every check`
+  (0 calls, not 4)
+- Task 1: `content digests compared per path, naming changed, added and removed paths`
+  (`digest_problem` absent)
+- Task 2: `widened N0 pattern matches an indented lowercase n0 literal and not the real binding`
+  (the old pattern `(?m)^N0\b.*=\s*\d+` missed the indented lowercase line)
+- Task 2: `an in-memory n0 = 268 mutant of the driver source is caught` (the binding count was
+  already 1; the old pattern missed the mutant)
+
+`grep -c 'n0 = len(start)'` on the driver printed `1` after the Task 2 RED edit and `1` after
+GREEN.
+
+Kept cases:
+
+- `KEPT 72 []` (old output against `r51-46-green-1.txt`, and again against `r51-46-green-2.txt`)
+- `KEPT 84 []` (`r51-46-green-1.txt` against `r51-46-green-2.txt`)
+
+Real all-files snapshot of this worktree (read only, `p51-46-all-files.py`, driver uncommitted):
+
+    ALL FILES 293 293 0.4
+    NORMAL 269
+    QUOTED OK True
+
+Predicted `ALL FILES 293 291`. The entry count matches; 293 files were hashed, not 291. Every
+listed path is a file: the two paths G9 counted as not files are the two names text porcelain
+C-quotes (`DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md` and
+`LLM Prompt <U+2014> Execute EMS-Hayes DEMO-0 from hayes-verify.md`). Read from `-z` output they
+resolve to the real files, which `QUOTED OK True` confirms. The call did not raise.
+
+Pattern check on the committed source:
+
+    PATTERN True None
+
+New disarm cases, each set in memory and restored in `finally`: `all-files lines rule disarmed
+lets a new file in a collapsed folder through`, `content digest rule disarmed lets a content
+change through`, and `the old N0 pattern misses the indented mutant (disarm leg)`. No parser
+argument, clone route or probe mode changed. The `HEAD ... N0 ... (measured at start)` print and
+the two `print(f"PORCELAIN ` lines are unchanged, and no print was added.

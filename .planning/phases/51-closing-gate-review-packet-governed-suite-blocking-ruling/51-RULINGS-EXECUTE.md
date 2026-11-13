@@ -4082,3 +4082,44 @@ a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** 51-47 runs as written: the 51-30 `:137` (b) command also requires each earlier round to yield as many `### <id>:` Critical headings as its `critical: <n>` line states, and fails (b) otherwise.
+
+## R51-173, how 51-47's synthetic (b) check is enforced (developer ruling)
+
+Raised by the plan-checker over 51-45..51-47 (round 1, blocker B2) as a developer fork. Asked in one
+call of the orchestrator's own `AskUserQuestion` with R51-174; no option carried a preference.
+
+### R51-173, header "F1"
+
+**Question as asked:** F1 (blocks 51-47; checker blocker B2): 51-47's synthetic check of the new 51-30 (b) command runs only from a scratchpad script, and standing rule S14 says a scratchpad path never counts. That check confirms that a ruled earlier Critical passes, and that an unruled one, a Critical in the highest round, or a miscounted round fails. Threat rows T-51-410 and T-51-411 rest on it. How should those rows be enforced?
+
+**Options offered, in order:**
+
+- `Commit the harness` -- "Commit it as a new $PH/51-47-PRECONDITION-B-CHECK.py.txt, a new path added to 51-47's permitted paths."
+- `Cases in amend check` -- "Add the synthetic rounds k=1..4 as cases to 51-47-AMEND-CHECK.py.txt --self-test. This adds cases beyond R51-170's I5 driver-total cases, so the total rises above 15/15."
+- `Accept both rows` -- "Change T-51-410 and T-51-411 to accept. The rationale is that the behaviour was measured at planning and recorded, and the bytes of the (b) command are pinned by sha256 in the amend check."
+
+**Option selected (verbatim):** "Commit the harness"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-47 commits its synthetic (b) harness as `$PH/51-47-PRECONDITION-B-CHECK.py.txt`, a new path added to 51-47's permitted paths, and T-51-410 and T-51-411 name that committed script. `51-47-AMEND-CHECK.py.txt`'s planned cases and totals are unchanged by this ruling. The new script joins the R4 review surface.
+
+## R51-174, the two extra conditions in 51-47's driver-total check (developer ruling)
+
+Raised by the plan-checker over 51-45..51-47 (round 1, warning W2); asked with R51-173; no option
+carried a preference.
+
+### R51-174, header "F2"
+
+**Question as asked:** F2 (checker warning W2): R51-167's new amend check compares the driver's last self-test line with the pinned total. As planned, it also fails when the driver exits non-zero and when the working-tree driver differs from HEAD. R51-167's option named neither condition. Keep those two extra conditions?
+
+**Options offered, in order:**
+
+- `Keep both` -- "51-47's driver_total_problems keeps the returncode and tree-vs-HEAD checks (cases 12 and 13), as planned."
+- `Drop both` -- "Only the last-line comparison stays. The planner removes the two conditions and their cases, and the totals change."
+
+**Option selected (verbatim):** "Keep both"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `driver_total_problems` in `51-47-AMEND-CHECK.py.txt` keeps the non-zero exit and work-tree-differs-from-HEAD failures and their cases 12 and 13, as planned.

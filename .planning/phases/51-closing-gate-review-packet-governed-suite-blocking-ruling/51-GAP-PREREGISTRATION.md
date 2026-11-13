@@ -154,3 +154,44 @@ Appended after R51-133..R51-150 (db7c7bab1c); G1-G7 above are unchanged. Measure
 - `tests/v61_closing_gate.py:93` defines `ITEM_IDS` (25 ids per the R2 review).
 - No pytest test is added by the CR5129R2 fixes (R51-144, R51-145, R51-150): collected counts stay
   65 and 57, and 51-30 `:72` (targeted `4 failed, 2858 passed`) is unchanged.
+
+## G9. Pins on the CR5129R3 fix surface (measured 2026-11-12 before the CR5129R3 gap planner was dispatched)
+
+Appended after R51-155..R51-170 (f15a5121bd, 27cea3bc0a); G1-G8 above are unchanged. Measured by the
+orchestrator.
+
+- HEAD `27cea3bc0a`; `git status --porcelain | wc -l` prints `268`; no venv python process running.
+- Review rounds: `51-29-REVIEW.md`, `51-29-REVIEW-R2.md`, `51-29-REVIEW-R3.md` (bf0554bcf9); each holds
+  exactly one `  critical: ` line, and it reads `  critical: 0`. 25 finding ids across the three rounds,
+  every one named in `51-RULINGS-EXECUTE.md` (`UNRULED []`).
+- Plan files, all LF with 0 CR: 51-10 230 lines, 51-29 200, 51-30 260, 51-40 232.
+  - 51-30 `:135` "(a) ... on `Defect` for each of 51-31..51-34 (and, whatever the ruling, for each of
+    51-36..51-38) the fix plan's"; `:136` "SUMMARY is committed. (b) For every `51-29-REVIEW*.md` file
+    (every round; none is selected as newest, R51-143), `grep -c '^  critical: '`"; `:137` "prints `1` and
+    `grep -cx '  critical: 0'` prints `1` in each such file; 51-29 Task 2's inline id script prints".
+  - 51-40 `:62` "## Pre-registered predictions (from the 51-35 re-run at 92dde0e143, and 51-37)"; `:64`
+    "- `--self-test` prints `SELF-TEST 72/72` (51-42, R51-151)."; `:105` "5. No recorded `Fix before F` of
+    round R2 is open. ..."; `:107` names driver commit `8d8c7e9992dbe5c060e24ca7b6b06f790796521c`; `:109`
+    and `:120` name `SELF-TEST 72/72`.
+- `51-28-REHEARSAL.py.txt` is 1375 lines, LF, 0 CR: `RULES_ARMED` `:127`, `N0_LITERAL_RE` `:163`
+  (`(?m)^N0\b.*=\s*\d+`), `porcelain_lines` `:282`, `porcelain_lines_problem` `:287`, `git` `:592`,
+  `porcelain_snapshot` `:607`, `main` `:865` (`n0 = len(start)` at `:884`), `_cr5129r2_cases` `:1186`,
+  `self_test` `:1289`; `--self-test` prints `SELF-TEST 72/72`. Last commit to touch it: `8d8c7e9992`.
+- `51-31-BUILD-CHECK.py.txt` is 616 lines: `distinct_problem` `:99`, `missing_outputs` `:113`,
+  `import_root_problem` `:118`, `build_once` `:127`, `compare_records` `:143` (imports
+  `strip_volatile_fields` at `:144` with no import-root check), `mode_independent` `:209` (prints only each
+  child's last stdout line at `:232-233`), `mode_compare` `:249`, `mode_self_test` `:280`, `MODES` `:594`,
+  `main` `:603`; `--self-test` prints `SELF-TEST 23 passed`.
+- `51-44-AMEND-CHECK.py.txt` is 266 lines: `DRIVER_COMMIT` `:43` = `8d8c7e9992...`, `DRIVER_TOTAL` `:44` =
+  `SELF-TEST 72/72`, `driver_pin_problems` `:79` (shape check only, `:89-90`), `run_base` `:160`;
+  `--self-test` prints `SELF-TEST 10/10`. Not edited under R51-167; its driver pins go stale once the R3
+  driver commits.
+- All-files porcelain (R51-165), measured with every `GIT_*` variable removed:
+  `git status --porcelain --untracked-files=all` prints 292 lines (codes: ` M` 9, `??` 283; no renames);
+  290 of the listed paths are files (4,249,528 bytes), 2 are not. Two lines are C-quoted by git
+  (`?? "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md"` and
+  `?? "LLM Prompt \342\200\224 Execute EMS-Hayes DEMO-0 from hayes-verify.md"`), so a path parsed from
+  plain porcelain text must be unquoted, or `-z` used. Status took 0.06 s; sha256 of all 290 files took
+  3.98 s.
+- No pytest test is added by the R3 fixes (R51-170): collected counts stay 65 and 57, and 51-30 `:72`
+  (targeted `4 failed, 2858 passed`) is unchanged.

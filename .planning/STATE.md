@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 78
-  completed_plans: 69
+  completed_plans: 70
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -108,6 +108,7 @@ progress:
 # 2026-11-12: 51-46 done (driver 59e1c67ca5, SUMMARY e85042af41): driver keeps all-files porcelain entries (-z) and sha256 content digests from start; N0_LITERAL_RE widened to (?mi)^\s*n0\b.*=\s*\d+; SELF-TEST 72 -> 87/87, KEPT 72 []; R51-171 applied; real check ALL FILES 293 293 (G9's 2 not-file paths were C-quoted names) -> ROADMAP 40/47, plans 68/75.
 # 2026-11-12: 51-47 done (5afc9ce37b, SUMMARY c95362cff4): 51-30 (b) highest round reads 0 + ruled earlier Criticals, (a) names 51-41..47; 51-40 pins driver 59e1c67ca5 SELF-TEST 87/87; 51-47-AMEND-CHECK 15/15 (AMEND CHECK True), 51-47-PRECONDITION-B-CHECK 11/11; 51-44 check stale (disclosed). R4 surface 6 paths, B f90482c592, H c95362cff4 -> ROADMAP 41/47, plans 69/75.
 # 2026-11-13: 51-39 R4 review f5ce4c9ed0 (0 C/1 W/6 I), all seven Fix before F (R51-175..181 b024f0c050); routes R51-182..190 91ec065ee8, G10 a92368c960, planner stops R51-191..193 a0b4f80414; gap plans 51-48..51-50 added 7337cd4e01 (plan-checker passed round 2 after a text fix) -> ROADMAP 41/50 In Progress, plans 69/78; percent unchanged (phases).
+# 2026-11-13: 51-48 done 2c41cacec1 (build check existing_outputs symlink clause dropped, SELF-TEST 33 passed), SUMMARY acf60a211f -> ROADMAP 42/50, plans 70/78; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

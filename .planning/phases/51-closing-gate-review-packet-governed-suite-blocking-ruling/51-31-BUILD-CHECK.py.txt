@@ -123,8 +123,9 @@ def missing_outputs(outs: list[Path]) -> list[Path]:
 
 
 def existing_outputs(outs: list[Path]) -> list[Path]:
-    """The entries of `outs` that already exist, or are symlinks (R51-163)."""
-    return [out for out in outs if Path(out).exists() or Path(out).is_symlink()]
+    """The entries of `outs` that already exist; `outs` arrive resolved by
+    `require_outside_repository` (R51-163, R51-187)."""
+    return [out for out in outs if Path(out).exists()]
 
 
 def import_root_problem(module_file: str) -> str | None:
@@ -797,6 +798,30 @@ def mode_self_test(args: list[str]) -> int:
             "main import-root rule disarmed dispatches under a foreign root",
             result == 0 and len(calls) == 1,
         ))
+
+    # 51-48 cases (R51-187, R51-190).
+    def symlink_claims(func) -> list[str]:
+        claims: list[str] = []
+        if "is_symlink" in func.__code__.co_names:
+            claims.append("body calls is_symlink")
+        if "symlink" in (func.__doc__ or "").lower():
+            claims.append("docstring names symlinks")
+        return claims
+
+    results.append((
+        "existing_outputs neither tests for nor claims symlinks (R51-187)",
+        symlink_claims(existing_outputs) == [],
+    ))
+
+    def old_existing_outputs(outs: list[Path]) -> list[Path]:
+        """The entries of `outs` that already exist, or are symlinks (R51-163)."""
+        return [out for out in outs if Path(out).exists() or Path(out).is_symlink()]
+
+    results.append((
+        "the symlink check flags an in-memory copy of the pre-R51-187 existing_outputs",
+        symlink_claims(old_existing_outputs)
+        == ["body calls is_symlink", "docstring names symlinks"],
+    ))
 
     for label, ok in results:
         print(f"{'ok' if ok else 'FAILED'}: {label}")

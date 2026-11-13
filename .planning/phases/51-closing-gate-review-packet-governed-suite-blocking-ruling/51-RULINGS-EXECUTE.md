@@ -4123,3 +4123,185 @@ carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** `driver_total_problems` in `51-47-AMEND-CHECK.py.txt` keeps the non-zero exit and work-tree-differs-from-HEAD failures and their cases 12 and 13, as planned.
+
+## R51-175, CR5129R4-W1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R4-W1 of `51-29-REVIEW-R4.md` (committed f5ce4c9ed0; round R4, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-175, header "R4-W1"
+
+**Question as asked:** CR5129R4-W1 (Warning). The new 51-30 precondition (b) compares Critical headings with the `critical:` count only in earlier rounds. If the newest round says `critical: 0` but contains a `### ...-C1` heading, (b) still passes. Nothing triggers this today; R51-172's question named earlier rounds only. How do you rule?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Route a gap plan that makes (b) count Critical headings in the highest round too, then run an R5 review round."
+- `Accept, recorded` -- "Record it as accepted. The orchestrator's by-hand check of every round file (R51-152) still reads the headings."
+- `Not ruling now` -- "Leave it open. The loop cannot end while an R4 finding is unruled."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R4-W1 is fixed before the new F by a further gap plan (51-48 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-176, CR5129R4-I1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R4-I1 of `51-29-REVIEW-R4.md` (committed f5ce4c9ed0; round R4, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-176, header "R4-I1"
+
+**Question as asked:** CR5129R4-I1 (Info). Precondition (b) treats an earlier Critical as ruled if its id appears anywhere in 51-RULINGS-EXECUTE.md, including inside a `Not ruling now` record. This matches R51-162's wording ("appear in the rulings file"). How do you rule?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Route a gap plan that tightens what counts as ruled, then run an R5 review round."
+- `Accept, recorded` -- "Record it as accepted. The check works as R51-162 worded it."
+- `Not ruling now` -- "Leave it open."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R4-I1 is fixed before the new F by a further gap plan (51-48 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-177, CR5129R4-I2 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R4-I2 of `51-29-REVIEW-R4.md` (committed f5ce4c9ed0; round R4, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-177, header "R4-I2"
+
+**Question as asked:** CR5129R4-I2 (Info). The 51-46 driver's content-digest guard fails the roughly one-hour 51-40 re-run if anything outside it writes to the tree during the run, for example `.vs/`, `.planning/state.json` or the pending CLAUDE.md swap. The 51-40 plan does not warn about this. How do you rule?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Route a gap plan that amends 51-40 with the warning (or changes the guard), then run an R5 review round."
+- `Accept, recorded` -- "Record it as accepted. The orchestrator puts the hazard in the 51-40 dispatch prompt and leaves those paths untouched during the run."
+- `Not ruling now` -- "Leave it open."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R4-I2 is fixed before the new F by a further gap plan (51-48 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-178, CR5129R4-I3 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R4-I3 of `51-29-REVIEW-R4.md` (committed f5ce4c9ed0; round R4, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-178, header "R4-I3"
+
+**Question as asked:** CR5129R4-I3 (Info). The 51-30 (b) one-liner fails closed in two edge cases. A stray `51-29-REVIEW*.md` draft causes a traceback, and an indented `  critical: ` line in a report body makes the count 2. Both cases fail, and neither passes falsely. How do you rule?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Route a gap plan that hardens the parsing, then run an R5 review round."
+- `Accept, recorded` -- "Record it as accepted. Both cases fail safe."
+- `Not ruling now` -- "Leave it open."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R4-I3 is fixed before the new F by a further gap plan (51-48 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-179, CR5129R4-I4 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R4-I4 of `51-29-REVIEW-R4.md` (committed f5ce4c9ed0; round R4, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-179, header "R4-I4"
+
+**Question as asked:** CR5129R4-I4 (Info). The committed 51-47-PRECONDITION-B-CHECK.py.txt also tests the live phase. So it reports 10/11 whenever the newest round has a Critical, even though its synthetic cases are fine. Its bash-quoting case only inspects the command's bytes and never runs bash. No gate plan runs this check. How do you rule?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Route a gap plan that separates the live case and makes the bash case actually run bash, then run an R5 review round."
+- `Accept, recorded` -- "Record it as accepted. No gate plan runs this check."
+- `Not ruling now` -- "Leave it open."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R4-I4 is fixed before the new F by a further gap plan (51-48 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-180, CR5129R4-I5 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R4-I5 of `51-29-REVIEW-R4.md` (committed f5ce4c9ed0; round R4, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-180, header "R4-I5"
+
+**Question as asked:** CR5129R4-I5 (Info). In 51-31-BUILD-CHECK.py.txt, the "or are symlinks" clause of existing_outputs never fires, because the paths are already resolved when it runs. The refusal of an existing output path still holds; only the docstring claims more than the code does. How do you rule?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Route a gap plan that corrects the docstring or the check, then run an R5 review round."
+- `Accept, recorded` -- "Record it as accepted. The guarantee holds; only the docstring overstates."
+- `Not ruling now` -- "Leave it open."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R4-I5 is fixed before the new F by a further gap plan (51-48 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-181, CR5129R4-I6 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R4-I6 of `51-29-REVIEW-R4.md` (committed f5ce4c9ed0; round R4, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-181, header "R4-I6"
+
+**Question as asked:** CR5129R4-I6 (Info). 51-30 precondition (a), 51-40's driver pins (59e1c67ca5, SELF-TEST 87/87) and the 51-47 amend check's pins all name the R3 fix set. Any R4 fix plan that changes the driver or adds plans 51-48+ makes them stale again. You have already ruled W1, I1, I2 and I3 Fix before F. How do you rule?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "The R4 gap plans also re-amend 51-30 (a), the 51-40 pins and the amend-check pins to name the R4 fix set, then run an R5 review round."
+- `Accept, recorded` -- "Record it as accepted. The pins stay at the R3 set, and later steps note the staleness at dispatch."
+- `Not ruling now` -- "Leave it open."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R4-I6 is fixed before the new F by a further gap plan (51-48 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
+path list (51-39 Task 2).

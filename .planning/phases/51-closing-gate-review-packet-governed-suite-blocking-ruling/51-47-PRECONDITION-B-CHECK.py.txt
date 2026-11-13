@@ -1,0 +1,160 @@
+"""51-47 precondition (b) check: the code of 51-30 :137, run over this phase and synthetic phases.
+
+Usage (this repository's venv interpreter only, from the repository root, no argument):
+    ./.venv/Scripts/python.exe -B 51-47-PRECONDITION-B-CHECK.py.txt
+
+It extracts the one (b) command from line 137 of 51-30-PLAN.md (raw bytes), checks that its code
+is the pinned 957 bytes and passes through bash double quotes unchanged, runs it over this phase,
+and runs it over four synthetic phases (a ruled earlier Critical with a later round reading 0
+passes; an unruled earlier Critical, a Critical in the highest round and an earlier round with
+fewer Critical ids than its count fail). Three in-memory disarm legs tie each failure to its own
+rule: each changes only the code string in memory, never a file.
+
+It prints one `case ok|FAIL: <label>` line per case, the ROUNDS line the (b) code printed over
+this phase, then `PRECONDITION B CHECK <passed>/<total>`; exit 0 only when all eleven pass.
+
+Rulings: R51-162 (precondition (b) reads the highest round and the ruled earlier Criticals),
+R51-172 (each earlier round yields as many Critical ids as its count), R51-173 (this harness is
+committed).
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+PH_REL = ".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling"
+PH = REPO / PH_REL
+B_SHA256 = "ad8f44020be0df8b84d8b6863a77b979e2ff579b422cbe4139a37f96a668a81c"
+B_LEN = 957
+COMMAND_RE = re.compile(rb'\x60(\./\.venv/Scripts/python\.exe -B -c "([^"]*)" \$PH)\x60')
+
+RULING_C1 = "R51-200 CR5129R2-C1 Fix before F\n"
+RULING_C10 = "R51-200 CR5129R2-C10 Fix before F\n"
+
+DISARM_UNRULED = (b" and not u;", b";")
+DISARM_HIGHEST = (b"v[-1] == ['0']", b"True")
+DISARM_COUNT = (b"all(len(ids[k]) == int(v[k][0]) for k in range(len(ids)))", b"True")
+
+
+def refuse_foreign_interpreter() -> None:
+    want = (REPO / ".venv" / "Scripts" / "python.exe").resolve()
+    if Path(sys.executable).resolve() != want:
+        print(f"PRECONDITION B CHECK REFUSED: interpreter {sys.executable} is not {want}")
+        raise SystemExit(2)
+
+
+def extract_commands() -> list[bytes]:
+    """The (b) codes on line 137 of 51-30-PLAN.md, read as raw bytes."""
+    lines = (PH / "51-30-PLAN.md").read_bytes().split(b"\n")
+    if len(lines) < 137:
+        return []
+    return [m.group(2) for m in COMMAND_RE.finditer(lines[136])]
+
+
+def bash_safe(code: bytes) -> bool:
+    if b"$" in code or b"\x60" in code or b'"' in code:
+        return False
+    return re.search(rb'\\[$\x60"\\\n]', code) is None
+
+
+def run_code(code: bytes, directory: Path) -> tuple[int | None, str, str]:
+    """Run the code over a directory; return (exit code, last non-empty line, stdout)."""
+    try:
+        proc = subprocess.run([sys.executable, "-B", "-c", code.decode("ascii"), str(directory)],
+                              cwd=str(REPO), capture_output=True, timeout=120, check=False)
+    except subprocess.TimeoutExpired:
+        return (None, "", "")
+    out = proc.stdout.decode("utf-8", "replace").replace("\r", "")
+    nonempty = [x for x in out.split("\n") if x.strip()]
+    return (proc.returncode, nonempty[-1] if nonempty else "", out)
+
+
+def write_round(directory: Path, n: int, ids: list[str], count: int) -> None:
+    name = "51-29-REVIEW.md" if n == 1 else f"51-29-REVIEW-R{n}.md"
+    body = f"---\nfindings:\n  critical: {count}\n---\n"
+    body += "".join(f"### {i}: x\n" for i in ids)
+    (directory / name).write_text(body, encoding="utf-8", newline="\n")
+
+
+def make_phase(directory: Path, k: int) -> Path:
+    """k=1 ruled; k=2 unruled; k=3 Critical in the highest round; k=4 miscounted round."""
+    directory.mkdir()
+    write_round(directory, 1, [], 0)
+    if k == 4:
+        write_round(directory, 2, ["CR5129R2-C1"], 2)
+    else:
+        write_round(directory, 2, ["CR5129R2-C1"], 1)
+    write_round(directory, 3, [], 0)
+    if k == 3:
+        write_round(directory, 10, ["CR5129R10-C1"], 1)
+    else:
+        write_round(directory, 10, [], 0)
+    rulings = RULING_C10 if k == 2 else RULING_C1
+    (directory / "51-RULINGS-EXECUTE.md").write_text(rulings, encoding="utf-8", newline="\n")
+    return directory
+
+
+def passes(result: tuple[int | None, str, str]) -> bool:
+    return result[0] == 0 and result[1] == "PRECONDITION B True"
+
+
+def fails(result: tuple[int | None, str, str]) -> bool:
+    return result[0] == 1 and result[1] == "PRECONDITION B False"
+
+
+def disarm(code: bytes | None, rule: tuple[bytes, bytes]) -> bytes | None:
+    """The code with one rule replaced in memory, or None unless it occurs exactly once."""
+    if code is None or code.count(rule[0]) != 1:
+        return None
+    return code.replace(rule[0], rule[1], 1)
+
+
+def main() -> int:
+    refuse_foreign_interpreter()
+    cases: list[tuple[str, bool]] = []
+    found = extract_commands()
+    code = found[0] if len(found) == 1 else None
+    cases.append(("51-30 :137 holds exactly one (b) command", len(found) == 1))
+    cases.append(("the (b) code is the pinned 957 bytes",
+                  code is not None and len(code) == B_LEN
+                  and hashlib.sha256(code).hexdigest() == B_SHA256))
+    cases.append(("the (b) code passes through bash double quotes unchanged",
+                  code is not None and bash_safe(code)))
+    real = run_code(code, PH) if code is not None else (None, "", "")
+    cases.append(("this phase's rounds pass (b)", passes(real)))
+    with tempfile.TemporaryDirectory(prefix="r51-47-") as tmp:
+        root = Path(tmp)
+        phase = {k: make_phase(root / f"k{k}", k) for k in (1, 2, 3, 4)}
+
+        def run_on(c: bytes | None, k: int) -> tuple[int | None, str, str]:
+            return run_code(c, phase[k]) if c is not None else (None, "", "")
+
+        cases.append(("a ruled earlier Critical with a later round reading 0 passes",
+                      passes(run_on(code, 1))))
+        cases.append(("an unruled earlier Critical fails", fails(run_on(code, 2))))
+        cases.append(("a Critical in the highest round fails", fails(run_on(code, 3))))
+        cases.append(("an earlier round with fewer Critical ids than its count fails",
+                      fails(run_on(code, 4))))
+        cases.append(("unruled rule disarmed lets the unruled Critical pass",
+                      passes(run_on(disarm(code, DISARM_UNRULED), 2))))
+        cases.append(("highest-round rule disarmed lets a Critical in the highest round pass",
+                      passes(run_on(disarm(code, DISARM_HIGHEST), 3))))
+        cases.append(("count-match rule disarmed lets a miscounted round pass",
+                      passes(run_on(disarm(code, DISARM_COUNT), 4))))
+    passed = 0
+    for label, ok in cases:
+        print(f"case {'ok' if ok else 'FAIL'}: {label}")
+        passed += ok
+    rounds = [x for x in real[2].split("\n") if x.startswith("ROUNDS ")]
+    print(rounds[0] if rounds else "ROUNDS (no (b) command was run over this phase)")
+    print(f"PRECONDITION B CHECK {passed}/{len(cases)}")
+    return 0 if passed == len(cases) == 11 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

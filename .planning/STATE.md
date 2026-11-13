@@ -12,7 +12,7 @@ state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 72
+  total_plans: 75
   completed_plans: 66
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
@@ -103,6 +103,7 @@ progress:
 # 2026-11-12: 51-42 executed (driver 8d8c7e9992; R51-146, R51-137, R51-150; RED 59/61 GREEN 66/66, RED 66/69 GREEN 72/72, KEPT 59 []; probe CONSTS 4 25 SELFKEY True; clones count 32 not 31 = the plan-mandated r1 argv line only, no clone-route line changed, recorded; SUMMARY 4f4833ecb4); ROADMAP 36/44 In Progress -> plans 64/72; percent unchanged (phases).
 # 2026-11-12: 51-43 executed (8462270809; R51-138, R51-139, R51-150; RED 14+3 GREEN 19, RED 19+2 GREEN 23, KEPT 14 []; duplicate-path refusal rc 2; mode_double/BUILD line/COMMITTED_SUMMARY_SHA256 untouched; SUMMARY 0e122aacaf); ROADMAP 37/44 In Progress -> plans 65/72; percent unchanged (phases).
 # 2026-11-12: 51-44 executed (746d01ab0f: 11 line-middle edits 51-10 :129, 51-29 :95, 51-30 :134/136/137/167/208, 51-40 :64/107/109/120; AMEND CHECK True, SELF-TEST 10/10; D 8d8c7e9992, T SELF-TEST 72/72; SUMMARY 9668541a1f; R51-140, R51-143, R51-147, R51-148, R51-151). CR5129R2 fix plans 51-41..51-44 complete; next R3 review inside 51-39 on the 8-path surface; ROADMAP 38/44 In Progress -> plans 66/72; percent unchanged (phases).
+# 2026-11-12: 51-39 R3 review bf0554bcf9 (0 C/1 W/6 I), all seven Fix before F (R51-155..161 f15a5121bd); routes R51-162..170 27cea3bc0a, G9 ca928bea66, planner stops R51-171..172 c321235203, checker forks R51-173..174 58a0ecca69; gap plans 51-45..51-47 added 92adb4daae (plan-checker passed round 2) -> ROADMAP 38/47 In Progress, plans 66/75; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

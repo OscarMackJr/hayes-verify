@@ -23,7 +23,8 @@ Modes:
                               when both exit 0, `INDEPENDENT EQUAL True|False` (on False, the
                               top-level keys that differ); exit 0 only if both exit 0 and equal.
                               It writes its two outputs only to the given paths, which must lie
-                              outside this repository
+                              outside this repository. Before any child starts it refuses an
+                              output path that already exists, and deletes nothing (R51-163)
     --compare <a> <b> [...]   prints `BUILD EQUAL True|False` (on False, the top-level keys that
                               differ) and `COMMITTED SUMMARY <sha256> True|False`; exit 0 only if
                               both are True
@@ -44,10 +45,16 @@ on a usage error. Any other failure exits 1.
 file), before any child starts or any file is read; and an `--independent` child that exits 0
 without writing its output is refused, naming the missing path (R51-138).
 
-Every build (`build_once`, so `--build`, `--double` and each `--independent` child) first prints
-`IMPORT ROOT <resolved hayes_verify.demo0_summary.__file__>` and refuses an import root that does
-not lie under this repository's `src` (T-1-28, R51-139). `--build`'s last line stays
-`BUILD <exit> <seconds>`.
+Under this repository's root, every build (`build_once`, so `--build`, `--double` and each
+`--independent` child) first prints `IMPORT ROOT <resolved hayes_verify.demo0_summary.__file__>`
+and refuses an import root that does not lie under this repository's `src` (T-1-28, R51-139).
+`--build`'s last line stays `BUILD <exit> <seconds>`.
+
+`main` checks the import root once, before dispatching any mode, so `--compare`, `--self-test` and
+the `--independent` parent refuse a foreign root too (R51-164). Under a foreign root `main`
+refuses first, so no `IMPORT ROOT` line is printed and the `BUILD CHECK REFUSED` text names the
+path. `--independent` prints `CHILD <n> IMPORT ROOT <path>` for each `IMPORT ROOT` line a child
+printed, before that child's `CHILD <n> EXIT ...` line.
 
 Run from the repository root:
 
@@ -115,6 +122,11 @@ def missing_outputs(outs: list[Path]) -> list[Path]:
     return [out for out in outs if not Path(out).is_file()]
 
 
+def existing_outputs(outs: list[Path]) -> list[Path]:
+    """The entries of `outs` that already exist, or are symlinks (R51-163)."""
+    return [out for out in outs if Path(out).exists() or Path(out).is_symlink()]
+
+
 def import_root_problem(module_file: str) -> str | None:
     """The refusal reason unless `module_file` lies under this repository's src (R51-139)."""
     path = Path(module_file).resolve()
@@ -122,6 +134,19 @@ def import_root_problem(module_file: str) -> str | None:
     if src in path.parents:
         return None
     return f"hayes_verify.demo0_summary is imported from {path}, not under {src}"
+
+
+def import_root_refusal() -> str | None:
+    """The refusal reason unless this process's hayes_verify lies under this repository's src.
+
+    Checked once in `main` before any mode is dispatched (R51-164, T-1-28). A failed import is a
+    refusal, so the check fails closed.
+    """
+    try:
+        from hayes_verify import demo0_summary
+    except ImportError as exc:
+        return f"hayes_verify.demo0_summary cannot be imported: {exc}"
+    return import_root_problem(demo0_summary.__file__)
 
 
 def build_once(out: Path) -> tuple[int, float]:
@@ -213,6 +238,9 @@ def mode_independent(args: list[str]) -> int:
     problem = distinct_problem(outs)
     if problem is not None:
         raise Refused(problem)
+    present = existing_outputs(outs)
+    if present:
+        raise Refused(f"output path already exists: {', '.join(str(out) for out in present)}")
     codes: list[int | None] = []
     for index, out in enumerate(outs, 1):
         try:
@@ -229,6 +257,10 @@ def mode_independent(args: list[str]) -> int:
             print(f"CHILD {index} TIMEOUT")
             codes.append(None)
             continue
+        for raw in (done.stdout or "").splitlines():
+            line = raw.rstrip("\r")
+            if line.startswith("IMPORT ROOT "):
+                print(f"CHILD {index} {line}")
         last = ((done.stdout or "").strip().splitlines() or [""])[-1]
         print(f"CHILD {index} EXIT {done.returncode} {last}")
         codes.append(done.returncode)
@@ -437,7 +469,9 @@ def mode_self_test(args: list[str]) -> int:
             synthetic_record("2026-01-01T00:00:00Z", "same"),
             synthetic_record("2026-01-01T00:00:00Z", "changed"),
         ]
-        result, calls, text = run_independent(outside, differ)
+        result, calls, text = run_independent(
+            [str(Path(scratch) / "c.json"), str(Path(scratch) / "d.json")], differ
+        )
         results.append((
             "independent differing builds exit 1",
             result == 1 and "INDEPENDENT EQUAL False" in text.splitlines(),
@@ -502,10 +536,11 @@ def mode_self_test(args: list[str]) -> int:
             isinstance(result, Refused) and str(Path(silent[1]).resolve()) in str(result),
         ))
 
+        fresh = str(Path(scratch) / "g.json")
         real_distinct = namespace["distinct_problem"]
         namespace["distinct_problem"] = lambda paths: None
         try:
-            result, calls, _ = run_independent_any([dup, dup], pair)
+            result, calls, _ = run_independent_any([fresh, fresh], pair)
         finally:
             namespace["distinct_problem"] = real_distinct
         results.append((
@@ -581,6 +616,188 @@ def mode_self_test(args: list[str]) -> int:
             isinstance(result, tuple) and result[0] == 0 and len(calls) == 1,
         ))
 
+    # 51-45 cases (R51-163, R51-164, R51-170).
+    with tempfile.TemporaryDirectory(prefix="r51-45-") as scratch:
+        rec = synthetic_record("2026-01-01T00:00:00Z", "same")
+        stale = json.dumps(rec).encode("utf-8")
+
+        a = str(Path(scratch) / "new-a.json")
+        b = str(Path(scratch) / "stale-b.json")
+        Path(b).write_bytes(stale)
+        result, calls, _ = run_independent_any([a, b], [rec, None])
+        results.append((
+            (
+                "independent refuses an existing second output path before any child starts,"
+                " deleting nothing"
+            ),
+            isinstance(result, Refused)
+            and str(Path(b).resolve()) in str(result)
+            and calls == []
+            and not Path(a).exists()
+            and Path(b).read_bytes() == stale,
+        ))
+
+        c = str(Path(scratch) / "stale-c.json")
+        d = str(Path(scratch) / "new-d.json")
+        Path(c).write_bytes(stale)
+        result, calls, _ = run_independent_any([c, d], [rec, rec])
+        results.append((
+            (
+                "independent refuses an existing first output path before any child starts,"
+                " deleting nothing"
+            ),
+            isinstance(result, Refused)
+            and str(Path(c).resolve()) in str(result)
+            and calls == []
+            and Path(c).read_bytes() == stale
+            and not Path(d).exists(),
+        ))
+
+        real_existing = namespace["existing_outputs"]
+        namespace["existing_outputs"] = lambda outs: []
+        e = str(Path(scratch) / "new-e.json")
+        f = str(Path(scratch) / "stale-f.json")
+        Path(f).write_bytes(stale)
+        try:
+            result, calls, text = run_independent_any([e, f], [rec, None])
+        finally:
+            namespace["existing_outputs"] = real_existing
+        results.append((
+            "existing-output rule disarmed lets a stale file stand in for a silent child",
+            result == 0 and len(calls) == 2 and "INDEPENDENT EQUAL True" in text.splitlines(),
+        ))
+
+        from hayes_verify import demo0_summary as d0
+
+        root_file = d0.__file__
+        foreign = str(
+            Path(tempfile.gettempdir()) / "r51-45-elsewhere" / "src" / "hayes_verify"
+            / "demo0_summary.py"
+        )
+        probe_key = "--r51-45-probe"
+        probe_calls: list[list[str]] = []
+
+        def probe(args: list[str]) -> int:
+            probe_calls.append(list(args))
+            return 0
+
+        def run_main_probe(module_file: str) -> tuple[object, list, str]:
+            """main([probe_key]) with the probe in MODES and d0.__file__ set, in memory."""
+            probe_calls.clear()
+            captured = io.StringIO()
+            MODES[probe_key] = probe
+            d0.__file__ = module_file
+            try:
+                with contextlib.redirect_stdout(captured):
+                    try:
+                        result: object = main([probe_key])
+                    except Exception as exc:  # noqa: BLE001 - a wrong exception is a False result
+                        result = exc
+            finally:
+                d0.__file__ = root_file
+                MODES.pop(probe_key, None)
+            return result, list(probe_calls), captured.getvalue()
+
+        result, calls, text = run_main_probe(foreign)
+        results.append((
+            "main refuses a foreign import root before dispatching any mode",
+            result == 2
+            and calls == []
+            and "BUILD CHECK REFUSED: hayes_verify.demo0_summary is imported from" in text,
+        ))
+
+        cmp_a = str(Path(scratch) / "cmp-a.json")
+        cmp_b = str(Path(scratch) / "cmp-b.json")
+        Path(cmp_a).write_text(json.dumps(rec), encoding="utf-8")
+        Path(cmp_b).write_text(
+            json.dumps(synthetic_record("2026-01-01T00:00:00Z", "changed")), encoding="utf-8"
+        )
+        git_calls: list[list[str]] = []
+
+        def git_recorder(args, **kwargs):
+            git_calls.append(list(args))
+            return subprocess.CompletedProcess(args, 0)
+
+        captured = io.StringIO()
+        real_run = subprocess.run
+        subprocess.run = git_recorder
+        d0.__file__ = foreign
+        try:
+            with contextlib.redirect_stdout(captured):
+                try:
+                    result = main(["--compare", cmp_a, cmp_b])
+                except Exception as exc:  # noqa: BLE001 - a wrong exception is a False result
+                    result = exc
+        finally:
+            d0.__file__ = root_file
+            subprocess.run = real_run
+        results.append((
+            "compare under a foreign import root is refused before reading",
+            result == 2
+            and not any(
+                line.startswith("BUILD EQUAL") for line in captured.getvalue().splitlines()
+            ),
+        ))
+
+        def run_independent_stdout(
+            outs: list[str], records: list[dict], stdout: str
+        ) -> tuple[object, list, str]:
+            """run_independent_any, but each recorded child's stdout is `stdout`."""
+            calls: list[list[str]] = []
+            real_run = subprocess.run
+
+            def recorder(argv, **kwargs):
+                calls.append(list(argv))
+                Path(argv[-1]).write_text(json.dumps(records[len(calls) - 1]), encoding="utf-8")
+                return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr="")
+
+            out = io.StringIO()
+            subprocess.run = recorder
+            try:
+                with contextlib.redirect_stdout(out):
+                    try:
+                        result: object = mode_independent(outs)
+                    except Exception as exc:  # noqa: BLE001 - a wrong exception is a False result
+                        result = exc
+            finally:
+                subprocess.run = real_run
+            return result, calls, out.getvalue()
+
+        child_root = "IMPORT ROOT /r51-45/src/hayes_verify/demo0_summary.py"
+        result, calls, text = run_independent_stdout(
+            [str(Path(scratch) / "ir-1.json"), str(Path(scratch) / "ir-2.json")],
+            [rec, copy.deepcopy(rec)],
+            child_root + "\nBUILD 0 1.00\n",
+        )
+        results.append((
+            "independent prints each child's IMPORT ROOT line before its EXIT line",
+            text.splitlines()
+            == [
+                "CHILD 1 " + child_root,
+                "CHILD 1 EXIT 0 BUILD 0 1.00",
+                "CHILD 2 " + child_root,
+                "CHILD 2 EXIT 0 BUILD 0 1.00",
+                "INDEPENDENT EQUAL True",
+            ],
+        ))
+
+        result, calls, _ = run_main_probe(root_file)
+        results.append((
+            "main dispatches under this repository's import root",
+            result == 0 and len(calls) == 1,
+        ))
+
+        real_refusal = namespace["import_root_refusal"]
+        namespace["import_root_refusal"] = lambda: None
+        try:
+            result, calls, _ = run_main_probe(foreign)
+        finally:
+            namespace["import_root_refusal"] = real_refusal
+        results.append((
+            "main import-root rule disarmed dispatches under a foreign root",
+            result == 0 and len(calls) == 1,
+        ))
+
     for label, ok in results:
         print(f"{'ok' if ok else 'FAILED'}: {label}")
     passed = sum(1 for _label, ok in results if ok)
@@ -606,6 +823,9 @@ def main(argv: list[str]) -> int:
             raise Refused(f"interpreter {sys.executable} is not {VENV_PYTHON}")
         if not argv or argv[0] not in MODES:
             raise Refused("usage: one of " + ", ".join(MODES))
+        problem = import_root_refusal()
+        if problem is not None:
+            raise Refused(problem)
         return MODES[argv[0]](argv[1:])
     except Refused as exc:
         print(f"BUILD CHECK REFUSED: {exc}")

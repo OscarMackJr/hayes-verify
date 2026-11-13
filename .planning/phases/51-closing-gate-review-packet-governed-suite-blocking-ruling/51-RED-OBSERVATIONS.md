@@ -3954,3 +3954,52 @@ and `import-root rule disarmed lets a foreign root build`. `this repository's de
 root accepted` runs `import_root_problem` on the real module of this venv. No real build or real
 git call was run; `--double`'s code, `--build`'s `BUILD` line and `COMMITTED_SUMMARY_SHA256` are
 unchanged.
+
+## 51-45 -- CR5129R3-I1, I2: build check existing outputs, import root in every mode (R51-163, R51-164, R51-170)
+
+Fixture ruling applied: R51-171 `Adapt the fixtures` (Q-R3-1). In the 51-37 block the differing
+run's argument `outside` became the fresh paths `c.json` and `d.json`; in the 51-43 block the
+disarm leg's `[dup, dup]` became `[fresh, fresh]`, with `fresh = str(Path(scratch) / "g.json")`
+added before the `real_distinct` line. No existing label, assertion or expected outcome changed.
+
+Self-test final lines of `51-31-BUILD-CHECK.py.txt`:
+
+- old script (P0 f90482c592, 51-43's script): `SELF-TEST 23 passed`
+- fixtures adapted (`r51-45-fixtures.txt`): `SELF-TEST 23 passed`
+- Task 1 RED (`r51-45-red-1.txt`): `SELF-TEST 23 passed, 2 failed`, no Traceback
+- Task 1 GREEN (`r51-45-green-1.txt`): `SELF-TEST 26 passed`
+- Task 2 RED (`r51-45-red-2.txt`): `SELF-TEST 26 passed, 3 failed`, no Traceback
+- Task 2 GREEN (`r51-45-green-2.txt`): `SELF-TEST 31 passed`
+
+The five RED `FAILED:` labels, each failing on its own False result:
+
+- Task 1: `independent refuses an existing second output path before any child starts, deleting
+  nothing` (both recorded children ran, the stale second file was read and the result was 0)
+- Task 1: `independent refuses an existing first output path before any child starts, deleting
+  nothing` (child 1 overwrote the stale first file and the result was 0)
+- Task 2: `main refuses a foreign import root before dispatching any mode` (main dispatched the
+  in-memory probe mode and returned 0)
+- Task 2: `compare under a foreign import root is refused before reading` (`--compare` read both
+  files and printed `BUILD EQUAL False`; git was a recorder in memory)
+- Task 2: `independent prints each child's IMPORT ROOT line before its EXIT line` (the two
+  `CHILD <n> IMPORT ROOT` lines were absent)
+
+Kept cases:
+
+- `KEPT 23 []` (old output against `r51-45-green-1.txt`, and again against `r51-45-green-2.txt`)
+- `KEPT 26 []` (`r51-45-green-1.txt` against `r51-45-green-2.txt`)
+
+Command-line refusal, `--independent` with a fresh first path and an existing second path (exit 2,
+no child started, the fresh path was never written, the existing file's sha256 unchanged):
+
+    BUILD CHECK REFUSED: output path already exists: <SP>\r51-45-stale.json
+
+New disarm cases, each set through `globals()` in memory and restored in `finally`:
+`existing-output rule disarmed lets a stale file stand in for a silent child` and `main
+import-root rule disarmed dispatches under a foreign root`. `main dispatches under this
+repository's import root` runs the in-memory probe mode under this venv's real module. The probe
+key `--r51-45-probe` is added to `MODES` in memory and removed in `finally`. Under a foreign root
+`main` refuses before `build_once`, so `--build` and the `--independent` children print no
+`IMPORT ROOT` line, and the refusal text names the path. No real build or real git call was run;
+`--double`'s code, `build_once`, `--build`'s `BUILD` line, the `CHILD <n> EXIT` line and
+`COMMITTED_SUMMARY_SHA256` are unchanged.

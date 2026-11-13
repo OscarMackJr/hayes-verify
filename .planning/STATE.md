@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 75
-  completed_plans: 67
+  completed_plans: 68
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -105,6 +105,7 @@ progress:
 # 2026-11-12: 51-44 executed (746d01ab0f: 11 line-middle edits 51-10 :129, 51-29 :95, 51-30 :134/136/137/167/208, 51-40 :64/107/109/120; AMEND CHECK True, SELF-TEST 10/10; D 8d8c7e9992, T SELF-TEST 72/72; SUMMARY 9668541a1f; R51-140, R51-143, R51-147, R51-148, R51-151). CR5129R2 fix plans 51-41..51-44 complete; next R3 review inside 51-39 on the 8-path surface; ROADMAP 38/44 In Progress -> plans 66/72; percent unchanged (phases).
 # 2026-11-12: 51-39 R3 review bf0554bcf9 (0 C/1 W/6 I), all seven Fix before F (R51-155..161 f15a5121bd); routes R51-162..170 27cea3bc0a, G9 ca928bea66, planner stops R51-171..172 c321235203, checker forks R51-173..174 58a0ecca69; gap plans 51-45..51-47 added 92adb4daae (plan-checker passed round 2) -> ROADMAP 38/47 In Progress, plans 66/75; percent unchanged (phases).
 # 2026-11-12: 51-45 done (b4057137c7, SUMMARY 317ebebe9e): build check refuses existing output paths, import root checked before every mode, children's IMPORT ROOT lines printed; SELF-TEST 23 -> 31 passed, KEPT 23 []; R51-171 Adapt the fixtures applied -> ROADMAP 39/47, plans 67/75.
+# 2026-11-12: 51-46 done (driver 59e1c67ca5, SUMMARY e85042af41): driver keeps all-files porcelain entries (-z) and sha256 content digests from start; N0_LITERAL_RE widened to (?mi)^\s*n0\b.*=\s*\d+; SELF-TEST 72 -> 87/87, KEPT 72 []; R51-171 applied; real check ALL FILES 293 293 (G9's 2 not-file paths were C-quoted names) -> ROADMAP 40/47, plans 68/75.
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

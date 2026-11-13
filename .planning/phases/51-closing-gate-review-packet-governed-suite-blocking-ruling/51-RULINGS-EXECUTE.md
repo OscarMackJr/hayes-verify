@@ -4487,3 +4487,63 @@ Asked in call 3 of the three calls above; no option carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** New self-test and synthetic cases, with in-memory disarm legs, in the (b) check harness, the R4 fix set's new amend check and `51-31-BUILD-CHECK.py.txt` are within R51-182..R51-188; the plans state the resulting totals and the records carry them. No pytest test is added by the R4 fixes.
+
+## R51-191, what the last R4 plan does to the 51-40 driver-pin lines (developer ruling)
+
+Raised by the CR5129R4 gap planner as a Q8 stop (blocks 51-50). Asked in one call of the
+orchestrator's own `AskUserQuestion` with R51-192 and R51-193; no option carried a preference.
+
+### R51-191, header "Q-R4-1"
+
+**Question as asked:** Q-R4-1 (blocks 51-50). R51-181 says the R4 plans re-amend 51-40's driver pins to name the R4 fix set. But under R51-184 the driver does not change, so the pins are still correct: :107 names 59e1c67ca5, :64, :109 and :120 name SELF-TEST 87/87, and :62 names 'the 51-46 driver'. What does the last R4 plan do to those lines?
+
+**Options offered, in order:**
+
+- `No pin-line edit` -- ":62, :64, :107, :109 and :120 stay as written. The new amend check re-pins them: driver commit 59e1c67ca5 with subject fix(51-46):, and the driver's --self-test compared with SELF-TEST 87/87. It also checks that those lines are unchanged since 51-48's P0."
+- `Annotate :64` -- "A line-neutral edit of 51-40 :64 so its parenthetical names the R4 set, e.g. '(51-46, R51-168; unchanged by 51-48..51-50, R51-184)'. The other pin lines stay. The amend check covers :64."
+
+**Option selected (verbatim):** "No pin-line edit"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-40 :62, :64, :107, :109 and :120 are not edited. 51-50's new amend check re-pins them: driver commit `59e1c67ca5` with subject `fix(51-46):`, the driver's `--self-test` compared with `SELF-TEST 87/87`, and those lines unchanged since 51-48's P0. This is how R51-181's "51-40 pins" clause is met under R51-184.
+
+## R51-192, how the R51-184 warning's re-run works (developer ruling)
+
+Raised by the CR5129R4 gap planner as a Q8 stop (blocks 51-50); asked with R51-191 and R51-193; no
+option carried a preference.
+
+### R51-192, header "Q-R4-2"
+
+**Question as asked:** Q-R4-2 (blocks 51-50). R51-184's warning says to re-run on a content FAIL, but as 51-40 Task 2 stands a re-run cannot pass. The FAIL branch commits the ledger section first, and the verify reads the first re-run-2 section. The driver refuses an existing --clones path. The verify requires the REPO_ROOT lines to be under r51-28-clones-3. Task 2 also says not to delete <CLONES>. How should the warning's re-run work?
+
+**Options offered, in order:**
+
+- `Warning only` -- "A line-neutral edit of 51-40 :137-:138 only. Before the run you are told not to open the worktree in an IDE or edit files, and that a content FAIL is re-run. The FAIL branch is unchanged: the ledger commit stands, nothing more runs, and you are asked then how the re-run handles its clones path and ledger."
+- `Warning + in-plan re-run` -- "Line-neutral edits of :137-:138 and the FAIL branch. A REHEARSAL FAIL whose every reason is 'FAIL PORCELAIN: content changed since start:' appends no ledger section and commits nothing. The orchestrator renames <CLONES> to a new name under <SP> (nothing is deleted) and re-runs the same command once. Any other FAIL takes the existing branch."
+
+**Option selected (verbatim):** "Warning only"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-50 edits only 51-40 :137-:138, line-neutrally: before the run the developer is told not to open the worktree in an IDE or edit files, and that a content FAIL is re-run. The FAIL branch is unchanged; on a FAIL the ledger commit stands, nothing more runs, and the re-run's clones path and ledger handling are asked of the developer then.
+
+## R51-193, the planner's reading of R51-183 (developer ruling)
+
+Raised by the CR5129R4 gap planner as a reading it took (not a stop); asked with R51-191 and
+R51-192; no option carried a preference.
+
+### R51-193, header "R51-183 read"
+
+**Question as asked:** Planner's reading of R51-183 (I1), not a stop. The new (b) code accepts an earlier Critical id when at least one '## R51-<nnn>, <id> disposition (' section has the option line "Fix before F (gap plan)". So an id first ruled Fix before F and later re-ruled differently would still pass. Today 32 headings name 32 distinct ids, and no Critical has ever been ruled. Keep this reading?
+
+**Options offered, in order:**
+
+- `At least one section` -- "As planned: 51-49 stands. T-51-433 is recorded as accept."
+- `Every section` -- "Every disposition section headed by that id must read Fix before F. The planner revises 51-49: B_CODE and its pins change, and one more harness case and its leg are added."
+
+**Option selected (verbatim):** "At least one section"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-49 stands as planned: an earlier Critical id passes (b) when at least one `## R51-<nnn>, <id> disposition (` section carries `**Option selected (verbatim):** "Fix before F (gap plan)"`. T-51-433 stays `accept`.

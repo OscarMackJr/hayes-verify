@@ -3861,3 +3861,184 @@ carried a preference.
 plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
 until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
 fixed list (51-39 Task 2).
+
+## Routes for the CR5129R3 fixes (R51-162..R51-170)
+
+Asked by the orchestrator before the CR5129R3 gap planner was dispatched, in three calls of its own
+`AskUserQuestion` (R51-162..R51-165 in call 1, R51-166..R51-169 in call 2, R51-170 in call 3); no
+option carried a preference. CR5129R3-I6 (R51-161) was not asked a route: it takes the fix its
+ruling's option named (51-30 :135 and 51-40 :62 and :105 edited line-neutrally, covered by an amend
+check).
+
+## R51-162, the CR5129R3-W1 fix route (developer ruling, after R51-155)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-162, header "R3-W1 route"
+
+**Question as asked:** Route for CR5129R3-W1 (R51-155, Fix before F): 51-30 :136-137 precondition (b) requires '  critical: 0' in every 51-29-REVIEW*.md, so one Critical round blocks 51-30 forever, since round files are never edited. The edit stays line-neutral (51-30 is 260 lines). Which route?
+
+**Options offered, in order:**
+
+- `Highest round reads 0` -- "Every round file holds exactly one '  critical: ' line, and the highest-numbered round (R1 = 51-29-REVIEW.md, else the R<n> suffix, compared numerically) reads '  critical: 0'. Every Critical id in an earlier round must appear in 51-RULINGS-EXECUTE.md. 0 tests."
+- `Every round, ruled exception` -- "Keep 'critical: 0 in every round', except a round whose Critical ids each appear in a recorded 'Fix before F' ruling whose fix plan has a committed SUMMARY. 0 tests."
+
+**Option selected (verbatim):** "Highest round reads 0"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-30 :136-137 is edited line-neutrally so that precondition (b) requires every `51-29-REVIEW*.md` file to hold exactly one `  critical: ` line, the highest-numbered round (round 1 = `51-29-REVIEW.md`, else the `R<n>` suffix, compared numerically) to read `  critical: 0`, and every Critical id of an earlier round to appear in `51-RULINGS-EXECUTE.md`. No test is added.
+
+## R51-163, the CR5129R3-I1 fix route (developer ruling, after R51-156)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-163, header "R3-I1 route"
+
+**Question as asked:** Route for CR5129R3-I1 (R51-156, Fix before F): '--independent' accepts an output path that already exists, so a stale file from an earlier run can stand in for a child that wrote nothing. Which route?
+
+**Options offered, in order:**
+
+- `Refuse existing path` -- "Before any child starts, '--independent' refuses if either output path already exists. Nothing is deleted. The plan adds self-test cases."
+- `Unlink then build` -- "Before any child starts, '--independent' deletes any existing file at either output path, then builds. The plan adds self-test cases."
+
+**Option selected (verbatim):** "Refuse existing path"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-31-BUILD-CHECK.py.txt --independent` refuses, before any child starts, when either output path already exists; nothing is deleted. Self-test cases are added (R51-170).
+
+## R51-164, the CR5129R3-I2 fix route (developer ruling, after R51-157)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-164, header "R3-I2 route"
+
+**Question as asked:** Route for CR5129R3-I2 (R51-157, Fix before F): the import-root check covers builds only, so '--compare' and the '--independent' parent import strip_volatile_fields unchecked, and the children's IMPORT ROOT line is dropped from the record. Which route?
+
+**Options offered, in order:**
+
+- `Every mode + child lines` -- "main checks the import root once, before dispatching any mode. '--independent' prints each child's IMPORT ROOT line as well as its last line. The plan adds self-test cases."
+- `compare_records + child lines` -- "compare_records alone checks the import root before importing strip_volatile_fields. '--independent' prints each child's IMPORT ROOT line. The plan adds self-test cases."
+
+**Option selected (verbatim):** "Every mode + child lines"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-31-BUILD-CHECK.py.txt` `main` checks the `hayes_verify` import root once, before dispatching any mode; `--independent` prints each child's `IMPORT ROOT` line as well as its last line. Self-test cases are added (R51-170).
+
+## R51-165, the CR5129R3-I3 fix route (developer ruling, after R51-158)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-165, header "R3-I3 route"
+
+**Question as asked:** Route for CR5129R3-I3 (R51-158, Fix before F): the driver's porcelain guard compares 'git status --porcelain' lines, so it misses content changes to listed paths and new files inside collapsed untracked folders. Measured now: --untracked-files=all gives 292 lines vs 268, at about 100 ms. Whichever route, the printed count stays the normal porcelain count (268), which 51-40 and 51-30 read. Which route?
+
+**Options offered, in order:**
+
+- `All files + content digest` -- "The guard also snapshots the '--untracked-files=all' lines plus a sha256 of every listed file that exists, and requires both unchanged. The plan adds self-test cases."
+- `All files, no digest` -- "The guard also compares the '--untracked-files=all' lines, which catches new files in collapsed folders but not content changes. The plan adds self-test cases."
+- `Docstring records limit` -- "No code change. The driver docstring states that the guard compares status lines only."
+
+**Option selected (verbatim):** "All files + content digest"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-28-REHEARSAL.py.txt` also snapshots, at start, the `git status --porcelain --untracked-files=all` lines and a sha256 of every listed path that exists as a file, and requires both unchanged at every check; the printed count stays the normal porcelain count. Self-test cases are added (R51-170).
+
+## R51-166, the CR5129R3-I4 fix route (developer ruling, after R51-159)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-166, header "R3-I4 route"
+
+**Question as asked:** Route for CR5129R3-I4 (R51-159, Fix before F): the driver's 'no N0 literal' source case regex (?m)^N0\b.*=\s*\d+ can't see the real binding, the indented lowercase 'n0 = len(start)' at :884. Which route?
+
+**Options offered, in order:**
+
+- `Widen regex` -- "N0_LITERAL_RE becomes (?mi)^\s*n0\b.*=\s*\d+, matching any indentation and either case. A self-test case confirms that it catches '        n0 = 268' and not 'n0 = len(start)'."
+- `Relabel only` -- "The regex stays. The source case's label says it guards a module-level N0 only and names the behavioural case as the real guard. 0 new cases."
+
+**Option selected (verbatim):** "Widen regex"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `N0_LITERAL_RE` becomes `(?mi)^\s*n0\b.*=\s*\d+`; a self-test case confirms that it matches `        n0 = 268` and does not match `n0 = len(start)`.
+
+## R51-167, the CR5129R3-I5 fix route (developer ruling, after R51-160)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-167, header "R3-I5 route"
+
+**Question as asked:** Route for CR5129R3-I5 (R51-160, Fix before F): 51-44-AMEND-CHECK checks only that DRIVER_TOTAL looks like a full pass ('SELF-TEST n/n'), never what the driver actually prints. The I3 and I4 fixes change the driver again, so a new amend check is needed anyway (next question). Which route?
+
+**Options offered, in order:**
+
+- `Run driver in new check` -- "The new amend check runs the driver's '--self-test' at HEAD and requires its last line to equal the pinned total. 51-44-AMEND-CHECK is left as committed (its pins go stale, as 51-38's did; disclosed)."
+- `Edit 51-44's check too` -- "51-44-AMEND-CHECK itself is also edited to run the driver and compare, and the new amend check does the same."
+
+**Option selected (verbatim):** "Run driver in new check"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The R3 fix set's new amend check runs the driver's `--self-test` at HEAD and requires its last line to equal the pinned total. `51-44-AMEND-CHECK.py.txt` is not edited; its driver pins go stale and that is disclosed, as 51-38's were.
+
+## R51-168, how 51-40 meets the R3 driver (developer ruling, consequence of R51-158 and R51-159)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-168, header "51-40 pins"
+
+**Question as asked:** 51-40 pins (consequence of R51-158 and R51-159): R51-151 made 51-40 :64, :107, :109 and :120 name driver commit 8d8c7e9992 and 'SELF-TEST 72/72'. The I3 and I4 fixes commit a new driver with a new total, so 51-40 checks 6 and 7 would stop as written. How should 51-40 meet the new driver?
+
+**Options offered, in order:**
+
+- `Amend 51-40 again` -- "The last R3 fix plan edits 51-40 :64, :107, :109 and :120 line-neutrally to name the new driver commit and total. Its amend check covers those lines, and 51-40 joins the R4 surface."
+- `Dispatch-prompt substitution` -- "No plan edit. When dispatching 51-40, the orchestrator writes the new driver commit and total into the prompt as a recorded substitution."
+- `Leave 51-40 as written` -- "No edit. 51-40 stops at checks 6 and 7 when it runs, and you rule there."
+
+**Option selected (verbatim):** "Amend 51-40 again"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The last R3 fix plan edits 51-40 :64, :107, :109 and :120 line-neutrally to name the new driver commit and its self-test total; its amend check covers those lines; `51-40-PLAN.md` joins the R4 review surface. 51-40's frontmatter is not edited.
+
+## R51-169, how the R3 fix plans and R4 fit before 51-40 and 51-30 (developer ruling, 51-39 Task 2)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-169, header "R3 order"
+
+**Question as asked:** Order: how do the R3 fix plans (51-45+) and the R4 review fit before 51-40 and 51-30? The R3 fixes add no pytest test, so 51-30 :72's counts are unchanged.
+
+**Options offered, in order:**
+
+- `By id inside 51-39` -- "As R51-149: dispatch 51-45+ by explicit id, run R4 to 51-29-REVIEW-R4.md (CR5129R4-) inside 51-39 Task 2's loop, commit 51-39's SUMMARY when the loop ends, then '--gaps-only' runs 51-40 and 51-30. No frontmatter edits."
+- `Amend and re-wave` -- "The last fix plan also edits 51-40 :5 and :6 line-neutrally so that 51-40 depends on it. 51-39's SUMMARY still comes before '--gaps-only'."
+
+**Option selected (verbatim):** "By id inside 51-39"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The R3 fix plans, numbered from 51-45, are dispatched by explicit id; the R4 review (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) follows inside 51-39 Task 2's loop; 51-39's SUMMARY is committed when that loop ends; only then does `--gaps-only` run 51-40 and 51-30. No frontmatter is edited, and `--gaps-only` is not used while 51-39 or any fix plan lacks a SUMMARY.
+
+## R51-170, self-test cases in the R3 fixes (developer ruling, 51-39 Task 2)
+
+Asked in call 3 of the three calls above; no option carried a preference.
+
+### R51-170, header "Self-tests"
+
+**Question as asked:** R51-150 covered new self-test cases for the R2 fixes. The R3 fixes add cases to the build check (I1 existing-path refusal, I2 every-mode import root and child lines), to the driver (I3 all-files and digest guard, I4 widened regex), and to the new amend check (I5 driver-total comparison). Each case comes with in-memory disarm legs as before. Are those within these rulings?
+
+**Options offered, in order:**
+
+- `Within the rulings` -- "New --self-test cases in the three .py.txt scripts are covered, as under R51-131 and R51-150. The plans state the new totals, and the records carry them."
+- `Rule each count` -- "Each script's new case count needs its own ruling, asked again with the case lists."
+
+**Option selected (verbatim):** "Within the rulings"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** New `--self-test` cases, with in-memory disarm legs, in `51-31-BUILD-CHECK.py.txt`, `51-28-REHEARSAL.py.txt` and the R3 fix set's new amend check are within R51-163..R51-167; the plans state the resulting totals and the records carry them. No pytest test is added by the R3 fixes.

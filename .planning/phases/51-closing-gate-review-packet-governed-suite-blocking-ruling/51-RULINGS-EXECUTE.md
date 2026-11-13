@@ -4305,3 +4305,185 @@ this ruling. Any route choice the finding leaves open, and anything the plan nee
 option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
 ruled. The fix diff is then reviewed in round R5 (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) on a fixed
 path list (51-39 Task 2).
+
+## Routes for the CR5129R4 fixes (R51-182..R51-190)
+
+Asked by the orchestrator before the CR5129R4 gap planner was dispatched, in three calls of its own
+`AskUserQuestion` (R51-182..R51-185 in call 1, R51-186..R51-189 in call 2, R51-190 in call 3); no
+option carried a preference. CR5129R4-I6 (R51-181) was not asked a separate route for 51-30 (a) and
+the 51-40 lines: it takes the fix its ruling's option named; R51-188 rules only how its amend-check
+pins are met.
+
+## R51-182, the CR5129R4-W1 fix route (developer ruling, after R51-175)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-182, header "W1 route"
+
+**Question as asked:** Route for CR5129R4-W1 (R51-175, Fix before F). Today the 51-30 :137 precondition (b) code compares Critical headings with the `critical:` count only in earlier rounds, so a newest round reading `critical: 0` with a `### ...-C1` heading passes. Which route?
+
+**Options offered, in order:**
+
+- `Count every round` -- "Line-neutral edit of the :137 code: the heading count must match `critical: <n>` in every round, including the newest. The id-in-rulings test stays on earlier rounds only. Adds a synthetic case (newest round with a Critical heading but critical: 0) plus a disarm leg. The 957-byte and sha256 pins change."
+- `Hand check in 51-30` -- "No code change. A line-neutral edit of 51-30's text adds an orchestrator hand check that the newest round has no `### CR5129R<n>-C` heading."
+
+**Option selected (verbatim):** "Count every round"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The 51-30 :137 (b) code is edited line-neutrally so that every round's `### <id>:` Critical heading count must equal its `critical: <n>` value, the highest round included; the id-in-rulings test stays on earlier rounds only. A synthetic case (highest round with a Critical heading and `critical: 0`) and its disarm leg are added; the B_CODE length and sha256 pins change.
+
+## R51-183, the CR5129R4-I1 fix route (developer ruling, after R51-176)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-183, header "I1 route"
+
+**Question as asked:** Route for CR5129R4-I1 (R51-176, Fix before F). Precondition (b) counts an earlier Critical as ruled if its id appears anywhere in 51-RULINGS-EXECUTE.md, even in a `Not ruling now` record. Which route?
+
+**Options offered, in order:**
+
+- `Code: Fix-before-F record` -- "Each earlier Critical id must head a ruling section whose `**Option selected (verbatim):**` line reads "Fix before F (gap plan)". Adds synthetic cases plus disarm legs."
+- `Code: record + SUMMARY` -- "As the first option, and the gap plan routed for that id must also have a committed SUMMARY. This needs a way to map ids to plans, so expect a larger one-liner or a new helper."
+- `Hand check in 51-30` -- "No code change. A line-neutral edit of 51-30's text: for each earlier Critical id, the orchestrator confirms a Fix-before-F ruling whose fix plan's SUMMARY is committed."
+
+**Option selected (verbatim):** "Code: Fix-before-F record"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The 51-30 :137 (b) code requires each earlier-round Critical id to head a ruling section of `51-RULINGS-EXECUTE.md` whose `**Option selected (verbatim):**` line reads "Fix before F (gap plan)"; a mere mention of the id no longer counts. No fix-plan SUMMARY test is added. Synthetic cases and disarm legs are added.
+
+## R51-184, the CR5129R4-I2 fix route (developer ruling, after R51-177)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-184, header "I2 route"
+
+**Question as asked:** Route for CR5129R4-I2 (R51-177, Fix before F). The driver's content-digest guard turns any outside write during the roughly one-hour 51-40 run into REHEARSAL FAIL, for example `.vs/`, `.planning/state.json`, `.planning/milestone.lock`, root STATE.md or a CLAUDE.md edit. Which route?
+
+**Options offered, in order:**
+
+- `Warn in 51-40` -- "No driver change. A line-neutral edit of 51-40 Task 2 tells you not to open the worktree in an IDE or edit tracked or untracked files during the run, and to re-run on a content FAIL."
+- `Exclude named paths` -- "Driver change: the digest skips `.vs/`, `.planning/state.json`, `.planning/milestone.lock` and root `STATE.md`. Their status lines are still compared. Adds self-test cases. New driver commit and total."
+- `Both` -- "The driver exclusion, plus the 51-40 warning for every other path, including CLAUDE.md."
+
+**Option selected (verbatim):** "Warn in 51-40"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-28-REHEARSAL.py.txt` is not changed (driver `59e1c67ca5`, `SELF-TEST 87/87` stand). 51-40 Task 2 is edited line-neutrally to tell the developer not to open the worktree in an IDE or edit tracked or untracked files during the run, and to re-run on a content FAIL.
+
+## R51-185, the CR5129R4-I3 fix route (developer ruling, after R51-178)
+
+Asked in call 1 of the three calls above; no option carried a preference.
+
+### R51-185, header "I3 route"
+
+**Question as asked:** Route for CR5129R4-I3 (R51-178, Fix before F). The (b) one-liner breaks with a traceback on a stray `51-29-REVIEW*.md` that isn't a round file. It also counts `  critical: ` lines anywhere in the file, so a quoted frontmatter block in the body makes the count 2. Which route?
+
+**Options offered, in order:**
+
+- `Frontmatter, refuse strays` -- "Count `critical:` only inside the frontmatter. A non-round glob match makes (b) print `PRECONDITION B False` and name the file, with no traceback. Adds synthetic cases plus disarm legs."
+- `Frontmatter, skip strays` -- "Count only inside the frontmatter. Non-round names are ignored, and (b) reads only `51-29-REVIEW.md` and `51-29-REVIEW-R<n>.md`. Adds synthetic cases plus disarm legs."
+- `Reviewer text only` -- "No code change. A line-neutral edit tells reviewers in 51-39 Task 2 not to repeat the critical line in the body or create other `51-29-REVIEW*.md` names."
+
+**Option selected (verbatim):** "Frontmatter, refuse strays"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The 51-30 :137 (b) code counts `  critical: ` lines only inside each round's frontmatter, and a `51-29-REVIEW*.md` match that is neither `51-29-REVIEW.md` nor `51-29-REVIEW-R<n>.md` makes (b) print `PRECONDITION B False` naming the file, without a traceback. Synthetic cases and disarm legs are added.
+
+## R51-186, the CR5129R4-I4 fix route (developer ruling, after R51-179)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-186, header "I4 route"
+
+**Question as asked:** Route for CR5129R4-I4 (R51-179, Fix before F). 51-47-PRECONDITION-B-CHECK.py.txt counts a live-phase case in its N/N total, so it reports 10/11 whenever the newest round has a Critical. Its bash-quoting case only inspects bytes. Note: on this machine a bare `bash` may resolve to WSL's System32 bash, so the plan must name the Git Bash executable. Which route?
+
+**Options offered, in order:**
+
+- `Split live + run bash` -- "The live-phase result prints on its own line, outside the synthetic N/N total. The bash case runs the extracted :137 command once through the named Git Bash with `PH` set to a synthetic phase. Committed as a new check file or an edit of 51-47's, as the planner decides within the permitted paths."
+- `Drop live + run bash` -- "Remove the live-phase case; 51-30 :137 itself is the live check. The bash case runs through the named Git Bash as above."
+
+**Option selected (verbatim):** "Split live + run bash"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The (b) check harness prints the live-phase result on its own line, outside its synthetic N/N total, and its bash case runs the extracted :137 command once through a named Git Bash executable (not a bare `bash`) with `PH` set to a synthetic phase. Whether that is a new check file or an edit of `51-47-PRECONDITION-B-CHECK.py.txt` is the planner's choice within the plan's permitted paths.
+
+## R51-187, the CR5129R4-I5 fix route (developer ruling, after R51-180)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-187, header "I5 route"
+
+**Question as asked:** Route for CR5129R4-I5 (R51-180, Fix before F). In 51-31-BUILD-CHECK.py.txt, the "or are symlinks" clause of existing_outputs never fires, because it receives already-resolved paths. The existing-path refusal still holds. A real symlink in a test may need Windows developer mode. Which route?
+
+**Options offered, in order:**
+
+- `Drop the clause` -- "Remove the dead symlink clause and correct the docstring. The self-test total is unchanged, apart from any source case the planner needs."
+- `Check unresolved argument` -- "existing_outputs checks the raw, unresolved argument, so a dangling symlink is refused. Adds a self-test case that stubs is_symlink in memory (no real symlink) plus a disarm leg."
+
+**Option selected (verbatim):** "Drop the clause"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** `51-31-BUILD-CHECK.py.txt` `existing_outputs` loses its dead symlink clause and its docstring is corrected; no behaviour changes, and the self-test total is unchanged apart from any source case the planner needs.
+
+## R51-188, the amend-check pins under CR5129R4-I6 (developer ruling, after R51-181)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-188, header "Amend check"
+
+**Question as asked:** Amend-check pins under CR5129R4-I6 (R51-181). The W1, I1 and I3 routes change the 51-30 :137 code, so 51-47-AMEND-CHECK.py.txt's B_CODE, its 957-byte length and sha256 go stale, and its 51-30 and 51-40 line pins drift. How is that met?
+
+**Options offered, in order:**
+
+- `New amend check` -- "The last R4 fix plan adds a new amend check that pins the new :137 code, the R4 line edits and the driver total. 51-47-AMEND-CHECK.py.txt is left as committed; its pins go stale and that is disclosed, as 51-44's were."
+- `Edit 51-47's check` -- "51-47-AMEND-CHECK.py.txt is edited to the new pins. No new amend-check file."
+
+**Option selected (verbatim):** "New amend check"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The last R4 fix plan adds a new amend check pinning the new :137 code, the R4 line edits and the driver total. `51-47-AMEND-CHECK.py.txt` is not edited; its pins go stale and that is disclosed, as 51-44's were.
+
+## R51-189, how the R4 fix plans and R5 fit before 51-40 and 51-30 (developer ruling, 51-39 Task 2)
+
+Asked in call 2 of the three calls above; no option carried a preference.
+
+### R51-189, header "Order"
+
+**Question as asked:** Order: how do the R4 fix plans (51-48 onward) and the R5 review fit before 51-40 and 51-30? Under your I2 route the driver does not change, so 51-40's driver pins (59e1c67ca5, 87/87) stay valid. The R4 fixes add no pytest test.
+
+**Options offered, in order:**
+
+- `By id inside 51-39` -- "As R51-169: dispatch 51-48 onward by explicit id; R5 goes to 51-29-REVIEW-R5.md (CR5129R5-) inside 51-39 Task 2's loop; commit 51-39's SUMMARY when the loop ends; then `--gaps-only` runs 51-40 and 51-30. No frontmatter edits."
+- `Amend and re-wave` -- "The last fix plan also edits 51-40 :5 and :6 line-neutrally so that 51-40 depends on it. 51-39's SUMMARY still comes before `--gaps-only`."
+
+**Option selected (verbatim):** "By id inside 51-39"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The R4 fix plans, numbered from 51-48, are dispatched by explicit id; the R5 review (`51-29-REVIEW-R5.md`, ids `CR5129R5-`) follows inside 51-39 Task 2's loop; 51-39's SUMMARY is committed when that loop ends; only then does `--gaps-only` run 51-40 and 51-30. No frontmatter is edited.
+
+## R51-190, self-test cases in the R4 fixes (developer ruling, 51-39 Task 2)
+
+Asked in call 3 of the three calls above; no option carried a preference.
+
+### R51-190, header "Cases"
+
+**Question as asked:** R51-170 covered new self-test cases for the R3 fixes. The R4 fixes add cases to: the (b) check harness (W1 every-round count, I1 Fix-before-F record, I3 frontmatter and stray refusal, I4 split live result and real Git Bash run), the new amend check (new pins), and possibly a source case in the build check (I5). Each case comes with in-memory disarm legs as before. Are those within these rulings?
+
+**Options offered, in order:**
+
+- `Within the rulings` -- "New self-test cases and synthetic cases in those .py.txt scripts are covered, as under R51-150 and R51-170. The plans state the new totals, and the records carry them."
+- `Rule each count` -- "Each script's new case count needs its own ruling, asked again with the case lists."
+
+**Option selected (verbatim):** "Within the rulings"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** New self-test and synthetic cases, with in-memory disarm legs, in the (b) check harness, the R4 fix set's new amend check and `51-31-BUILD-CHECK.py.txt` are within R51-182..R51-188; the plans state the resulting totals and the records carry them. No pytest test is added by the R4 fixes.

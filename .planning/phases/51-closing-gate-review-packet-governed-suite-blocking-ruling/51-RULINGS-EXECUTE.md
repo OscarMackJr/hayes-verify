@@ -3686,3 +3686,178 @@ Raised by the plan-checker over 51-41..51-44 (round 1); asked with R51-153; no o
 
 **Disposition.** The R3 review surface is the eight paths 51-44's output lists, `51-44-AMEND-CHECK.py.txt`
 included; `51-RED-OBSERVATIONS.md` stays excluded (R51-130).
+
+## R51-155, CR5129R3-W1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R3-W1 of `51-29-REVIEW-R3.md` (committed bf0554bcf9; round R3, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-155, header "R3-W1"
+
+**Question as asked:** CR5129R3-W1 (Warning), 51-30 :136-137: precondition (b), as amended under R51-143, requires exactly one '  critical: 0' line in every 51-29-REVIEW*.md, and round files are never edited. So if any round ever reports a Critical, (b) fails at every later attempt, even after the fix lands and a later round reads 0. That contradicts the loop's exit rule (51-29 :126, :135; T-51-119 :194). It is not triggered today: R1, R2 and R3 each read critical: 0. The reviewer's fix options: (1) leave and record that a Critical blocks 51-30 until a further ruling; (2) line-neutral edit: every round has one critical line and the highest-numbered round reads 0, with earlier Criticals named in recorded Fix-before-F rulings; (3) keep every-round plus an exception for a ruled, fixed Critical. How is W1 disposed?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan edits 51-30 (b) under a ruling; that plan is followed by an R4 review round and your ordering ruling."
+- `Accept, recorded` -- "No edit. Recorded that a Critical in any future round blocks 51-30 until a further ruling (reviewer's option 1)."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R3-W1 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
+fixed list (51-39 Task 2).
+
+## R51-156, CR5129R3-I1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R3-I1 of `51-29-REVIEW-R3.md` (committed bf0554bcf9; round R3, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-156, header "R3-I1"
+
+**Question as asked:** CR5129R3-I1 (Info), 51-31-BUILD-CHECK :113-115, :209-240: the R51-138 refusal of a child that exits 0 without writing only tests that the output path exists afterwards. A file left at that path from an earlier run defeats it, and '--independent' can then print INDEPENDENT EQUAL True comparing a fresh build with a stale one. Fix: refuse (or unlink) an existing output path before the children start, plus a self-test case and disarm leg. No 51-30, 51-40, 51-09, 51-10 or 51-11 step runs the build check. How is I1 disposed?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan adds the pre-existing-output refusal with RED/GREEN and a disarm leg, then an R4 round."
+- `Accept, recorded` -- "No change; the limit is recorded."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R3-I1 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
+fixed list (51-39 Task 2).
+
+## R51-157, CR5129R3-I2 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R3-I2 of `51-29-REVIEW-R3.md` (committed bf0554bcf9; round R3, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-157, header "R3-I2"
+
+**Question as asked:** CR5129R3-I2 (Info), 51-31-BUILD-CHECK :143-144, :232-233: the R51-139 import-root check guards builds only. '--compare' and the '--independent' parent import strip_volatile_fields from whichever hayes_verify resolves (a T-1-28 sibling PYTHONPATH would go unseen there), and '--independent' prints only each child's last line, so the children's IMPORT ROOT line never reaches the record. Fix: check the import root in compare_records or once in main, and print each child's IMPORT ROOT line. No gate plan runs the build check. How is I2 disposed?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan extends the import-root check to every mode and prints the children's IMPORT ROOT lines, then an R4 round."
+- `Accept, recorded` -- "No change; the scope (builds only, as the docstring says) is recorded."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R3-I2 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
+fixed list (51-39 Task 2).
+
+## R51-158, CR5129R3-I3 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R3-I3 of `51-29-REVIEW-R3.md` (committed bf0554bcf9; round R3, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-158, header "R3-I3"
+
+**Question as asked:** CR5129R3-I3 (Info), 51-28-REHEARSAL :282-300, :607-609: the R51-146 guard compares sorted 'git status --porcelain' lines, so it misses a content change to an already-listed path (e.g. a further edit to CLAUDE.md) and a new file inside a collapsed untracked directory (?? .vs/, ?? .gsd/). It is strictly stronger than the count-only guard it replaced. Reviewer: no fix required; optionally record the limit in the docstring, or use --untracked-files=all plus a content digest (needs a new ruling). 51-40 reads only the count lines and REHEARSAL OK. How is I3 disposed?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan strengthens the guard (or records the limit in the docstring, as the plan specifies), then an R4 round."
+- `Accept, recorded` -- "No change; the line-level limit is recorded."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R3-I3 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
+fixed list (51-39 Task 2).
+
+## R51-159, CR5129R3-I4 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R3-I4 of `51-29-REVIEW-R3.md` (committed bf0554bcf9; round R3, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-159, header "R3-I4"
+
+**Question as asked:** CR5129R3-I4 (Info), 51-28-REHEARSAL :163, :884, :1147, :1226-1230: the R51-146 'no N0 literal' regex (?m)^N0\b.*=\s*\d+ only matches an uppercase N0 at column 0, but the real binding is the indented lowercase 'n0 = len(start)' at :884, so 'n0 = 268' there would pass that source case. The behavioural self-test case ('porcelain lines rule disarmed lets a swap through') still kills that regression, so the full self-test catches it; the source case's name overstates what it checks. Reviewer: no fix required; optionally widen to (?mi)^\s*n0\b.*=\s*\d+ or relabel. 51-40 runs the full self-test (72/72). How is I4 disposed?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan widens the regex (or relabels the case), with RED/GREEN, then an R4 round."
+- `Accept, recorded` -- "No change; recorded that the behavioural case is the real guard."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R3-I4 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
+fixed list (51-39 Task 2).
+
+## R51-160, CR5129R3-I5 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R3-I5 of `51-29-REVIEW-R3.md` (committed bf0554bcf9; round R3, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-160, header "R3-I5"
+
+**Question as asked:** CR5129R3-I5 (Info), 51-44-AMEND-CHECK :44, :89-90: driver_pin_problems accepts any 'SELF-TEST (\d+)/\1'; it never runs the driver or compares DRIVER_TOTAL with what the driver at DRIVER_COMMIT prints, so a wrong pin such as 71/71 would still print AMEND CHECK True. Today the measured total is 72/72, equal to the pin, and a wrong pin would make 51-40 check 7 stop (the safe direction). Reviewer: no fix required; optionally run the driver's --self-test in run_base and compare. How is I5 disposed?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan makes the amend check compare the pinned total with the driver's actual self-test line, then an R4 round."
+- `Accept, recorded` -- "No change; 51-40 check 7 enforces the value at run time."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R3-I5 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
+fixed list (51-39 Task 2).
+
+## R51-161, CR5129R3-I6 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R3-I6 of `51-29-REVIEW-R3.md` (committed bf0554bcf9; round R3, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 3 findings); no option
+carried a preference.
+
+### R51-161, header "R3-I6"
+
+**Question as asked:** CR5129R3-I6 (Info), three in-surface lines no ruling names still point at earlier fix plans or rounds: 51-30 :135 precondition (a) requires SUMMARYs for 51-31..51-34 and 51-36..51-38 but not 51-41..51-44; 51-40 :105 check 5 says no 'Fix before F' of round R2 is open (does not cover R3 or later); 51-40 :62 predictions heading still cites 51-37 while :64 cites 51-42. Nothing passes wrongly while R51-149 is followed (no --gaps-only while a fix plan lacks a SUMMARY; 51-40 check 2 needs 51-39's SUMMARY). Reviewer: no fix required; optionally note them in the dispatch prompts (as R51-153) or edit line-neutrally under a ruling. How is I6 disposed?
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "A further gap plan edits 51-30 :135 and 51-40 :62, :105 line-neutrally, covered by an amend check, then an R4 round."
+- `Accept, recorded` -- "No edit; the orchestrator notes the three lines in the 51-30 and 51-40 dispatch prompts, as R51-153 does."
+- `Not ruling now` -- "The gap set pauses before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R3-I6 is fixed before the new F by a further gap plan written after this ruling. That
+plan's ordering before 51-40 and 51-30 is its own question to the developer, and nothing is dispatched
+until it is ruled; its diff is then reviewed in round R4 (`51-29-REVIEW-R4.md`, ids `CR5129R4-`) on a
+fixed list (51-39 Task 2).

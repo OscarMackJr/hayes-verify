@@ -195,3 +195,51 @@ orchestrator.
   3.98 s.
 - No pytest test is added by the R3 fixes (R51-170): collected counts stay 65 and 57, and 51-30 `:72`
   (targeted `4 failed, 2858 passed`) is unchanged.
+
+## G10. Pins on the CR5129R4 fix surface (measured 2026-11-12 before the CR5129R4 gap planner was dispatched)
+
+Appended after R51-175..R51-190 (b024f0c050, 91ec065ee8); G1-G9 above are unchanged. Measured by the
+orchestrator.
+
+- HEAD `91ec065ee8`; `git status --porcelain | wc -l` prints `268`; no venv python process running.
+- Review rounds: `51-29-REVIEW.md`, `-R2.md`, `-R3.md`, `-R4.md` (f5ce4c9ed0); each holds exactly one
+  `  critical: ` line, reading `  critical: 0`, and no `### CR5129...-C<n>` heading. No other
+  `51-29-REVIEW*.md` file exists.
+- `51-RULINGS-EXECUTE.md` is 4489 lines. It holds 32 headings of the form
+  `## R51-<nnn>, CR5129<...> disposition (...)` (for example `## R51-114, CR5129-W1 disposition
+  (developer ruling, 51-29 Task 2)`), and 32 lines that read exactly
+  `**Option selected (verbatim):** "Fix before F (gap plan)"`. Each disposition section has one
+  `**Option selected (verbatim):** "<label>"` line. No Critical id has ever been ruled, so the real
+  file exercises none of the R51-183 rule; only synthetic cases can.
+- Plan files, all LF with 0 CR: 51-30 260 lines, 51-39 244, 51-40 232.
+  - 51-30 `:135` (a) names SUMMARYs for 51-31..51-34 on Defect, and always for 51-36..51-38, 51-41..51-44
+    and 51-45..51-47. It names nothing from 51-48 on.
+  - 51-30 `:137` holds the (b) command; `B_CODE` is the text between `-B -c "` and `" $PH`, 957 bytes,
+    sha256 `ad8f4402...8a81c` as pinned by `51-47-AMEND-CHECK.py.txt` `:51` and
+    `51-47-PRECONDITION-B-CHECK.py.txt` `:33`. Its count match is
+    `all(len(ids[k]) == int(v[k][0]) for k in range(len(ids)))` with `ids` over `t[:-1]` (W1). Its
+    ruled test is `re.search(re.escape(i) + r'\b', r)` over the whole rulings file (I1). Its
+    critical count is `re.findall(r'(?m)^  critical: ', x)` over the whole file, and `num` calls
+    `.group(1)` on a `re.fullmatch` that is None for a non-round name (I3).
+  - 51-40 `:62` "(from the 51-35 re-run at 92dde0e143, and the 51-46 driver)"; `:64`, `:109`, `:120`
+    `SELF-TEST 87/87`; `:105` check 5 (every round, R51-161); `:107` driver commit
+    `59e1c67ca55453c97e608095c2daa1a60dde118e`. Task 2 is `:126-191`; its run line is `:136`, and
+    `:137` says it runs in the background (timeout 3600000 ms) and not to end the turn.
+- Driver `51-28-REHEARSAL.py.txt`: `--self-test` prints `SELF-TEST 87/87`; last commit `59e1c67ca5`.
+  Under R51-184 it is not changed, so the 51-40 driver pins stay valid.
+- `51-31-BUILD-CHECK.py.txt` is 836 lines; `existing_outputs` `:125-127`, docstring `:126` "...that
+  already exist, or are symlinks (R51-163)", body `:127` `... .exists() or Path(out).is_symlink()`;
+  `--self-test` prints `SELF-TEST 31 passed`.
+- `51-47-AMEND-CHECK.py.txt` is 406 lines: `DRIVER_COMMIT` `:48`, `DRIVER_TOTAL` `:49`, `B_CODE` `:51`,
+  `B_COMMAND` `:63`; `--self-test` prints `SELF-TEST 15/15`. Not edited under R51-188; its B_CODE and
+  line pins go stale once the R4 (b) edit lands.
+- `51-47-PRECONDITION-B-CHECK.py.txt` is 160 lines: `B_LEN = 957` `:33`, `COMMAND_RE` `:34`, disarm
+  pairs `:39-41`, `bash_safe` `:59` (byte inspection), `run_code` `:65` (`sys.executable -B -c`, no
+  bash), live-phase case and bash case in `main` `:117` (`:126-129`). It prints
+  `ROUNDS [1, 2, 3, 4] ... UNRULED []` and `PRECONDITION B CHECK 11/11`, exit 0.
+- Bash executables: `C:\Program Files\Git\bin\bash.exe` and `C:\Program Files\Git\usr\bin\bash.exe`
+  exist; `C:\Windows\System32\bash.exe` (WSL) and a WindowsApps `bash.exe` also exist. `where bash`
+  lists usr\bin first, then System32, WindowsApps, then Git\bin. A bare `bash` is therefore
+  environment-dependent; R51-186 requires a named Git Bash path.
+- No pytest test is added by the R4 fixes (R51-190): collected counts stay 65 and 57, and 51-30 `:72`
+  (targeted `4 failed, 2858 passed`) is unchanged.

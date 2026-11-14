@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 80
-  completed_plans: 73
+  completed_plans: 74
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -113,6 +113,7 @@ progress:
 # 2026-11-14: 51-50 done 35d8ba480f (51-30 :135 (a) names 51-48..51-50; 51-40 :138 R51-184 warning only, pin lines untouched; 51-50-AMEND-CHECK RED 17/20 -> SELF-TEST 21/21, --base e59b42f2b0 AMEND CHECK True; 51-30 sha e4bd82315c, 51-40 sha a60c7341ed; 51-47 amend + B-checks stale, disclosed), SUMMARY e50d7b9c92 -> ROADMAP 44/50, plans 72/78; percent unchanged (phases).
 # 2026-11-14: 51-39 R5 review 7843414cfb (0 C/2 W/4 I); R51-194..199 5ab19e9bc2 (W1, W2, I3, I4 Fix before F; I1, I2 Accept, recorded); routes R51-200..205 25b5dd857e, G11 c4ca75a7d8, planner stop R51-206 bc761f6a42 (Code + prose clause); gap plans 51-51..51-52 added be311d760f (plan-checker passed round 2 after a text fix) -> ROADMAP 44/52 In Progress, plans 72/80; percent unchanged (phases).
 # 2026-11-14: 51-51 done 6e664dd646 (51-30 :137 (b) round prefix + per-round uniqueness, R51-206 prose clause; B_CODE 1566 55a6df23; 51-51-PRECONDITION-B-CHECK RED 25/31 -> 31/31, re-run by orchestrator 31/31; 51-30 sha 646ca341cb; 51-49 harness stale 22/23, 51-50 amend check stale, disclosed), SUMMARY 5353448015 -> ROADMAP 45/52, plans 73/80; percent unchanged (phases).
+# 2026-11-14: 51-52 done 71bdad969f (51-30 :135 (a) names 51-51..51-52; 51-40 :138 warning binds the orchestrator too, pin lines and FAIL branch untouched; 51-52-AMEND-CHECK SELF-TEST 23/23, CARRIED DIFF [17], --base 1fb50789bd AMEND CHECK True, re-run by orchestrator; 51-30 sha a5230428ef, 51-40 sha 9ee1cf5262; 51-50 amend + 51-49 harness stale, disclosed), SUMMARY 0d8ee44792 -> ROADMAP 46/52, plans 74/80; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

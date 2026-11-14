@@ -1,0 +1,564 @@
+"""51-50 amendment check: the R4 planning edits, line-scoped and line-neutral, verified on raw
+bytes; the unchanged 51-40 driver-pin lines; and the driver's committed self-test total compared
+with what the driver at HEAD prints.
+
+Usage (this repository's venv interpreter only):
+    .venv/Scripts/python.exe -B 51-50-AMEND-CHECK.py.txt --base <commit>
+    .venv/Scripts/python.exe -B 51-50-AMEND-CHECK.py.txt --self-test
+
+The base is 51-48's P0, e59b42f2b0676ffa8a4c0e998cbad428ebf1dd49 (B48), the parent of the
+fix(51-48) commit. Against it, 51-30 changes on lines 135 and 137 and 51-40 on line 138.
+
+Rules (as 51-47-AMEND-CHECK.py.txt). Each EDITS row is (file name, line number, needle,
+replacement). The needle is scoped to its named line, not to the whole file:
+- for each row in order, the named line, as already edited by earlier rows of the same file,
+  must hold the needle exactly once; the replacement is applied within that line only;
+- a needle or replacement holding LF, an empty needle, or a replacement equal to its needle is a
+  problem;
+- the disk bytes must equal the expected bytes, hold no CR byte, keep the old line count, and
+  change exactly the listed line numbers, compared line by line.
+Driver pin rules: DRIVER_COMMIT must be the commit that last modified 51-28-REHEARSAL.py.txt at
+HEAD, with a subject starting fix(51-46):; DRIVER_TOTAL must be a full pass; and the driver's
+--self-test, run at HEAD (the work-tree driver must equal HEAD's), must exit 0 with a last
+non-empty line equal to DRIVER_TOTAL.
+Pin-line rule (R51-191): each PIN_LINES line of a file must be byte-identical to the base's line
+and must hold its pinned value exactly once.
+
+--base reads each file at <commit> with git show (GIT_* removed from the environment, never
+decoded) and the work-tree bytes, prints `PROBLEM <file>: <problem>` for each line or pin-line
+problem, prints `PROBLEM driver pin: <problem>` for each driver pin problem, then `AMEND CHECK
+<True|False> <rows>`; exit 0 only on True.
+
+Rulings: R51-181 (51-30 :135 precondition (a) names 51-48..51-50), R51-184 (51-40 Task 2 warns
+the developer off the worktree during the run), R51-188 (this new check pins B_CODE and the R4
+edits; 51-47-AMEND-CHECK.py.txt is not edited), R51-190 (the self-test cases), R51-191 (51-40
+:62, :64, :107, :109 and :120 are not edited and are re-pinned here), R51-192 (the 51-40 :138
+warning only; the FAIL branch is unchanged).
+
+--self-test runs its cases on synthetic bytes or values and prints `SELF-TEST <n>/<t>`.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+PH_REL = ".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling"
+DRIVER_REL = f"{PH_REL}/51-28-REHEARSAL.py.txt"
+BT = b"\x60"
+
+DRIVER_COMMIT = "59e1c67ca55453c97e608095c2daa1a60dde118e"
+DRIVER_TOTAL = "SELF-TEST 87/87"
+
+# 51-47's B_CODE, copied unchanged: the precondition (b) code that 51-49 replaced.
+OLD_B_CODE = (rb"import glob, os, re, sys; ph = sys.argv[1]; num = lambda f: int(re.fullmatch(r'5"
+              rb"1-29-REVIEW(?:-R([0-9]+))?\.md', os.path.basename(f)).group(1) or 1); fs = sorte"
+              rb"d(glob.glob(os.path.join(ph, '51-29-REVIEW*.md')), key=num); t = [open(f, encodi"
+              rb"ng='utf-8').read() for f in fs]; r = open(os.path.join(ph, '51-RULINGS-EXECUTE.m"
+              rb"d'), encoding='utf-8').read(); n = [num(f) for f in fs]; c = [len(re.findall(r'("
+              rb"?m)^  critical: ', x)) for x in t]; v = [re.findall(r'(?m)^  critical: (\S+)', x"
+              rb") for x in t]; ids = [re.findall(r'(?m)^### (CR5129(?:R[0-9]+)?-C[0-9]+)\b', x) "
+              rb"for x in t[:-1]]; u = [i for x in ids for i in x if not re.search(re.escape(i) +"
+              rb" r'\b', r)]; ok = len(set(n)) == len(n) and c == [1] * len(t) and v[-1] == ['0']"
+              rb" and all(len(ids[k]) == int(v[k][0]) for k in range(len(ids))) and not u; print("
+              rb"'ROUNDS', n, 'CRITICAL LINES', c, 'HIGHEST', v[-1], 'EARLIER CRITICAL IDS', ids,"
+              rb" 'UNRULED', u); print('PRECONDITION B', ok); raise SystemExit(0 if ok else 1)")
+OLD_B_SHA256 = "ad8f44020be0df8b84d8b6863a77b979e2ff579b422cbe4139a37f96a668a81c"
+
+# 51-49's B_CODE: the precondition (b) code now on 51-30 :137 (R51-182, R51-183, R51-185).
+B_CODE = (rb"import glob, os, re, sys; ph = sys.argv[1]; m = lambda f: re.fullmatch(r'51-29-REVIE"
+          rb"W(?:-R([0-9]+))?\.md', os.path.basename(f)); g = glob.glob(os.path.join(ph, '51-29-R"
+          rb"EVIEW*.md')); s = sorted(os.path.basename(f) for f in g if not m(f)); fs = sorted((f"
+          rb" for f in g if m(f)), key=lambda f: int(m(f).group(1) or 1)); n = [int(m(f).group(1)"
+          rb" or 1) for f in fs]; t = [open(f, encoding='utf-8').read() for f in fs]; y = [re.mat"
+          rb"ch(r'(?s)---\n(.*?)\n---(?:\n|\Z)', x) for x in t]; fm = [z.group(1) if z else '' fo"
+          rb"r z in y]; r = open(os.path.join(ph, '51-RULINGS-EXECUTE.md'), encoding='utf-8').rea"
+          rb"d(); q = re.split(r'(?m)^(?=## )', r); c = [len(re.findall(r'(?m)^  critical: ', x))"
+          rb" for x in fm]; v = [re.findall(r'(?m)^  critical: (\S+)', x) for x in fm]; h = v[-1]"
+          rb" if t else []; ids = [re.findall(r'(?m)^### (CR5129(?:R[0-9]+)?-C[0-9]+)\b', x) for "
+          rb"x in t]; u = [i for x in ids[:-1] for i in x if not any(re.match(r'## R51-[0-9]+, ' "
+          rb"+ re.escape(i) + r' disposition \(', p) and re.search(r'(?m)^\*\*Option selected \(v"
+          rb"erbatim\):\*\* \x22Fix before F \(gap plan\)\x22(?=\n|\Z)', p) for p in q)]; ok = no"
+          rb"t s and len(set(n)) == len(n) and c == [1] * len(t) and h == ['0'] and all(len(ids[k"
+          rb"]) == int(v[k][0]) for k in range(len(t))) and not u; print('ROUNDS', n, 'STRAY', s,"
+          rb" 'CRITICAL LINES', c, 'HIGHEST', h, 'CRITICAL IDS', ids, 'UNRULED', u); print('PRECO"
+          rb"NDITION B', ok); raise SystemExit(0 if ok else 1)")
+B_SHA256 = "8308e2840d02573ba3cb847b7975875c114e32b6d906f4503999d4500b5470d9"
+
+
+def command(code: bytes) -> bytes:
+    return b'./.venv/Scripts/python.exe -B -c "' + code + b'" $PH'
+
+
+# The :137 needle: `prints `1`` and then 51-47's EDITS row 3 replacement, built from OLD_B_CODE.
+NEEDLE_137 = (b"prints " + BT + b"1" + BT
+              + b"; the highest-numbered round (round 1 = " + BT + b"51-29-REVIEW.md" + BT
+              + b", else the " + BT + b"R<n>" + BT + b" suffix, compared numerically) reads "
+              + BT + b"  critical: 0" + BT + b", and every Critical id of an earlier round appears"
+              + b" in " + BT + b"51-RULINGS-EXECUTE.md" + BT + b" (as many ids as that round's "
+              + BT + b"critical:" + BT + b" value); run " + BT + command(OLD_B_CODE) + BT
+              + b", which must print " + BT + b"PRECONDITION B True" + BT + b" and exit 0;")
+NEEDLE_137_SHA256 = "b32a3514aa1815be5703d51767b5ed762068b8a4e6644b2326a2ef14896a6e13"
+
+# 51-49's PROSE_A and PROSE_B, copied byte-exact from 51-49-PLAN.md, section Exact bytes.
+PROSE_A = (b'over its frontmatter only (R51-185) prints `1`; no `51-29-REVIEW*.md` file has a nam'
+           b'e other than `51-29-REVIEW.md` or `51-29-REVIEW-R<n>.md` (R51-185); the highest-numb'
+           b'ered round (round 1 = `51-29-REVIEW.md`, else the `R<n>` suffix, compared numericall'
+           b'y) reads `  critical: 0`; every round, the highest included, has as many `### <id>:`'
+           b' Critical headings as its `critical:` value (R51-182); every Critical id of an earli'
+           b'er round heads a `## R51-<nnn>, <id> disposition (` section of `51-RULINGS-EXECUTE.m'
+           b'd` whose `**Option selected (verbatim):**` line reads `"Fix before F (gap plan)"` (R'
+           b'51-183); run `')
+PROSE_B = b'`, which must print `PRECONDITION B True` and exit 0;'
+REPL_137 = PROSE_A + command(B_CODE) + PROSE_B
+REPL_137_SHA256 = "bb47a39b80754f04aa3a0ebba3158282e362f75f7b0c80fe9a350fed783dde05"
+
+# The R51-184 warning on 51-40 :138, in the form R51-192 `Warning only` rules.
+WARN_138 = (b'while it runs. Before it starts, tell the developer not to open the worktree in an'
+            b" IDE or edit tracked or untracked files until it ends: the driver's content digest"
+            b' (R51-165) turns any such write into `REHEARSAL FAIL`, and a content FAIL (a `FAIL'
+            b' PORCELAIN: content changed since start:` reason) is re-run; on any FAIL the branc'
+            b"h below still applies, and the re-run's clones path and ledger handling are asked "
+            b'of the developer then (R51-184, R51-192). Compare')
+
+EDITS: list[tuple[str, int, bytes, bytes]] = [
+    ("51-30-PLAN.md", 135,
+     b"for each of 51-36..51-38, 51-41..51-44 and 51-45..51-47)",
+     b"for each of 51-36..51-38, 51-41..51-44, 51-45..51-47 and 51-48..51-50)"),
+    ("51-30-PLAN.md", 137, NEEDLE_137, REPL_137),
+    ("51-40-PLAN.md", 138, b"while it runs. Compare", WARN_138),
+]
+
+# R51-191: the 51-40 driver-pin lines, unchanged since the base, each holding its value once.
+PIN_LINES: dict[str, list[tuple[int, bytes]]] = {
+    "51-40-PLAN.md": [
+        (62, b"and the 51-46 driver)"),
+        (64, DRIVER_TOTAL.encode("ascii") + BT + b" (51-46, R51-168)"),
+        (107, b"git diff --quiet " + DRIVER_COMMIT.encode("ascii") + b" HEAD"),
+        (109, DRIVER_TOTAL.encode("ascii")),
+        (120, DRIVER_TOTAL.encode("ascii")),
+    ],
+}
+
+
+def driver_pin_problems(pinned_commit: str, pinned_total: str, last_commit: str,
+                        subject: str) -> list[str]:
+    """Pure: the problems of a driver pin against the driver's last commit and its subject."""
+    problems: list[str] = []
+    if not re.fullmatch(r"[0-9a-f]{40}", pinned_commit):
+        problems.append(f"pinned commit {pinned_commit!r} is not 40 lowercase hex")
+    if pinned_commit != last_commit:
+        problems.append(f"pinned commit {pinned_commit} != driver's last commit {last_commit}")
+    if not subject.startswith("fix(51-46):"):
+        problems.append(f"driver's last commit subject {subject!r} does not start fix(51-46):")
+    if not re.fullmatch(r"SELF-TEST (\d+)/\1", pinned_total):
+        problems.append(f"pinned total {pinned_total!r} is not a full pass")
+    return problems
+
+
+RULES_ARMED = {"driver_total": True, "pin_lines": True}
+
+
+def driver_total_problems(pinned_total: str, returncode: int, stdout: bytes,
+                          tree_matches_head: bool) -> list[str]:
+    """Pure: the problems of the pinned total against one driver --self-test run (R51-174)."""
+    if not RULES_ARMED["driver_total"]:
+        return []
+    problems: list[str] = []
+    if not tree_matches_head:
+        problems.append("work-tree driver differs from HEAD")
+    if returncode != 0:
+        problems.append(f"driver --self-test exited {returncode}")
+    text = stdout.decode("ascii", "replace").replace("\r", "")
+    nonempty = [x for x in text.split("\n") if x.strip()]
+    last = nonempty[-1] if nonempty else ""
+    if last != pinned_total:
+        problems.append(f"driver --self-test last line {last!r} != pinned {pinned_total!r}")
+    return problems
+
+
+def refuse_foreign_interpreter() -> None:
+    want = (REPO / ".venv" / "Scripts" / "python.exe").resolve()
+    if Path(sys.executable).resolve() != want:
+        print(f"AMEND CHECK REFUSED: interpreter {sys.executable} is not {want}")
+        raise SystemExit(2)
+
+
+def git_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+
+
+def git_out(args: list[str]) -> bytes | None:
+    proc = subprocess.run(["git", *args], capture_output=True, env=git_env(), cwd=str(REPO),
+                          check=False)
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def git_show_bytes(base: str, rel: str) -> bytes | None:
+    return git_out(["show", f"{base}:{rel}"])
+
+
+def run_driver_self_test() -> tuple[int, bytes, bool]:
+    """Run the driver's --self-test at HEAD; return (exit code, stdout, tree matches HEAD)."""
+    try:
+        proc = subprocess.run([sys.executable, "-B", str(REPO / DRIVER_REL), "--self-test"],
+                              cwd=str(REPO), env=git_env(), capture_output=True, timeout=600,
+                              check=False)
+        code, out = proc.returncode, proc.stdout
+    except subprocess.TimeoutExpired:
+        code, out = -1, b""
+    diff = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", DRIVER_REL],
+                          capture_output=True, env=git_env(), cwd=str(REPO), check=False)
+    return (code, out, diff.returncode == 0)
+
+
+def pin_problems() -> list[str]:
+    """The driver pin problems at HEAD: commit, subject, total, and the driver's own run."""
+    last = git_out(["log", "-1", "--format=%H", "HEAD", "--", DRIVER_REL])
+    last_commit = last.decode("ascii").strip() if last is not None else ""
+    subj = git_out(["log", "-1", "--format=%s", last_commit]) if last_commit else None
+    subject = subj.decode("utf-8", "replace").strip() if subj is not None else ""
+    problems = driver_pin_problems(DRIVER_COMMIT, DRIVER_TOTAL, last_commit, subject)
+    problems += driver_total_problems(DRIVER_TOTAL, *run_driver_self_test())
+    return problems
+
+
+def check_lines(old: bytes, disk: bytes,
+                rows: list[tuple[int, bytes, bytes]]) -> tuple[bool, int, list[int], list[str]]:
+    """Return (ok, old line count, changed line numbers, problems) for one file."""
+    problems: list[str] = []
+    lines = old.split(b"\n")
+    for line_no, needle, repl in rows:
+        if not needle or b"\n" in needle or b"\n" in repl or repl == needle:
+            problems.append(f"line {line_no}: needle or replacement is malformed")
+            continue
+        if not 1 <= line_no <= len(lines):
+            problems.append(f"line {line_no}: no such line")
+            continue
+        k = lines[line_no - 1].count(needle)
+        if k != 1:
+            problems.append(f"line {line_no}: needle occurs {k} times")
+            continue
+        lines[line_no - 1] = lines[line_no - 1].replace(needle, repl, 1)
+    expected = b"\n".join(lines)
+    if disk != expected:
+        problems.append("disk bytes differ from the expected bytes")
+    if b"\r" in disk:
+        problems.append("disk bytes hold a CR byte")
+    old_count = old.count(b"\n")
+    disk_count = disk.count(b"\n")
+    if disk_count != old_count:
+        problems.append(f"line count {disk_count} != {old_count}")
+    old_lines = old.split(b"\n")
+    new_lines = disk.split(b"\n")
+    changed = [i + 1 for i, (a, b) in enumerate(zip(old_lines, new_lines)) if a != b]
+    if len(old_lines) != len(new_lines):
+        changed.append(-1)
+    want = sorted({r[0] for r in rows})
+    if changed != want:
+        problems.append(f"changed lines {changed} != {want}")
+    return (not problems, old_count, changed, problems)
+
+
+def pin_line_problems(old: bytes, disk: bytes, pins: list[tuple[int, bytes]]) -> list[str]:
+    """Pure: each pin line must be unchanged since the base and hold its value once (R51-191)."""
+    if not RULES_ARMED["pin_lines"]:
+        return []
+    problems: list[str] = []
+    old_lines = old.split(b"\n")
+    disk_lines = disk.split(b"\n")
+    for line_no, value in pins:
+        if not (1 <= line_no <= len(old_lines) and 1 <= line_no <= len(disk_lines)):
+            problems.append(f"pin line {line_no}: no such line")
+            continue
+        if old_lines[line_no - 1] != disk_lines[line_no - 1]:
+            problems.append(f"pin line {line_no}: changed since the base")
+        if disk_lines[line_no - 1].count(value) != 1:
+            problems.append(f"pin line {line_no}: does not hold its pinned value once")
+    return problems
+
+
+def rows_by_file(edits: list[tuple[str, int, bytes, bytes]]
+                 ) -> dict[str, list[tuple[int, bytes, bytes]]]:
+    by_file: dict[str, list[tuple[int, bytes, bytes]]] = {}
+    for name, line_no, needle, repl in edits:
+        by_file.setdefault(name, []).append((line_no, needle, repl))
+    return by_file
+
+
+def file_problems(name: str, old: bytes,
+                  disk: bytes) -> tuple[bool, int, list[int], list[str]]:
+    """The check_lines tuple for one EDITS file, with its pin-line problems appended."""
+    ok, lines, changed, problems = check_lines(old, disk, rows_by_file(EDITS)[name])
+    pins = pin_line_problems(old, disk, PIN_LINES.get(name, []))
+    return (ok and not pins, lines, changed, problems + pins)
+
+
+def run_base(base: str) -> int:
+    rows = []
+    all_ok = True
+    for name in rows_by_file(EDITS):
+        rel = f"{PH_REL}/{name}"
+        old = git_show_bytes(base, rel)
+        if old is None:
+            print(f"PROBLEM {name}: git show {base}:{rel} failed")
+            all_ok = False
+            continue
+        disk = (REPO / rel).read_bytes()
+        ok, lines, changed, problems = file_problems(name, old, disk)
+        for p in problems:
+            print(f"PROBLEM {name}: {p}")
+        all_ok = all_ok and ok
+        rows.append((name, lines, changed))
+    for p in pin_problems():
+        print(f"PROBLEM driver pin: {p}")
+        all_ok = False
+    print(f"AMEND CHECK {all_ok} {rows}")
+    return 0 if all_ok else 1
+
+
+def apply_rows(old: bytes, rows: list[tuple[int, bytes, bytes]]) -> bytes:
+    lines = old.split(b"\n")
+    for line_no, needle, repl in rows:
+        lines[line_no - 1] = lines[line_no - 1].replace(needle, repl, 1)
+    return b"\n".join(lines)
+
+
+def sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def case_total_mismatch() -> bool:
+    f = globals().get("driver_total_problems")
+    if f is None:
+        return False
+    return (f("SELF-TEST 87/87", 0, b"case ok   x\r\nSELF-TEST 86/86\r\n", True) != []
+            and f("SELF-TEST 87/87", 0, b"case ok   x\r\nSELF-TEST 87/87\r\n", True) == [])
+
+
+def case_exit_or_no_line() -> bool:
+    f = globals().get("driver_total_problems")
+    if f is None:
+        return False
+    return (f("SELF-TEST 87/87", 1, b"SELF-TEST 87/87\r\n", True) != []
+            and f("SELF-TEST 87/87", 0, b"", True) != [])
+
+
+def case_tree_differs() -> bool:
+    f = globals().get("driver_total_problems")
+    if f is None:
+        return False
+    return f("SELF-TEST 87/87", 0, b"SELF-TEST 87/87\n", False) != []
+
+
+def case_base_runs_driver() -> bool:
+    p = globals().get("pin_problems")
+    if p is None:
+        return False
+    g = globals()
+    missing = object()
+    saved = {k: g.get(k, missing) for k in ("run_driver_self_test", "git_out")}
+    driver_out: list[bytes] = [b"SELF-TEST 1/1\r\n"]
+
+    def fake_driver() -> tuple[int, bytes, bool]:
+        return (0, driver_out[0], True)
+
+    def fake_git(args: list[str]) -> bytes | None:
+        if "--format=%H" in args:
+            return DRIVER_COMMIT.encode("ascii")
+        if "--format=%s" in args:
+            return b"fix(51-46): x"
+        return None
+
+    try:
+        g["run_driver_self_test"] = fake_driver
+        g["git_out"] = fake_git
+        wrong = p()
+        driver_out[0] = DRIVER_TOTAL.encode("ascii") + b"\r\n"
+        right = p()
+    finally:
+        for k, v in saved.items():
+            if v is missing:
+                g.pop(k, None)
+            else:
+                g[k] = v
+    return any("SELF-TEST 1/1" in x for x in wrong) and right == []
+
+
+def case_total_rule_disarmed() -> bool:
+    f = globals().get("driver_total_problems")
+    if f is None:
+        return False
+    try:
+        RULES_ARMED["driver_total"] = False
+        return f("SELF-TEST 87/87", 0, b"case ok   x\r\nSELF-TEST 86/86\r\n", True) == []
+    finally:
+        RULES_ARMED["driver_total"] = True
+
+
+PIN_OLD = b"alpha\nV1 x\nbeta\n"
+PIN_ROWS = [(2, b"V1")]
+
+
+def case_pin_line_changed() -> bool:
+    f = globals().get("pin_line_problems", False)
+    if not f:
+        return False
+    return (f(PIN_OLD, PIN_OLD, PIN_ROWS) == []
+            and f(PIN_OLD, PIN_OLD.replace(b"V1 x", b"V1 y"), PIN_ROWS) != [])
+
+
+def case_pin_line_value() -> bool:
+    f = globals().get("pin_line_problems", False)
+    if not f:
+        return False
+    other = b"alpha\nV2 x\nbeta\n"
+    return f(other, other, PIN_ROWS) != []
+
+
+def case_pin_rule_disarmed() -> bool:
+    f = globals().get("pin_line_problems", False)
+    if not f:
+        return False
+    try:
+        RULES_ARMED["pin_lines"] = False
+        return f(PIN_OLD, PIN_OLD.replace(b"V1 x", b"V1 y"), PIN_ROWS) == []
+    finally:
+        RULES_ARMED["pin_lines"] = True
+
+
+def synthetic_51_40() -> bytes:
+    """A 232-line synthetic 51-40 holding the pin lines and the :138 needle."""
+    special = {
+        62: b"## head (and the 51-46 driver)",
+        64: b"- " + BT + DRIVER_TOTAL.encode("ascii") + BT + b" (51-46, R51-168).",
+        107: b"6. " + BT + b"git diff --quiet " + DRIVER_COMMIT.encode("ascii") + b" HEAD",
+        109: b"7. prints " + DRIVER_TOTAL.encode("ascii"),
+        120: b"- prints " + DRIVER_TOTAL.encode("ascii"),
+        138: b"    while it runs. Compare every line",
+    }
+    lines = [special.get(n, b"line %d" % n) for n in range(1, 233)]
+    return b"\n".join(lines) + b"\n"
+
+
+def case_file_pin_line() -> bool:
+    g = globals().get("file_problems", False)
+    if not g:
+        return False
+    old = synthetic_51_40()
+    disk = apply_rows(old, rows_by_file(EDITS)["51-40-PLAN.md"])
+    right = g("51-40-PLAN.md", old, disk)
+    bad = g("51-40-PLAN.md", old, disk.replace(b"(51-46, R51-168).", b"(51-46, R51-168)!"))
+    return (right[0] is True and right[2] == [138]
+            and bad[0] is False and any("pin line 64" in x for x in bad[3]))
+
+
+def self_test() -> int:
+    cases: list[tuple[str, bool]] = []
+    old = b"alpha\nbeta XX gamma\ndelta YY eps\nzeta\n"
+    two = [(2, b"XX", b"X2"), (3, b"YY", b"Y2")]
+    right = apply_rows(old, two)
+    # 1. a middle edit on each of two adjacent lines passes
+    cases.append(("a middle edit on each of two adjacent lines passes",
+                  check_lines(old, right, two)[0] is True))
+    # 2. byte-identical lines edited by line number pass
+    same = b"head\nporcelain 268; S7\nmid\nporcelain 268; S7\ntail\n"
+    same_rows = [(2, b"268;", b"268 (base);"), (4, b"268;", b"268 (base);")]
+    cases.append(("byte-identical lines edited by line number pass",
+                  check_lines(same, apply_rows(same, same_rows), same_rows)[0] is True))
+    # 3. an edit on an unlisted line fails
+    extra = right.replace(b"alpha", b"alphA", 1)
+    cases.append(("an edit on an unlisted line fails", check_lines(old, extra, two)[0] is False))
+    # 4. a CR byte fails
+    cr = right.replace(b"zeta\n", b"zeta\r\n", 1)
+    cases.append(("a CR byte fails", check_lines(old, cr, two)[0] is False))
+    # 5. a changed line count fails
+    cases.append(("a changed line count fails",
+                  check_lines(old, right + b"eta\n", two)[0] is False))
+    # 6. a twice-edited line checked against the pre-first-edit base fails
+    pre_first = b"one\nrun the id alone (R1:) done\nthree\n"
+    first = pre_first.replace(b"the id alone (R1:)", b"`ID` alone and report (R1:", 1)
+    second_rows = [(2, b"`ID` alone and report (R1:", b"`cmd ID` alone, expecting (R1, R2:")]
+    second = apply_rows(first, second_rows)
+    case6 = (check_lines(first, second, second_rows)[0] is True
+             and check_lines(pre_first, second, second_rows)[0] is False
+             and "line 2: needle occurs 0 times"
+             in check_lines(pre_first, second, second_rows)[3])
+    cases.append(("a twice-edited line checked against the pre-first-edit base fails", case6))
+    # 7. a needle occurring twice in its line fails
+    dbl = b"alpha\nbeta XX gamma XX\ndelta\n"
+    dbl_rows = [(2, b"XX", b"ZZ")]
+    dbl_disk = dbl.replace(b"XX", b"ZZ", 1)
+    cases.append(("a needle occurring twice in its line fails",
+                  check_lines(dbl, dbl_disk, dbl_rows)[0] is False))
+    # 8. negative control: a wrong EDITS row built in memory reports False
+    wrong = [(2, b"XX", b"WW"), (3, b"YY", b"Y2")]
+    cases.append(("a wrong EDITS row reports False", check_lines(old, right, wrong)[0] is False))
+    # 9. a driver commit pin that is not the driver's last commit is reported
+    c1, c2 = "a" * 40, "b" * 40
+    subj = "fix(51-46): driver"
+    case9 = (driver_pin_problems(c1, "SELF-TEST 72/72", c2, subj) != []
+             and driver_pin_problems(c1, "SELF-TEST 72/72", c1, "fix(51-42): other") != []
+             and driver_pin_problems(c1.upper(), "SELF-TEST 72/72", c1.upper(), subj) != []
+             and driver_pin_problems(c1, "SELF-TEST 72/72", c1, subj) == [])
+    cases.append(("a driver commit pin that is not the driver's last commit is reported", case9))
+    # 10. a driver total that is not a full pass is reported
+    case10 = (driver_pin_problems(c1, "SELF-TEST 71/72", c1, subj) != []
+              and driver_pin_problems(c1, "72/72", c1, subj) != [])
+    cases.append(("a driver total that is not a full pass is reported", case10))
+    # 11. a pinned total that differs from the driver's printed total is reported
+    cases.append(("a pinned total that differs from the driver's printed total is reported",
+                  case_total_mismatch()))
+    # 12. a driver self-test that exits non-zero or prints no SELF-TEST line is reported (R51-174)
+    cases.append(("a driver self-test that exits non-zero or prints no SELF-TEST line is reported",
+                  case_exit_or_no_line()))
+    # 13. a work-tree driver that differs from HEAD is reported (R51-174)
+    cases.append(("a work-tree driver that differs from HEAD is reported", case_tree_differs()))
+    # 14. the base mode runs the driver and compares its last line with the pin
+    cases.append(("the base mode runs the driver and compares its last line with the pin",
+                  case_base_runs_driver()))
+    # 15. driver-total rule disarmed in memory lets a wrong pin through
+    cases.append(("driver-total rule disarmed lets a wrong pin through",
+                  case_total_rule_disarmed()))
+    # 16. B_CODE and the :137 replacement are the pinned bytes (R51-188)
+    cases.append(("B_CODE and the :137 replacement are the pinned bytes",
+                  len(B_CODE) == 1393 and sha256(B_CODE) == B_SHA256
+                  and len(REPL_137) == 2087 and sha256(REPL_137) == REPL_137_SHA256))
+    # 17. the :137 needle rebuilt from the 51-47 code is the pinned bytes (R51-188)
+    cases.append(("the :137 needle rebuilt from the 51-47 code is the pinned bytes",
+                  len(OLD_B_CODE) == 957 and sha256(OLD_B_CODE) == OLD_B_SHA256
+                  and len(NEEDLE_137) == 1318 and sha256(NEEDLE_137) == NEEDLE_137_SHA256))
+    # 18. a changed pin line is reported (R51-191)
+    cases.append(("a changed pin line is reported", case_pin_line_changed()))
+    # 19. a pin line that no longer holds its pinned value is reported (R51-191)
+    cases.append(("a pin line that no longer holds its pinned value is reported",
+                  case_pin_line_value()))
+    # 20. the per-file check reports a changed 51-40 pin line (R51-191)
+    cases.append(("the per-file check reports a changed 51-40 pin line", case_file_pin_line()))
+    # 21. pin-line rule disarmed in memory lets a changed pin line through (R51-190)
+    cases.append(("pin-line rule disarmed lets a changed pin line through",
+                  case_pin_rule_disarmed()))
+    passed = 0
+    for label, ok in cases:
+        print(f"case {'ok' if ok else 'FAIL'}: {label}")
+        passed += ok
+    print(f"SELF-TEST {passed}/{len(cases)}")
+    return 0 if passed == len(cases) == 21 else 1
+
+
+def main(argv: list[str]) -> int:
+    refuse_foreign_interpreter()
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 2 and argv[0] == "--base":
+        return run_base(argv[1])
+    print("usage: --base <commit> | --self-test")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

@@ -243,3 +243,53 @@ orchestrator.
   environment-dependent; R51-186 requires a named Git Bash path.
 - No pytest test is added by the R4 fixes (R51-190): collected counts stay 65 and 57, and 51-30 `:72`
   (targeted `4 failed, 2858 passed`) is unchanged.
+
+## G11. Pins on the CR5129R5 fix surface (measured 2026-11-14 before the CR5129R5 gap planner was dispatched)
+
+Appended after R51-194..R51-205 (5ab19e9bc2, 25b5dd857e); G1-G10 above are unchanged. Measured by the
+orchestrator.
+
+- HEAD `25b5dd857e`; `git status --porcelain | wc -l` prints `268`; no venv python process running.
+- Review rounds: `51-29-REVIEW.md`, `-R2.md`, `-R3.md`, `-R4.md`, `-R5.md` (7843414cfb); each holds
+  exactly one `  critical: ` line, reading `  critical: 0`, and no `### CR5129...-C<n>` heading. No
+  other `51-29-REVIEW*.md` file exists.
+- `51-RULINGS-EXECUTE.md` is 4825 lines, LF, 0 CR; its last heading is `## R51-205,`. It holds 38
+  headings of the form `## R51-<nnn>, CR5129<...> disposition (`. 37 lines read exactly
+  `**Option selected (verbatim):** "Fix before F (gap plan)"`: 36 in disposition sections and one
+  quoted in the R51-193 section (`:4549`). Two read `"Accept, recorded"` (R51-196, R51-197). No
+  Critical id has ever been ruled.
+- Plan files, all LF with 0 CR:
+  - 51-30 260 lines, sha256 `e4bd82315c7714314c5bd5c1f6437f63095dcbe67ddafb92f3a5a511fa31a0cc`
+    (51-50's result). `:135` (a) names 51-31..51-34 on Defect and, whatever the ruling, 51-36..51-38,
+    51-41..51-44, 51-45..51-47 and 51-48..51-50; nothing from 51-51 on (I4).
+  - 51-30 `:137` holds the (b) command; `B_CODE` (between `-B -c "` and `" $PH`) is 1393 bytes,
+    sha256 `8308e2840d02573ba3cb847b7975875c114e32b6d906f4503999d4500b5470d9`, as pinned by
+    `51-49-PRECONDITION-B-CHECK.py.txt` `:45-46` and `51-50-AMEND-CHECK.py.txt` `:58`. Its id term is
+    `ids = [re.findall(r'(?m)^### (CR5129(?:R[0-9]+)?-C[0-9]+)\b', x) for x in t]`, any prefix in
+    any round, no uniqueness (W1). Its record test is one `any(<heading> and <option> for p in q)`
+    over the `## ` sections (the shape W2's mutant splits). Its `ok` is
+    `not s and len(set(n)) == len(n) and c == [1] * len(t) and h == ['0'] and all(len(ids[k]) == int(v[k][0]) for k in range(len(t))) and not u`.
+  - 51-39 244 lines, sha256 `bf9c36541e696a37deb19cc9f5394250d0badd3c675c8312ef5c3b56bdc8a738`.
+  - 51-40 232 lines, sha256 `a60c7341ed4dd3e4893027189bb76dcb66ba8cc5489196fde94efd075e4686d3`.
+    Pin lines `:62` (89 bytes), `:64` (58), `:107` (115), `:109` (59), `:120` (54) unchanged since
+    51-48's P0; `:105` check 5; `:136` the run command (160 bytes); `:137` background line (100);
+    `:138` the R51-184 warning (536 bytes, sha256 prefix `c9f08cc74191`), addressed to the developer
+    only (I3).
+- Driver `51-28-REHEARSAL.py.txt` (1604 lines): `--self-test` prints `SELF-TEST 87/87`; last commit
+  `59e1c67ca5` `fix(51-46): ...`. No R5 route changes it, so 51-40's driver pins stay valid.
+- `51-31-BUILD-CHECK.py.txt` (861 lines): `--self-test` prints `SELF-TEST 33 passed`. Not on the R5
+  fix surface.
+- `51-49-PRECONDITION-B-CHECK.py.txt` (283 lines): `B_SHA256` `:45`, `B_LEN` `:46`, Git Bash path
+  `:47`, `COMMAND_RE` `:48`, `DISARM` `:50`, `make_phase` `:161`, `main` `:200`. Prints
+  `LIVE ROUNDS [1, 2, 3, 4, 5] ...`, `LIVE PRECONDITION B True (exit 0)` and
+  `PRECONDITION B CHECK 23/23`, exit 0. Not edited under R51-201; it goes stale once the R5 (b) edit
+  lands.
+- `51-50-AMEND-CHECK.py.txt` (564 lines): `DRIVER_COMMIT` `:54`, `DRIVER_TOTAL` `:55`, `B_CODE` `:58`,
+  `PIN_LINES` `:24`, `pin_line_problems` `:267`. `--self-test` prints `SELF-TEST 21/21`; `--base
+  e59b42f2b0` prints `AMEND CHECK True [('51-30-PLAN.md', 260, [135, 137]), ('51-40-PLAN.md', 232,
+  [138])]`, exit 0. Not edited under R51-203; it goes stale once the R5 edits land.
+- Reviewer probe (`v51-r5-probe.py`, scratchpad, re-run by the orchestrator): P3, P3b, P3c (W1)
+  print `PRECONDITION B True`; P6 cross-section mutant killed by none of 51-49's 11 phases, and on
+  the own-section-Not-ruling / other-section-Fix phase the real code prints False, the mutant True
+  (W2).
+- No pytest test is added by the R5 fixes (R51-205): collected counts and 51-30 `:72` are unchanged.

@@ -4547,3 +4547,159 @@ R51-192; no option carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** 51-49 stands as planned: an earlier Critical id passes (b) when at least one `## R51-<nnn>, <id> disposition (` section carries `**Option selected (verbatim):** "Fix before F (gap plan)"`. T-51-433 stays `accept`.
+
+## R51-194, CR5129R5-W1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R5-W1 of `51-29-REVIEW-R5.md` (committed 7843414cfb; round R5, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2 findings). The
+"Recommended (my pick)" text in an option description was the orchestrator's own mark, and the
+question said so.
+
+### R51-194, header "R5-W1"
+
+**Question as asked:** CR5129R5-W1 (Warning): precondition (b) at 51-30 line 137 does not tie a Critical id to its round, and does not require ids to be unique. So one 'Fix before F' ruling can cover another round's Critical, or two Criticals in one round. I reproduced all three cases, and each printed PRECONDITION B True: round 2 re-uses round 1's id CR5129-C1; round 2 reads 'critical: 2' with both headings C1; round 2 holds a CR5129R7-C1 id. No step fails today, since there are no Criticals. A fix changes the pinned (b) code, so it needs a new amend check and another review round. (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Recommended (my pick). A gap plan adds round-prefix and uniqueness terms to (b), line-neutral, with a new amend check, then review round R6."
+- `Accept, recorded` -- "Carry it as a recorded residual. (b) stays as it is; this matters only if a later round has a Critical."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R5-W1 is fixed before the new F by a further gap plan (51-51 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R6 (`51-29-REVIEW-R6.md`, ids `CR5129R6-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-195, CR5129R5-W2 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R5-W2 of `51-29-REVIEW-R5.md` (committed 7843414cfb; round R5, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2 findings). The
+"Recommended (my pick)" text in an option description was the orchestrator's own mark, and the
+question said so.
+
+### R51-195, header "R5-W2"
+
+**Question as asked:** CR5129R5-W2 (Warning): nothing in 51-49-PRECONDITION-B-CHECK.py.txt proves that the 'Fix before F' line has to sit in the section the id itself heads. I reproduced it: a mutant of (b) that tests the heading and the option separately passes all 11 of the check's synthetic phases. On a phase where the id's own section says Not ruling now and another id's section says Fix before F, the real code prints False and the mutant prints True. T-51-425 names this check as its mitigation. No step fails; the (b) code is correct, the check just doesn't prove it. The fix adds one synthetic phase and its disarm leg. (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Recommended (my pick). A gap plan adds the cross-section phase and its in-memory disarm leg to the check; the (b) code is unchanged."
+- `Accept, recorded` -- "Carry it as a recorded residual; T-51-425's check stays weaker than its mitigation text says."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R5-W2 is fixed before the new F by a further gap plan (51-51 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R6 (`51-29-REVIEW-R6.md`, ids `CR5129R6-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-196, CR5129R5-I1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R5-I1 of `51-29-REVIEW-R5.md` (committed 7843414cfb; round R5, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2 findings). The
+"Recommended (my pick)" text in an option description was the orchestrator's own mark, and the
+question said so.
+
+### R51-196, header "R5-I1"
+
+**Question as asked:** CR5129R5-I1 (Info): the per-round Critical heading count only sees the exact '### CR5129...-C<n>' shape. A highest round reading 'critical: 0' still passes with a '### CR-01:' or '### BL-01:' heading (the reviewer agent's own template ids), with '##' or '####' headings, or with a lower-case id. I reproduced all six variants as True. To matter, it needs a frontmatter slip and an odd heading together. (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Accept, recorded` -- "Recommended (my pick). It needs two independent slips, and the reviewer dispatch already pins the heading shape."
+- `Fix before F (gap plan)` -- "Widen the heading match in (b): another change to the pinned code, with the same re-pin and review cost as W1."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Accept, recorded"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R5-I1 is accepted as a recorded residual, with no code or planning change. It is
+named in a recorded ruling, so it does not hold the 51-39 loop open. This ruling closes only CR5129R5-I1.
+
+## R51-197, CR5129R5-I2 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R5-I2 of `51-29-REVIEW-R5.md` (committed 7843414cfb; round R5, `critical: 0`). Asked in call
+1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2 findings). The
+"Recommended (my pick)" text in an option description was the orchestrator's own mark, and the
+question said so.
+
+### R51-197, header "R5-I2"
+
+**Question as asked:** CR5129R5-I2 (Info): an earlier round with a non-integer value such as 'critical: one' crashes (b) with a ValueError traceback; I reproduced it. That fails closed (exit 1, no PRECONDITION B True), but it is a path R51-185 did not name, where it wanted a clean False rather than a traceback. No step fails today. (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Accept, recorded` -- "Recommended (my pick). It already fails closed; changing it only changes how the refusal looks."
+- `Fix before F (gap plan)` -- "Make (b) print PRECONDITION B False with the file named, and add a case to the check (bundled with W1 if that is fixed)."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Accept, recorded"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R5-I2 is accepted as a recorded residual, with no code or planning change. It is
+named in a recorded ruling, so it does not hold the 51-39 loop open. This ruling closes only CR5129R5-I2.
+
+## R51-198, CR5129R5-I3 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R5-I3 of `51-29-REVIEW-R5.md` (committed 7843414cfb; round R5, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2 findings). The
+"Recommended (my pick)" text in an option description was the orchestrator's own mark, and the
+question said so.
+
+### R51-198, header "R5-I3"
+
+**Question as asked:** CR5129R5-I3 (Info): the new 51-40 line 138 warning speaks only to the developer. But the writer actually measured in this tree is the orchestrator's own context-monitor hook, which rewrites tracked .planning/STATE.md at about 75% context; GSD state helpers also write .planning/state.json. Either would turn the 51-40 run into a content FAIL. The warning also sits after the 'Run' instruction. It could only stop 51-40 Task 2, and only in the safe direction (a FAIL, never a false pass). (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Recommended (my pick). A line-neutral edit makes the 51-40 warning also bind the orchestrator (no state helpers, start 51-40 well below the context-monitor threshold) and moves it before Run."
+- `Accept, recorded` -- "Carry it as a recorded residual; an orchestrator write during 51-40 would show up as a content FAIL and go to the R51-192 re-run question."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R5-I3 is fixed before the new F by a further gap plan (51-51 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R6 (`51-29-REVIEW-R6.md`, ids `CR5129R6-`) on a fixed
+path list (51-39 Task 2).
+
+## R51-199, CR5129R5-I4 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R5-I4 of `51-29-REVIEW-R5.md` (committed 7843414cfb; round R5, `critical: 0`). Asked in call
+2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2 findings). The
+"Recommended (my pick)" text in an option description was the orchestrator's own mark, and the
+question said so.
+
+### R51-199, header "R5-I4"
+
+**Question as asked:** CR5129R5-I4 (Info): 51-30 precondition (a) now names 51-48..51-50, the same recurring pattern as R4-I6 and R3-I6. Any R5 'Fix before F' ruling makes it stale again, and since W1 and W2 are now ruled Fix, the next gap set will have to re-amend (a) once more. No step fails while R51-189 (by id inside 51-39) is followed. (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Fix before F (gap plan)` -- "Recommended (my pick). The R5 gap set amends (a) to name its own plans, as each earlier round did."
+- `Accept, recorded` -- "Record the pattern only; the R5 gap set would still have to amend (a) or 51-30 precondition (a) fails."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Fix before F (gap plan)"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R5-I4 is fixed before the new F by a further gap plan (51-51 onward) written after
+this ruling. Any route choice the finding leaves open, and anything the plan needs beyond what this
+option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
+ruled. The fix diff is then reviewed in round R6 (`51-29-REVIEW-R6.md`, ids `CR5129R6-`) on a fixed
+path list (51-39 Task 2).

@@ -4703,3 +4703,123 @@ this ruling. Any route choice the finding leaves open, and anything the plan nee
 option names, is a separate question to the developer (Q8). Nothing is dispatched until those are
 ruled. The fix diff is then reviewed in round R6 (`51-29-REVIEW-R6.md`, ids `CR5129R6-`) on a fixed
 path list (51-39 Task 2).
+
+## R51-200, the CR5129R5-W1 fix route (developer ruling, after R51-194)
+
+Asked in call 1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2
+questions); no option carried a preference.
+
+### R51-200, header "W1 route"
+
+**Question as asked:** Route for CR5129R5-W1 (R51-194, Fix before F). Today the 51-30 line 137 precondition (b) code accepts any CR5129 Critical id in any round file and never checks uniqueness, so one Fix-before-F record can stand for a re-filed id, a duplicated id, or a wrong-round prefix. Which route?
+
+**Options offered, in order:**
+
+- `Prefix + unique in code` -- "Line-neutral edit of the :137 code: each round's Critical ids must carry that round's prefix (CR5129-C for round 1, CR5129R<n>-C after) and be distinct within a round. Synthetic cases and disarm legs are added; the 1393-byte B_CODE and its sha256 pins change."
+- `Hand check in 51-30` -- "No code change. A line-neutral edit of 51-30's text adds an orchestrator hand check that every round's Critical headings carry that round's prefix and no id repeats."
+
+**Option selected (verbatim):** "Prefix + unique in code"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The 51-30 :137 (b) code is edited line-neutrally so that each round's Critical ids carry that round's prefix (`CR5129-C` for round 1, `CR5129R<n>-C` after) and are distinct within a round. Synthetic cases and disarm legs are added; the 1393-byte B_CODE length and its sha256 pins change.
+
+## R51-201, where the new (b) harness cases go (developer ruling, after R51-194 and R51-195)
+
+Asked in call 1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2
+questions); no option carried a preference.
+
+### R51-201, header "B harness"
+
+**Question as asked:** Where do the new (b) harness cases go (W1's cases if code changes, and W2's cross-section phase k12 with its two-any disarm leg, R51-195)? A :137 code change makes 51-49-PRECONDITION-B-CHECK.py.txt's B_CODE pin stale.
+
+**Options offered, in order:**
+
+- `New harness file` -- "As R51-186: a new $PH/51-5x-PRECONDITION-B-CHECK.py.txt carries the 23 cases plus the new ones; 51-49's file is left as committed, its stale output disclosed."
+- `Edit 51-49's harness` -- "51-49-PRECONDITION-B-CHECK.py.txt is edited in place to the new pins and cases. No new harness file."
+
+**Option selected (verbatim):** "New harness file"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** A new `$PH/51-5x-PRECONDITION-B-CHECK.py.txt` carries 51-49's 23 cases plus the W1 cases and W2's cross-section phase k12 with its two-any disarm leg. `51-49-PRECONDITION-B-CHECK.py.txt` is not edited; its stale output is disclosed.
+
+## R51-202, the CR5129R5-I3 fix route (developer ruling, after R51-198)
+
+Asked in call 1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2
+questions); no option carried a preference.
+
+### R51-202, header "I3 route"
+
+**Question as asked:** Route for CR5129R5-I3 (R51-198, Fix before F). The 51-40 line 138 warning addresses only the developer, but the measured writer is the orchestrator's own context-monitor hook (STATE.md at ~75% context) and state.* helpers (state.json); and the warning sits after the 'Run' instruction on :136. Which route?
+
+**Options offered, in order:**
+
+- `Edit :138 only` -- "Line-neutral edit of :138: the warning also binds the orchestrator (start the run at low context use, call no gsd-sdk or state.* helper until it ends). It stays after the Run line."
+- `Edit :136-:138` -- "Line-neutral edits of :136-:138 so the warning, with the orchestrator clause, comes before the Run instruction. The run command's bytes are unchanged."
+
+**Option selected (verbatim):** "Edit :138 only"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-40 :138 is edited line-neutrally so the warning also binds the orchestrator: start the run at low context use, and call no gsd-sdk or `state.*` helper until it ends. The warning stays after the Run line; :136 and :137 are not edited.
+
+## R51-203, the CR5129R5-I4 fix route and the amend-check pins (developer ruling, after R51-199)
+
+Asked in call 1 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2
+questions); no option carried a preference.
+
+### R51-203, header "I4 + amend"
+
+**Question as asked:** Route for CR5129R5-I4 (R51-199, Fix before F) and the amend-check pins. 51-30 :135 precondition (a) must also name the R5 fix plans (51-51 onward), and the W1/I3 edits make 51-50-AMEND-CHECK.py.txt's line and B_CODE pins stale. How is that met?
+
+**Options offered, in order:**
+
+- `(a) + new amend check` -- "As R51-181/R51-188: (a) names the R5 fix plans; the last R5 plan adds a new amend check pinning the R5 edits, the 51-40 pin lines and the driver; 51-50's check left as committed, staleness disclosed."
+- `(a) + edit 51-50's check` -- "(a) names the R5 fix plans; 51-50-AMEND-CHECK.py.txt is edited to the new pins. No new amend-check file."
+
+**Option selected (verbatim):** "(a) + new amend check"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-30 :135 precondition (a) also names the R5 fix plans (51-51 onward). The last R5 fix plan adds a new amend check pinning the R5 edits, the 51-40 pin lines and the driver. `51-50-AMEND-CHECK.py.txt` is not edited; its staleness is disclosed.
+
+## R51-204, how the R5 fix plans and R6 fit before 51-40 and 51-30 (developer ruling, 51-39 Task 2)
+
+Asked in call 2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2
+questions); no option carried a preference.
+
+### R51-204, header "Order"
+
+**Question as asked:** Order: how do the R5 fix plans (51-51 onward) and the R6 review fit before 51-40 and 51-30? Under these routes the driver does not change, so 51-40's driver pins (59e1c67ca5, 87/87) stay valid, and the R5 fixes add no pytest test.
+
+**Options offered, in order:**
+
+- `By id inside 51-39` -- "As R51-169/R51-189: dispatch 51-51 onward by explicit id; R6 goes to 51-29-REVIEW-R6.md (CR5129R6-) inside 51-39 Task 2's loop; commit 51-39's SUMMARY when the loop ends; then --gaps-only runs 51-40 and 51-30. No frontmatter edits."
+- `Amend and re-wave` -- "The last fix plan also edits 51-40 :5 and :6 line-neutrally so that 51-40 depends on it. 51-39's SUMMARY still comes before --gaps-only."
+
+**Option selected (verbatim):** "By id inside 51-39"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** The R5 fix plans, numbered from 51-51, are dispatched by explicit id; the R6 review (`51-29-REVIEW-R6.md`, ids `CR5129R6-`) follows inside 51-39 Task 2's loop; 51-39's SUMMARY is committed when that loop ends; only then does `--gaps-only` run 51-40 and 51-30. No frontmatter is edited.
+
+## R51-205, self-test cases in the R5 fixes (developer ruling, 51-39 Task 2)
+
+Asked in call 2 of two calls of the orchestrator's own `AskUserQuestion` (4 and 2
+questions); no option carried a preference.
+
+### R51-205, header "Cases"
+
+**Question as asked:** R51-190 covered new self-test cases for the R4 fixes. The R5 fixes add cases to: the new (b) harness (W1 round-prefix and uniqueness cases, W2 cross-section phase k12 and its two-any disarm leg, plus the carried 23) and the new amend check (new pins, including the edited 51-40 :138). Each comes with in-memory disarm legs as before. Are those within these rulings?
+
+**Options offered, in order:**
+
+- `Within the rulings` -- "New self-test and synthetic cases in those .py.txt scripts are covered, as under R51-150, R51-170 and R51-190. The plans state the new totals, and the records carry them."
+- `Rule each count` -- "Each script's new case count needs its own ruling, asked again with the case lists."
+
+**Option selected (verbatim):** "Within the rulings"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** New self-test and synthetic cases, with in-memory disarm legs, in the new (b) harness and the R5 fix set's new amend check are within R51-200..R51-204; the plans state the resulting totals and the records carry them. No pytest test is added by the R5 fixes.

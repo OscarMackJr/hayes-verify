@@ -1,0 +1,283 @@
+"""51-49 precondition (b) check: the code of 51-30 :137, run over synthetic phases and Git Bash.
+
+Usage (this repository's venv interpreter only, from the repository root, no argument):
+    ./.venv/Scripts/python.exe -B 51-49-PRECONDITION-B-CHECK.py.txt
+
+What is counted. It extracts the one (b) command from line 137 of 51-30-PLAN.md (raw bytes),
+checks that its code is the pinned 1393 bytes and passes through bash double quotes unchanged,
+runs the extracted command once through Git Bash with PH set to a synthetic phase and compares it
+with the direct run, and runs the code over eleven synthetic phases. Eight in-memory disarm legs
+tie each failure to its own rule: each changes only the code bytes in memory, never a file. It
+prints one `case ok|FAIL: <label>` line per counted case, then `PRECONDITION B CHECK
+<passed>/<total>`; exit 0 only when all twenty-three pass.
+
+What is printed apart (LIVE). The result of the code over this phase is printed on two LIVE lines,
+before the total. They are not cases: they never change the total or the exit code (R51-186).
+
+Git Bash is the named GIT_BASH path, never a bare shell name, because a bare name may resolve to
+WSL's System32 shell on this machine. Case 23 runs an in-memory backslash mutant through it,
+because MSYS argument transport also halves backslash runs, so a byte inspection alone cannot
+show that the command reaches the interpreter unchanged.
+
+Rulings: R51-182 (every round's Critical heading count equals its critical value, the highest
+round included), R51-183 (an earlier Critical id must head a Fix-before-F disposition section),
+R51-185 (critical lines count only inside the frontmatter; a stray review name fails, named,
+without a traceback), R51-186 (live result split out; the command runs through Git Bash),
+R51-190 (these cases are within the rulings).
+
+Reading taken of R51-183, kept by R51-193: an earlier Critical id passes when at least one
+`## R51-<nnn>, <id> disposition (` section carries the Fix-before-F option line. Other sections
+headed by the same id are not tested.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+PH_REL = ".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling"
+PH = REPO / PH_REL
+B_SHA256 = "8308e2840d02573ba3cb847b7975875c114e32b6d906f4503999d4500b5470d9"
+B_LEN = 1393
+GIT_BASH = r"C:\Program Files\Git\bin\bash.exe"
+COMMAND_RE = re.compile(rb'\x60(\./\.venv/Scripts/python\.exe -B -c "([^"]*)" \$PH)\x60')
+
+DISARM: dict[str, tuple[bytes, bytes]] = {
+    "unruled": (b" and not u;", b";"),
+    "highest": (b"h == ['0']", b"True"),
+    "count": (b"all(len(ids[k]) == int(v[k][0]) for k in range(len(t)))", b"True"),
+    "every_round": (b"for k in range(len(t)))", b"for k in range(len(t) - 1))"),
+    "option": ((rb"re.search(r'(?m)^\*\*Option selected \(verbatim\):\*\* \x22Fix before F "
+                rb"\(gap plan\)\x22(?=\n|\Z)', p)"), b"True"),
+    "heading": (rb"re.match(r'## R51-[0-9]+, ' + re.escape(i) + r' disposition \(', p)",
+                b"True"),
+    "frontmatter": (b"fm = [z.group(1) if z else '' for z in y]", b"fm = t"),
+    "stray": (b"ok = not s and ", b"ok = "),
+}
+
+FIX = '"Fix before F (gap plan)"'
+NOT_NOW = '"Not ruling now"'
+FENCE = "\x60" * 3
+TAIL = b"print('PRECONDITION B', ok)"
+MUTANT_TAIL = b"print('PRECONDITION B', ok, len('" + b"\\" * 8 + b"'))"
+
+Result = tuple[int | None, str, str, str]
+NONE_RESULT: Result = (None, "", "", "")
+
+
+def refuse_foreign_interpreter() -> None:
+    want = (REPO / ".venv" / "Scripts" / "python.exe").resolve()
+    if Path(sys.executable).resolve() != want:
+        print(f"PRECONDITION B CHECK REFUSED: interpreter {sys.executable} is not {want}")
+        raise SystemExit(2)
+
+
+def extract() -> list[re.Match[bytes]]:
+    """The COMMAND_RE matches on line 137 of 51-30-PLAN.md, read as raw bytes."""
+    lines = (PH / "51-30-PLAN.md").read_bytes().split(b"\n")
+    if len(lines) < 137:
+        return []
+    return list(COMMAND_RE.finditer(lines[136]))
+
+
+def bash_safe(code: bytes) -> bool:
+    if b"$" in code or b"\x60" in code or b'"' in code:
+        return False
+    return re.search(rb'\\[$\x60"\\\n]', code) is None
+
+
+def finish(proc: subprocess.CompletedProcess[bytes]) -> Result:
+    out = proc.stdout.decode("utf-8", "replace").replace("\r", "")
+    err = proc.stderr.decode("utf-8", "replace").replace("\r", "")
+    nonempty = [x for x in out.split("\n") if x.strip()]
+    return (proc.returncode, nonempty[-1] if nonempty else "", out, err)
+
+
+def run_code(code: bytes | None, directory: Path) -> Result:
+    """Run the code directly over a directory."""
+    if code is None:
+        return NONE_RESULT
+    try:
+        proc = subprocess.run([sys.executable, "-B", "-c", code.decode("ascii"), str(directory)],
+                              cwd=str(REPO), capture_output=True, timeout=120, check=False)
+    except subprocess.TimeoutExpired:
+        return NONE_RESULT
+    return finish(proc)
+
+
+def run_bash(command: bytes | None, directory: Path) -> Result:
+    """Run the command through the named Git Bash with PH set to the directory."""
+    if not Path(GIT_BASH).is_file() or command is None:
+        return NONE_RESULT
+    env = dict(os.environ)
+    env["PH"] = str(directory)
+    try:
+        proc = subprocess.run([GIT_BASH, "-c", command.decode("ascii")], cwd=str(REPO),
+                              env=env, capture_output=True, timeout=120, check=False)
+    except subprocess.TimeoutExpired:
+        return NONE_RESULT
+    return finish(proc)
+
+
+def passes(r: Result) -> bool:
+    return r[0] == 0 and r[1] == "PRECONDITION B True" and "Traceback" not in r[3]
+
+
+def fails(r: Result) -> bool:
+    return r[0] == 1 and r[1] == "PRECONDITION B False" and "Traceback" not in r[3]
+
+
+def disarm(code: bytes | None, key: str) -> bytes | None:
+    """The code with one rule replaced in memory, or None unless it occurs exactly once."""
+    needle, replacement = DISARM[key]
+    if code is None or code.count(needle) != 1:
+        return None
+    return code.replace(needle, replacement, 1)
+
+
+def round_name(n: int) -> str:
+    return "51-29-REVIEW.md" if n == 1 else f"51-29-REVIEW-R{n}.md"
+
+
+def round_text(value: int, ids: list[str], body: str = "") -> str:
+    text = f"---\nfindings:\n  critical: {value}\n---\n" + body
+    return text + "".join(f"### {i}: x\n" for i in ids)
+
+
+def section(rid: int, ident: str, option: str, body: str = "") -> str:
+    return (f"## R51-{rid}, {ident} disposition (synthetic)\n\n{body}"
+            f"**Option selected (verbatim):** {option}\n\n")
+
+
+def write(path: Path, text: str) -> None:
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def make_phase(directory: Path, k: int) -> Path:
+    """Write synthetic phase k1..k11: the base phase with the changes of k."""
+    directory.mkdir()
+    files = {
+        1: round_text(0, []),
+        2: round_text(1, ["CR5129R2-C1"]),
+        3: round_text(0, []),
+        10: round_text(0, []),
+    }
+    rulings = section(200, "CR5129R2-C1", FIX)
+    if k == 2:
+        rulings = section(200, "CR5129R2-C10", FIX)
+    elif k == 3:
+        files[10] = round_text(1, ["CR5129R10-C1"])
+    elif k == 4:
+        files[2] = round_text(2, ["CR5129R2-C1"])
+    elif k == 5:
+        files[10] = round_text(0, ["CR5129R10-C1"])
+    elif k == 6:
+        rulings = section(200, "CR5129R2-C1", NOT_NOW)
+    elif k == 7:
+        rulings = section(201, "CR5129R2-W1", FIX,
+                          "**Question as asked:** how is CR5129R2-C1 disposed?\n\n")
+    elif k == 8:
+        quoted = (f"{FENCE}yaml\n---\nfindings:\n  critical: 0\n---\n{FENCE}\n")
+        files[3] = round_text(0, [], quoted)
+    elif k == 9:
+        write(directory / "51-29-REVIEW-R2-draft.md", round_text(0, []))
+    elif k == 10:
+        files = {}
+        write(directory / "51-29-REVIEW-draft.md", round_text(0, []))
+    elif k == 11:
+        files[3] = "findings:\n  critical: 0\n"
+    for n, text in files.items():
+        write(directory / round_name(n), text)
+    write(directory / "51-RULINGS-EXECUTE.md", rulings)
+    return directory
+
+
+def main() -> int:
+    refuse_foreign_interpreter()
+    cases: list[tuple[str, bool]] = []
+    found = extract()
+    one = len(found) == 1
+    command = found[0].group(1) if one else None
+    code = found[0].group(2) if one else None
+    cases.append(("51-30 :137 holds exactly one (b) command", one))
+    cases.append(("the (b) code is the pinned 1393 bytes",
+                  code is not None and len(code) == B_LEN
+                  and hashlib.sha256(code).hexdigest() == B_SHA256))
+    cases.append(("the (b) code passes through bash double quotes unchanged",
+                  code is not None and bash_safe(code)))
+    with tempfile.TemporaryDirectory(prefix="r51-49-") as tmp:
+        root = Path(tmp)
+        phase = {k: make_phase(root / f"k{k}", k) for k in range(1, 12)}
+        direct = run_code(code, phase[1])
+        via_bash = run_bash(command, phase[1])
+        cases.append((("the extracted (b) command run once through Git Bash with PH set to a "
+                       "synthetic phase prints what the direct run prints"),
+                      passes(direct) and passes(via_bash) and direct[2] == via_bash[2]))
+        cases.append(("a Fix-before-F ruled earlier Critical with later rounds reading 0 passes",
+                      passes(run_code(code, phase[1]))))
+        cases.append(("an earlier Critical with no disposition section fails",
+                      fails(run_code(code, phase[2]))))
+        cases.append(("a Critical in the highest round fails", fails(run_code(code, phase[3]))))
+        cases.append(("an earlier round with fewer Critical ids than its count fails",
+                      fails(run_code(code, phase[4]))))
+        cases.append(("a highest round with a Critical heading and critical: 0 fails",
+                      fails(run_code(code, phase[5]))))
+        cases.append(("an earlier Critical whose disposition section is not Fix before F fails",
+                      fails(run_code(code, phase[6]))))
+        cases.append(("an earlier Critical named only outside a disposition heading fails",
+                      fails(run_code(code, phase[7]))))
+        cases.append(("a critical line quoted in a round's body is not counted",
+                      passes(run_code(code, phase[8]))))
+        k9 = run_code(code, phase[9])
+        k10 = run_code(code, phase[10])
+        cases.append(("a stray 51-29-REVIEW*.md name fails without a traceback, naming the file",
+                      fails(k9) and "51-29-REVIEW-R2-draft.md" in k9[2]
+                      and fails(k10) and "51-29-REVIEW-draft.md" in k10[2]))
+        cases.append(("a round whose only critical line is outside its frontmatter fails",
+                      fails(run_code(code, phase[11]))))
+        cases.append(("unruled rule disarmed lets an earlier Critical with no section pass",
+                      passes(run_code(disarm(code, "unruled"), phase[2]))))
+        cases.append(("highest-round rule disarmed lets a Critical in the highest round pass",
+                      passes(run_code(disarm(code, "highest"), phase[3]))))
+        cases.append(("count-match rule disarmed lets a miscounted round pass",
+                      passes(run_code(disarm(code, "count"), phase[4]))))
+        cases.append((("count match over earlier rounds only lets the highest round's "
+                       "uncounted Critical pass"),
+                      passes(run_code(disarm(code, "every_round"), phase[5]))))
+        cases.append(("option-line rule disarmed lets a Not ruling now Critical pass",
+                      passes(run_code(disarm(code, "option"), phase[6]))))
+        cases.append(("heading rule disarmed lets a Critical named in another section pass",
+                      passes(run_code(disarm(code, "heading"), phase[7]))))
+        cases.append(("frontmatter rule disarmed lets a body-only critical line pass",
+                      passes(run_code(disarm(code, "frontmatter"), phase[11]))))
+        cases.append(("stray rule disarmed lets a phase with a stray name pass",
+                      passes(run_code(disarm(code, "stray"), phase[9]))))
+        mutant_ok = False
+        if command is not None and code is not None and command.count(TAIL) == 1:
+            m_code = code.replace(TAIL, MUTANT_TAIL, 1)
+            m_command = command.replace(TAIL, MUTANT_TAIL, 1)
+            m_direct = run_code(m_code, phase[1])
+            m_bash = run_bash(m_command, phase[1])
+            mutant_ok = (m_direct[0] == 0 and m_bash[0] == 0 and m_direct[2] != m_bash[2])
+        cases.append((("the Git Bash comparison catches a code that bash quoting alters "
+                       "(in-memory backslash mutant)"), mutant_ok))
+    live = run_code(code, PH)
+    passed = 0
+    for label, ok in cases:
+        print(f"case {'ok' if ok else 'FAIL'}: {label}")
+        passed += ok
+    rounds = [x for x in live[2].split("\n") if x.startswith("ROUNDS ")]
+    print("LIVE " + (rounds[0] if rounds else "ROUNDS (no (b) command was run over this phase)"))
+    verdict = {"PRECONDITION B True": "True", "PRECONDITION B False": "False"}.get(live[1], "None")
+    print(f"LIVE PRECONDITION B {verdict} (exit {live[0]})")
+    print(f"PRECONDITION B CHECK {passed}/{len(cases)}")
+    return 0 if passed == len(cases) == 23 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

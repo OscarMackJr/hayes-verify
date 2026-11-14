@@ -4823,3 +4823,27 @@ questions); no option carried a preference.
 **Free-text notes (verbatim):** none
 
 **Disposition.** New self-test and synthetic cases, with in-memory disarm legs, in the new (b) harness and the R5 fix set's new amend check are within R51-200..R51-204; the plans state the resulting totals and the records carry them. No pytest test is added by the R5 fixes.
+
+## R51-206, the prose clause on 51-30 :137 beside the R51-200 code edit (developer ruling)
+
+Raised by the CR5129R5 gap planner as a Q8 stop (blocks 51-51 and 51-52). Asked in one call of the
+orchestrator's own `AskUserQuestion`; no option carried a preference.
+
+### R51-206, header "Q-R5-1"
+
+**Question as asked:** Planner stop Q-R5-1 (blocks 51-51 and 51-52). R51-200 rules an edit of 'the :137 code' (round prefix + uniqueness). Both plans also add one prose clause to the same 51-30 line 137, before 'run': "every round's Critical ids carry that round's prefix (CR5129-C for round 1, CR5129R<n>-C after) and are distinct within the round (R51-200)". 51-49 did the same under R51-182 (its PROSE_A), and the R5 review raised nothing about that. No ruling names prose, though. Which?
+
+**Options offered, in order:**
+
+- `Code + prose clause` -- "Plans stand as written: line 137 becomes 2448 bytes; 51-30's text describes every rule the code enforces. 51-52's amend check has 4 EDITS rows."
+- `Code only` -- "Drop the prose row: line 137 becomes 2303 bytes; the planner revises pins, case 23 and constants in both plans. 51-30's prose then under-describes (b)."
+- `Code + reworded prose` -- "You supply or approve different wording (type it in Other/notes); the planner re-measures PROSE_REPL and the file pins."
+
+**Option selected (verbatim):** "Code + prose clause"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** 51-51 and 51-52 stand as planned: besides the R51-200 code edit, 51-30 :137 gains the
+one prose clause quoted above, before `run`; the line becomes 2448 bytes, and 51-52's amend check
+carries four EDITS rows (:135, the :137 prose row, the :137 command row, :138). This ruling
+authorizes that one clause only.

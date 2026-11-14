@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 78
-  completed_plans: 71
+  completed_plans: 72
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -110,6 +110,7 @@ progress:
 # 2026-11-13: 51-39 R4 review f5ce4c9ed0 (0 C/1 W/6 I), all seven Fix before F (R51-175..181 b024f0c050); routes R51-182..190 91ec065ee8, G10 a92368c960, planner stops R51-191..193 a0b4f80414; gap plans 51-48..51-50 added 7337cd4e01 (plan-checker passed round 2 after a text fix) -> ROADMAP 41/50 In Progress, plans 69/78; percent unchanged (phases).
 # 2026-11-13: 51-48 done 2c41cacec1 (build check existing_outputs symlink clause dropped, SELF-TEST 33 passed), SUMMARY acf60a211f -> ROADMAP 42/50, plans 70/78; percent unchanged (phases).
 # 2026-11-13: 51-49 done bce4e256cf (51-30 :137 (b) every-round count, Fix-before-F record, frontmatter only, stray refusal; 51-49-PRECONDITION-B-CHECK RED 9/23 -> GREEN 23/23 via Git Bash; 51-30 sha c6c3d10d18, 51-47 B-check stale 7/11 disclosed), SUMMARY e4ed19c09c -> ROADMAP 43/50, plans 71/78; percent unchanged (phases).
+# 2026-11-14: 51-50 done 35d8ba480f (51-30 :135 (a) names 51-48..51-50; 51-40 :138 R51-184 warning only, pin lines untouched; 51-50-AMEND-CHECK RED 17/20 -> SELF-TEST 21/21, --base e59b42f2b0 AMEND CHECK True; 51-30 sha e4bd82315c, 51-40 sha a60c7341ed; 51-47 amend + B-checks stale, disclosed), SUMMARY e50d7b9c92 -> ROADMAP 44/50, plans 72/78; percent unchanged (phases).
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

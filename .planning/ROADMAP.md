@@ -2322,7 +2322,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-46-PLAN.md -- gap: rehearsal driver also guards all-files porcelain lines and content sha256; widened n0 literal regex (CR5129R3-I3, I4; R51-165, R51-166, R51-171) (HGATE-02)
 - [x] 51-47-PLAN.md -- gap: 51-30 (b) highest round reads 0, (a) covers 51-41+, 51-40 pins and lines; 51-47-AMEND-CHECK runs the driver; 51-47-PRECONDITION-B-CHECK (CR5129R3-W1, I5, I6; R51-162, R51-167, R51-168, R51-172..174) (HGATE-02)
 - [x] 51-48-PLAN.md -- gap: build check existing_outputs drops the dead symlink clause (CR5129R4-I5; R51-187) (HGATE-02)
-- [ ] 51-49-PLAN.md -- gap: 51-30 (b) counts every round, Fix-before-F record, frontmatter only, refuses strays; 51-49-PRECONDITION-B-CHECK runs it through Git Bash (CR5129R4-W1, I1, I3, I4; R51-182, R51-183, R51-185, R51-186, R51-193) (HGATE-02)
+- [x] 51-49-PLAN.md -- gap: 51-30 (b) counts every round, Fix-before-F record, frontmatter only, refuses strays; 51-49-PRECONDITION-B-CHECK runs it through Git Bash (CR5129R4-W1, I1, I3, I4; R51-182, R51-183, R51-185, R51-186, R51-193) (HGATE-02)
 - [ ] 51-50-PLAN.md -- gap: 51-30 (a) names 51-48..51-50, 51-40 :138 warning, 51-50-AMEND-CHECK re-pins (b) code, 51-40 pin lines and driver (CR5129R4-I2, I6; R51-181, R51-184, R51-188, R51-191, R51-192) (HGATE-02)
 
 ## Progress
@@ -2382,7 +2382,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 42/50 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 43/50 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

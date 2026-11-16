@@ -4245,3 +4245,48 @@ Runs, one process at a time in the background (S2):
 
 Packet sha256: `d46766034996d356b389a78c02a4e676c5d56d15b476eeff15cc08cb851216ae` (as predicted;
 no fix plan re-rendered it).
+
+## 51-30 Task 3 -- targeted pass and re-registration
+
+By the orchestrator (51-30 Task 3; D51-04), at `31986312ca5cfd5d42c2c1bd04c26998a740b8e5`, one test
+process at a time (S2), over exactly 51-08 Task 3's file set, output `<SP>/r51-30-targeted.txt`.
+`<COUNT>`, collected by the orchestrator before Task 2 at `2372a7eaf0` (no src/tests/scripts change
+since): 8929.
+
+`51-TARGETED-CHECK.py.txt --self-test`:
+
+```
+ok clean: (0, 0, 0, 0)
+ok one unexpected: (1, 0, 0, 1)
+ok one error: (0, 1, 0, 1)
+ok cut off: (0, 0, 1, 1)
+ok all known: (0, 0, 2, 0)
+ok known plus unexpected: (1, 0, 1, 1)
+ok empty output: (0, 0, 0, 1)
+ok thirteen expected ids loaded: 13
+ok all thirteen known: (0, 13, 0)
+SELF-TEST 9/9
+```
+
+Verdict over `<SP>/r51-30-targeted.txt` (exit 0):
+
+```
+UNEXPECTED []
+ERRORS []
+KNOWN FAILED 4
+SUMMARY 4 failed, 2858 passed in 2042.02s (0:34:02)
+PROBLEMS 0
+```
+
+Pytest final line: `4 failed, 2858 passed in 2042.02s (0:34:02)` (predicted `4 failed, 2858 passed`; held). The run took
+2042 s against 7880.78 s at old F, whose run included the standby stall.
+
+M19-34 `call` seconds (durations list): 3.14 s
+(`test_every_declared_mutant_is_killed_by_its_named_control[M19-34]`). G3's 350-470 s band
+predates the 51-31 fix; 51-36 measured 3.93 s. Recorded as measured.
+
+Whole-tree collect (`<SP>/r51-30-collect.txt`): `8929 tests collected in 11.17s`, equal to `<COUNT>`.
+
+**Re-registered collected at the new F:** 8929
+
+**Re-registered run order:** shard-1,shard-2,shard-3,shard-4,shard-5,shard-6

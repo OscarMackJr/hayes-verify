@@ -4847,3 +4847,69 @@ orchestrator's own `AskUserQuestion`; no option carried a preference.
 one prose clause quoted above, before `run`; the line becomes 2448 bytes, and 51-52's amend check
 carries four EDITS rows (:135, the :137 prose row, the :137 command row, :138). This ruling
 authorizes that one clause only.
+
+## R51-207, CR5129R6-W1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R6-W1 of `51-29-REVIEW-R6.md` (committed 2b55a09aa3; round R6, `critical: 0`). Asked in one
+call of the orchestrator's own `AskUserQuestion` (3 findings). The "Recommended (my pick)" text
+in an option description was the orchestrator's own mark, and the question said so.
+
+### R51-207, header "R6-W1"
+
+**Question as asked:** CR5129R6-W1 (Warning): the new 51-51 (b) check tests the round-prefix rule only with round 2 sitting second in the list. Three in-memory mutants of that term pass all 16 synthetic phases; I reproduced all three. They read the round from list position instead of the file's number, replace '-C[0-9]+' with '.*', or use a match without the tail. On probe phases the real code prints False and each mutant prints True: rounds 1,3,5 with R3 holding CR5129R2-C1; round 1 holding CR5129R2-C1; round 2 holding CR5129R21-C1. T-51-445 names this check as its mitigation, the same pattern as R5-W2. No step fails today: the committed :137 code is correct and its sha256 is pinned twice. It matters only if a later round re-pins the (b) code. (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Accept, recorded` -- "Recommended (my pick). The code is right and sha-pinned in two places; the gap matters only on a future re-pin, and each Fix round so far has produced a new harness-strength finding. Accepting lets the loop close."
+- `Fix before F (gap plan)` -- "A new harness file adds three phases (a round gap, a round-1 wrong prefix, an R21 id in round 2) plus positional and tail disarm legs; no code change. Then review round R7."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Accept, recorded"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R6-W1 is accepted as a recorded residual, with no code or planning change. `51-51-PRECONDITION-B-CHECK.py.txt` does not kill the positional, wildcard-tail or no-tail mutants of the R51-200 prefix term; T-51-445's mitigation is therefore weaker than its text for those three forms, and the committed :137 code is protected against them only by its sha256 pins (51-51 harness, 51-52 amend check). This ruling closes only CR5129R6-W1.
+
+## R51-208, CR5129R6-I1 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R6-I1 of `51-29-REVIEW-R6.md` (committed 2b55a09aa3; round R6, `critical: 0`). Asked in one
+call of the orchestrator's own `AskUserQuestion` (3 findings). The "Recommended (my pick)" text
+in an option description was the orchestrator's own mark, and the question said so.
+
+### R51-208, header "R6-I1"
+
+**Question as asked:** CR5129R6-I1 (Info): precondition (b) does not require round numbers to run 1..N without gaps, so a missing round file goes unnoticed. I reproduced it: rounds 1, 2, 4 print PRECONDITION B True. Nothing fails today, since the live rounds are 1..6. If a round file were lost, (b) would pass instead of stopping. A fix adds a contiguity term to (b), which re-pins the code and needs a new harness, disarm legs and an amend check. (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Accept, recorded` -- "Recommended (my pick). Round files are committed and every round is recorded in the rulings file and in git; losing one would need a deletion that the porcelain checks see."
+- `Fix before F (gap plan)` -- "Add n == list(range(1, len(n) + 1)) to (b), with a new harness, legs and amend check, then review round R7."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Accept, recorded"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R6-I1 is accepted as a recorded residual, with no code or planning change. Precondition (b) does not check that round numbers are contiguous. This ruling closes only CR5129R6-I1.
+
+## R51-209, CR5129R6-I2 disposition (developer ruling, 51-39 Task 2)
+
+Finding CR5129R6-I2 of `51-29-REVIEW-R6.md` (committed 2b55a09aa3; round R6, `critical: 0`). Asked in one
+call of the orchestrator's own `AskUserQuestion` (3 findings). The "Recommended (my pick)" text
+in an option description was the orchestrator's own mark, and the question said so.
+
+### R51-209, header "R6-I2"
+
+**Question as asked:** CR5129R6-I2 (Info): the recurring pattern again (R5-I4, R4-I6, R3-I6; T-51-466 accepts it). 51-30 precondition (a) on line 135 names fix plans only up to 51-52. Nothing fails today while R51-204's order holds. It needs action only if W1 or I1 is ruled Fix; then the next gap set re-amends (a). (Recommended is my own pick.)
+
+**Options offered, in order:**
+
+- `Accept, recorded` -- "Recommended (my pick) if W1 and I1 are accepted: (a) is then complete. If you rule either of them Fix, this needs to be Fix too."
+- `Fix before F (gap plan)` -- "The next gap set amends (a) to name its own plans, as each earlier round did."
+- `Not ruling now` -- "Pauses the gap set before 51-40."
+
+**Option selected (verbatim):** "Accept, recorded"
+
+**Free-text notes (verbatim):** none
+
+**Disposition.** CR5129R6-I2 is accepted as a recorded residual, with no code or planning change. With R51-207 and R51-208 accepted, no R6 fix plan exists, so 51-30 :135 (a) naming fix plans up to 51-52 is complete. This ruling closes only CR5129R6-I2.

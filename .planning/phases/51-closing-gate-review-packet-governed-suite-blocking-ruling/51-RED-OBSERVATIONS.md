@@ -4180,3 +4180,68 @@ Prediction versus measured:
   R' commit ids in both clones, which differ from 51-35's because P0 differs.
 
 The earlier runs, 51-28 at `b94182cbb8` and 51-35 at `92dde0e143`, are not counted here.
+
+## 51-30 Task 2 -- ready to re-freeze
+
+By the orchestrator (51-30 Task 2; R51-94, D51-04). P0 `2372a7eaf0cd6c863df5082a71807583be4c0490`;
+N0 268 is the pre-registered porcelain baseline of G5/G7, not a measured value. Task 1 (keep-awake)
+was answered before this task; its record is in 51-30-SUMMARY.md. Precondition outputs, verbatim
+(script `<SP>/p51-30-pre.py`, output `<SP>/p51-30-pre.txt`; (b) and (d) run the plan's commands
+as written):
+
+```
+P0 2372a7eaf0cd6c863df5082a71807583be4c0490 N0 268 (pre-registered)
+(a) R51-105 option selected ['"Defect"']
+(a) 51-31-SUMMARY commit d95113f825
+(a) 51-32-SUMMARY commit 7af153b41d
+(a) 51-33-SUMMARY commit c611490ded
+(a) 51-34-SUMMARY commit f8f7af9214
+(a) 51-36-SUMMARY commit 578cf1f6cb
+(a) 51-37-SUMMARY commit 709882f67b
+(a) 51-38-SUMMARY commit 65b38c1c92
+(a) 51-41-SUMMARY commit 3455b89bd3
+(a) 51-42-SUMMARY commit 4f4833ecb4
+(a) 51-43-SUMMARY commit 0e122aacaf
+(a) 51-44-SUMMARY commit 9668541a1f
+(a) 51-45-SUMMARY commit 317ebebe9e
+(a) 51-46-SUMMARY commit e85042af41
+(a) 51-47-SUMMARY commit c95362cff4
+(a) 51-48-SUMMARY commit acf60a211f
+(a) 51-49-SUMMARY commit e4ed19c09c
+(a) 51-50-SUMMARY commit e50d7b9c92
+(a) 51-51-SUMMARY commit 5353448015
+(a) 51-52-SUMMARY commit 0d8ee44792
+(a) missing [] OK
+(b) ROUNDS [1, 2, 3, 4, 5, 6] STRAY [] CRITICAL LINES [1, 1, 1, 1, 1, 1] HIGHEST ['0'] CRITICAL IDS [[], [], [], [], [], []] UNRULED []
+PRECONDITION B True exit 0
+(b) 51-29 Task 2 id script [] exit 0
+(c) R 5e16004379a525b1f13d2a97023b55205b68df65 from '**51-28 rehearsal HEAD (re-run 2):** 5e1'
+(c) section holds REHEARSAL OK True
+(c) EXIT=0
+(c) newest G2 **51-28 G2 clears after commit:** yes
+(d) F1 RULING True exit 0
+(d) R51-10[0-4] headers 5
+(d) 51-09 old-ledger grep 0
+(d) 51-10 G2 grep 2
+(d) porcelain of 51-09..11 ''
+(e) HTST-04 tick lines 1
+(e) Newest review round lines 1
+(e) freeze_fact_problems, packet==render, sha256: [] True d46766034996d356b389a78c02a4e676c5d56d15b476eeff15cc08cb851216ae exit 0
+```
+
+Each of (a)-(e) is met: (a) R51-105 reads "Defect" and every fix plan's SUMMARY is committed;
+(b) PRECONDITION B True, id script []; (c) R is the 51-40 re-run 2 value, its section holds the OK
+verdict, the tests/scripts/src diff exits 0, newest G2 yes; (d) F1 RULING True, 5 headers, greps 0
+and 2, the three plan files clean; (e) one line each, freeze_fact_problems() [], packet equals render.
+
+Runs, one process at a time in the background (S2):
+
+- Wave-merge set (the 51-08 ten files), `<SP>/r51-30-wave-merge.txt`: `403 passed in 487.04s (0:08:07)`
+  (predicted 403 passed).
+- `tests/test_v61_closing_packet.py` alone: `41 passed in 180.62s (0:03:00)`; estimate row
+  `41 passed in 166.90s` (passed count equal; seconds differ, recorded, not edited: tests/ frozen since R).
+- `tests/test_v61_closing_gate.py` alone: `38 passed in 30.12s`; estimate row `38 passed in 15.89s`
+  (passed count equal; seconds differ, recorded, not edited).
+
+Packet sha256: `d46766034996d356b389a78c02a4e676c5d56d15b476eeff15cc08cb851216ae` (as predicted;
+no fix plan re-rendered it).

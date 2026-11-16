@@ -2303,7 +2303,7 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-27-PLAN.md -- gap: M19-34 evidence (targeted run, Kernel-Power events, call path) and the blocking defect/stall checkpoint; keep-awake prepared for the developer; no fix pre-written (R51-95, R51-97) (HGATE-02) -- not autonomous
 - [x] 51-28-PLAN.md -- gap: the post-F path rehearsed in git clone --local copies before F, EQUAL and MISMATCH states plus a rehearsal-marked R'; settles G2 (R51-94, R51-103) (HGATE-02, HGATE-01) -- not autonomous
 - [x] 51-29-PLAN.md -- gap: code review of the gap diff with an explicit file list to 51-29-REVIEW.md, every finding disposed by the developer (HGATE-01, HGATE-02) -- not autonomous
-- [ ] 51-30-PLAN.md -- gap: re-freeze -- keep-awake checkpoint, gap set shown closed, wave-merge set, targeted pass within the 13, collected count and run order re-registered; then 51-09..51-11 by id (R51-94, R51-104) (HGATE-02) -- not autonomous
+- [x] 51-30-PLAN.md -- gap: re-freeze -- keep-awake checkpoint, gap set shown closed, wave-merge set, targeted pass within the 13, collected count and run order re-registered; then 51-09..51-11 by id (R51-94, R51-104) (HGATE-02) -- not autonomous
 - [x] 51-31-PLAN.md -- gap: walk git reads re-issued on TimeoutExpired, then the named exit-6 refusal WALK_GIT_TIMEOUT; the walk's root check also refuses by name (R51-106 fixes 1+2, R51-110) (HGATE-02) -- not autonomous
 - [x] 51-32-PLAN.md -- gap: _default_walk memoized per process under a key holding its call-time bindings; no mutant targets the walk (R51-106 fix 4) (HGATE-02) -- not autonomous
 - [x] 51-33-PLAN.md -- gap: killer legs retried harness-wide on a raw TimeoutExpired or the walk refusal; a persisting timeout never counts as a kill (R51-106 fix 3, R51-107, R51-108) (HGATE-02)
@@ -2384,7 +2384,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 48/52 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 49/52 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

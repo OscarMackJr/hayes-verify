@@ -7,15 +7,16 @@ stopped_at: v6.2 OPENED 2026-11-17 (/gsd-new-milestone; Q1 answered in plain tex
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-17
-last_activity_desc: v6.2 DEMO-4 Debt Closure opened; requirements next; phases 52-55.
+last_activity_desc: v6.2 roadmap approved (Q22, 3202a01bd8): phases 52-55, 14 requirements; next /gsd-discuss-phase 52.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
   percent: 0
 # v6.2 opened 2026-11-17: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
+# 2026-11-17: v6.2 roadmap approved (Q22), phases 52-55 (4), plans TBD -> total_phases 4, plans 0/0, percent 0.
 # The v6.1 derivation below is history (shipped 5/5, 80/80).
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.

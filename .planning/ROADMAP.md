@@ -11,6 +11,7 @@
 - ✅ **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–39 (shipped 2026-10-13)
 - ✅ **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (shipped 2026-11-04)
 - ✅ **v6.1 — DEMO-4 Hardening** — Phases 47–51 (shipped 2026-11-16)
+- 🚧 **v6.2 — DEMO-4 Debt Closure** — Phases 52–55 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -281,6 +282,35 @@ edit (Q7). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 51: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
   packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit, and
   a blocking checkpoint records the developer's own ruling on each item
+
+### 🚧 v6.2 — DEMO-4 Debt Closure (Phases 52–55, in progress)
+
+**Milestone Goal:** On fixtures only, fix or record the debt v6.1 carried forward and nothing else:
+the integration warnings WR1-WR5, Nyquist validation for phases 48-51 (Phase 47 N/A), the SUMMARY
+`requirements-completed` metadata for 27 v6.1 ids, the CR5129* findings and T-50-98 routed to the gate,
+a carried-to-packet guard, and the three Q19 extras (the 13 expected failing ids, the Phase 48 "3
+plans" line, and NEXT/NEXT_NONE put to the developer again). Nothing in this milestone runs live:
+CLAUDE.md § Scope governs unamended, there is no run request, CLAUDE.md is not edited, and every
+success criterion is checkable by fixture test, code inspection, or written record (Q2). The phase
+shape is ruled (Q18): records first, then code debt, then Nyquist after the code has landed, and
+finally a blocking gate where the developer rules on each carried item's outcome (Q4). Item forks are
+ruled at the start and only their sub-forks are asked at each phase (Q8); a ruled fork pre-authorizes
+only the codes, counts and assertions its option names, and any other change is a developer stop (Q7);
+each plan names the exact `src/`, `schemas/`, `tests/` and `scripts/` paths it may edit (Q6).
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
+`.planning/v6.2-MILESTONE-START-RULINGS.md` (Q1-Q21).
+
+- [ ] **Phase 52: Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line** - The v6.2
+  dispatch rule is recorded, the 27 v6.1 ids are back-filled into SUMMARY metadata by hand, Phase 50 is
+  re-verified to a new round-3 file, and the Phase 48 plans line is true, with no code changed
+- [ ] **Phase 53: Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures** - `compare`
+  defaults to the V61 ids, both seal checks are proven load-bearing, the stale v6.1 packet comment is
+  fixed line-neutrally, and each of the 13 expected failing ids is diagnosed or re-ruled
+- [ ] **Phase 54: Nyquist Validation of Phases 48-51** - Phases 48-51 are Nyquist-validated after the
+  code has landed, Phase 47 is recorded N/A, and each residual is ruled at a developer checkpoint
+- [ ] **Phase 55: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
+  v6.2 packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit,
+  and a blocking checkpoint records the developer's own ruling on each item
 
 ### 📋 Deferred — not yet planned
 
@@ -2327,6 +2357,118 @@ prepared or started, and CLAUDE.md is not edited.
 - [x] 51-51-PLAN.md -- gap: 51-30 (b) round-prefix and per-round uniqueness of Critical ids; 51-51-PRECONDITION-B-CHECK adds the cross-section case (CR5129R5-W1, W2; R51-200, R51-201, R51-206) (HGATE-02)
 - [x] 51-52-PLAN.md -- gap: 51-30 (a) names 51-51..51-52, 51-40 :138 warning binds the orchestrator, 51-52-AMEND-CHECK re-pins (CR5129R5-I3, I4; R51-202, R51-203, R51-191, R51-192) (HGATE-02)
 
+### Phase 52: Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line
+**Goal**: Before any code phase, the records that govern v6.2 are true. The v6.2 dispatch rule is
+written down (Q6, Q7); each of the 27 v6.1 requirement ids missing from SUMMARY `requirements-completed`
+is back-filled by hand into the SUMMARY that completed it (Q15); Phase 50 gets a fresh goal-backward
+round-3 re-verification in a new file covering 418bf1eaee, with the round-2 file left byte-unchanged so
+its citations hold (Q13); and the ROADMAP Phase 48 plans line is true by a line-neutral edit or a cited
+record (Q19). Which SUMMARY gets which id, and the metadata key form, are sub-forks asked in this
+phase's discussion (Q8). No `src/`, `schemas/`, `tests/` or `scripts/` file changes in this phase.
+**Depends on**: Nothing (first phase of v6.2; follows Phase 51)
+**Requirements**: KGOV-01, KMETA-01, KWR-05, KREC-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `.planning/v6.2-DISPATCH-RULE.md` states that every v6.2 plan names its permitted `src/`,
+     `schemas/`, `tests/` and `scripts/` paths and its dispatch prompt carries that list, and that a ruled
+     fork pre-authorizes only the codes, counts and assertions its option names, anything else being a
+     developer stop; every later v6.2 PLAN.md can be inspected for its list.
+  2. Each of the 27 v6.1 requirement ids appears in `requirements-completed` in the frontmatter of the
+     SUMMARY that completed it, placed and keyed as the developer's verbatim sub-fork rulings name, edited
+     by hand with no `requirements.mark-complete` call; a byte comparison against the phase-start commit
+     shows no SUMMARY body line changed.
+  3. A new round-3 re-verification file for Phase 50 exists, is goal-backward and names 418bf1eaee among
+     what it covers, and `git diff --quiet 8bedd97216 HEAD --
+     .planning/phases/50-test-governance-expected-failures-nyquist/50-VERIFICATION.md` exits 0.
+  4. The ROADMAP Phase 48 `**Plans**` line names its four ticked plans 48-01..48-04, any edit made for it
+     leaves the ROADMAP line count unchanged, and a written record cites the commit that made it true;
+     `git diff --quiet <phase-start commit> HEAD -- src schemas tests scripts pyproject.toml .gitignore`
+     exits 0.
+**Plans**: TBD
+
+### Phase 53: Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures
+**Goal**: The carried code warnings are fixed as ruled and the 13 expected failing ids are settled.
+`compare` in `scripts/suite_shard_tools.py` defaults to `V61_EXPECTED_FAILED_IDS` with the D40-07 test
+kept (WR1, Q9); both seal checks, TERMINAL_PACKAGE_CONTENT_MISMATCH and the Phase 44 digest check in
+`_sealed_consistent`, are kept and each proven load-bearing (WR2, Q10); the stale comment at
+`tests/v61_closing_packet.py:690` is rewritten in place (WR4, Q12); and each of the 13
+`V61_EXPECTED_FAILED_IDS` is diagnosed or re-ruled (Q19). The 13-ids approach and whether a small
+helper is lifted in `src/` for WR2 are sub-forks asked in this phase's discussion (Q8); the expected
+failed set this phase ends with is the one Phase 55's governed suite is compared against (KGATE-02).
+Each plan names its permitted paths under the v6.2 dispatch rule, and nothing in `../ems` changes.
+**Depends on**: Phase 52
+**Requirements**: KWR-01, KWR-02, KWR-04, KXF-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Code inspection shows `compare` defaults `expected_failed` to `V61_EXPECTED_FAILED_IDS`;
+     `test_the_run_comparison_reports_a_missing_an_extra_and_a_moved_node_id` still exists and passes,
+     changed only as the Q9 option names, and the removed-tests check in
+     `tests/test_suite_shard_completeness.py` passes.
+  2. Both seal checks remain in `src/`, and two named in-memory tests each disarm one check and show the
+     other still refuses; any helper lifted in `src/` is the one the developer's sub-fork ruling names,
+     and the crash-matrix call-site and module-name lists pass with it.
+  3. `tests/v61_closing_packet.py` no longer says "HTST-04 and HGATE-* are open", its line count is
+     unchanged, and its diff against the phase-start commit is that one comment line and nothing else.
+  4. A written record names each of the 13 `V61_EXPECTED_FAILED_IDS` with its diagnosed cause or its
+     re-ruling, under the approach the developer rules as this phase's sub-fork; the resulting expected
+     failed set is recorded as the developer's verbatim ruling for Phase 55 to compare against, and the
+     `../ems` sibling tree's HEAD and status are recorded equal before and after.
+  5. Every path the phase edits is on its plan's permitted list, any test added is listed in
+     `tests/suite_shards.json`, and the shard partition test passes.
+**Plans**: TBD
+
+### Phase 54: Nyquist Validation of Phases 48-51
+**Goal**: After the Phase 53 code has landed, each of `48-VALIDATION.md` to `51-VALIDATION.md` is
+brought to Nyquist compliance or its remaining gaps are put to the developer as residuals, and Phase 47
+is recorded N/A as records-only (Q14). Residuals are ruled at a developer checkpoint, as Phase 50 did
+for phases 40-46; that checkpoint is never auto-approvable and is never satisfied by agent-authored
+text.
+**Depends on**: Phase 53
+**Requirements**: KNYQ-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Each of `48-VALIDATION.md` to `51-VALIDATION.md` reads `nyquist_compliant: true` and
+     `wave_0_complete: true`, or records each remaining gap as a developer-ruled residual citing the
+     ruling, written after the last code commit of Phase 53; any test added is listed in
+     `tests/suite_shards.json`.
+  2. A written record states Phase 47 is N/A for Nyquist as records-only, citing the commits that show
+     no `src/`, `schemas/` or `tests/` change in that phase.
+  3. No VALIDATION.md of phases 48-51 states compliance in its frontmatter while its own sign-off
+     checkbox is unticked (the `49-VALIDATION.md` :5 / :91 contradiction is resolved).
+  4. The residual checkpoint's answers are recorded verbatim from the orchestrator's own
+     `AskUserQuestion`, the record is committed, and a partial ruling closes only the residuals it names.
+**Plans**: TBD
+
+### Phase 55: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling
+**Goal**: The developer, not an agent, rules on each carried item's outcome. An agent-prepared v6.2
+review packet, built by new `tests/v62_*` modules that import the v6.1 primitives, quotes every carried
+item with its source record and outcome and names the command behind every figure, including FIG lines
+for the 14th seal code and exit 36 (WR3, Q11); a `**Carried to the packet:**` guard proves listed
+ruling ids land in the packet (Q17); the CR5129* findings (grouped) and T-50-98 (singly) are gate items
+(Q16); the governed six-shard full suite runs at a frozen commit F; NEXT/NEXT_NONE from the v6.0 gate is
+put to the developer again (Q19); and a blocking `checkpoint:human-verify` records the developer's own
+answers. This checkpoint is never auto-approvable and is never satisfied by agent-authored text; until
+performed, the correct record is that it has not been performed. No run is prepared or started, and
+CLAUDE.md is not edited.
+**Depends on**: Phase 54
+**Requirements**: KGATE-01, KCARRY-01, KROUTE-01, KGATE-02, KGATE-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The review packet exists, is labelled agent-prepared, and quotes every carried item with its source
+     record and its outcome; a named test fails if an item is missing, a figure names no command, or the
+     packet contains a ruling; `tests/v61_closing_gate.py` is unchanged and `tests/v61_closing_packet.py`
+     differs from the v6.2 opening commit only by the KWR-04 comment line.
+  2. The packet carries FIG lines for the seal finding-code count (14, including
+     TERMINAL_PACKAGE_CONTENT_MISMATCH) and for the exit-code set including 36, each computed from code at
+     F and naming its command.
+  3. A packet test fails when a ruling id on a `**Carried to the packet:**` line in a v6.2 ruling record
+     is absent from the packet, with its positive and negative controls both proven in memory.
+  4. A measurement record shows the governed six-shard full suite run serially at one frozen commit F,
+     and its failed ids equal the expected failed set as ruled under KXF-01; any shard over 3600 s is
+     reported as measured, never adjusted.
+  5. The CR5129* group, T-50-98 and NEXT/NEXT_NONE are each put to the developer as gate items; a gate
+     test fails while the checkpoint is unperformed and passes only when a verbatim developer answer,
+     relayed from the orchestrator's own `AskUserQuestion`, is recorded; the record is committed alone,
+     a partial ruling closes only the items it names, and `git diff --quiet 1e84ed5e89 HEAD -- CLAUDE.md`
+     exits 0.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -2385,6 +2527,10 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | Complete | 2026-11-16 |
+| 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 0/TBD | Not started | - |
+| 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 0/TBD | Not started | - |
+| 54. Nyquist Validation of Phases 48-51 | v6.2 | 0/TBD | Not started | - |
+| 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

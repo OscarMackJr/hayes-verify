@@ -47,3 +47,23 @@ unattended"; no AskUserQuestion was asked for them. They are put to the develope
 not reviewed earlier.
 
 **Carried to the packet:** R52-01, R52-02
+
+## R52-03 -- W52-01, the records check judged after the tracking commit (agent pick)
+
+The Phase 52 verification (52-VERIFICATION.md, W52-01) found that `52-RECORDS-CHECK.py.txt --base 3c698a02d1`
+prints `PROBLEM K4: ROADMAP.md bytes at HEAD differ from base`, PROBLEMS 1, at HEAD 3138046c41. Its K4
+whole-file leg compares all of ROADMAP.md with P0; the planned hand-tracking commit 3138046c41 (made after
+52-03 Task 3, as the plans required) ticked the 52-01..03 lines and the Phase 52 progress row. No Phase 48
+line changed. Reproduced by the orchestrator. The check passed at aa945a34b4 and at 8eddc654d6 (the
+verifier's in-memory reload: no problems, m1-m4 caught).
+
+Pick: the check is recorded as judged at 8eddc654d6 (the last commit before Phase 52 tracking); neither the
+check nor ROADMAP is changed in Phase 52; the KGOV-01 traceability row is corrected to say where the check
+passed. This is the same class as V50R3-01 (a committed check judged at HEAD after later planned changes),
+so it is carried to the Phase 55 gate with it, where the developer rules whether such checks are judged at
+their phase commit or brought in line with HEAD.
+
+**Provenance.** The orchestrator's pick, 2026-11-17, under the developer's "keep going unattended"; no
+AskUserQuestion was asked for it.
+
+**Carried to the packet:** W52-01, R52-03

@@ -97,7 +97,7 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| KGOV-01 | Phase 52 | Complete (2026-11-17, by hand: .planning/v6.2-DISPATCH-RULE.md at aa945a34b4; 52-RECORDS-CHECK PROBLEMS 0, SELF-TEST 4/4) |
+| KGOV-01 | Phase 52 | Complete (2026-11-17, by hand: .planning/v6.2-DISPATCH-RULE.md at aa945a34b4; 52-RECORDS-CHECK PROBLEMS 0, SELF-TEST 4/4 at aa945a34b4 and 8eddc654d6; at HEAD its whole-file ROADMAP leg reads the Phase 52 tracking commit, W52-01 / R52-03 carried to Phase 55) |
 | KMETA-01 | Phase 52 | Complete (2026-11-17, by hand: 27 ids in 17 SUMMARYs, insert-only, 6f573646a6; 52-METADATA-CHECK covered=31 PROBLEMS 0; 13 drifted citations disclosed under R52-02) |
 | KWR-05 | Phase 52 | Complete (2026-11-17, by hand: 50-VERIFICATION-R3.md at 24afe7b0fe, human_needed 5/5; 52-R3-CHECK PROBLEMS 0; round 2 unchanged since 8bedd97216; V50R3-01 carried to Phase 55 under D52-03) |
 | KREC-01 | Phase 52 | Complete (2026-11-17, by record: 52-PHASE48-PLANS-LINE-RECORD.md at aa945a34b4 cites ROADMAP.md:2191 and bb268b7457; no ROADMAP edit, Q23) |

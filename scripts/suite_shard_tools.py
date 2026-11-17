@@ -55,6 +55,65 @@ _KNOWN_FAILED_PAIRS = (
 )
 
 KNOWN_FAILED_IDS = tuple(f"{path}::{name}" for path, name in _KNOWN_FAILED_PAIRS)
+V61_EXPECTED_FAILED_IDS = (
+    # DEMO-1A certification: 50-XF-DIAGNOSIS.md:80, :96, :109; 50-CHECKPOINT-XF.md:26
+    (
+        "tests/test_demo1a_certification_gate_record.py::"
+        "test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest"
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py::"
+        "test_each_golden_replays_through_the_entry_point_and_reproduces"
+    ),
+    (
+        "tests/test_demo1a_certification_replay.py::"
+        "test_main_exits_non_zero_under_a_shadowed_hayes_verify"
+    ),
+    # reflog: 50-XF-DIAGNOSIS.md:122, :137, :149, :161; 50-CHECKPOINT-XF.md:42
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_the_layers_hold_together_and_cover_what_they_claim"
+    ),
+    (
+        "tests/test_demo1a_readonly_proof.py::"
+        "test_no_reflog_identity_enters_the_record"
+    ),
+    (
+        "tests/test_demo1a_reconciliation.py::"
+        "test_the_committed_record_equals_a_fresh_build"
+    ),
+    # fence-mask: 50-XF-DIAGNOSIS.md:177, :194; 50-CHECKPOINT-XF.md:58
+    (
+        "tests/test_governance_coverage_phase_fourteen_checkpoint.py::"
+        "test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries"
+    ),
+    (
+        "tests/test_governance_gate_mutation_kills.py::"
+        "test_the_mutation_harness_is_not_vacuous_and_restores_every_module"
+    ),
+    # S13 timeouts: 50-XF-DIAGNOSIS.md:207, :221; 50-CHECKPOINT-XF.md:74
+    (
+        "tests/test_demo0_terminal_determinism.py::"
+        "test_a_non_volatile_or_sibling_difference_between_builds_is_detected"
+    ),
+    (
+        "tests/test_demo0_terminal_determinism.py::"
+        "test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist"
+    ),
+    # provenance: 50-XF-DIAGNOSIS.md:233, :253; 50-CHECKPOINT-XF.md:90
+    (
+        "tests/test_demo0_summary.py::"
+        "test_a_stale_provenance_value_is_detected"
+    ),
+    (
+        "tests/test_demo0_summary.py::"
+        "test_every_provenance_entry_resolves_to_the_emitted_value"
+    ),
+)
 
 _SUMMARY_HEADER = "short test summary info"
 _STATUS_RE = re.compile(r"^(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS) (.*)$")
@@ -180,7 +239,7 @@ def _status_map(parsed):
     return mapping
 
 
-def compare(baseline_text, shard_texts, expected_failed=KNOWN_FAILED_IDS):
+def compare(baseline_text, shard_texts, expected_failed=V61_EXPECTED_FAILED_IDS):
     """Return problem strings; the list is empty when the runs are node-id equal."""
     problems = []
     try:
@@ -258,65 +317,6 @@ S13_TIMEOUT_IDS = (
     ),
 )
 EXPECTED_FAILED_IDS = KNOWN_FAILED_IDS + S13_TIMEOUT_IDS + (
-    (
-        "tests/test_demo0_summary.py::"
-        "test_a_stale_provenance_value_is_detected"
-    ),
-    (
-        "tests/test_demo0_summary.py::"
-        "test_every_provenance_entry_resolves_to_the_emitted_value"
-    ),
-)
-V61_EXPECTED_FAILED_IDS = (
-    # DEMO-1A certification: 50-XF-DIAGNOSIS.md:80, :96, :109; 50-CHECKPOINT-XF.md:26
-    (
-        "tests/test_demo1a_certification_gate_record.py::"
-        "test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest"
-    ),
-    (
-        "tests/test_demo1a_certification_replay.py::"
-        "test_each_golden_replays_through_the_entry_point_and_reproduces"
-    ),
-    (
-        "tests/test_demo1a_certification_replay.py::"
-        "test_main_exits_non_zero_under_a_shadowed_hayes_verify"
-    ),
-    # reflog: 50-XF-DIAGNOSIS.md:122, :137, :149, :161; 50-CHECKPOINT-XF.md:42
-    (
-        "tests/test_demo1a_readonly_proof.py::"
-        "test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch"
-    ),
-    (
-        "tests/test_demo1a_readonly_proof.py::"
-        "test_the_layers_hold_together_and_cover_what_they_claim"
-    ),
-    (
-        "tests/test_demo1a_readonly_proof.py::"
-        "test_no_reflog_identity_enters_the_record"
-    ),
-    (
-        "tests/test_demo1a_reconciliation.py::"
-        "test_the_committed_record_equals_a_fresh_build"
-    ),
-    # fence-mask: 50-XF-DIAGNOSIS.md:177, :194; 50-CHECKPOINT-XF.md:58
-    (
-        "tests/test_governance_coverage_phase_fourteen_checkpoint.py::"
-        "test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries"
-    ),
-    (
-        "tests/test_governance_gate_mutation_kills.py::"
-        "test_the_mutation_harness_is_not_vacuous_and_restores_every_module"
-    ),
-    # S13 timeouts: 50-XF-DIAGNOSIS.md:207, :221; 50-CHECKPOINT-XF.md:74
-    (
-        "tests/test_demo0_terminal_determinism.py::"
-        "test_a_non_volatile_or_sibling_difference_between_builds_is_detected"
-    ),
-    (
-        "tests/test_demo0_terminal_determinism.py::"
-        "test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist"
-    ),
-    # provenance: 50-XF-DIAGNOSIS.md:233, :253; 50-CHECKPOINT-XF.md:90
     (
         "tests/test_demo0_summary.py::"
         "test_a_stale_provenance_value_is_detected"

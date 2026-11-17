@@ -1504,3 +1504,15 @@ def test_measure_record_reads_the_collect_only_file_once(tmp_path, capsys, monke
     record = json.loads((out / "record-1.json").read_bytes())
     sha = hashlib.sha256(whole.read_bytes()).hexdigest()
     assert record["runs"][0]["collect_only"]["output_sha256"] == sha
+
+
+def test_the_compare_default_is_the_v61_expected_ids() -> None:
+    """KWR-01: start ruling Q9 "Default to V61 ids (Recommended)".
+
+    R53-02 "Add one test (Recommended)". It proves the ruled default of `compare` by identity
+    with the live constant and adds no rule.
+    """
+    default = inspect.signature(TOOLS["compare"]).parameters["expected_failed"].default
+    assert default is TOOLS["V61_EXPECTED_FAILED_IDS"], (
+        "the compare default is not the live V61 constant (KWR-01, Q9)"
+    )

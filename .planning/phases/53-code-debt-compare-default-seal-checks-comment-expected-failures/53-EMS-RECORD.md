@@ -40,7 +40,7 @@ feature/ems-aa3-archive-applicability-authority
 ## Record 2
 
 - Date: 2026-11-17
-- This repository's HEAD when the record was taken: `6e471cd1a64aa2d09479f8b3929e6cfd85c25d0e`
+- This repository's HEAD when the record was taken: `6e471cd1a6a242109df493851b6d10c685bc0de9`
 
 Command, exactly as the developer ran it:
 

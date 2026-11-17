@@ -1,0 +1,88 @@
+"""Agent-written, plan 53-06 Task 1, D53-04 ("Raise the timeout (Recommended)").
+
+Times the DEMO-0 summary build once (no timeout, PYTHONHASHSEED=0, the venv interpreter) and
+derives T = ceil(1.5 x S / 10) x 10. Rules on nothing. Writes nothing inside the repository:
+the build output goes to --output, which must resolve outside the repository.
+
+Run as: ./.venv/Scripts/python.exe <this file> --output <path outside the repo>
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import math
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def _under(path: Path, base: Path) -> bool:
+    try:
+        path.relative_to(base)
+    except ValueError:
+        return False
+    return True
+
+
+def _git(*args: str) -> bytes:
+    result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr.decode("utf-8", "replace"))
+        sys.exit(1)
+    return result.stdout
+
+
+def _generated_evidence_hash() -> str:
+    out = _git("status", "--porcelain", "-uall", "--", "generated", "evidence")
+    return hashlib.sha256(out).hexdigest()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+
+    output = Path(args.output).resolve()
+    if _under(output, ROOT.resolve()):
+        print("REFUSED output inside the repository")
+        return 2
+    if not _under(Path(sys.executable).resolve(), (ROOT / ".venv").resolve()):
+        print("REFUSED interpreter outside the repository venv")
+        return 2
+
+    print(f"INTERPRETER {sys.executable}")
+    head = _git("rev-parse", "HEAD").decode("ascii").strip()
+    print(f"HEAD {head}")
+    before = _generated_evidence_hash()
+    print(f"GENERATED_EVIDENCE_BEFORE {before}")
+
+    env = {**os.environ, "PYTHONHASHSEED": "0"}
+    start = time.perf_counter()
+    result = subprocess.run(
+        [sys.executable, "-m", "hayes_verify.demo0_summary", "--output", str(output)],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+    )
+    seconds = round(time.perf_counter() - start, 2)
+    print(f"BUILD seconds={seconds:.2f} rc={result.returncode}")
+    if result.returncode != 0:
+        sys.stdout.flush()
+        sys.stderr.write(result.stderr.decode("utf-8", "replace"))
+
+    after = _generated_evidence_hash()
+    print(f"GENERATED_EVIDENCE_AFTER {after}")
+    s_two = float(f"{seconds:.2f}")
+    timeout = math.ceil(1.5 * s_two / 10) * 10
+    print(f"TIMEOUT {timeout}")
+
+    return 0 if result.returncode == 0 and before == after else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

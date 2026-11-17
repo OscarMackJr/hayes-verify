@@ -30,7 +30,7 @@ from hayes_verify.demo0_git_reader import resolve_head_commit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-_SUMMARY_BUILD_TIMEOUT = 180
+_SUMMARY_BUILD_TIMEOUT = 780
 _REPORT_BUILD_TIMEOUT = 60
 
 # The report CLI resolves every citation and every artifact-inventory row against its own

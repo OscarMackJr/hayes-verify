@@ -51,4 +51,25 @@ This sample (517.50 s) is the slowest of the three.
 
 ## Node run
 
-NOT YET RUN -- Task 2 fills this from pytest's own output.
+Run after line 33 was set to `_SUMMARY_BUILD_TIMEOUT = 780` (Bash `run_in_background`, process check 0
+beforehand). Command exactly as run, with SCRATCH as above:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -rA --durations=0 -p tests.aa4_suite_netblock "tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected" "tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist" > "$SCRATCH/53-06-nodes.txt" 2>&1
+```
+
+pytest's final line, verbatim:
+
+```
+2 passed in 1244.12s (0:20:44)
+```
+
+The two `call` duration lines, verbatim:
+
+```
+707.48s call     tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+536.05s call     tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+```
+
+Observation, not a ruling: the single-build test (#10) took 536.05 s against T = 780 (about 69% of the timeout).
+The two-build test (#11) took 707.48 s for two builds, and the per-build timeout applies to each.

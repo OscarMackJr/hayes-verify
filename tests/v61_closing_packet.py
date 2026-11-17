@@ -687,7 +687,7 @@ def ems_figure_problems(
 # ---------------------------------------------------------------------------------------------
 
 OUTCOME_WORDS: Final[tuple[str, ...]] = ("fixed", "recorded", "developer-accepted")
-# The v6.1 requirements whose box is ticked in REQUIREMENTS.md; HTST-04 and HGATE-* are open.
+# v6.1 requirements ticked when 51-06 wrote this; HTST-04 (D51-03) and HGATE-* were ticked later.
 FIX_REQUIREMENTS: Final[tuple[str, ...]] = (
     "HGOV-01", "HGOV-02", "HGOV-03",
     "HSEAL-01", "HSEAL-02", "HSEAL-03", "HSEAL-04", "HSEAL-05", "HSEAL-06", "HSEAL-07",
@@ -722,7 +722,7 @@ OUTCOME_QUALIFIERS: Final[tuple[str, ...]] = (
     AGENT_READING,
     DEVELOPER_OWN_CHANGE,
     OPEN_BY_SOURCE,
-    # 51-06 Task 2: HTST-04 is open (R50-29), but its id map records fixes; and the ids a v6.1
+    # 51-06 Task 2: HTST-04 was open then (R50-29); its id map records fixes; and the ids a v6.1
     # record states as recorded, not fixed, under the requirement that owns them.
     fixed_under("HTST-04"),
     "recorded in v6.1 under HCON-02",

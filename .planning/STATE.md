@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 80
-  completed_plans: 77
+  completed_plans: 80
   percent: 80
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -117,6 +117,7 @@ progress:
 # 2026-11-15: 51-39 R6 review 2b55a09aa3 (0 C/1 W/2 I), all three Accept, recorded (R51-207..209 63e3e95675); loop closed: R6 critical 0, every id of R1..R6 heads one disposition section, UNRULED [], 51-51 B-check LIVE True 31/31; 51-39 SUMMARY by orchestrator 713a3045e7 -> ROADMAP 47/52, plans 75/80; percent unchanged (phases). Next: --gaps-only runs 51-40, then 51-30.
 # 2026-11-15: 51-40 done by orchestrator: 51-28 driver 59e1c67ca5 re-run 2 over r51-28-clones-3 at P0 5e16004379, REHEARSAL OK, G2 yes, UNEXPLAINED 0 x2, 6 clone-limitation lines, porcelain 268 x3; ledger cc0701eacd (RERUN2 CHECK 10 True), SUMMARY 8ef2371b5d -> ROADMAP 48/52, plans 76/80; percent unchanged (phases). Next: --gaps-only runs 51-30.
 # 2026-11-15: 51-30 done by orchestrator: keep-awake "I ran them"; COUNT 8929 at 2372a7eaf0; Task 2 31986312ca (a)-(e) met, wave-merge 403, packet 41, gate 38; Task 3 787a8f224f targeted 4 failed/2858 passed UNEXPECTED [] PROBLEMS 0, M19-34 3.14 s, re-registered 8929 + shard-1..6; SUMMARY with this tracking -> ROADMAP 49/52, plans 77/80; percent unchanged (phases). Next: 51-09 by id (STOP 1, developer EMS record 1 = F).
+# 2026-11-16: 51-09 (F efbbf7884c = EMS record 1; six shards at F, union-check failed 13 PROBLEMS 0), 51-10 (EMS record 2 26acc182e0, RECORDS DIFFER disclosed; records commit 420bb2ffd1, 8929/13/no ceiling) and 51-11 (R 6eb598361a: all 25 gate items answered by the developer, 17 accepted as recorded, 8 Q11 picks ratified; 215 ids closed) done by orchestrator; SUMMARYs c5fc66d677 -> ROADMAP 52/52, plans 80/80; phase not yet verified, percent unchanged (phases). HGATE-01..04 ticked by hand.
 # The v6.0 derivation below is history (shipped 7/7, 77/77).
 # v6.0 opened 2026-10-13: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-10-13: v6.0 roadmap approved, phases 40-46 (7), plans TBD -> total_phases 7, plans 0/0, percent 0.

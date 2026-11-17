@@ -104,13 +104,13 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 
 ### HGATE — Closing gate
 
-- [ ] **HGATE-01**: A v6.1 review packet quotes every carried item with its source record and its
+- [x] **HGATE-01**: A v6.1 review packet quotes every carried item with its source record and its
   outcome (fixed, recorded, or developer-accepted), and every figure in it names its command.
-- [ ] **HGATE-02**: The governed six-shard full suite runs at a frozen commit, and its failed ids equal
+- [x] **HGATE-02**: The governed six-shard full suite runs at a frozen commit, and its failed ids equal
   the expected-failure list as ruled under HXF-02.
-- [ ] **HGATE-03**: The acceptances that were only orchestrator selections under R44-95 (QR44-01..04 and
+- [x] **HGATE-03**: The acceptances that were only orchestrator selections under R44-95 (QR44-01..04 and
   the R44-98, R44-101, R44-102 and R44-118 picks) are put to the developer to ratify or reopen (Q11).
-- [ ] **HGATE-04**: A blocking developer checkpoint rules on each carried item's outcome. It is never
+- [x] **HGATE-04**: A blocking developer checkpoint rules on each carried item's outcome. It is never
   auto-approved, its answers are recorded verbatim, and the record is committed alone.
 
 ## Out of Scope
@@ -155,10 +155,10 @@ so that none collides with an earlier milestone's GOV, CONTRACT, TERM or GATE id
 | HXF-01 | Phase 50 | Complete (2026-11-07, by hand: diagnosis committed alone at 3f3fccc7d0, 50-XF-CHECK PROBLEMS 0; 50-VERIFICATION.md round 2 (8bedd97216) SC4) |
 | HXF-02 | Phase 50 | Complete (2026-11-07, by hand: all 13 kept by verbatim ruling (f36c7e50d6), V61 constant, D50-15 gate and EMS records equal; 50-VERIFICATION.md round 2 (8bedd97216) SC4) |
 | HNYQ-01 | Phase 50 | Complete (2026-11-07, by hand: 41/42 compliant, 33 gaps developer-ruled residuals (6e198f3740), ordering by R50-21 and its check (1466cf8160, 418bf1eaee); 50-VERIFICATION.md round 2 (8bedd97216) SC5) |
-| HGATE-01 | Phase 51 | Pending |
-| HGATE-02 | Phase 51 | Pending |
-| HGATE-03 | Phase 51 | Pending |
-| HGATE-04 | Phase 51 | Pending |
+| HGATE-01 | Phase 51 | Complete (2026-11-16, by hand: the packet and gate test files are green at R 6eb598361a99fb0c8f09444fdf56facdf5b0d6cd -- 79 passed after R; packet equals its renderer and every figure names its command) |
+| HGATE-02 | Phase 51 | Complete (2026-11-16, by hand: the equal path -- six shards at F efbbf7884cbdeb99ed4f24be032c0a6a9473a0bf, union-check whole 8929 failed 13 PROBLEMS 0; SUITE-MEASURE-PHASE-51.json run_commit F, 13 failed ids, no shard at the ceiling, records commit 420bb2ffd1) |
+| HGATE-03 | Phase 51 | Complete (2026-11-16, by hand: the eight Q11 picks QR44-01..04, R44-98, R44-101, R44-102, R44-118 asked singly in calls 6 and 7 and each answered "Ratify", recorded verbatim at R 6eb598361a99fb0c8f09444fdf56facdf5b0d6cd) |
+| HGATE-04 | Phase 51 | Complete (2026-11-16, by hand: R 6eb598361a99fb0c8f09444fdf56facdf5b0d6cd exists -- the blocking checkpoint asked by the orchestrator's own AskUserQuestion, 25 items answered by the developer, record committed alone with the records commit as its one parent; gate_problems []) |
 
 *Filled by the roadmap.*
 

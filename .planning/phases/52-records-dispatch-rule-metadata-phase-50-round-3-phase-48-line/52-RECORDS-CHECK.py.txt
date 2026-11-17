@@ -1,0 +1,248 @@
+# 52-RECORDS-CHECK -- check of the v6.2 dispatch rule (KGOV-01) and the KREC-01 record.
+#
+# Run: ./.venv/Scripts/python.exe <this file> --base <P0> [--self-test]
+# Standard library only. Reads the start-rulings file, .planning/v6.2-DISPATCH-RULE.md, the KREC-01
+# record, ROADMAP.md at HEAD and at <P0>, 48-VERIFICATION.md, the bb268b7457 ROADMAP diff and the
+# executor dispatch template blob id. Writes nothing; the self-test mutates texts in memory only.
+# Agent-written (plan 52-01 Task 3). It rules on nothing.
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PHASE = ROOT / ".planning" / "phases" / "52-records-dispatch-rule-metadata-phase-50-round-3-phase-48-line"
+RULINGS = ROOT / ".planning" / "v6.2-MILESTONE-START-RULINGS.md"
+RULE = ROOT / ".planning" / "v6.2-DISPATCH-RULE.md"
+RECORD = PHASE / "52-PHASE48-PLANS-LINE-RECORD.md"
+VERIF48 = ROOT / ".planning" / "phases" / "48-entry-seal-path" / "48-VERIFICATION.md"
+TEMPLATE = ".planning/suite-runtime/EXECUTOR-DISPATCH-TEMPLATE.md"
+TEMPLATE_BLOB = "6de48d7211c95dfedc017f5e04a99a8aa6ee85a7"
+COMMIT = "bb268b7457"
+PINNED = (
+    "**Plans**: 4 plans (3 planned + gap plan 48-04 from the code review), "
+    "waves 1-4 strictly sequential"
+)
+REMOVED = "**Plans**: 3 plans, waves 1-3 strictly sequential"
+LABELS = {
+    "Q6": "Each phase lists paths (Recommended)",
+    "Q7": "Ruled forks pre-authorize (Recommended)",
+}
+Q7_SENTENCE = (
+    "A ruled fork pre-authorizes only the codes, counts and assertions its selected option "
+    "names. Anything else is a developer stop."
+)
+HEADING = "## Permitted paths (v6.2 dispatch rule)"
+
+
+def git(args: list[str], load_problems: list[str]) -> bytes:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    if proc.returncode != 0:
+        load_problems.append(f"LOAD git {' '.join(args)} exited {proc.returncode}")
+        return b""
+    return proc.stdout
+
+
+def load(base: str) -> dict:
+    lp: list[str] = []
+    return {
+        "rulings": RULINGS.read_bytes().decode("utf-8"),
+        "rule": RULE.read_bytes(),
+        "record": RECORD.read_bytes(),
+        "roadmap_head": git(["show", "HEAD:.planning/ROADMAP.md"], lp),
+        "roadmap_base": git(["show", f"{base}:.planning/ROADMAP.md"], lp),
+        "verif48": VERIF48.read_bytes().decode("utf-8"),
+        "diff": git(["show", COMMIT, "--", ".planning/ROADMAP.md"], lp).decode("utf-8"),
+        "blob": git(["rev-parse", f"HEAD:{TEMPLATE}"], lp).decode("utf-8").strip(),
+        "load_problems": lp,
+    }
+
+
+def section(text: str, prefix: str) -> list[str]:
+    lines = text.split("\n")
+    start = [i for i, line in enumerate(lines) if line.startswith(prefix)]
+    if len(start) != 1:
+        return []
+    out = []
+    for line in lines[start[0] + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line.rstrip("\r"))
+    return out
+
+
+def lines_of(data: bytes) -> list[bytes]:
+    return [line[:-1] if line.endswith(b"\r") else line for line in data.split(b"\n")]
+
+
+def phase48_section(lines: list[bytes]) -> list[bytes] | None:
+    start = [i for i, line in enumerate(lines) if line.startswith(b"### Phase 48:")]
+    if len(start) != 1:
+        return None
+    end = next(
+        (i for i in range(start[0] + 1, len(lines)) if lines[i].startswith(b"### Phase ")),
+        len(lines),
+    )
+    return lines[start[0]:end]
+
+
+def check(t: dict) -> list[str]:
+    problems: list[str] = list(t["load_problems"])
+    rule_b: bytes = t["rule"]
+    rule = rule_b.decode("utf-8")
+    joined = " ".join(rule.split())
+    record_b: bytes = t["record"]
+    record = record_b.decode("utf-8")
+
+    # K1 -- Q6/Q7 quoted verbatim.
+    for q, want_label in LABELS.items():
+        body = section(t["rulings"], f"## {q} -- ")
+        if not body:
+            problems.append(f"K1 {q}: section not found in the rulings file")
+            continue
+        qs = [line for line in body if line.startswith("**Question as asked:** ")]
+        sel = [line for line in body if line.startswith('**Option selected (verbatim):** "')]
+        if len(qs) != 1 or len(sel) != 1:
+            problems.append(f"K1 {q}: question or selected-option line not unique")
+            continue
+        label = sel[0].split('"', 1)[1].rsplit('"', 1)[0]
+        if label != want_label:
+            problems.append(f"K1 {q}: selected label {label!r}, expected {want_label!r}")
+        bullets = [line for line in body if line.startswith(f"- `{label}` -- \"")]
+        if len(bullets) != 1:
+            problems.append(f"K1 {q}: option bullet for {label!r} not unique")
+            continue
+        desc = bullets[0].split('-- "', 1)[1].rsplit('"', 1)[0]
+        if qs[0] not in rule:
+            problems.append(f"K1 {q}: question line not quoted verbatim in the dispatch rule")
+        if f'"{label}"' not in rule:
+            problems.append(f"K1 {q}: selected label not quoted verbatim in the dispatch rule")
+        if f'"{desc}"' not in rule:
+            problems.append(f"K1 {q}: option description not quoted verbatim in the dispatch rule")
+
+    # K2 -- rule text.
+    if "applies to milestone v6.2 only" not in joined:
+        problems.append("K2: 'applies to milestone v6.2 only' absent")
+    if HEADING not in rule:
+        problems.append(f"K2: {HEADING!r} absent")
+    for d in ("src/", "schemas/", "tests/", "scripts/"):
+        if f"`{d}`" not in rule:
+            problems.append(f"K2: `{d}` absent")
+    if Q7_SENTENCE not in joined:
+        problems.append("K2: the Q7 ruled-fork sentence is absent")
+    if "agent reading, not a ruling" not in joined.lower():
+        problems.append("K2: 'agent reading, not a ruling' label absent")
+
+    # K3 -- template blob.
+    if t["blob"] != TEMPLATE_BLOB:
+        problems.append(f"K3: template blob {t['blob']!r}, expected {TEMPLATE_BLOB}")
+    if TEMPLATE_BLOB not in rule:
+        problems.append("K3: the dispatch rule does not name the template blob")
+
+    # K4 -- the Phase 48 line, relative to base.
+    base_lines = lines_of(t["roadmap_base"])
+    head_lines = lines_of(t["roadmap_head"])
+    sec = phase48_section(base_lines)
+    if sec is None:
+        problems.append("K4: '### Phase 48:' heading not unique at base")
+    else:
+        h = next(i for i, line in enumerate(base_lines) if line.startswith(b"### Phase 48:"))
+        rel = next((i for i, line in enumerate(sec) if line.startswith(b"**Plans**")), None)
+        if rel is None:
+            problems.append("K4: no **Plans** line in Phase 48 at base")
+        else:
+            l48 = h + rel + 1
+            print(f"L48 {l48}")
+            if sec[rel].decode("utf-8") != PINNED:
+                problems.append(f"K4: base line {l48} is not the pinned text")
+            for k in range(1, 5):
+                nxt = sec[rel + k] if rel + k < len(sec) else b""
+                if not nxt.startswith(f"- [x] 48-0{k}-PLAN.md".encode()):
+                    problems.append(f"K4: base line {l48 + k} is not the ticked 48-0{k} plan")
+            if f"ROADMAP.md:{l48}" not in record:
+                problems.append(f"K4: record does not cite ROADMAP.md:{l48}")
+        if len(head_lines) != len(base_lines):
+            problems.append(
+                f"K4: ROADMAP line count {len(head_lines)} at HEAD, {len(base_lines)} at base"
+            )
+        if phase48_section(head_lines) != sec:
+            problems.append("K4: Phase 48 section at HEAD differs from base")
+    if t["roadmap_head"] != t["roadmap_base"]:
+        problems.append("K4: ROADMAP.md bytes at HEAD differ from base")
+
+    # K5 -- the record and its sources.
+    rec_lines = record.split("\n")
+    if ("> " + PINNED) not in rec_lines:
+        problems.append("K5: record lacks the pinned line quoted as '> ' + text")
+    if COMMIT not in record:
+        problems.append(f"K5: record does not cite {COMMIT}")
+    if '"Close by record in 52"' not in record:
+        problems.append('K5: record lacks "Close by record in 52"')
+    if ("-" + REMOVED) not in t["diff"]:
+        problems.append(f"K5: {COMMIT} diff lacks the removed 3-plans line")
+    if ("+" + PINNED) not in t["diff"]:
+        problems.append(f"K5: {COMMIT} diff lacks the added pinned line")
+    v = t["verif48"].split("\n")
+    if len(v) < 118 or "3 plans, waves 1-3" not in v[117]:
+        problems.append("K5: 48-VERIFICATION.md:118 lacks '3 plans, waves 1-3'")
+
+    # K6 -- line endings.
+    if b"\r" in rule_b:
+        problems.append("K6: dispatch rule holds a CR byte")
+    if b"\r" in record_b:
+        problems.append("K6: KREC record holds a CR byte")
+    return problems
+
+
+def self_test(base: str) -> int:
+    real = load(base)
+    baseline = check(real)
+    if baseline:
+        for p in baseline:
+            print(f"BASELINE PROBLEM {p}")
+        print("SELF-TEST 0/4 (baseline not clean)")
+        return 1
+    q6_word = b"Re-adopt v6.1's rule for v6.2"
+    q6_mut = b"Re-adopt v6.1's policy for v6.2"
+    pinned_q = ("> " + PINNED).encode()
+    cases = [
+        ("m1", "rule", lambda b: b.replace(q6_word, q6_mut), "K1 Q6"),
+        ("m2", "rule", lambda b: b.replace(Q7_SENTENCE.encode(), b""), "K2"),
+        ("m3", "record", lambda b: b.replace(pinned_q, pinned_q.replace(b"4 plans", b"3 plans", 1)), "K5"),
+        ("m4", "roadmap_head", lambda b: b + b"appended line\r\n", "K4"),
+    ]
+    caught = 0
+    for label, key, mutate, prefix in cases:
+        texts = dict(real)
+        texts[key] = mutate(real[key])
+        if texts[key] == real[key]:
+            print(f"{label} MISSED: mutation did not apply to {key}")
+            continue
+        got = [p for p in check(texts) if p.startswith(prefix)]
+        if got:
+            caught += 1
+            print(f"{label} caught: {got[0]}")
+        else:
+            print(f"{label} MISSED: no {prefix} problem")
+    print(f"SELF-TEST {caught}/{len(cases)}")
+    return 0 if caught == len(cases) else 1
+
+
+def main() -> int:
+    argv = sys.argv[1:]
+    if "--base" not in argv or argv.index("--base") + 1 >= len(argv):
+        print("usage: --base <P0> [--self-test]")
+        return 2
+    base = argv[argv.index("--base") + 1]
+    if "--self-test" in argv:
+        return self_test(base)
+    problems = check(load(base))
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

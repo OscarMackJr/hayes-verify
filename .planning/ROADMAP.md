@@ -278,7 +278,7 @@ edit (Q7). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 50: Test Governance, Expected Failures & Nyquist** - The crash-matrix governance gaps and
   shard-tool items are closed or ruled, each of the 13 expected failures is diagnosed then fixed or
   kept by ruling, and phases 40-46 are Nyquist-validated after the code has landed
-- [ ] **Phase 51: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
+- [x] **Phase 51: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
   packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit, and
   a blocking checkpoint records the developer's own ruling on each item
 
@@ -2384,7 +2384,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 48. Entry Seal Path | v6.1 | 4/4 | Complete | 2026-11-04 |
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
-| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | In Progress | - |
+| 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | Complete | 2026-11-16 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

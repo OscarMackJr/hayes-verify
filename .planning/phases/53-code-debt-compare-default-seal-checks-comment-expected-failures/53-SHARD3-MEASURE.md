@@ -57,3 +57,20 @@ failed as expected. Seconds 2601.51 < 3600 ceiling. The verify one-liner prints 
 `UNDER_CEILING` is False only because it is conditional on `MATCH`.
 
 For comparison: ceiling 3600 s; Phase 51 measured `6 failed, 1186 passed in 1358.29s (0:22:38)`.
+
+## Developer ruling on the shard-3 result
+
+Question as asked: "Shard-3 after the 53-06 timeout raise printed '5 failed, 1187 passed in 2601.51s' against the expected '4 failed, 1188 passed'. The extra failure is #10 (test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist): it did not time out, it failed its builds-equal assertion at :147, and pytest's diff shows 'ems_commit' among the differing values. #11 passed. Recorded at 6e471cd1a6. What should happen with this result?"
+
+Options offered:
+
+- "Re-run shard-3 once" -- "Accept 6e471cd1a6 as recorded, then run shard-3 a second time while EMS HEAD is not moving and record that run beside the first; 53-08 uses the second run's result."
+- "Accept as measured" -- "Keep the 5-failure result as Phase 53's measurement; #10 stays in the expected-failure set with this record as its diagnosis, and 53-08's check is adjusted to expect the five."
+- "Carry to Phase 55" -- "Leave the result as recorded, disclose #10 as unresolved debt at the Phase 55 gate, and continue with 53-08 as planned (its X6 check will report the mismatch)."
+- "Stop Phase 53" -- "Nothing further runs in Phase 53 until you rule again."
+
+**Option selected (verbatim):** "Re-run shard-3 once"
+
+Free-text notes: none.
+
+Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17 (the same call as the EMS-difference ruling in 53-EMS-RECORD.md); answered by the developer in that session. The run above stays as recorded; the second run is recorded below it.

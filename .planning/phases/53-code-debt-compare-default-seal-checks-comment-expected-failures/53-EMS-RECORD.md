@@ -20,7 +20,22 @@ git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optio
 
 ## Record 1
 
-NOT PERFORMED -- awaiting the developer's own `!` output.
+- Date: 2026-11-17
+- This repository's HEAD when the record was taken: `f053d47ecdd5ab10c59ac8672e904aceeca62332`
+
+Command, exactly as the developer ran it:
+
+```
+git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse --abbrev-ref HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' status --porcelain | wc -l
+```
+
+Printed lines, exactly as printed:
+
+```
+c04763d97e6356fc0143b713e70e3ca680044115
+feature/ems-aa3-archive-applicability-authority
+118
+```
 
 ## Record 2
 

@@ -26,6 +26,7 @@ metrics:
   completed: 2026-11-05T16:36:41Z
   tasks: 3
   files: 4
+requirements-completed: [HTRM-01]
 ---
 
 # Phase 49 Plan 04: Seal content binding and row-condition rule Summary

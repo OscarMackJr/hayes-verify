@@ -14,6 +14,7 @@ metrics:
   completed: 2026-11-04
   tasks_completed: 2
   tasks_total: 2
+requirements-completed: [HSEAL-01, HSEAL-07]
 ---
 
 # Phase 48 Plan 03: Gate and Seal-Path Record Summary

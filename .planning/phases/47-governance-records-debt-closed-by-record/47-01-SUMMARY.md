@@ -21,6 +21,7 @@ key-files:
 decisions:
   - "B11: T-43-12, T-43-14, T-43-52, R5-IN42-01 closed by record at HEAD 209ef83c27; CR43-09 OPEN, owner 48"
 requirements: [HGOV-01, HGOV-02]
+requirements-completed: [HGOV-01, HGOV-02]
 metrics:
   completed: 2026-11-04
   tasks: 3

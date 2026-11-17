@@ -23,6 +23,7 @@ metrics:
   tasks: 3
   files: 4
 status: complete -- all three tasks by the executor; SUMMARY not committed (the orchestrator commits it)
+requirements-completed: [HTST-02]
 ---
 
 # Phase 50 Plan 15: rule (c) reverted to P0, the R50-26 class-body rule, R50-21 and R50-22 Summary

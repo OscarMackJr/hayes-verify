@@ -22,6 +22,7 @@ metrics:
   completed: 2026-11-06
   tasks: "3 of 3 committed; plan-end run 2 (floor) not performed because of the stop"
 status: STOPPED (template rule 13 / S11: a runtime denial after Task 3's commit)
+requirements-completed: [HTST-01]
 ---
 
 # Phase 50 Plan 03: crash-matrix gate items and pins Summary

@@ -23,6 +23,7 @@ key-files:
 decisions:
   - "R1/R2 mapping of the 27 ids to 12 SUMMARY files (agent reading, not a ruling)"
 requirements: [HGOV-03]
+requirements-completed: [HGOV-03]
 metrics:
   completed: 2026-11-04
   tasks: 3

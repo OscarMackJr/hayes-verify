@@ -25,6 +25,7 @@ metrics:
   new_tests: 12 (3 gaps, 5 gaps_two, 4 retained) plus one extended load-bearing leg
   shard6_floor: 1661
   completed: 2026-11-05
+requirements-completed: [HTRM-02, HRET-01, HRET-02, HRET-03]
 ---
 
 # Phase 49 Plan 05: Retained hardening Summary

@@ -11,6 +11,7 @@ key-files:
   modified:
     - .planning/phases/50-test-governance-expected-failures-nyquist/50-EMS-RECORD.md
 status: complete -- Task 1 by the executor; Task 2 performed by the developer, recorded by the orchestrator
+requirements-completed: [HXF-02]
 ---
 
 # Phase 50 Plan 10: EMS record #2

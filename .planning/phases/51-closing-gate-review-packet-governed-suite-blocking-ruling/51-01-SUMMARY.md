@@ -26,6 +26,7 @@ metrics:
   completed: 2026-11-07
   tasks: 2
   files: 2
+requirements-completed: [HTST-04]
 ---
 
 # Phase 51 Plan 01: Rule-(c) namespace allowlist beside the denylist Summary

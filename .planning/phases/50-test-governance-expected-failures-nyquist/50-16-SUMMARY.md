@@ -9,6 +9,7 @@ key-files:
   modified:
     - .planning/phases/50-test-governance-expected-failures-nyquist/50-SC5-RECONFIRM-CHECK.py.txt
 status: complete -- executed inline by the orchestrator (one planning file, no code)
+requirements-completed: [HNYQ-01]
 ---
 
 # Phase 50 Plan 16: SC5 check refuses a failed git diff

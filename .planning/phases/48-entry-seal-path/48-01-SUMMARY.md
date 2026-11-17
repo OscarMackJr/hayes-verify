@@ -31,6 +31,7 @@ metrics:
   completed: 2026-11-04
   tasks_completed: 3
   tasks_total: 3
+requirements-completed: [HSEAL-02, HSEAL-05, HSEAL-06]
 ---
 
 # Phase 48 Plan 01: Entry Seal Path Summary

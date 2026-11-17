@@ -25,6 +25,7 @@ metrics:
   completed: 2026-11-05
   tasks: 3
   files: 5
+requirements-completed: [HSTO-01, HSTO-02]
 ---
 
 # Phase 49 Plan 02: Store hardening Summary

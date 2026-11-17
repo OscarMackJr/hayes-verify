@@ -27,6 +27,7 @@ metrics:
   duration: "about 37 minutes"
   tasks: 3
   files: 3
+requirements-completed: [HSEAL-03, HSEAL-04]
 ---
 
 # Phase 48 Plan 04: CR48-01 null-binding refusal, WR48-01..04 Summary

@@ -30,6 +30,7 @@ metrics:
   completed: 2026-11-05
   tasks: 3
   files: 10
+requirements-completed: [HCON-01, HCON-02]
 ---
 
 # Phase 49 Plan 01: Request contract and schema hardening Summary

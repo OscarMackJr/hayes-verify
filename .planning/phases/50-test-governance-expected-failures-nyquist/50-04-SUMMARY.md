@@ -23,6 +23,7 @@ metrics:
   completed: 2026-11-06
   tasks: "3 of 3; 4 commits"
 status: COMPLETE (no stop)
+requirements-completed: [HTST-05]
 ---
 
 # Phase 50 Plan 04: shard tool hardening, six_tools items and the estimate suffix Summary

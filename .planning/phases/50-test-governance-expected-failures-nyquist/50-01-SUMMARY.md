@@ -21,6 +21,7 @@ metrics:
   started: 2026-11-06T13:10Z
   completed: 2026-11-06T13:46Z
   tasks: 2 of 3 by the executor (Task 1 by the orchestrator)
+requirements-completed: [HXF-01]
 ---
 
 # Phase 50 Plan 01: Diagnosis of the 13 expected failures, summary

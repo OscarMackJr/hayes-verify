@@ -24,6 +24,7 @@ metrics:
   tasks: 3
   files: 5
 status: complete -- all three tasks by the executor; SUMMARY not committed (the orchestrator commits it)
+requirements-completed: [HTST-03]
 ---
 
 # Phase 50 Plan 14: CR50-W1..W3 gap closure and the R50-16 re-measurement Summary

@@ -300,7 +300,7 @@ each plan names the exact `src/`, `schemas/`, `tests/` and `scripts/` paths it m
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 `.planning/v6.2-MILESTONE-START-RULINGS.md` (Q1-Q21).
 
-- [ ] **Phase 52: Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line** - The v6.2
+- [x] **Phase 52: Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line** - The v6.2
   dispatch rule is recorded, the 27 v6.1 ids are back-filled into SUMMARY metadata by hand, Phase 50 is
   re-verified to a new round-3 file, and the Phase 48 plans line is true, with no code changed
 - [ ] **Phase 53: Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures** - `compare`
@@ -2530,7 +2530,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | Complete | 2026-11-16 |
-| 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | In Progress | - |
+| 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | Complete | 2026-11-17 |
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 0/TBD | Not started | - |
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 0/TBD | Not started | - |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 0/TBD | Not started | - |

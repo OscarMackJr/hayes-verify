@@ -1,5 +1,44 @@
 # Milestones
 
+## v6.1 DEMO-4 Hardening (Shipped: 2026-11-16)
+
+**Phases completed:** 5 phases (47-51), 80 plans
+**Requirements:** 31/31 ticked (HGOV, HSEAL, HCON, HSTO, HTRM, HRET, HTST, HXF, HNYQ, HGATE)
+**Timeline:** 2026-11-04 → 2026-11-16, 529 commits from `v6.0` to 2b2fbeb085 (the close commit not counted; the first is the start-rulings record ce9c845473, made before the opening commit 1e84ed5e89); close commit: see tag v6.1 (local, annotated, not pushed)
+**Audit:** `v6.1-MILESTONE-AUDIT.md` (3522386965) — status `tech_debt`, no gaps; phases 5/5 (VERIFICATION passed 47, 48, 49, 51; 50 `human_needed` 4/5); requirements 31/31 `[x]` and Complete (strict 3-source matrix 4/31, 27 partial on SUMMARY metadata only); integration 20/20; flows 5/5; warnings WR1-WR5; Nyquist 4 partial, 1 missing; GATE-CARRY ruled as C4. The close rests on it (C2 "Audit first"); it is not edited or moved
+
+**Delivered:** on fixtures only, the v6.0 carried debt and nothing else (start ruling Q1, plus the
+three Q11 items): the governance records and the DEBT_ALL ids closed by record; the entry seal path
+(CR45-W2, CR43-08, CR43-07, WR44-03, T-44-136, W1) with the crash-matrix seal pin changed in one commit;
+contract, store, terminal and retained hardening (WR41-02, T-43-64, T-43-63, T-45-62, CR45R3-W1 and the
+item-level debt); test governance, the 13 expected failures diagnosed and all kept by ruling as
+`V61_EXPECTED_FAILED_IDS`, the estimate-row suffix removed, and the Nyquist pass over 40-46 (2
+compliant, 5 with 33 ruled residuals); and the closing gate, with the governed six-shard suite at F
+efbbf7884c (13 failed, 8915 passed, 1 skipped of 8929; slowest shard 2088.71 s). No run was prepared
+or started and no run request was made. CLAUDE.md § Scope is unamended, and CLAUDE.md is byte-unchanged
+in HEAD since the opening commit (`git diff --quiet 1e84ed5e89 HEAD -- CLAUDE.md` exits 0); the
+developer's uncommitted CLAUDE.md swap and draft re-pin stay uncommitted.
+
+**Closing gate:** performed by the developer (R 6eb598361a, 2026-11-16): the 17 outcome items each
+"Accept the outcome as recorded"; the 8 Q11 picks (QR44-01..04, R44-98, R44-101, R44-102, R44-118) each
+"Ratify"; 215 ids closed. Close rulings (4fc73f5cbc, 2b2fbeb085): C1 "go ahead"; C2 "Audit first"; C3
+"Local annotated v6.1 tag"; C4 "Accept the 14 ids now"; C5 "Close, carry them".
+
+**Known gaps at close:** carried by ruling C5, not fixed. WR1 (`scripts/suite_shard_tools.py:183`
+legacy `compare` defaults to the 9-id `KNOWN_FAILED_IDS`); WR2 (seal-check duplication,
+`run_service_entry.py:1031-1034`); WR3 (no packet figure for the 14th seal code or exit 36); WR4 (stale
+comment, `tests/v61_closing_packet.py:690`); WR5 (`50-VERIFICATION.md` `human_needed` 4/5, its items
+settled later, not re-verified). Nyquist: 47 missing, 48-51 partial (draft). SUMMARY
+`requirements-completed` metadata missing for 27 ids. The 41 CR5129* findings and T-50-98, each already
+ruled, not routed to the gate. The 13 expected failing ids. Accepted at the close by C4: the 14 ids of
+R51-87 and R51-91 (CR51R8-W1..W4, CR51R8-I1..I4, the CR51R3-I3 quoted-span half, I-R2-1, CR5124-W1,
+CR5124-I1..I3), ratifying the R51-91 agent pick; their lists were absent from the gate packet, which is
+disclosed. Disclosed with the closing suite: RECORDS DIFFER (EMS HEAD 663abf7551 -> 08214d8d7c) and
+another session's process overlap with shards 4 and 5. NEXT and NEXT_NONE from v6.0 stay NOT YET RULED.
+The full list is in the audit and the archive.
+
+**Archive:** `milestones/v6.1-ROADMAP.md`, `milestones/v6.1-REQUIREMENTS.md`; close rulings `v6.1-CLOSE-RULINGS.md`; audit `v6.1-MILESTONE-AUDIT.md`. Next milestone: not defined.
+
 ## v6.0 DEMO-4 — Generalized Assessment Run Service (Shipped: 2026-11-04)
 
 **Phases completed:** 7 phases (40-46), 77 plans

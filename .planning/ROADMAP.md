@@ -10,7 +10,7 @@
 - ✅ **v4.1 — DEMO-1B: One-Run Acceptance** — Phases 28–32 (shipped 2026-10-03)
 - ✅ **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–39 (shipped 2026-10-13)
 - ✅ **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (shipped 2026-11-04)
-- 🚧 **v6.1 — DEMO-4 Hardening** — Phases 47–51 (in progress)
+- ✅ **v6.1 — DEMO-4 Hardening** — Phases 47–51 (shipped 2026-11-16)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -249,7 +249,7 @@ ruled by the developer in the phase that meets it (Q12). Requirements at
 - [x] **Phase 46: Closing Gate -- Review Packet & Blocking Ruling** - An agent-prepared review packet
   holds no ruling, and a blocking checkpoint records the developer's own decision on what is next
 
-### 🚧 v6.1 — DEMO-4 Hardening (Phases 47–51, in progress)
+### ✅ v6.1 — DEMO-4 Hardening (Phases 47–51, shipped 2026-11-16)
 
 **Milestone Goal:** On fixtures only, fix the debt v6.0 carried forward and nothing else: the nine
 Phase 46 gate items and DEBT_ALL, the close C4 items WR41-02, WR44-03, CR45R3-W1 and W1-W3, Nyquist

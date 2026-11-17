@@ -29,17 +29,17 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 
 ### KGOV / KMETA / KWR / KREC — Records (no code)
 
-- [ ] **KGOV-01**: `.planning/v6.2-DISPATCH-RULE.md` records the v6.2 dispatch rule: every v6.2 plan
+- [x] **KGOV-01**: `.planning/v6.2-DISPATCH-RULE.md` records the v6.2 dispatch rule: every v6.2 plan
   names its permitted `src/`, `schemas/`, `tests/` and `scripts/` paths and the dispatch prompt carries
   that list; a ruled fork pre-authorizes only the codes, counts and assertions its option names, and
   anything else is a developer stop. [Q6, Q7]
-- [ ] **KMETA-01**: Each of the 27 v6.1 requirement ids missing from SUMMARY `requirements-completed`
+- [x] **KMETA-01**: Each of the 27 v6.1 requirement ids missing from SUMMARY `requirements-completed`
   is back-filled by hand into the SUMMARY that completed it, without the `requirements.mark-complete`
   helper and without touching any SUMMARY body; which SUMMARY gets which id, and whether the key sits
   beside or replaces `requirements:`, are sub-forks at the phase. [Q15]
-- [ ] **KWR-05**: A round-3 goal-backward re-verification of Phase 50 is written to a new file and
+- [x] **KWR-05**: A round-3 goal-backward re-verification of Phase 50 is written to a new file and
   covers 418bf1eaee; `50-VERIFICATION.md` (round 2, 8bedd97216) is byte-unchanged. [Q13]
-- [ ] **KREC-01**: The stale ROADMAP Phase 48 "3 plans" line (noted at `48-VERIFICATION.md:118`) is
+- [x] **KREC-01**: The stale ROADMAP Phase 48 "3 plans" line (noted at `48-VERIFICATION.md:118`) is
   corrected by a line-neutral edit, with the ROADMAP line count unchanged. [Q19]
 
 ### KWR / KXF — Code debt
@@ -97,10 +97,10 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| KGOV-01 | Phase 52 | Pending |
-| KMETA-01 | Phase 52 | Pending |
-| KWR-05 | Phase 52 | Pending |
-| KREC-01 | Phase 52 | Pending |
+| KGOV-01 | Phase 52 | Complete (2026-11-17, by hand: .planning/v6.2-DISPATCH-RULE.md at aa945a34b4; 52-RECORDS-CHECK PROBLEMS 0, SELF-TEST 4/4) |
+| KMETA-01 | Phase 52 | Complete (2026-11-17, by hand: 27 ids in 17 SUMMARYs, insert-only, 6f573646a6; 52-METADATA-CHECK covered=31 PROBLEMS 0; 13 drifted citations disclosed under R52-02) |
+| KWR-05 | Phase 52 | Complete (2026-11-17, by hand: 50-VERIFICATION-R3.md at 24afe7b0fe, human_needed 5/5; 52-R3-CHECK PROBLEMS 0; round 2 unchanged since 8bedd97216; V50R3-01 carried to Phase 55 under D52-03) |
+| KREC-01 | Phase 52 | Complete (2026-11-17, by record: 52-PHASE48-PLANS-LINE-RECORD.md at aa945a34b4 cites ROADMAP.md:2191 and bb268b7457; no ROADMAP edit, Q23) |
 | KWR-01 | Phase 53 | Pending |
 | KWR-02 | Phase 53 | Pending |
 | KWR-04 | Phase 53 | Pending |

@@ -2384,9 +2384,9 @@ phase's discussion (Q8). No `src/`, `schemas/`, `tests/` or `scripts/` file chan
      `git diff --quiet <phase-start commit> HEAD -- src schemas tests scripts pyproject.toml .gitignore`
      exits 0.
 **Plans**: 3 plans (52-01..52-03), 3 strictly sequential waves; 52-03 is orchestrator-run and not autonomous (planning picks R52-01, R52-02 in 52-RULINGS-PLAN.md)
-- [ ] 52-01-PLAN.md -- v6.2 dispatch rule and the KREC-01 closing record, with 52-RECORDS-CHECK (KGOV-01, KREC-01)
-- [ ] 52-02-PLAN.md -- the 27-id requirements-completed back-fill into 17 SUMMARYs, insert-only, with 52-METADATA-CHECK (KMETA-01)
-- [ ] 52-03-PLAN.md -- Phase 50 round-3 re-verification to 50-VERIFICATION-R3.md by gsd-verifier, with 52-R3-CHECK (KWR-05) -- not autonomous
+- [x] 52-01-PLAN.md -- v6.2 dispatch rule and the KREC-01 closing record, with 52-RECORDS-CHECK (KGOV-01, KREC-01)
+- [x] 52-02-PLAN.md -- the 27-id requirements-completed back-fill into 17 SUMMARYs, insert-only, with 52-METADATA-CHECK (KMETA-01)
+- [x] 52-03-PLAN.md -- Phase 50 round-3 re-verification to 50-VERIFICATION-R3.md by gsd-verifier, with 52-R3-CHECK (KWR-05) -- not autonomous
 
 ### Phase 53: Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures
 **Goal**: The carried code warnings are fixed as ruled and the 13 expected failing ids are settled.
@@ -2530,7 +2530,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 49. Contract, Store, Terminal & Retained Hardening | v6.1 | 6/6 | Complete | 2026-11-05 |
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | Complete | 2026-11-16 |
-| 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 0/TBD | Not started | - |
+| 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | In Progress | - |
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 0/TBD | Not started | - |
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 0/TBD | Not started | - |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 0/TBD | Not started | - |

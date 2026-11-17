@@ -1586,7 +1586,7 @@ def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summarie
         "corpus non-vacuity: no genuine info-string fence OPENER found across the phase "
         "directory -- this test cannot prove anything about a shape the corpus never contains"
     )
-    assert offenders == [], (
+    assert offenders == list(_FENCED_EXAMPLE_HEADINGS), (
         f"the repaired fence mask still hides a real Markdown heading: {offenders}"
     )
 
@@ -1738,3 +1738,76 @@ def test_the_opener_and_closer_indentation_bounds_are_symmetric() -> None:
                 f"bounded, the other must be bounded the same way"
             )
     assert not disagreements, "\n".join(disagreements)
+
+
+# D53-03 (53-CONTEXT.md): the two fenced example headings of 14-14-SUMMARY.md, pinned exactly
+
+# D53-03 "Fix the mask test (Recommended)", KXF-01: 14-14-SUMMARY.md opens a four-backtick fence
+# at :115 and quotes the defect shape inside it, so its :118 and :124 are example text, correctly
+# masked. The corpus check pins exactly these two offenders; the mask itself is unchanged.
+_FENCED_EXAMPLE_HEADINGS: tuple[str, ...] = (
+    "14-14-SUMMARY.md :: 118 :: '## Task 3 -- ... Status'",
+    "14-14-SUMMARY.md :: 124 :: '## Task 5 -- ... Status'",
+)
+
+
+class _InMemorySummary:
+    """A stand-in for a summary `Path` holding its text in memory: `name` and `read_text` only.
+    Nothing is read from or written to disk through it."""
+
+    def __init__(self, name: str, text: str) -> None:
+        self.name = name
+        self._text = text
+
+    def read_text(self, encoding: str = "utf-8") -> str:
+        return self._text
+
+
+def test_the_fenced_example_pin_is_exact_and_a_hidden_heading_is_still_caught(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """KXF-01, D53-03 "Fix the mask test (Recommended)": the mask is unchanged; the corpus check
+    pins `_FENCED_EXAMPLE_HEADINGS` exactly, so any further hidden heading, a moved line, changed
+    text or a missing entry fails. Proved in memory: the real corpus passes (GREEN), and four
+    in-memory corpora fail (RED): a heading planted inside a new fence, the pinned lines shifted
+    by one, the pinned entry dropped, and a real heading swallowed by an unclosed fence (the
+    14-06 shape). Nothing is written to disk."""
+    corpus_check = test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+    # (a) Fence guard: the pinned lines lie inside the four-backtick fence opened at :115.
+    summary_text = (PHASE_FOURTEEN_DIR / "14-14-SUMMARY.md").read_text(encoding="utf-8")
+    summary_lines = summary_text.splitlines()
+    assert summary_lines[114].startswith("````"), summary_lines[114]
+    summary_mask = _fenced_line_mask(summary_lines)
+    assert summary_mask[117] is True and summary_mask[123] is True
+
+    # (b) GREEN: the real corpus passes the check, unpatched.
+    assert corpus_check() is None
+
+    # (c) RED: each in-memory variant fails the check.
+    real = [
+        _InMemorySummary(p.name, p.read_text(encoding="utf-8"))
+        for p in _summary_paths(PHASE_FOURTEEN_DIR)
+    ]
+    def with_14_14(text: str | None) -> list[_InMemorySummary]:
+        return [
+            summary
+            if summary.name != "14-14-SUMMARY.md"
+            else _InMemorySummary(summary.name, text)
+            for summary in real
+            if summary.name != "14-14-SUMMARY.md" or text is not None
+        ]
+
+    planted = with_14_14(summary_text + "\n```\n## Planted heading\n```\n")
+    shifted = with_14_14("\n" + summary_text)
+    dropped = with_14_14(None)
+    swallowed = real + [
+        _InMemorySummary("99-99-SUMMARY.md", "intro\n\n```\nfenced\n\n## A real heading\n")
+    ]
+    for variant in (planted, shifted, dropped, swallowed):
+        monkeypatch.setitem(globals(), "_summary_paths", lambda _directory, v=variant: tuple(v))
+        with pytest.raises(AssertionError, match="still hides a real Markdown heading"):
+            corpus_check()
+
+    # (d) Restored: the real corpus passes again.
+    monkeypatch.undo()
+    assert corpus_check() is None

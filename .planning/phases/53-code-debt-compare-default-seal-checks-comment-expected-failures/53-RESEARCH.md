@@ -506,19 +506,19 @@ def _sealed_consistent_without_the_digest_check():
 
 | # | Claim | Section | Risk if Wrong |
 |---|---|---|---|
-| A1 | A new test pinning `compare`'s default fits within Q9 without a new ruling | KWR-01 | Developer stop under Q7; fall back to the inspection command |
+| A1 | A new test pinning `compare`'s default fits within Q9 without a new ruling | KWR-01 | Developer stop under Q7; fall back to the inspection command. RESOLVED: R53-02 "Add one test (Recommended)" |
 | A2 | The shard-3 delta is about +640 s | D53-04 | Only an estimate; the re-measure settles it |
 | A3 | `V62_FIXED_IDS`/`V62_EXPECTED_FAILED_IDS` naming and placement | KXF-01 | Cosmetic; planner's call |
 
 ## Open Questions
 
-1. **How Phase 55 compares against the 9.** `union-check` and `measure-record` are hard-wired to V61.
+1. **How Phase 55 compares against the 9.** RESOLVED: R53-01 "Wire it in Phase 55 (Recommended)". `union-check` and `measure-record` are hard-wired to V61.
    Recommendation: Phase 53 adds only the constant and its pin, records the hazard, and Phase 55 plans
    the wiring under its own ruling. Alternatively, the orchestrator asks now whether Phase 53 should add
    it.
-2. **Exact timeout value.** It depends on the in-phase measurement. If the build again varies widely
+2. **Exact timeout value.** RESOLVED: plan 53-06's pinned rule T = ceil(1.5 x S / 10) x 10 over one recorded in-phase sample S. It depends on the in-phase measurement. If the build again varies widely
    (179-333 s seen), 1.5x of one sample may be thin. The developer ruled "about 1.5x"; record the sample.
-3. **`:725` stale comment** ("HTST-04 is open") is outside Q12. Record it as a residual, do not edit it.
+3. **`:725` stale comment** ("HTST-04 is open") is outside Q12. RESOLVED: R53-03 "Fix it too, line-neutral (Recommended)": rewritten in place in plan 53-04, like :690.
 
 ## Environment Availability
 

@@ -1516,3 +1516,34 @@ def test_the_compare_default_is_the_v61_expected_ids() -> None:
     assert default is TOOLS["V61_EXPECTED_FAILED_IDS"], (
         "the compare default is not the live V61 constant (KWR-01, Q9)"
     )
+
+
+def test_the_v62_expected_ids_are_the_nine_ruled_under_d53() -> None:
+    """KXF-01, D53-01..D53-05: the v6.2 expected failed set, V61 less #8-#11.
+
+    The count 13 -> 9 is authorized by D53-03 and D53-04. This is the set Phase 55 compares
+    against (KGATE-02); `union_problems`' default stays V61 (R53-01), so the absent-four leg
+    below records the hazard Phase 55 carries.
+    """
+    live = tuple(TOOLS["V61_EXPECTED_FAILED_IDS"])
+    v62 = tuple(TOOLS["V62_EXPECTED_FAILED_IDS"])
+    fixed = V61_KEPT_THIRTEEN[7:11]
+    assert "V62_FIXED_IDS" not in TOOLS
+    assert v62 == tuple(V61_KEPT_THIRTEEN[i] for i in (0, 1, 2, 3, 4, 5, 6, 11, 12))
+    assert len(v62) == 9
+    assert len(set(v62)) == 9
+    assert set(v62) < set(live)
+    assert set(live) - set(v62) == set(fixed)
+    assert live == V61_KEPT_THIRTEEN
+    union = TOOLS["union_problems"]
+    ids = [f"tests/test_a.py::t{k}" for k in range(1, 7)]
+    whole = ids + sorted(live)
+    runs = [_run(passed=[ids[0], *fixed], failed=sorted(v62))]
+    runs += [_run(passed=[ids[k]]) for k in range(1, 6)]
+    assert union(whole, runs, v62) == []
+    four = sorted(fixed)
+    assert union(whole, runs, live) == [f"failed set differs: unexpected [] absent {four}"]
+    again = [_run(passed=[ids[0], *fixed[1:]], failed=sorted(v62 + (fixed[0],)))]
+    assert union(whole, again + runs[1:], v62) == [
+        f"failed set differs: unexpected {[fixed[0]]} absent []"
+    ]

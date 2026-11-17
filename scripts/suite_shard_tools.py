@@ -114,6 +114,8 @@ V61_EXPECTED_FAILED_IDS = (
         "test_every_provenance_entry_resolves_to_the_emitted_value"
     ),
 )
+# v6.2 (53-CONTEXT.md D53-01..D53-05): the V61 ids less #8-#11, fixed under D53-03 and D53-04.
+V62_EXPECTED_FAILED_IDS = V61_EXPECTED_FAILED_IDS[:7] + V61_EXPECTED_FAILED_IDS[11:]
 
 _SUMMARY_HEADER = "short test summary info"
 _STATUS_RE = re.compile(r"^(PASSED|FAILED|SKIPPED|ERROR|XFAIL|XPASS) (.*)$")

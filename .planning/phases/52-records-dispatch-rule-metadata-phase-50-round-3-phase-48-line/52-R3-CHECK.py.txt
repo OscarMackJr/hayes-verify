@@ -1,0 +1,317 @@
+# 52-R3-CHECK -- shape-and-citation check of the Phase 50 round-3 verification (KWR-05, Q13, D52-03).
+#
+# Run: ./.venv/Scripts/python.exe <this file> [--self-test]
+# Standard library only. Reads 50-VERIFICATION-R3.md, the R50_30 section of 51-CHECKPOINT-CLOSING-GATE.md,
+# the ruling/record source files listed under E4, and git (rev-parse, rev-list HEAD, diff --quiet).
+# Writes nothing; the self-test builds and mutates texts in memory only, so it runs before R3 exists.
+# Agent-written (plan 52-03 Task 1), before the gsd-verifier dispatch. It rules on nothing.
+from __future__ import annotations
+
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PHASES = ROOT / ".planning" / "phases"
+P50 = PHASES / "50-test-governance-expected-failures-nyquist"
+P51 = PHASES / "51-closing-gate-review-packet-governed-suite-blocking-ruling"
+P52 = PHASES / "52-records-dispatch-rule-metadata-phase-50-round-3-phase-48-line"
+R3 = P50 / "50-VERIFICATION-R3.md"
+R2_REL = ".planning/phases/50-test-governance-expected-failures-nyquist/50-VERIFICATION.md"
+GATE = P51 / "51-CHECKPOINT-CLOSING-GATE.md"
+R2_COMMIT = "8bedd97216"
+CARRY = "## Carried to the Phase 55 gate (D52-03)"
+STATUSES = ("passed", "human_needed", "gaps_found")
+TOKENS = (
+    "418bf1eaee",
+    "50-16",
+    "D51-03",
+    "3e187430b5",
+    "R50_30",
+    "T-50-114",
+    "T-50-115",
+    "T-50-122",
+    "51-CHECKPOINT-CLOSING-GATE.md",
+    "D52-03",
+    "rules on nothing",
+)
+RULING_ID = re.compile(r"\b[RD]5[0-2][-_]\d+\b")
+CARRY_ITEM = re.compile(r"^- (V50R3-\d\d)\b")
+SEL_PREFIX = '**Option selected (verbatim):** "'
+MUTANT_ID = "R50-987"
+
+
+def git(args: list[str], lp: list[str]) -> str | None:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    if proc.returncode != 0:
+        lp.append(f"LOAD git {' '.join(args)} exited {proc.returncode}")
+        return None
+    return proc.stdout.decode("utf-8")
+
+
+def git_rc(args: list[str]) -> int:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True).returncode
+
+
+def is_source(path: Path) -> bool:
+    name = path.name
+    if path.resolve() == R3.resolve() or name.endswith(".py.txt"):
+        return False
+    if name.endswith("-PLAN.md") and name != "52-RULINGS-PLAN.md":
+        return False
+    return True
+
+
+def source_paths() -> list[Path]:
+    found: list[Path] = []
+    for d in (P50, P51):
+        for pat in ("*RULINGS*.md", "*CHECKPOINT*.md", "*-CONTEXT.md", "*-DISCUSSION-LOG.md", "*-SUMMARY.md"):
+            found.extend(d.glob(pat))
+    found += [P50 / "50-VERIFICATION.md", P51 / "51-VERIFICATION.md"]
+    found += [P52 / "52-CONTEXT.md", P52 / "52-DISCUSSION-LOG.md", P52 / "52-RULINGS-PLAN.md"]
+    found.extend((ROOT / ".planning").glob("v6.1-*.md"))
+    found += [
+        ROOT / ".planning" / "v6.2-MILESTONE-START-RULINGS.md",
+        ROOT / ".planning" / "milestones" / "v6.1-REQUIREMENTS.md",
+    ]
+    out: list[Path] = []
+    seen: set[Path] = set()
+    for p in found:
+        r = p.resolve()
+        if r not in seen and is_source(p):
+            seen.add(r)
+            out.append(p)
+    return out
+
+
+def gate_label(gate_text: str, lp: list[str]) -> str:
+    lines = gate_text.replace("\r\n", "\n").split("\n")
+    starts = [i for i, line in enumerate(lines) if line.startswith("## R50_30")]
+    if len(starts) != 1:
+        lp.append("LOAD gate record: '## R50_30' section not unique")
+        return ""
+    body = []
+    for line in lines[starts[0] + 1:]:
+        if line.startswith("## "):
+            break
+        body.append(line)
+    sel = [line for line in body if line.startswith(SEL_PREFIX)]
+    if len(sel) != 1:
+        lp.append("LOAD gate record: R50_30 selected-option line not unique")
+        return ""
+    return sel[0][len(SEL_PREFIX):].rsplit('"', 1)[0]
+
+
+def load() -> dict:
+    lp: list[str] = []
+    sources: dict[str, str] = {}
+    for p in source_paths():
+        if not p.is_file():
+            lp.append(f"LOAD source absent: {p.relative_to(ROOT).as_posix()}")
+            continue
+        sources[p.relative_to(ROOT).as_posix()] = p.read_bytes().decode("utf-8")
+    revs = git(["rev-list", "HEAD"], lp)
+    head = git(["rev-parse", "HEAD"], lp)
+    e5_wt = git_rc(["diff", "--quiet", R2_COMMIT, "--", R2_REL])
+    e5_head = git_rc(["diff", "--quiet", R2_COMMIT, "HEAD", "--", R2_REL])
+    return {
+        "r3": R3.read_bytes() if R3.is_file() else None,
+        "label": gate_label(GATE.read_bytes().decode("utf-8"), lp),
+        "sources": sources,
+        "revs": set((revs or "").split()),
+        "head": (head or "").strip(),
+        "e5": (e5_wt, e5_head),
+        "load_problems": lp,
+    }
+
+
+def resolve(h: str) -> str | None:
+    proc = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", f"{h}^{{commit}}"], cwd=ROOT, capture_output=True
+    )
+    if proc.returncode != 0:
+        return None
+    return proc.stdout.decode("utf-8").strip()
+
+
+def check(t: dict, with_e5: bool = True) -> list[str]:
+    problems: list[str] = list(t["load_problems"])
+    raw = t["r3"]
+    if raw is None:
+        return problems + ["R3 file absent"]
+    text = raw.decode("utf-8")
+    lines = text.split("\n")
+
+    # E0 -- shape and frontmatter.
+    if b"\r" in raw:
+        problems.append("E0: R3 holds a CR byte")
+    if not lines or lines[0] != "---":
+        problems.append("E0: first line is not '---'")
+        fm: list[str] = []
+    else:
+        end = next((i for i in range(1, len(lines)) if lines[i] == "---"), None)
+        if end is None:
+            problems.append("E0: frontmatter not closed")
+            fm = []
+        else:
+            fm = lines[1:end]
+    if "phase: 50-test-governance-expected-failures-nyquist" not in fm:
+        problems.append("E0: frontmatter lacks 'phase: 50-test-governance-expected-failures-nyquist'")
+    if "round: 3" not in fm:
+        problems.append("E0: frontmatter lacks 'round: 3'")
+    st = [line[len("status:"):].strip() for line in fm if line.startswith("status:")]
+    if len(st) != 1 or st[0] not in STATUSES:
+        problems.append(f"E0: status not exactly one of {', '.join(STATUSES)}")
+    if not any(line.strip() == f"previous_report: {R2_COMMIT}" for line in fm):
+        problems.append(f"E0: frontmatter lacks 'previous_report: {R2_COMMIT}'")
+    hv = [line[len("head_at_verification:"):].strip() for line in fm if line.startswith("head_at_verification:")]
+    if len(hv) != 1 or not hv[0]:
+        problems.append("E0: head_at_verification not exactly one value")
+    else:
+        full = resolve(hv[0])
+        if full is None:
+            problems.append(f"E0: head_at_verification {hv[0]} does not resolve")
+        elif full not in t["revs"]:
+            problems.append(f"E0: head_at_verification {hv[0]} is not in git rev-list HEAD")
+
+    # E1 -- coverage tokens and the R50_30 selected label, quoted.
+    for tok in TOKENS:
+        if tok not in text:
+            problems.append(f"E1: token {tok!r} absent")
+    if not t["label"]:
+        problems.append("E1: R50_30 selected label not read from the gate record")
+    elif f'"{t["label"]}"' not in text:
+        problems.append(f"E1: R50_30 selected label \"{t['label']}\" not quoted")
+
+    # E2 -- goal-backward.
+    if not any(line.startswith("#") and "observable truths" in line.lower() for line in lines):
+        problems.append("E2: no heading containing 'Observable truths'")
+    for k in range(1, 6):
+        if f"SC{k}" not in text:
+            problems.append(f"E2: SC{k} absent")
+
+    # E3 -- carry section.
+    heads = [i for i, line in enumerate(lines) if line == CARRY]
+    if len(heads) != 1:
+        problems.append(f"E3: carry heading occurs {len(heads)} times, expected 1")
+    else:
+        body = []
+        for line in lines[heads[0] + 1:]:
+            if line.startswith("## "):
+                break
+            body.append(line)
+        none = [line for line in body if line.strip() == "None."]
+        ids = [m.group(1) for m in (CARRY_ITEM.match(line) for line in body) if m]
+        if none and ids:
+            problems.append("E3: carry section holds both 'None.' and V50R3 items")
+        elif not none and not ids:
+            problems.append("E3: carry section holds neither 'None.' nor a '- V50R3-NN' item")
+        if len(ids) != len(set(ids)):
+            problems.append("E3: duplicate V50R3 ids")
+
+    # E4 -- every ruling id cited occurs in a source other than R3, PLANs and .py.txt files.
+    for rid in sorted(set(RULING_ID.findall(text))):
+        if not any(re.search(r"\b" + re.escape(rid) + r"\b", s) for s in t["sources"].values()):
+            problems.append(f"uncited ruling id {rid}")
+
+    # E5 -- round-2 file unchanged since 8bedd97216 (worktree and HEAD).
+    if with_e5:
+        wt, hd = t["e5"]
+        if wt != 0:
+            problems.append(f"E5: git diff --quiet {R2_COMMIT} -- 50-VERIFICATION.md exited {wt}")
+        if hd != 0:
+            problems.append(f"E5: git diff --quiet {R2_COMMIT} HEAD -- 50-VERIFICATION.md exited {hd}")
+    return problems
+
+
+def synthetic(t: dict) -> bytes:
+    head = t["head"][:10]
+    label = t["label"]
+    body = f"""---
+phase: 50-test-governance-expected-failures-nyquist
+round: 3
+verified: 2026-11-17T00:00:00Z
+head_at_verification: {head}
+status: passed
+score: 5/5
+re_verification:
+  previous_report: {R2_COMMIT}
+  previous_status: human_needed
+---
+
+# Phase 50 -- Verification Report (round 3, synthetic self-test text)
+
+This verifier rules on nothing.
+
+Covers 418bf1eaee (50-16, R50-28). HTST-04 settled under D51-03 (51-01, 3e187430b5).
+T-50-114, T-50-115 and T-50-122 ruled at the v6.1 gate as R50_30; 51-CHECKPOINT-CLOSING-GATE.md
+records "{label}". Findings are carried under D52-03.
+
+### Observable truths
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | SC1 | VERIFIED |
+| 2 | SC2 | VERIFIED |
+| 3 | SC3 | VERIFIED |
+| 4 | SC4 | VERIFIED |
+| 5 | SC5 | VERIFIED |
+
+{CARRY}
+
+- V50R3-01 synthetic finding -- 50-VERIFICATION.md:1
+
+## End
+"""
+    return body.encode("utf-8")
+
+
+def self_test() -> int:
+    real = load()
+    base = dict(real)
+    base["r3"] = synthetic(real)
+    baseline = check(base)
+    if baseline:
+        for p in baseline:
+            print(f"BASELINE PROBLEM {p}")
+        print("SELF-TEST 0/3 (baseline not clean)")
+        return 1
+    if any(re.search(r"\b" + re.escape(MUTANT_ID) + r"\b", s) for s in real["sources"].values()):
+        print(f"SELF-TEST 0/3 (mutant id {MUTANT_ID} occurs in a source)")
+        return 1
+    syn = base["r3"]
+    cases = [
+        ("m1", lambda b: b.replace(b"418bf1eaee", b""), "E1"),
+        ("m2", lambda b: b + f"Also cites {MUTANT_ID}.\n".encode(), f"uncited ruling id {MUTANT_ID}"),
+        ("m3", lambda b: b.replace(CARRY.encode() + b"\n", b""), "E3"),
+    ]
+    caught = 0
+    for label, mutate, prefix in cases:
+        texts = dict(base)
+        texts["r3"] = mutate(syn)
+        if texts["r3"] == syn:
+            print(f"{label} MISSED: mutation did not apply")
+            continue
+        got = [p for p in check(texts) if p.startswith(prefix)]
+        if got:
+            caught += 1
+            print(f"{label} caught: {got[0]}")
+        else:
+            print(f"{label} MISSED: no {prefix} problem")
+    print(f"SELF-TEST {caught}/{len(cases)}")
+    return 0 if caught == len(cases) else 1
+
+
+def main() -> int:
+    if "--self-test" in sys.argv[1:]:
+        return self_test()
+    problems = check(load())
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

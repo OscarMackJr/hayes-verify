@@ -1,0 +1,465 @@
+# 52-METADATA-CHECK -- requirements-completed back-fill check for the 27 v6.1 ids (KMETA-01, D52-01, D52-02).
+#
+# Run: ./.venv/Scripts/python.exe <this file> --base <P0> [--self-test]
+# Standard library only. Reads the 31 v6.1 traceability rows, the 80 SUMMARY files of phases 47-51,
+# their bytes at --base, the requirement tables of the 47/48/49/51 VERIFICATION files, the subjects of
+# the pinned Phase 50 evidence commits, and the files tracked at --base for line citations. Writes nothing.
+# Agent-written (plan 52-02 Task 1). It rules on nothing: the mapping below is the plan's pinned
+# agent derivation (R1/R3/R4), re-derived here only to show it is consistent.
+from __future__ import annotations
+
+import collections
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+REQS = ROOT / ".planning" / "milestones" / "v6.1-REQUIREMENTS.md"
+PHASES = ROOT / ".planning" / "phases"
+ROW = re.compile(r"^\| ((?:HGOV|HSEAL|HCON|HSTO|HTRM|HRET|HTST|HXF|HNYQ|HGATE)-\d\d) \| Phase (\d\d) \|")
+PLAN_REF = re.compile(r"\b(?:4[7-9]|5[01])-\d\d\b")
+CITE = re.compile(rb"\b(\d\d-\d\d)-SUMMARY\.md:(\d+)")
+KEY = b"requirements-completed:"
+REQ_KEY = b"requirements:"
+ROUND2 = "8bedd97216"
+R50_VERIF = ".planning/phases/50-test-governance-expected-failures-nyquist/50-VERIFICATION.md"
+
+# The pinned mapping of 52-02-PLAN.md section "Pinned mapping" (27 ids -> 17 files), table order.
+PINNED = {
+    "47-01": ["HGOV-01", "HGOV-02"],
+    "47-02": ["HGOV-03"],
+    "48-01": ["HSEAL-02", "HSEAL-05", "HSEAL-06"],
+    "48-03": ["HSEAL-01", "HSEAL-07"],
+    "48-04": ["HSEAL-03", "HSEAL-04"],
+    "49-01": ["HCON-01", "HCON-02"],
+    "49-02": ["HSTO-01", "HSTO-02"],
+    "49-04": ["HTRM-01"],
+    "49-05": ["HTRM-02", "HRET-01", "HRET-02", "HRET-03"],
+    "50-01": ["HXF-01"],
+    "50-03": ["HTST-01"],
+    "50-04": ["HTST-05"],
+    "50-10": ["HXF-02"],
+    "50-14": ["HTST-03"],
+    "50-15": ["HTST-02"],
+    "50-16": ["HNYQ-01"],
+    "51-01": ["HTST-04"],
+}
+# D52-02 "Add beside": the key goes immediately after the kept `requirements:` line.
+BESIDE = {"47-01", "47-02"}
+# Lists that already existed at P0 and must stay unchanged (18 files).
+PRIOR: dict[str, list[str]] = {"51-10": ["HGATE-02"], "51-11": ["HGATE-01", "HGATE-03", "HGATE-04"]}
+for _p in ["51-09"] + [f"51-{n}" for n in range(25, 38)] + ["51-39", "51-40"]:
+    PRIOR[_p] = []
+
+# R3 evidence (Phase 50): id -> (plan, "commit", short hash) or (plan, "marker", text).
+EVIDENCE = {
+    "HTST-01": [("50-03", "commit", "33e369cce0")],
+    "HTST-02": [
+        ("50-03", "commit", "33e369cce0"),
+        ("50-14", "commit", "10a6bd4ad3"),
+        ("50-15", "marker", "## Carried to the Phase 51 gate (R50-20, R50-25, R50-27)"),
+    ],
+    "HTST-03": [
+        ("50-03", "commit", "bd54f9159b"),
+        ("50-03", "commit", "66140ce14d"),
+        ("50-14", "commit", "3ee98944ca"),
+    ],
+    "HTST-05": [("50-04", "commit", "2c479d6588")],
+    "HXF-01": [("50-01", "commit", "3f3fccc7d0")],
+    "HXF-02": [
+        ("50-02", "commit", "f36c7e50d6"),
+        ("50-07", "commit", "edabc8216f"),
+        ("50-09", "commit", "6cba95c0d3"),
+        ("50-10", "commit", "4139816e66"),
+    ],
+    "HNYQ-01": [
+        ("50-12", "commit", "6e198f3740"),
+        ("50-15", "commit", "1466cf8160"),
+        ("50-16", "commit", "418bf1eaee"),
+    ],
+}
+
+P50 = ".planning/phases/50-test-governance-expected-failures-nyquist/"
+P51 = ".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/"
+# The 13 pre-registered citations that read one line off after the insert (citing path, target, line).
+DRIFT_PINNED = collections.Counter([
+    (P50 + "50-PREREGISTRATION-ADDENDUM.md", "50-04-SUMMARY.md", 88),
+    (P50 + "50-PREREGISTRATION-ADDENDUM.md", "50-04-SUMMARY.md", 89),
+    (P50 + "50-PREREGISTRATION-ADDENDUM.md", "50-04-SUMMARY.md", 89),
+    (P50 + "50-PREREGISTRATION-ADDENDUM.md", "50-04-SUMMARY.md", 160),
+    (P50 + "50-VERIFICATION.md", "50-14-SUMMARY.md", 240),
+    (P51 + "51-RESEARCH.md", "50-14-SUMMARY.md", 240),
+    (P51 + "51-RESEARCH.md", "50-14-SUMMARY.md", 248),
+    (P51 + "51-RESEARCH.md", "50-14-SUMMARY.md", 250),
+    (P51 + "51-RESEARCH.md", "50-15-SUMMARY.md", 249),
+    (P51 + "51-RESEARCH.md", "50-15-SUMMARY.md", 253),
+    (P51 + "51-RESEARCH.md", "50-15-SUMMARY.md", 255),
+    (P51 + "51-RESEARCH.md", "50-16-SUMMARY.md", 53),
+    (".planning/v6.1-MILESTONE-AUDIT.md", "50-16-SUMMARY.md", 28),
+])
+
+
+def git(*args: str) -> tuple[int, bytes]:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    return proc.returncode, proc.stdout
+
+
+def plan_key(plan: str) -> tuple[int, int]:
+    a, b = plan.split("-")
+    return int(a), int(b)
+
+
+def close_index(lines: list[bytes]) -> int | None:
+    if not lines or lines[0] != b"---":
+        return None
+    for i in range(1, len(lines)):
+        if lines[i] == b"---":
+            return i
+    return None
+
+
+def frontmatter(data: bytes) -> list[bytes] | None:
+    lines = data.split(b"\n")
+    close = close_index(lines)
+    return None if close is None else lines[1:close]
+
+
+def parse_list(fm: list[bytes], name: str, problems: list[str]) -> list[str] | None:
+    keys = [line for line in fm if line.startswith(KEY)]
+    if not keys:
+        return None
+    if len(keys) > 1:
+        problems.append(f"{name}: {len(keys)} requirements-completed keys")
+    rest = keys[0][len(KEY):].strip().decode("utf-8", "replace")
+    if not (rest.startswith("[") and rest.endswith("]")):
+        problems.append(f"{name}: requirements-completed is not a flow list: {rest!r}")
+        return []
+    inner = rest[1:-1].strip()
+    return [x.strip() for x in inner.split(",")] if inner else []
+
+
+def key_line(ids: list[str]) -> bytes:
+    return KEY + b" [" + ", ".join(ids).encode("ascii") + b"]"
+
+
+def set_list(data: bytes, ids: list[str], beside: bool) -> bytes:
+    """Insert the key line: after `requirements:` when beside, else before the closing `---`."""
+    lines = data.split(b"\n")
+    close = close_index(lines)
+    assert close is not None
+    at = close
+    if beside:
+        at = next(i for i in range(1, close) if lines[i].startswith(REQ_KEY)) + 1
+    return b"\n".join(lines[:at] + [key_line(ids)] + lines[at:])
+
+
+def load(base: str, problems: list[str]):
+    summaries: dict[str, bytes] = {}
+    paths: dict[str, str] = {}
+    for path in sorted(PHASES.glob("4[7-9]-*/4[7-9]-[0-9][0-9]-SUMMARY.md")) + sorted(
+        PHASES.glob("5[01]-*/5[01]-[0-9][0-9]-SUMMARY.md")
+    ):
+        name = path.name[:5]
+        summaries[name] = path.read_bytes()
+        paths[name] = path.relative_to(ROOT).as_posix()
+    bases: dict[str, bytes | None] = {}
+    for name, rel in paths.items():
+        rc, out = git("show", f"{base}:{rel}")
+        if rc != 0:
+            problems.append(f"git show {base}:{rel} exited {rc}")
+            bases[name] = None
+        else:
+            bases[name] = out
+    verifs: dict[str, str] = {}
+    for ph in ("47", "48", "49", "51"):
+        found = sorted(PHASES.glob(f"{ph}-*/{ph}-VERIFICATION.md"))
+        if len(found) != 1:
+            problems.append(f"phase {ph}: {len(found)} VERIFICATION files")
+            verifs[ph] = ""
+        else:
+            verifs[ph] = found[0].read_text(encoding="utf-8")
+    return REQS.read_text(encoding="utf-8"), summaries, bases, verifs
+
+
+def trace_ids(reqs: str) -> tuple[dict[str, str], dict[str, str]]:
+    ids: dict[str, str] = {}
+    rows: dict[str, str] = {}
+    for line in reqs.split("\n"):
+        m = ROW.match(line)
+        if m:
+            ids[m.group(1)] = m.group(2)
+            rows[m.group(1)] = line
+    return ids, rows
+
+
+def meta_problems(ids: dict[str, str], summaries: dict[str, bytes], bases: dict[str, bytes | None]):
+    """C0-C3 over in-memory texts. Returns (problems, union, pinned_ok, unchanged)."""
+    problems: list[str] = []
+    if len(ids) != 31:
+        problems.append(f"v6.1 traceability ids: {len(ids)}, expected 31")
+    if len(summaries) != 80:
+        problems.append(f"SUMMARY files: {len(summaries)}, expected 80")
+    lists: dict[str, list[str]] = {}
+    for name, data in sorted(summaries.items()):
+        if b"\r" in data:
+            problems.append(f"{name}: holds a CR byte")
+        fm = frontmatter(data)
+        if fm is None:
+            continue
+        got = parse_list(fm, name, problems)
+        if got is not None:
+            lists[name] = got
+    # C1 coverage and mapping.
+    for plan, want in PINNED.items():
+        have = lists.get(plan, [])
+        for rid in want:
+            if rid not in have:
+                problems.append(f"{rid} absent from {plan}")
+    for name, have in sorted(lists.items()):
+        for rid in have:
+            owners = [p for p, w in PINNED.items() if rid in w]
+            if owners and name not in owners:
+                problems.append(f"{rid} present in {name}, pinned to {owners[0]}")
+        if name not in PINNED and name not in PRIOR:
+            problems.append(f"{name}: key on a file neither pinned nor prior")
+    for name, want in PRIOR.items():
+        if lists.get(name) != want:
+            problems.append(f"{name}: prior list {lists.get(name)} differs from {want}")
+    union = {rid for have in lists.values() for rid in have}
+    if union != set(ids):
+        problems.append(f"union of lists differs from the {len(ids)} ids")
+    # C2 placement (D52-02), only for pinned files that carry a key line.
+    for plan in PINNED:
+        lines = summaries.get(plan, b"").split(b"\n")
+        close = close_index(lines)
+        if close is None:
+            continue
+        kidx = [i for i in range(1, close) if lines[i].startswith(KEY)]
+        if not kidx:
+            continue
+        k = kidx[0]
+        if plan in BESIDE:
+            ridx = [i for i in range(1, close) if lines[i].startswith(REQ_KEY)]
+            if not ridx or k != ridx[0] + 1:
+                problems.append(f"{plan}: not beside requirements:")
+        elif k != close - 1:
+            problems.append(f"{plan}: key is not the last frontmatter line")
+    # C3 insert-only against the base bytes.
+    pinned_ok = 0
+    unchanged = 0
+    for name, data in sorted(summaries.items()):
+        base = bases.get(name)
+        if name in PINNED:
+            ok = False
+            if base is not None and KEY not in base:
+                lines = data.split(b"\n")
+                kidx = [i for i, line in enumerate(lines) if line.startswith(KEY)]
+                if len(kidx) == 1:
+                    rest = lines[: kidx[0]] + lines[kidx[0] + 1 :]
+                    ok = b"\n".join(rest) == base
+            if ok:
+                pinned_ok += 1
+            else:
+                problems.append(f"{name}: not P0 plus one requirements-completed line")
+        else:
+            if base is not None and data == base:
+                unchanged += 1
+            else:
+                problems.append(f"{name}: changed since P0")
+    return problems, union, pinned_ok, unchanged
+
+
+def rule_problems(ids: dict[str, str], rows: dict[str, str], verifs: dict[str, str],
+                  bases: dict[str, bytes | None]) -> list[str]:
+    """C4: R1 (47/48/49), R3 (50 except HTST-04), R4 (HTST-04)."""
+    problems: list[str] = []
+    for plan, want in PINNED.items():
+        for rid in want:
+            ph = ids.get(rid)
+            if rid == "HTST-04":
+                row = rows.get(rid, "")
+                if "3e187430b5" not in row or "D51-03" not in row:
+                    problems.append("R4: HTST-04 traceability row lacks 3e187430b5 or D51-03")
+                vrow = [r for r in verifs.get("51", "").split("\n") if r.startswith("| HTST-04 |")]
+                if not vrow or "closed in 51-01" not in vrow[0]:
+                    problems.append("R4: HTST-04 51-VERIFICATION row lacks 'closed in 51-01'")
+                if plan != "51-01":
+                    problems.append(f"R4: HTST-04 pinned {plan}, not 51-01")
+                continue
+            if ph != plan[:2]:
+                problems.append(f"{rid}: traceability phase {ph} is not {plan}'s phase")
+                continue
+            if ph in ("47", "48", "49"):
+                vrows = [r for r in verifs.get(ph, "").split("\n") if r.startswith(f"| {rid} |")]
+                cells = vrows[0].split("|") if vrows else []
+                refs = PLAN_REF.findall(cells[2]) if len(cells) > 2 else []
+                top = max(refs, key=plan_key) if refs else None
+                if top != plan:
+                    problems.append(f"R1: {rid} VERIFICATION highest plan {top}, pinned {plan}")
+            elif ph == "50":
+                ev = EVIDENCE.get(rid)
+                if not ev:
+                    problems.append(f"R3: {rid} has no pinned evidence")
+                    continue
+                for eplan, kind, value in ev:
+                    if kind == "commit":
+                        rc, out = git("log", "-1", "--format=%s", value)
+                        subject = out.decode("utf-8", "replace").strip()
+                        if rc != 0:
+                            problems.append(f"R3: {rid} git log {value} exited {rc}")
+                        elif f"({eplan})" not in subject:
+                            problems.append(f"R3: {rid} commit {value} subject lacks ({eplan})")
+                    else:
+                        data = bases.get(eplan)
+                        if data is None or value.encode("utf-8") not in data:
+                            problems.append(f"R3: {rid} marker absent from {eplan} at base")
+                top = max((e[0] for e in ev), key=plan_key)
+                if top != plan:
+                    problems.append(f"R3: {rid} highest evidence plan {top}, pinned {plan}")
+            else:
+                problems.append(f"{rid}: phase {ph} has no rule")
+    return problems
+
+
+def drift(base: str, bases: dict[str, bytes | None], problems: list[str]):
+    """C5: citations into pinned SUMMARY files at or after the insertion line."""
+    starts: dict[str, int] = {}
+    for plan in PINNED:
+        data = bases.get(plan)
+        if data is None:
+            continue
+        lines = data.split(b"\n")
+        close = close_index(lines)
+        if close is None:
+            problems.append(f"{plan}: base has no frontmatter")
+            continue
+        if plan in BESIDE:
+            ridx = [i for i in range(1, close) if lines[i].startswith(REQ_KEY)]
+            if not ridx:
+                problems.append(f"{plan}: base has no requirements: line")
+                continue
+            starts[plan] = ridx[0] + 2  # 1-based line of `requirements:` + 1
+        else:
+            starts[plan] = close + 1  # 1-based line of the closing `---`
+    rc, out = git("ls-tree", "-r", "--name-only", base, "--", ".planning", "tests")
+    if rc != 0:
+        problems.append(f"git ls-tree {base} exited {rc}")
+        return []
+    found: list[tuple[str, str, int]] = []
+    for rel in out.decode("utf-8").splitlines():
+        if rel.startswith(".planning/phases/52-"):
+            continue
+        if rel.startswith(".planning/"):
+            if not rel.endswith((".md", ".txt", ".json")):
+                continue
+        elif rel.startswith("tests/"):
+            if not rel.endswith(".py"):
+                continue
+        else:
+            continue
+        path = ROOT / rel
+        if not path.is_file():
+            continue
+        for m in CITE.finditer(path.read_bytes()):
+            plan = m.group(1).decode("ascii")
+            n = int(m.group(2))
+            if plan in starts and n >= starts[plan]:
+                found.append((rel, f"{plan}-SUMMARY.md", n))
+    if collections.Counter(found) != DRIFT_PINNED:
+        problems.append(f"drift differs from the pre-registered {sum(DRIFT_PINNED.values())}")
+    return found
+
+
+def base_arg() -> str | None:
+    argv = sys.argv[1:]
+    if "--base" in argv:
+        i = argv.index("--base")
+        if i + 1 < len(argv):
+            return argv[i + 1]
+    return None
+
+
+def self_test(base: str) -> int:
+    setup: list[str] = []
+    reqs, summaries, bases, _verifs = load(base, setup)
+    ids, _rows = trace_ids(reqs)
+    if setup or any(bases.get(p) is None for p in PINNED):
+        for p in setup:
+            print(f"PROBLEM {p}")
+        print("SELF-TEST 0/4")
+        return 1
+    ideal = dict(summaries)
+    for plan, want in PINNED.items():
+        ideal[plan] = set_list(bases[plan], want, plan in BESIDE)
+    base_problems = set(meta_problems(ids, ideal, bases)[0])
+    if base_problems:
+        for p in sorted(base_problems):
+            print(f"ideal PROBLEM {p}")
+    m1 = dict(ideal)
+    m1["50-16"] = set_list(bases["50-16"], [], False)
+    m2 = dict(ideal)
+    m2["50-13"] = set_list(m2["50-13"], ["HTST-04"], False)
+    m3 = dict(ideal)
+    lines = m3["49-05"].split(b"\n")
+    close = close_index(lines)
+    body = next(i for i in range(close + 1, len(lines)) if lines[i])
+    last = lines[body][-1:]
+    lines[body] = lines[body][:-1] + (b"y" if last == b"x" else b"x")
+    m3["49-05"] = b"\n".join(lines)
+    m4 = dict(ideal)
+    m4["47-01"] = set_list(bases["47-01"], PINNED["47-01"], False)
+    cases = [
+        ("m1", m1, "HNYQ-01 absent from 50-16"),
+        ("m2", m2, "HTST-04 present in 50-13, pinned to 51-01"),
+        ("m3", m3, "49-05: not P0 plus one requirements-completed line"),
+        ("m4", m4, "47-01: not beside requirements:"),
+    ]
+    caught = 0
+    for label, texts, needle in cases:
+        got = meta_problems(ids, texts, bases)[0]
+        if needle in got and needle not in base_problems:
+            caught += 1
+            print(f"{label} caught: {needle}")
+        else:
+            print(f"{label} MISSED: {needle}")
+    if base_problems:
+        caught = 0
+    print(f"SELF-TEST {caught}/{len(cases)}")
+    return 0 if caught == len(cases) else 1
+
+
+def main() -> int:
+    base = base_arg()
+    if base is None:
+        print("usage: <this file> --base <P0> [--self-test]")
+        print("PROBLEMS 1")
+        return 2
+    if "--self-test" in sys.argv[1:]:
+        return self_test(base)
+    problems: list[str] = []
+    reqs, summaries, bases, verifs = load(base, problems)
+    ids, rows = trace_ids(reqs)
+    meta, union, pinned_ok, unchanged = meta_problems(ids, summaries, bases)
+    problems += meta
+    rc, _ = git("diff", "--quiet", ROUND2, "HEAD", "--", R50_VERIF)
+    if rc != 0:
+        problems.append("round-2 50-VERIFICATION.md changed")
+    problems += rule_problems(ids, rows, verifs, bases)
+    found = drift(base, bases, problems)
+    covered = sorted(rid for rid in ids if rid in union)
+    missing = sorted(rid for rid in ids if rid not in union)
+    print(f"IDS v6.1={len(ids)} covered={len(covered)}")
+    print("MISSING " + " ".join(missing))
+    print(f"INSERT-ONLY pinned={pinned_ok} unchanged={unchanged}")
+    for rel, target, n in found:
+        print(f"DRIFT {rel} {target}:{n}")
+    print(f"DRIFT {len(found)}")
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

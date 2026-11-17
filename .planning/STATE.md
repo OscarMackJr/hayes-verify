@@ -1,20 +1,22 @@
 ---
 gsd_state_version: "1.0"
-milestone: v6.1
-milestone_name: DEMO-4 Hardening
-status: milestone_complete
-stopped_at: v6.1 SHIPPED 2026-11-16 -- closed by hand on the developer's instruction 'go ahead' and rulings C1-C5 (.planning/v6.1-CLOSE-RULINGS.md, 4fc73f5cbc and 2b2fbeb085; the selections are in that record and are not restated here); the close rests on .planning/v6.1-MILESTONE-AUDIT.md (3522386965, tech_debt, no blockers, not edited); archive .planning/milestones/v6.1-ROADMAP.md + v6.1-REQUIREMENTS.md; milestone.complete never run, no phase directory moved; local annotated tag v6.1, never pushed. Debt carried, not fixed, as the archive's Known Gaps at Close lists it. Next milestone not defined; nothing authorizes a run. Still uncommitted and not this close's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
+milestone: v6.2
+milestone_name: DEMO-4 Debt Closure
+status: planning
+stopped_at: v6.2 OPENED 2026-11-17 (/gsd-new-milestone; Q1 answered in plain text and Q2-Q5 asked at the orchestrator's own AskUserQuestion 2026-11-16, Q6-Q20 on 2026-11-17, the answers verbatim in .planning/v6.2-MILESTONE-START-RULINGS.md, committed at 8e8c6c0773, 0a30aa7bbe and 0f44a69211, and not restated here); next - requirements for the developer's approval, then the roadmap for the developer's approval; phases 52-55. v6.1 shipped 2026-11-16 at 13529b2646 (local tag v6.1). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-11-16
-last_activity_desc: v6.1 DEMO-4 Hardening shipped (2026-11-16) -- closed by hand, local tag v6.1; no milestone open.
+last_activity: 2026-11-17
+last_activity_desc: v6.2 DEMO-4 Debt Closure opened; requirements next; phases 52-55.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 80
-  completed_plans: 80
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+# v6.2 opened 2026-11-17: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
+# The v6.1 derivation below is history (shipped 5/5, 80/80).
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-11-04: Phase 47 planned, 2 plans (47-01..02) -> plans 0/2; percent unchanged (phases).
@@ -257,10 +259,18 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-04)
+See: .planning/PROJECT.md (updated 2026-11-17)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v6.1 DEMO-4 Hardening. Opened 2026-11-04; debt scoping, then requirements and
+**Current focus:** v6.2 DEMO-4 Debt Closure. Opened 2026-11-17; the debt scoped and its forks ruled
+(Q6-Q19), then requirements and roadmap. Fixtures only: fix or record the debt v6.1 carried forward
+(WR1-WR5, Nyquist validation of 48-51, the 27-id SUMMARY metadata, the CR5129* and T-50-98 routing,
+a carried-to-packet guard) plus the three Q19 extras (the 13 expected ids, the Phase 48 "3 plans"
+line, NEXT/NEXT_NONE put again); end at a blocking gate. Rulings:
+`.planning/v6.2-MILESTONE-START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases 52-55. v6.1
+shipped (tag v6.1).
+
+*Prior focus (v6.1), retained as written:* v6.1 DEMO-4 Hardening. Opened 2026-11-04; debt scoping, then requirements and
 roadmap. Fixtures only: fix the debt v6.0 carried forward (the nine gate items and DEBT_ALL, the
 close C4 items, Nyquist validation); end at a blocking gate. Rulings:
 `.planning/v6.1-MILESTONE-START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 47.
@@ -281,6 +291,14 @@ phase first fits the full suite inside the 2-hour in-session limit. Rulings: `.p
 START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 shipped (tag v4.1).
 
 ## Current Position
+
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-11-17 — Milestone v6.2 started
+
+*Prior position (v6.1), retained as written; it predates the rest of the v6.1 execution and the
+v6.1 close, which the archive records:*
 
 Phase: 50 of 47-51 (Test Governance, Expected Failures & Nyquist) — not started; Phases 47-49 complete
 Plan: 6 of 6 executed (49-01..49-06; 6 sequential waves)

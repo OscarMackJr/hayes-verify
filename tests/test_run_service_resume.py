@@ -1792,3 +1792,123 @@ def test_the_rebuild_error_guard_is_load_bearing(
     assert restored[1]["terminal_state"] == "FAILED", restored
     assert restored[1]["reason_code"] == "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION", restored
     assert entry.exit_code_of(restored[1]) == 31
+
+
+# ---------------------------------------------------------------------------------------------
+# WR2 / KWR-02: each seal check refuses alone (Q10, D53-06)
+# ---------------------------------------------------------------------------------------------
+
+_WR2_DIGEST_CLAUSE: Final[str] = 'record.get("package_sha256") == chain.sha256_hex(package)'
+
+
+def _sealed_consistent_without_the_digest_check():
+    """An exact copy of `_sealed_consistent` as the entry module's source file defines it, with
+    the D44-08 digest clause (which must occur there exactly once) replaced by `True`, compiled
+    into a copy of the entry module's namespace (the `_r44_113_helper_without` precedent). It is
+    read from the file, so it tracks src rather than a hand-written stand-in (KWR-02, D53-06)."""
+    import ast
+
+    text = Path(entry.__file__).read_text(encoding="utf-8")
+    [node] = [
+        node
+        for node in ast.parse(text).body
+        if isinstance(node, ast.FunctionDef) and node.name == "_sealed_consistent"
+    ]
+    source = ast.get_source_segment(text, node)
+    assert source is not None
+    assert source.count(_WR2_DIGEST_CLAUSE) == 1, _WR2_DIGEST_CLAUSE
+    source = source.replace(_WR2_DIGEST_CLAUSE, "True")
+    namespace = dict(vars(entry))
+    exec(compile(source, "<wr2 copy>", "exec"), namespace)  # noqa: S102 -- KWR-02 copy
+    return namespace["_sealed_consistent"]
+
+
+def test_the_entry_digest_check_refuses_alone_with_the_content_check_disarmed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """KWR-02, Q10 "Keep both, prove each (Recommended)", D53-06 (tests only): with the Phase 49
+    content check (`terminal._package_content_ok`) disarmed, the Phase 44 digest clause of
+    `entry._sealed_consistent` still refuses the unmatched package. Leg (3) disarms both and the
+    fixture seals, which proves the leg-(2) refusal came from the digest check, not a third."""
+    # (1) Armed.
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == (
+        "0006-EVALUATING.json"
+    )
+    # (2) Content check disarmed only: the digest check refuses alone.
+    monkeypatch.setattr(terminal, "_package_content_ok", lambda *_arguments: True)
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == (
+        "0006-EVALUATING.json"
+    )
+    # (3) Both disarmed: the fixture seals, exit 0.
+    monkeypatch.setattr(entry, "_sealed_consistent", _sealed_consistent_without_the_digest_check())
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    sealed = _next(store_root, repository_root)
+    assert sealed["terminal_state"] == "SEALED", sealed
+    assert entry.exit_code_of(sealed) == 0
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == "0007-SEALED.json"
+    # (4) Restored.
+    monkeypatch.undo()
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == (
+        "0006-EVALUATING.json"
+    )
+
+
+def test_the_content_check_refuses_alone_with_the_entry_digest_check_disarmed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """KWR-02, Q10 "Keep both, prove each (Recommended)", D53-06 (tests only): with the Phase 44
+    digest clause of `entry._sealed_consistent` disarmed (a copy derived from the src text), the
+    Phase 49 content check (`terminal._package_content_ok`) still refuses the unmatched package.
+    Leg (3) disarms both and the fixture seals, which proves the leg-(2) refusal came from the
+    content check, not a third."""
+    # (1) Armed.
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == (
+        "0006-EVALUATING.json"
+    )
+    # (2) Digest clause disarmed only: the content check refuses alone.
+    monkeypatch.setattr(entry, "_sealed_consistent", _sealed_consistent_without_the_digest_check())
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == (
+        "0006-EVALUATING.json"
+    )
+    # (3) Both disarmed: the fixture seals, exit 0.
+    monkeypatch.setattr(terminal, "_package_content_ok", lambda *_arguments: True)
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    sealed = _next(store_root, repository_root)
+    assert sealed["terminal_state"] == "SEALED", sealed
+    assert entry.exit_code_of(sealed) == 0
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == "0007-SEALED.json"
+    # (4) Restored.
+    monkeypatch.undo()
+    store_root, repository_root, run_id = _unmatched(tmp_path)
+    refused = _next(store_root, repository_root)
+    assert refused["reason_code"] == "STORE_LOG_NOT_INTACT", refused
+    assert refused["terminal_state"] is None, refused
+    assert entry.exit_code_of(refused) == 33
+    assert _sealed_state(store_root, repository_root, run_id)["names"][-1] == (
+        "0006-EVALUATING.json"
+    )

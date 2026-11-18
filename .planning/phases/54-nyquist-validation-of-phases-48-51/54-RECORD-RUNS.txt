@@ -1,0 +1,21 @@
+# command: ./.venv/Scripts/python.exe <path> and ./.venv/Scripts/python.exe <path> --self-test for each of the nine record checks, from the repo root, driven by /c/Users/OMack/AppData/Local/Temp/claude/0debfb08ff384206/aebcb55f-1d47-4d35-9d92-7672144cb4d3/scratchpad/p54/54-04-records.py
+# run_commit: e1769b91c73243205c6e3a1973c652504f0a0deb
+# date: 2026-11-18
+RUN .planning/phases/48-entry-seal-path/48-PIN-DELTA-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/48-entry-seal-path/48-PIN-DELTA-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 5/5
+RUN .planning/phases/49-contract-store-terminal-retained-hardening/49-RECORD-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/49-contract-store-terminal-retained-hardening/49-RECORD-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 10/10
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-XF-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-XF-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 10/10
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-NYQUIST-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-NYQUIST-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 11/11
+RUN .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-ALL-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-ALL-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 5/5
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-CHECKPOINT-NYQ-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-CHECKPOINT-NYQ-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 10/10
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-RECORD-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/50-test-governance-expected-failures-nyquist/50-RECORD-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 6/6
+RUN .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-ITEMS-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-ITEMS-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 22/22
+RUN .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-EMS-CHECK.py.txt no-arg -> EXIT 0 LAST PROBLEMS 0
+RUN .planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/51-EMS-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 12/12

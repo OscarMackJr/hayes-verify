@@ -1,0 +1,6 @@
+# command: ./.venv/Scripts/python.exe -m pytest -q -rfE --tb=short -p tests.aa4_suite_netblock tests/test_run_service_*.py tests/test_v6_closing_packet.py tests/test_v6_closing_gate.py (collect-only first: ./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock tests/test_run_service_*.py tests/test_v6_closing_packet.py tests/test_v6_closing_gate.py)
+# run_commit: e1769b91c73243205c6e3a1973c652504f0a0deb
+# date: 2026-11-18
+# collected: 1554
+# collect-final: 1554 tests collected in 4.28s
+# final: 1554 passed in 800.19s (0:13:20)

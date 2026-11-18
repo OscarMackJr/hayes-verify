@@ -57,6 +57,17 @@ notes: none for all five.
 
 **Option selected (verbatim):** "One question per item (Recommended)"
 
+## D55-06 -- EMS bracket (asked 2026-11-18 after 55-RESEARCH.md left it open)
+
+**Question as asked:** The governed six-shard run at F includes the DEMO-0 tests that read the live EMS repository (#12 and #13 are expected failures because of that). In Phase 53, EMS HEAD moved during a shard run and caused an extra failure (#11). v6.1's gate bracketed its governed run with EMS records taken by you. Should Phase 55 do the same?
+
+- `Bracket with your ! records (Recommended)` -- "You run the same EMS command with ! immediately before the first shard and after the last; both printed blocks are recorded verbatim; if they differ, it goes to you at the gate as its own item. Please leave EMS untouched during the run."
+- `No bracket` -- "No EMS records; if an EMS-reading test fails unexpectedly, that is reported as measured with no record of whether EMS moved."
+
+**Option selected (verbatim):** "Bracket with your ! records (Recommended)"
+
+Relay path: the orchestrator's own `AskUserQuestion`, one question, `multiSelect` false. Free-text notes: none.
+
 ## Deferred Ideas
 
 None.

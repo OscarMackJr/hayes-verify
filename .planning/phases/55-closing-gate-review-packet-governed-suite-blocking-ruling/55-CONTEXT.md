@@ -53,6 +53,12 @@ selections verbatim in `55-DISCUSSION-LOG.md`. Under start ruling Q8 only sub-fo
     names. The CR5129* findings stay one grouped question (start ruling Q16 "CR5129* grouped"); T-50-98 and
     NEXT/NEXT_NONE are single questions (Q16, Q19).
 
+### EMS bracket (asked after research, 2026-11-18)
+- **D55-06:** "Bracket with your ! records (Recommended)".
+  - The developer runs the same EMS command as 53-EMS-RECORD.md with `!` immediately before the first shard and
+    after the last shard of the governed run; both printed blocks are recorded verbatim. If they differ, the
+    difference is its own gate item. EMS is left untouched during the run. No agent command contains the EMS path.
+
 ### Already ruled, carried here (not re-asked)
 - Q4 (blocking gate at the end), Q11 "FIG lines in v6.2 packet (Recommended)", Q16 "Gate items (Recommended)",
   Q17 (KCARRY guard), Q19 extras (NEXT/NEXT_NONE again), R53-01 "Wire it in Phase 55 (Recommended)", R53-08 the

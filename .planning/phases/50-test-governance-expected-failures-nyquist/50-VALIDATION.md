@@ -2,8 +2,8 @@
 phase: 50
 slug: test-governance-expected-failures-nyquist
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-11-05
 ---
 
@@ -40,14 +40,14 @@ Filled by the planner per plan. Requirement → test map from research:
 
 | Req | Behavior | Test Type | Automated Command | File Exists | Status |
 |-----|----------|-----------|-------------------|-------------|--------|
-| HTST-01 | non-(win32, 3.12) pairs fail by name | unit | crash matrix, enumeration test (new) | ✅ | ⬜ pending |
-| HTST-02 | each new spelling planted → one site; HEAD has 0 | unit + real-tree | crash matrix, introspection tests (new) | ✅ | ⬜ pending |
-| HTST-03 | a CRLF-only change on a non-allowlisted copy is reported; an allowlisted one passes; HEAD leg | unit + real-tree | `tests/test_run_service_pins.py`, crash matrix head-blob | ✅ | ⬜ pending |
-| HTST-04 | each tool fix and each self-evidence plant | unit | six_tools, command, store_gates, retained tests | ✅ | ⬜ pending |
-| HTST-05 | no `summary_line` carries ` (h:mm:ss)` | unit | six_tools + partition | ✅ | ⬜ pending |
-| HXF-01 | diagnosis record | record | 13-id run, pre-registered `13 failed` | n/a | ⬜ pending |
-| HXF-02 | new constant pinned by literal; a fixed id that fails again is reported | unit | six_tools (re-plan after the checkpoint) | ✅ | ⬜ pending |
-| HNYQ-01 | flags and markers; 43 `post_state` | record | byte check + `47-DEBT-ALL-CHECK.py.txt` | n/a | ⬜ pending |
+| HTST-01 | non-(win32, 3.12) pairs fail by name | unit | crash matrix, enumeration test (new) | ✅ | ✅ green |
+| HTST-02 | each new spelling planted → one site; HEAD has 0 | unit + real-tree | crash matrix, introspection tests (new) | ✅ | ✅ green |
+| HTST-03 | a CRLF-only change on a non-allowlisted copy is reported; an allowlisted one passes; HEAD leg | unit + real-tree | `tests/test_run_service_pins.py`, crash matrix head-blob | ✅ | ✅ green |
+| HTST-04 | each tool fix and each self-evidence plant | unit | six_tools, command, store_gates, retained tests | ✅ | ✅ green |
+| HTST-05 | no `summary_line` carries ` (h:mm:ss)` | unit | six_tools + partition | ✅ | ✅ green |
+| HXF-01 | diagnosis record | record | 13-id run, pre-registered `13 failed` | n/a | residual, ruled (54-CHECKPOINT-NYQ.md NYQ 50:48) |
+| HXF-02 | new constant pinned by literal; a fixed id that fails again is reported | unit | six_tools (re-plan after the checkpoint) | ✅ | ✅ green |
+| HNYQ-01 | flags and markers; 43 `post_state` | record | byte check + `47-DEBT-ALL-CHECK.py.txt` | n/a | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -71,11 +71,11 @@ Existing infrastructure covers all phase requirements. No new test file is neede
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency within the background-run rule
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency within the background-run rule
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** Nyquist-compliant with ruled residuals (54-NYQUIST-MAP.md; 54-CHECKPOINT-NYQ.md at fe62f369bf)

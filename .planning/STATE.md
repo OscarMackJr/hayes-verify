@@ -7,13 +7,13 @@ stopped_at: v6.2 OPENED 2026-11-17 (/gsd-new-milestone; Q1 answered in plain tex
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-17
-last_activity_desc: Phase 53 Complete -- 53-VERIFICATION.md human_needed (46bb864bd0); EMS Records 1/2/3 all differ, each difference ruled by the developer (37d86385cf, 230762169d) and carried to the Phase 55 gate; Phase 54 planned -- 7 plans (plan-checker passed round 2, warnings fixed), D54-05, R54-01..10; next execute 54-01.
+last_activity_desc: Phase 53 Complete -- 53-VERIFICATION.md human_needed (46bb864bd0); EMS Records 1/2/3 all differ, each difference ruled by the developer (37d86385cf, 230762169d) and carried to the Phase 55 gate; Phase 54 executed -- 54-01..08 (54-08 gap closure), residual checkpoint ruled (7 accepted, fe62f369bf), SUMMARYs fe01b54fdd; next Phase 54 verification.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 18
-  completed_plans: 11
+  total_plans: 19
+  completed_plans: 19
   percent: 50
 # v6.2 opened 2026-11-17: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-17: v6.2 roadmap approved (Q22), phases 52-55 (4), plans TBD -> total_phases 4, plans 0/0, percent 0.
@@ -24,6 +24,7 @@ progress:
 # 2026-11-17: 53-01..08 executed (53-07 by the orchestrator with three developer rulings; run 3 used), SUMMARYs 46653de8fa -> ROADMAP 8/8 In Progress, plans 11/11; KWR-01/02/04 and KXF-01 ticked by hand; phase not yet verified, percent unchanged (phases).
 # 2026-11-17: Phase 53 Complete (8/8, ROADMAP Progress row; 53-VERIFICATION.md human_needed, SC4 EMS equality not met -- Records 1/2/3 differ, ruled "Disclose and continue" and "Disclose, close Phase 53"; carried to Phase 55) -> completed_phases 2 of 4, plans 11/11, percent 2/4 = 50.
 # 2026-11-18: Phase 54 planned, 7 plans (54-01..07) -> plans 11/18; percent unchanged (phases).
+# 2026-11-18: gap plan 54-08 added after 54-07 stopped (CRLF citing file) -> plans 11/19; 54-01..08 executed, SUMMARYs fe01b54fdd -> ROADMAP 8/8 In Progress, plans 19/19; KNYQ-01 ticked by hand; phase not yet verified, percent unchanged (phases).
 # The v6.1 derivation below is history (shipped 5/5, 80/80).
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.

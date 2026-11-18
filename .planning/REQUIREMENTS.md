@@ -58,7 +58,7 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 
 ### KNYQ — Nyquist validation
 
-- [ ] **KNYQ-01**: Nyquist validation is run on phases 48-51 and Phase 47 is recorded N/A as
+- [x] **KNYQ-01**: Nyquist validation is run on phases 48-51 and Phase 47 is recorded N/A as
   records-only; each remaining gap is filled or put to the developer as a residual at a developer
   checkpoint. [Q14]
 
@@ -105,7 +105,7 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 | KWR-02 | Phase 53 | Complete (2026-11-17, by hand: both seal checks kept, no src edit; two in-memory disarm tests at 170c28c333, 2 passed, tests/test_run_service_resume.py 53 passed) |
 | KWR-04 | Phase 53 | Complete (2026-11-17, by hand: tests/v61_closing_packet.py :690 and :725 comments rewritten line-neutral at a25cadc197; v6.1 packet tests 49 passed) |
 | KXF-01 | Phase 53 | Complete (2026-11-17, by hand: 53-XF-RECORD.md at 1dd1738e57/fdf4bad70d, 53-XF-CHECK PROBLEMS 0 and SELF-TEST 7/7; #8/#9 fixed 2b8eca1f0d, #10/#11 fixed 7a5671a976 with shard-3 run 3 at 82e7521548; nine kept = V62_EXPECTED_FAILED_IDS; EMS records differ, developer ruled "Disclose and continue" 37d86385cf) |
-| KNYQ-01 | Phase 54 | Pending |
+| KNYQ-01 | Phase 54 | Complete (2026-11-18, by hand: 48..51-VALIDATION.md nyquist_compliant/wave_0_complete true at 2b0eeff5aa, seven gaps developer-ruled "Accept as ruled residual" at fe62f369bf; 47-VALIDATION.md N/A records-only at 1c29567700; 54-NYQUIST-CHECK and 54-CHECKPOINT-NYQ-CHECK PROBLEMS 0 at --end 2196f98b9d) |
 | KGATE-01 | Phase 55 | Pending |
 | KCARRY-01 | Phase 55 | Pending |
 | KROUTE-01 | Phase 55 | Pending |

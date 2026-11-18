@@ -2446,13 +2446,14 @@ text.
   4. The residual checkpoint's answers are recorded verbatim from the orchestrator's own
      `AskUserQuestion`, the record is committed, and a partial ruling closes only the residuals it names.
 **Plans**: 7 plans (54-01..54-07), 7 strictly sequential waves; 54-06 is the blocking residual checkpoint, orchestrator-run and not autonomous; rulings D54-01..05 in 54-CONTEXT.md, planning picks R54-01..10 in 54-RULINGS-PLAN.md
-- [ ] 54-01-PLAN.md -- 47-VALIDATION.md, Phase 47 N/A as records-only (D54-04, SC2)
-- [ ] 54-02-PLAN.md -- two gap tests with load-bearing companions: 49:51 store line pins, 51:61 Phase 51 record (D54-02)
-- [ ] 54-03-PLAN.md -- 54-NYQUIST-CHECK.py.txt: row verdicts, map, rehearse, apply and cited modes, SELF-TEST 20/20
-- [ ] 54-04-PLAN.md -- evidence runs (141 passed, D48-08 gate, record checks), then 54-NYQUIST-MAP.md (49 rows, 42 mapped, 7 gaps)
-- [ ] 54-05-PLAN.md -- 54-CHECKPOINT-NYQ-CHECK.py.txt and the residual packet, rehearsed 5/5 before asking
-- [ ] 54-06-PLAN.md -- blocking residual checkpoint: 7 per-row questions by the orchestrator's own AskUserQuestion (SC4) -- not autonomous
-- [ ] 54-07-PLAN.md -- line-neutral VALIDATION edits for 48-51 (SC1, SC3), 54-CITED-LINES.md (D54-05), final checks at --end C8
+- [x] 54-01-PLAN.md -- 47-VALIDATION.md, Phase 47 N/A as records-only (D54-04, SC2)
+- [x] 54-02-PLAN.md -- two gap tests with load-bearing companions: 49:51 store line pins, 51:61 Phase 51 record (D54-02)
+- [x] 54-03-PLAN.md -- 54-NYQUIST-CHECK.py.txt: row verdicts, map, rehearse, apply and cited modes, SELF-TEST 20/20
+- [x] 54-04-PLAN.md -- evidence runs (141 passed, D48-08 gate, record checks), then 54-NYQUIST-MAP.md (49 rows, 42 mapped, 7 gaps)
+- [x] 54-05-PLAN.md -- 54-CHECKPOINT-NYQ-CHECK.py.txt and the residual packet, rehearsed 5/5 before asking
+- [x] 54-06-PLAN.md -- blocking residual checkpoint: 7 per-row questions by the orchestrator's own AskUserQuestion (SC4) -- not autonomous
+- [x] 54-07-PLAN.md -- line-neutral VALIDATION edits for 48-51 (SC1, SC3), 54-CITED-LINES.md (D54-05), final checks at --end C8
+- [x] 54-08-PLAN.md -- gap closure: CRLF-safe --cited (ROADMAP.md is CRLF) and 54-07 Task 2 finished (C8 2196f98b9d)
 
 ### Phase 55: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling
 **Goal**: The developer, not an agent, rules on each carried item's outcome. An agent-prepared v6.2
@@ -2547,7 +2548,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | Complete | 2026-11-16 |
 | 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | Complete | 2026-11-17 |
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 8/8 | Complete | 2026-11-17 |
-| 54. Nyquist Validation of Phases 48-51 | v6.2 | 0/7 | Planned | - |
+| 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | In Progress | - |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

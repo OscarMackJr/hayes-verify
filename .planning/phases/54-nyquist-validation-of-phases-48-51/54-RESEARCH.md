@@ -553,7 +553,7 @@ added. Threats that apply:
 | A2 | The HTST-04 substitute list (50:46) covers "each tool fix and each self-evidence plant" | Row map | the row might need more nodes; it would still map, since all exist and pass |
 | A3 | MAPPED-S (a substitute node for a scratch command) is acceptable under D54-01 | Row map | if not, 10 rows become gaps; they are testable by naming the same nodes (no new code) |
 
-## Open Questions
+## Open Questions (RESOLVED -- D54-05; R54-01/02/06)
 
 1. **"Keeps its text at the cited line" against cited lines D54-03 itself changes.** All 9 citations point
    at `:4-6`, the boxes and Approval.

@@ -1547,3 +1547,73 @@ def test_the_v62_expected_ids_are_the_nine_ruled_under_d53() -> None:
     assert union(whole, again + runs[1:], v62) == [
         f"failed set differs: unexpected {[fixed[0]]} absent []"
     ]
+
+
+PHASE_51_RECORD: Final[Path] = ROOT / ".planning" / "suite-runtime" / "SUITE-MEASURE-PHASE-51.json"
+PHASE_51_FAILED_ID_CHECK_ARMED = True
+
+
+def phase_51_record_problems(record: dict, expected) -> list[str]:
+    """One message per failed condition of the Phase 51 record (51-VALIDATION.md:61, HGATE-02)."""
+    problems: list[str] = []
+    runs = record.get("runs", [])
+    if record.get("phase") != "51":
+        problems.append(f"phase is {record.get('phase')!r}, not '51'")
+    if len(runs) != 1:
+        problems.append(f"{len(runs)} runs, not 1")
+        return problems
+    run = runs[0]
+    shards = run.get("shards", [])
+    names = [shard.get("name") for shard in shards]
+    if names != [f"shard-{k}" for k in range(1, 7)]:
+        problems.append(f"shard names are {names}, not shard-1..shard-6")
+    if not re.fullmatch(r"[0-9a-f]{40}", str(run.get("run_commit", ""))):
+        problems.append(f"run_commit {run.get('run_commit')!r} is not one full commit")
+    if run.get("collected_total") != run.get("collect_only", {}).get("collected"):
+        problems.append("collected_total differs from collect_only collected")
+    if PHASE_51_FAILED_ID_CHECK_ARMED:
+        wanted = sorted(expected)
+        if run.get("failed_ids") != wanted:
+            problems.append("failed_ids differ from the expected ids")
+        if record.get("known_failed_ids") != wanted:
+            problems.append("known_failed_ids differ from the expected ids")
+        if sum(shard.get("failed", 0) for shard in shards) != len(expected):
+            problems.append("the shard failed counts do not sum to the expected count")
+    return problems
+
+
+def test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen() -> None:
+    """51-VALIDATION.md:61 (HGATE-02), record leg only, settled by test (D54-02, R54-05).
+
+    The committed Phase 51 record holds one run of six shards at one commit, and its failed ids
+    are exactly the thirteen V61 expected ids. The run leg (that the run happened as recorded)
+    is a residual for the developer (R54-01); this test settles the record leg. A planted copy
+    with a fourteenth failed id must be reported.
+    """
+    record = json.loads(PHASE_51_RECORD.read_bytes())
+    expected = TOOLS["V61_EXPECTED_FAILED_IDS"]
+    assert len(expected) == 13
+    assert phase_51_record_problems(record, expected) == []
+    run = record["runs"][0]
+    assert run["run_commit"] == "efbbf7884cbdeb99ed4f24be032c0a6a9473a0bf"
+    assert run["collected_total"] == 8929
+    planted = json.loads(json.dumps(record))
+    planted["runs"][0]["failed_ids"].append("tests/test_planted.py::test_fourteenth")
+    assert phase_51_record_problems(planted, expected) != [], (
+        "the record check does not report a fourteenth id"
+    )
+
+
+def test_the_phase_51_record_check_is_load_bearing(monkeypatch) -> None:
+    """In-memory disarm of the failed-id comparison (R54-05, D54-02, 51-VALIDATION.md:61).
+
+    With the comparison disarmed the planted fourteenth id goes unreported, so the record test
+    must fail with its pinned message; after undo it passes again. Nothing is written.
+    """
+    import pytest
+
+    monkeypatch.setitem(globals(), "PHASE_51_FAILED_ID_CHECK_ARMED", False)
+    with pytest.raises(AssertionError, match="does not report a fourteenth id"):
+        test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen()
+    monkeypatch.undo()
+    test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen()

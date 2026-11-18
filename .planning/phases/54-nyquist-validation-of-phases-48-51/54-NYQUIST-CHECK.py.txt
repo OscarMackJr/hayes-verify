@@ -1334,6 +1334,15 @@ def _span(text: str) -> str:
     return "`` " + text.replace("|", "\\|") + " ``"
 
 
+CRLF_NOTE = ("Citing file line endings: CRLF "
+             "(the trailing CR of each quoted citing line is not shown).")
+
+
+def _strip_cr(text: str) -> str:
+    """Plan 54-08: drop exactly one trailing CR from a quoted citing line (a CRLF citing file)."""
+    return text.removesuffix("\r")
+
+
 def render_cited(loader, base: str, ap: str, problems: list | None = None) -> str:
     """The cited-line record, read only from --base and AP."""
     problems = problems if problems is not None else []
@@ -1347,13 +1356,15 @@ def render_cited(loader, base: str, ap: str, problems: list | None = None) -> st
     for cid, path, number, nn, cited in CITATIONS:
         data = loader.show(ap, path)
         lines = data.decode("utf-8").split("\n") if data is not None else []
-        text = lines[number - 1] if number <= len(lines) else ""
+        text = _strip_cr(lines[number - 1]) if number <= len(lines) else ""
         holds = f"{nn}-VALIDATION.md" in text
         if not holds:
             problems.append(f"{cid}: {path}:{number} at AP does not hold {nn}-VALIDATION.md")
         body += ["", f"## {cid} -- `{path}:{number}`", "",
-                 f"Citing line at AP (holds `{nn}-VALIDATION.md`: {'yes' if holds else 'no'}): {_span(text)}",
-                 "", "| Cited line | Text at P0 | Text at AP | Changed |", "|---|---|---|---|"]
+                 f"Citing line at AP (holds `{nn}-VALIDATION.md`: {'yes' if holds else 'no'}): {_span(text)}"]
+        if data is not None and b"\r\n" in data:
+            body += ["", CRLF_NOTE]
+        body += ["", "| Cited line | Text at P0 | Text at AP | Changed |", "|---|---|---|---|"]
         bl, al = before_t[nn].split("\n"), after_t[nn].split("\n")
         for n in cited:
             before = bl[n - 1] if n <= len(bl) else ""
@@ -1798,6 +1809,25 @@ def task2_cases() -> dict[str, bool]:
                      and render_cited(e, P0, loc1["ap"]) == render_cited(e2, P0, loc2["ap"])
                      and render_map(e, P0, loc1["ev"]) == render_map(e2, P0, loc2["ev"])
                      and check_lines(e, P0, end, False) == check_lines(e2, P0, trk[0], False) == clean)
+
+    # s21 (plan 54-08): a CRLF citing file renders with no CR and with the CRLF note; with the strip
+    # disarmed in memory (rebinding, restored after) the rendered text holds a CR.
+    global _strip_cr
+    map_c, rec_c, ap_c = tail[:3]
+    crlf = _citing_files()[ROADMAP].replace(b"\n", b"\r\n")
+    ap_crlf = (ap_c[0], ap_c[1], {**ap_c[2], ROADMAP: crlf})
+    w21 = world(tail=[map_c, rec_c, ap_crlf])
+    armed = render_cited(w21, P0, ap_crlf[0])
+    lf_only = render_cited(world(tail=[map_c, rec_c, ap_c]), P0, ap_c[0])
+    saved = _strip_cr
+    try:
+        _strip_cr = str  # identity on str: the strip is disarmed
+        disarmed = render_cited(w21, P0, ap_crlf[0])
+    finally:
+        _strip_cr = saved
+    cases["s21"] = (b"\r\n" in crlf and "\r" not in armed and armed.count(CRLF_NOTE) == 1
+                    and CRLF_NOTE not in lf_only and "\r" in disarmed
+                    and _strip_cr is saved and render_cited(w21, P0, ap_crlf[0]) == armed)
 
     nodes = node_list()
     w = world(ev_over={RUN_NODES: _nodes_text([n for n in nodes if n != AST_FLOOR])})

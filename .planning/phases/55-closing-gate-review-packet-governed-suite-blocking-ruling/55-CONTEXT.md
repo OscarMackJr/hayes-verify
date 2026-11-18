@@ -59,6 +59,12 @@ selections verbatim in `55-DISCUSSION-LOG.md`. Under start ruling Q8 only sub-fo
     after the last shard of the governed run; both printed blocks are recorded verbatim. If they differ, the
     difference is its own gate item. EMS is left untouched during the run. No agent command contains the EMS path.
 
+### Gate size (asked after plan-check round 1, 2026-11-18)
+- **D55-07:** "40, one per item, as ruled (Recommended)".
+  - D55-05 was asked with the orchestrator's estimate "likely 15-25 questions"; planned faithfully the gate is 40
+    questions in 10 calls of four (13 findings/items + NEXT + NEXT_NONE + 27 carried planning picks). Every carried
+    id stays its own question. The gate-shape picks (R55-01, R55-05, R55-07) are asked in call 1.
+
 ### Already ruled, carried here (not re-asked)
 - Q4 (blocking gate at the end), Q11 "FIG lines in v6.2 packet (Recommended)", Q16 "Gate items (Recommended)",
   Q17 (KCARRY guard), Q19 extras (NEXT/NEXT_NONE again), R53-01 "Wire it in Phase 55 (Recommended)", R53-08 the

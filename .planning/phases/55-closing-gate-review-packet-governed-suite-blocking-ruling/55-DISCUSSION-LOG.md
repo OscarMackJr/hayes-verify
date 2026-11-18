@@ -68,6 +68,17 @@ notes: none for all five.
 
 Relay path: the orchestrator's own `AskUserQuestion`, one question, `multiSelect` false. Free-text notes: none.
 
+## D55-07 -- Gate size (asked 2026-11-18 after plan-check round 1 found 40 questions)
+
+**Question as asked:** Your D55-05 'One question per item' was asked with my estimate 'likely 15-25 questions'. Planned faithfully it comes to 40 questions in 10 calls of four: 13 findings/items (EMS, #11 headroom, V50R3-01, W52-01, Phase 54 W1/W2/W4, the four run items, T-50-98, the CR5129* group) + NEXT and NEXT_NONE + 27 planning picks marked 'Carried to the packet' (R52-01..03, R53-01/04-07, R54-01..10, R55-01..07). How should the gate be sized?
+
+- `40, one per item, as ruled (Recommended)` -- "Keep every carried id its own question; the gate-shape picks (R55-01, R55-05, R55-07) move to call 1 so a 'Reopen' comes first, not after 32 answers."
+- `Group picks by phase` -- "Findings, run items, T-50-98, CR5129* and NEXT/NEXT_NONE stay one question each; the 27 planning picks become one question per phase (R52, R53, R54, R55) -- about 19 questions; each pick answer closes that phase's whole set."
+
+**Option selected (verbatim):** "40, one per item, as ruled (Recommended)"
+
+Relay path: the orchestrator's own `AskUserQuestion`, one question, `multiSelect` false. Free-text notes: none.
+
 ## Deferred Ideas
 
 None.

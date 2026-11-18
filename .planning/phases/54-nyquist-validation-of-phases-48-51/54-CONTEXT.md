@@ -15,10 +15,13 @@ State at the start of the phase (orchestrator measurement, 2026-11-18):
 
 | File | Lines | Rows pending / green | Boxes open / ticked | nyquist_compliant | wave_0_complete | Approval |
 |---|---|---|---|---|---|---|
-| 48-VALIDATION.md | 84 | 0 / 3 | 2 / 6 | true | false | pending |
+| 48-VALIDATION.md | 84 | 8 / 0 | 2 / 6 | true | false | pending |
 | 49-VALIDATION.md | 93 | 16 / 0 | 6 / 0 | true | false | pending |
-| 50-VALIDATION.md | 81 | 0 / 6 | 6 / 0 | false | false | pending |
-| 51-VALIDATION.md | 108 | 0 / 0 | 11 / 0 | false | false | pending |
+| 50-VALIDATION.md | 81 | 8 / 0 | 6 / 0 | false | false | pending |
+| 51-VALIDATION.md | 108 | 17 / 0 | 11 / 0 | false | false | pending |
+
+(Row columns corrected 2026-11-18 after research: the first count matched only plain `pending` cells and
+the "green" count matched the status legend line; every Per-Task row of 48-51 is pending.)
 
 `49-VALIDATION.md:5` says compliant while its own box at `:91` is unticked (SC3). Phase 47 has no
 VALIDATION.md.
@@ -57,6 +60,15 @@ verbatim in `54-DISCUSSION-LOG.md`. Under start ruling Q8 only sub-forks of Q14 
   - A flag is set to true only where every row maps to a passing named test (or to a ruled residual for
     SC1's residual branch); the sign-off box `nyquist_compliant: true set in frontmatter` is ticked exactly
     when the flag is true (SC3).
+
+- **D54-05 (sub-fork of D54-03, asked after research found the conflict):** "Change them, record the drift
+  (Recommended)".
+  - All 9 v6.1 citations of 48-51-VALIDATION.md point at the lines D54-03 changes (`:5`/`:6` flags,
+    sign-off boxes, Approval). Those lines change in place; line count and line positions are kept, so each
+    citation still points at the same field.
+  - A Phase 54 record lists the 9 citations and what each cited line read before and after (as Phase 53
+    recorded its 134 drifted citations). This supersedes D54-03's "every cited line kept" for these 9 lines
+    only.
 
 ### Phase 47
 - **D54-04:** "New 47-VALIDATION.md (Recommended)".

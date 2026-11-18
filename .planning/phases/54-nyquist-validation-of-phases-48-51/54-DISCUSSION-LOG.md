@@ -49,6 +49,18 @@ recommendation. Free-text notes: none for all four.
 
 **Option selected (verbatim):** "New 47-VALIDATION.md (Recommended)"
 
+## D54-05 -- Cited lines (sub-fork of D54-03, asked 2026-11-18 after 54-RESEARCH.md found the conflict)
+
+**Question as asked:** D54-03 conflict: all 9 v6.1 citations of 48-51-VALIDATION.md point at exactly the lines D54-03 must change (the :5/:6 nyquist/wave_0 flags, the sign-off boxes, the Approval line). Your D54-03 option said 'line count and every cited line kept'; both can't hold. How should Phase 54 handle the cited lines?
+
+- `Change them, record the drift (Recommended)` -- "Flags, boxes and Approval change in place (line count and line positions kept, so each citation still points at the same field); a Phase 54 record lists the 9 citations and what each line read before and after, as Phase 53 did for its 134 drifted citations."
+- `Change them, no record` -- "Change in place, line count and positions kept; the 9 citations are treated as historical (true at the commit they were written) with no separate record."
+- `Stop and re-plan D54-03` -- "Treat D54-03 as unworkable as written; the phase pauses so the edit style can be re-ruled."
+
+**Option selected (verbatim):** "Change them, record the drift (Recommended)"
+
+Relay path: the orchestrator's own `AskUserQuestion` in the main session, one question, `multiSelect` false. Free-text notes: none.
+
 ## Deferred Ideas
 
 None.

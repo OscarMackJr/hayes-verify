@@ -36,7 +36,7 @@ created: 2026-11-18
   equals N0 and the snapshot `cmp` pair.
 - **Before verification (fixed end, never HEAD):** `54-NYQUIST-CHECK.py.txt --base <P0> --end <C8>` and
   `54-CHECKPOINT-NYQ-CHECK.py.txt --base <P0> --end <C8>` both `PROBLEMS 0`, no `--pending-ok`; C8 = the commit that
-  adds `54-CITED-LINES.md` (plan 54-07 Task 2), whose hash the orchestrator writes here after execution.
+  adds `54-CITED-LINES.md` (plan 54-07 Task 2, completed by gap plan 54-08) = `2196f98b9de9d8d6c6acb8fb5a133b1cd17805f4`, P0 = `16d6df9c5de7176231a848b639c36ba9ccc0facc`; both checks `PROBLEMS 0` there, self-tests `SELF-TEST 21/21` (s21 added by 54-08) and `12/12` (orchestrator re-run 2026-11-18).
 - **Max feedback latency:** 60 s foreground; anything longer runs in the background and is judged by pytest's own
   final line in its output file. One test process machine-wide: `ps -W | grep -i venv | grep -ic "pytho[n]"` prints 0
   before every launch (`scripts/claude_hooks/guard.py:66-77`, `:96-98` deny a second `-m pytest`).

@@ -183,3 +183,16 @@ FAILED tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_r
 
 Comparison with the pre-registration quoted above: **matches** -- 4 failed, 1188 passed; FAILED ids exactly the four
 pre-registered; 2000.29 s < 3600 s ceiling. The verify one-liner prints `MATCH True UNDER_CEILING True`.
+
+## Numbering correction (orchestrator error, disclosed)
+
+Everywhere above, including the question text quoted verbatim in the developer-ruling sections, the orchestrator
+labelled `test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist` as "#10" and
+`test_a_non_volatile_or_sibling_difference_between_builds_is_detected` as "#11". In `V61_EXPECTED_FAILED_IDS` order
+(and `50-XF-DIAGNOSIS.md` `### #10` / `### #11`) it is the other way round: #10 is
+`test_a_non_volatile_or_sibling_difference_between_builds_is_detected` and #11 is
+`test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist`. The full test names quoted above are
+correct and identify each test unambiguously; only the numbers attached to them are swapped. So run 1's extra failure
+is #11 in V61 order, and in run 3 #11 took `560.42s call` and #10 `273.85s call`. The ruling sections are not edited:
+they record the questions exactly as asked. Found by the plan 53-08 executor and confirmed by the orchestrator by
+executing the committed tool text.

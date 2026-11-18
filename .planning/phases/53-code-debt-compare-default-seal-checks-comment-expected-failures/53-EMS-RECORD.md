@@ -114,3 +114,19 @@ feature/ems-aa3-archive-applicability-authority
 
 Comparison with Record 2 (orchestrator, no interpretation): the commit line differs (Record 2
 `7ffec8e19e53750a42970051d2459ac3c1a61438`); the branch line and the count are equal.
+
+## Developer ruling on Record 3
+
+Question as asked: "EMS Record 3 (just now): 6f4ba80a85ce8d74995c0c917fd4be9cded73172 / feature/ems-aa3-archive-applicability-authority / 118. Record 2 (just before shard-3 runs 2 and 3): 7ffec8e19e53750a42970051d2459ac3c1a61438 / same branch / 118. The commit line differs; branch and count are equal. Records can't show whether it moved during run 3 (20:34-21:07) or after. How should Phase 53 treat this?"
+
+Options offered:
+
+- "Disclose, close Phase 53" -- "Record your ruling that run 3 stands with the Record 2 -> Record 3 difference disclosed; carried to the Phase 55 gate with the SC4 difference. I then close Phase 53 by hand and start /gsd-discuss-phase 54."
+- "Re-run shard-3 bracketed" -- "Run shard-3 a fourth time (~35 min, machine awake), with you taking an EMS record immediately before and after and EMS kept still; Phase 53 closes only if both records are equal and the run matches."
+- "Hold Phase 53 open" -- "Record nothing further; Phase 53 stays verified-but-not-closed until you rule again."
+
+Selection (verbatim): "Disclose, close Phase 53"
+
+Free-text notes: none.
+
+Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17, after Record 3 was committed (f7c4656bfb); answered by the developer in that session.

@@ -306,7 +306,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 53: Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures** - `compare`
   defaults to the V61 ids, both seal checks are proven load-bearing, the stale v6.1 packet comment is
   fixed line-neutrally, and each of the 13 expected failing ids is diagnosed or re-ruled
-- [ ] **Phase 54: Nyquist Validation of Phases 48-51** - Phases 48-51 are Nyquist-validated after the
+- [x] **Phase 54: Nyquist Validation of Phases 48-51** - Phases 48-51 are Nyquist-validated after the
   code has landed, Phase 47 is recorded N/A, and each residual is ruled at a developer checkpoint
 - [ ] **Phase 55: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
   v6.2 packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit,
@@ -2548,7 +2548,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | Complete | 2026-11-16 |
 | 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | Complete | 2026-11-17 |
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 8/8 | Complete | 2026-11-17 |
-| 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | In Progress | - |
+| 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | Complete | 2026-11-18 |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

@@ -96,7 +96,7 @@ selections verbatim in `55-DISCUSSION-LOG.md`. Under start ruling Q8 only sub-fo
 - `.planning/REQUIREMENTS.md` -- KGATE-01, KCARRY-01, KROUTE-01, KGATE-02, KGATE-03
 - `.planning/v6.2-MILESTONE-START-RULINGS.md` -- Q4, Q8, Q11, Q16, Q17, Q19
 - `.planning/v6.2-DISPATCH-RULE.md`
-- `.planning/phases/52-records-dispatch-rule-metadata-phase-50-round-3-phase-48-line/52-RULINGS-PLAN.md`, `52-VERIFICATION.md`, `50-VERIFICATION-R3.md` (V50R3-01, W52-01)
+- `.planning/phases/52-records-dispatch-rule-metadata-phase-50-round-3-phase-48-line/52-RULINGS-PLAN.md`, `52-VERIFICATION.md`, (W52-01); `.planning/phases/50-test-governance-expected-failures-nyquist/50-VERIFICATION-R3.md` (V50R3-01)
 - `.planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures/53-XF-RECORD.md` (nine-id set, R53-01 hazard sites), `53-EMS-RECORD.md`, `53-SHARD3-MEASURE.md`, `53-RULINGS-PLAN.md`, `53-VERIFICATION.md`
 - `.planning/phases/54-nyquist-validation-of-phases-48-51/54-VERIFICATION.md` (W1-W4), `54-RULINGS-PLAN.md`, `54-CHECKPOINT-NYQ.md`
 - `.planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/` -- the v6.1 gate records (template), R51-114..209 (CR5129*)

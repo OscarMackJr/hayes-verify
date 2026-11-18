@@ -115,7 +115,7 @@ Both records are in `53-EMS-RECORD.md`, taken from the developer's own `!` outpu
 The printed blocks are not equal: the EMS commit line differs; the branch and the 118 count are the same (the check
 prints `X7 EMS differ, ruled: "Disclose and continue"`). SC4's "recorded equal" was not met; it is settled by the developer's ruling quoted here.
 
-The developer's ruling (`53-EMS-RECORD.md` § Developer ruling on the EMS difference), verbatim:
+The developer's ruling (`53-EMS-RECORD.md`, section "Developer ruling on the EMS difference"), verbatim:
 
 > **Option selected (verbatim):** "Disclose and continue"
 >

@@ -148,3 +148,38 @@ Written by the orchestrator from the run's own output and the Windows System log
 The 15:51:06-15:51:36 standby above (30 s) falls inside run 1's window (launched about 15:08, final line
 `... in 2601.51s`, so ending about 15:51:50). It is disclosed here beside run 1's result. Run 1's record above is not
 edited.
+
+## Run 3 -- the run plan 53-08 uses (under the run-2 ruling)
+
+Written by the orchestrator from the run's own output and the Windows System log. It rules on nothing.
+
+- Precondition named by the ruling: the developer's own message in the main session, 2026-11-17, verbatim: "go   no helper"
+  (no keep-awake helper was used).
+- Launched 2026-11-17 20:34:20 local, ended 21:07:45, background, at this repository's HEAD
+  `05aa5a4e81e18b20632206280b3155125105947f`; same command as run 1 with `53-shard-3-run3.txt` / `53-shard-3-run3.xml`
+  as the output names; the 49-file list compared byte-equal to `53-07-files.txt` before launch.
+- pytest exit code: 1
+- Kernel-Power 506/507 events in the System log from 20:30: none (count 0).
+
+Final line, exactly as printed:
+
+```
+4 failed, 1188 passed in 2000.29s (0:33:20)
+```
+
+FAILED lines, exactly as printed:
+
+```
+FAILED tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest
+FAILED tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch
+FAILED tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim
+FAILED tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record
+```
+
+- Output file sha256 (`53-shard-3-run3.txt`): `4e1cd48368ef3eff84f3b9f3640251aa9ea23fc87f3d6899afdbbc9a58737ab5`
+- Call durations as printed: `560.42s call` (#10, PASSED) and `273.85s call` (#11, PASSED).
+- After the run: no venv Python process; the `-uall` porcelain and `git diff` sha256 compared equal (`cmp` exit 0)
+  to the launch snapshots; porcelain 268.
+
+Comparison with the pre-registration quoted above: **matches** -- 4 failed, 1188 passed; FAILED ids exactly the four
+pre-registered; 2000.29 s < 3600 s ceiling. The verify one-liner prints `MATCH True UNDER_CEILING True`.

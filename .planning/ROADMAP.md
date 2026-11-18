@@ -2417,14 +2417,14 @@ Each plan names its permitted paths under the v6.2 dispatch rule, and nothing in
   5. Every path the phase edits is on its plan's permitted list, any test added is listed in
      `tests/suite_shards.json`, and the shard partition test passes.
 **Plans**: 8 plans (53-01..53-08), 8 strictly sequential waves in the order 53-02, 53-03, 53-04, 53-05, 53-01, 53-06, 53-07, 53-08; 53-01 and 53-07 are orchestrator-run and not autonomous (EMS records by the developer's own ! command); rulings R53-01..R53-08 in 53-RULINGS-PLAN.md
-- [ ] 53-01-PLAN.md -- EMS Record 1 from the developer's ! command, taken immediately before 53-06 (KXF-01, SC4) -- not autonomous
-- [ ] 53-02-PLAN.md -- compare defaults to V61_EXPECTED_FAILED_IDS (block moved), one identity test, V62_EXPECTED_FAILED_IDS (the nine) and its pin (KWR-01, KXF-01)
-- [ ] 53-03-PLAN.md -- two in-memory tests proving each seal check load-bearing, no src change (KWR-02)
-- [ ] 53-04-PLAN.md -- tests/v61_closing_packet.py :690 and :725 comments rewritten line-neutral (KWR-04)
-- [ ] 53-05-PLAN.md -- fence-mask check fixed with an in-memory RED/GREEN test; #8, #9 pass (KXF-01)
-- [ ] 53-06-PLAN.md -- timed build, then the :33 timeout set to T = ceil(1.5 x S / 10) x 10; #10, #11 pass (KXF-01)
-- [ ] 53-07-PLAN.md -- shard-3 re-measured by the orchestrator, then EMS Record 2 from the developer's ! command (KXF-01) -- not autonomous
-- [ ] 53-08-PLAN.md -- 53-XF-CHECK committed first, then 53-XF-RECORD naming all 13 ids (KXF-01)
+- [x] 53-01-PLAN.md -- EMS Record 1 from the developer's ! command, taken immediately before 53-06 (KXF-01, SC4) -- not autonomous
+- [x] 53-02-PLAN.md -- compare defaults to V61_EXPECTED_FAILED_IDS (block moved), one identity test, V62_EXPECTED_FAILED_IDS (the nine) and its pin (KWR-01, KXF-01)
+- [x] 53-03-PLAN.md -- two in-memory tests proving each seal check load-bearing, no src change (KWR-02)
+- [x] 53-04-PLAN.md -- tests/v61_closing_packet.py :690 and :725 comments rewritten line-neutral (KWR-04)
+- [x] 53-05-PLAN.md -- fence-mask check fixed with an in-memory RED/GREEN test; #8, #9 pass (KXF-01)
+- [x] 53-06-PLAN.md -- timed build, then the :33 timeout set to T = ceil(1.5 x S / 10) x 10; #10, #11 pass (KXF-01)
+- [x] 53-07-PLAN.md -- shard-3 re-measured by the orchestrator, then EMS Record 2 from the developer's ! command (KXF-01) -- not autonomous
+- [x] 53-08-PLAN.md -- 53-XF-CHECK committed first, then 53-XF-RECORD naming all 13 ids (KXF-01)
 
 ### Phase 54: Nyquist Validation of Phases 48-51
 **Goal**: After the Phase 53 code has landed, each of `48-VALIDATION.md` to `51-VALIDATION.md` is
@@ -2539,7 +2539,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 50. Test Governance, Expected Failures & Nyquist | v6.1 | 16/16 | Complete | 2026-11-07 |
 | 51. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.1 | 52/52 | Complete | 2026-11-16 |
 | 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | Complete | 2026-11-17 |
-| 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 0/TBD | Not started | - |
+| 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 8/8 | In Progress | - |
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 0/TBD | Not started | - |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 0/TBD | Not started | - |
 

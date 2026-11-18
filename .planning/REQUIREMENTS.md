@@ -44,16 +44,16 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 
 ### KWR / KXF — Code debt
 
-- [ ] **KWR-01**: `compare` in `scripts/suite_shard_tools.py` defaults `expected_failed` to
+- [x] **KWR-01**: `compare` in `scripts/suite_shard_tools.py` defaults `expected_failed` to
   `V61_EXPECTED_FAILED_IDS`, and
   `test_the_run_comparison_reports_a_missing_an_extra_and_a_moved_node_id` (D40-07) is kept, adjusted
   only as the ruled option names. [Q9]
-- [ ] **KWR-02**: Both seal checks are kept (TERMINAL_PACKAGE_CONTENT_MISMATCH and the Phase 44 digest
+- [x] **KWR-02**: Both seal checks are kept (TERMINAL_PACKAGE_CONTENT_MISMATCH and the Phase 44 digest
   check in `_sealed_consistent`), and two in-memory tests each disarm one check and show the other
   still refuses; whether a small helper is lifted in `src/` is a sub-fork at the phase. [Q10]
-- [ ] **KWR-04**: The comment at `tests/v61_closing_packet.py:690` ("HTST-04 and HGATE-* are open") is
+- [x] **KWR-04**: The comment at `tests/v61_closing_packet.py:690` ("HTST-04 and HGATE-* are open") is
   rewritten in place, with the file's line count unchanged and no code or assertion change. [Q12]
-- [ ] **KXF-01**: Each of the 13 `V61_EXPECTED_FAILED_IDS` is diagnosed or re-ruled; the approach is a
+- [x] **KXF-01**: Each of the 13 `V61_EXPECTED_FAILED_IDS` is diagnosed or re-ruled; the approach is a
   sub-fork at the phase, and the resulting expected failed set is ruled by the developer. [Q19]
 
 ### KNYQ — Nyquist validation
@@ -101,10 +101,10 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 | KMETA-01 | Phase 52 | Complete (2026-11-17, by hand: 27 ids in 17 SUMMARYs, insert-only, 6f573646a6; 52-METADATA-CHECK covered=31 PROBLEMS 0; 13 drifted citations disclosed under R52-02) |
 | KWR-05 | Phase 52 | Complete (2026-11-17, by hand: 50-VERIFICATION-R3.md at 24afe7b0fe, human_needed 5/5; 52-R3-CHECK PROBLEMS 0; round 2 unchanged since 8bedd97216; V50R3-01 carried to Phase 55 under D52-03) |
 | KREC-01 | Phase 52 | Complete (2026-11-17, by record: 52-PHASE48-PLANS-LINE-RECORD.md at aa945a34b4 cites ROADMAP.md:2191 and bb268b7457; no ROADMAP edit, Q23) |
-| KWR-01 | Phase 53 | Pending |
-| KWR-02 | Phase 53 | Pending |
-| KWR-04 | Phase 53 | Pending |
-| KXF-01 | Phase 53 | Pending |
+| KWR-01 | Phase 53 | Complete (2026-11-17, by hand: compare default bound to V61_EXPECTED_FAILED_IDS at 87aa78539b; test_the_compare_default_is_the_v61_expected_ids RED 1 failed / GREEN 1 passed) |
+| KWR-02 | Phase 53 | Complete (2026-11-17, by hand: both seal checks kept, no src edit; two in-memory disarm tests at 170c28c333, 2 passed, tests/test_run_service_resume.py 53 passed) |
+| KWR-04 | Phase 53 | Complete (2026-11-17, by hand: tests/v61_closing_packet.py :690 and :725 comments rewritten line-neutral at a25cadc197; v6.1 packet tests 49 passed) |
+| KXF-01 | Phase 53 | Complete (2026-11-17, by hand: 53-XF-RECORD.md at 1dd1738e57/fdf4bad70d, 53-XF-CHECK PROBLEMS 0 and SELF-TEST 7/7; #8/#9 fixed 2b8eca1f0d, #10/#11 fixed 7a5671a976 with shard-3 run 3 at 82e7521548; nine kept = V62_EXPECTED_FAILED_IDS; EMS records differ, developer ruled "Disclose and continue" 37d86385cf) |
 | KNYQ-01 | Phase 54 | Pending |
 | KGATE-01 | Phase 55 | Pending |
 | KCARRY-01 | Phase 55 | Pending |

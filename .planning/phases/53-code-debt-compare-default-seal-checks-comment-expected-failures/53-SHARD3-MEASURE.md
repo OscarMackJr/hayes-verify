@@ -74,3 +74,22 @@ Options offered:
 Free-text notes: none.
 
 Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17 (the same call as the EMS-difference ruling in 53-EMS-RECORD.md); answered by the developer in that session. The run above stays as recorded; the second run is recorded below it.
+
+## Developer ruling on run 2 (standby)
+
+Question as asked: "Shard-3 run 2 (your 'Re-run shard-3 once', started 15:56 at 1281e57c58) is still running at 432/1192 tests after 3.5 h. The Kernel-Power log shows standby 15:59-16:01, 16:07-16:23, 16:27-16:29, 16:33-16:49 (while #10 and #11 ran -- both failed), then 16:54-19:29. The log also shows a 30 s standby at 15:51:06-15:51:36, inside run 1's window. What should happen?"
+
+Options offered:
+
+- "Stop; rule a 3rd run (Recommended)" -- "Stop run 2 now and record it as invalidated by standby, partial, with the log lines; disclose the 30 s standby beside run 1. Then one more shard-3 run, started only when you say the machine stays awake ~45 min and EMS HEAD stays still; 53-08 uses that run."
+- "Stop; carry to Phase 55" -- "Stop and record run 2 as invalidated; keep run 1 (5 failed) as Phase 53's measurement with the standby disclosed; #10 goes to the Phase 55 gate as unresolved, 53-08 proceeds and its X6 check reports the mismatch."
+- "Let run 2 finish" -- "Keep it running (roughly 30-90 more minutes awake) and record its result as measured, with the standby log beside it."
+- "Stop Phase 53" -- "Stop run 2, record it as invalidated, and run nothing further in Phase 53 until you rule again."
+
+The "(Recommended)" mark is the orchestrator's; the selection is the developer's.
+
+**Option selected (verbatim):** "Stop; rule a 3rd run (Recommended)"
+
+Free-text notes: none.
+
+Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17 at about 19:35, after the developer returned from a pause; answered by the developer in that session.

@@ -89,3 +89,28 @@ Selection (verbatim): "Take Record 3 now (Recommended)"
 Free-text notes: none.
 
 Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17, after 53-VERIFICATION.md (46bb864bd0) raised the open bracket; answered by the developer in that session.
+
+## Record 3
+
+- Date: 2026-11-17
+- This repository's HEAD when the record was taken: `1291dac3fd` (the run-3 EMS-bracket ruling commit)
+- Source: the developer's own PowerShell terminal, pasted into the main session. Three `!` attempts first failed
+  with a Git Bash start-up crash (`add_item ... errno 1`) and printed nothing; nothing from them is recorded. The line
+  count comes from `Measure-Object -Line` instead of `wc -l`.
+
+Command, exactly as the developer ran it:
+
+```
+git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse --abbrev-ref HEAD; (git --no-optional-locks -C 'C:\temp\standars\ems' status --porcelain | Measure-Object -Line).Lines
+```
+
+Printed lines, exactly as printed:
+
+```
+6f4ba80a85ce8d74995c0c917fd4be9cded73172
+feature/ems-aa3-archive-applicability-authority
+118
+```
+
+Comparison with Record 2 (orchestrator, no interpretation): the commit line differs (Record 2
+`7ffec8e19e53750a42970051d2459ac3c1a61438`); the branch line and the count are equal.

@@ -3884,3 +3884,59 @@ def test_the_block_check_binds_the_round_two_plant_text(
     assert sys.path == path_before
     assert set(sys.modules) - modules_before == set()
     assert sys.dont_write_bytecode == bytecode_before
+
+
+CITED_STORE_RELATIVE: Final[str] = "src/hayes_verify/run_service_store.py"
+CITED_STORE_COMMITS: Final[tuple[tuple[str, int], ...]] = (
+    ("f7dbbf4900adcc589ffbc3932598ded67edf9e6c", 881),
+    ("efe8c0236693c5244456ff14dac76bccf1752d87", 904),
+)
+CITED_STORE_LINES: Final[tuple[tuple[int, str], ...]] = (
+    (167, "    return Path(_strip_extended_prefix(os.path.realpath(path)))"),
+    (200, "    return (Path(store_root).absolute(), _normalised(Path(store_root)))"),
+    (317, "        candidate = Path(store_root).absolute()"),
+)
+
+
+def cited_store_line_problems(data: bytes) -> list[str]:
+    """One message per cited store line that is absent or differs (49-VALIDATION.md:51)."""
+    lines = data.decode("utf-8").split("\n")
+    problems: list[str] = []
+    for number, literal in CITED_STORE_LINES:
+        if number > len(lines):
+            problems.append(f"line {number}: absent")
+        elif lines[number - 1] != literal:
+            problems.append(f"line {number}: {lines[number - 1]!r} is not {literal!r}")
+    return problems
+
+
+def test_the_49_02_commit_kept_the_three_cited_store_lines() -> None:
+    """49-VALIDATION.md:51 (T-49-15), line-pin leg, settled by test (D54-02, R54-05).
+
+    The pin is phase-scoped: it reads the store blob at the 49-02 commit efe8c02366 and at its
+    parent f7dbbf4900, never at HEAD, so later edits to the store do not move it. At both commits
+    lines 167, 200 and 317 equal the literals 49-02-SUMMARY.md quotes. A planted blob shifted by
+    one leading newline must report all three.
+    """
+    from hayes_verify import demo1a_git_reader as reader
+
+    for commit, line_count in CITED_STORE_COMMITS:
+        blob = reader.walk_blobs(commit, repository_root=REPO_ROOT)[CITED_STORE_RELATIVE][1]
+        data = reader.read_blob_bytes(blob, repository_root=REPO_ROOT)
+        assert data.count(b"\n") == line_count, commit
+        assert cited_store_line_problems(data) == [], commit
+        planted = cited_store_line_problems(b"\n" + data)
+        assert len(planted) == 3, "the cited-line check does not report a shifted blob"
+
+
+def test_the_cited_store_line_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """In-memory disarm of the cited-line pins (R54-05, D54-02, 49-VALIDATION.md:51, T-49-15).
+
+    With the pin table emptied the planted shifted blob reports nothing, so the phase-scoped
+    check must fail with its pinned message; after undo it passes again. Nothing is written.
+    """
+    monkeypatch.setitem(globals(), "CITED_STORE_LINES", ())
+    with pytest.raises(AssertionError, match="does not report a shifted blob"):
+        test_the_49_02_commit_kept_the_three_cited_store_lines()
+    monkeypatch.undo()
+    test_the_49_02_commit_kept_the_three_cited_store_lines()

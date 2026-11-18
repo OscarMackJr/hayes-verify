@@ -71,3 +71,21 @@ Options offered:
 Free-text notes: none.
 
 Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17, after Record 2 was committed (ff80a0d2cc, HEAD hash corrected in 4c88c05d41); answered by the developer in that session. The orchestrator recorded the answer and did not interpret the difference.
+
+## Developer ruling on the run-3 EMS bracket
+
+Question as asked: "Shard-3 run 3 (20:34-21:07, the run plan 53-08 uses) has no EMS record after it. EMS Record 2 (7ffec8e19e... / feature/ems-aa3-archive-applicability-authority / 118) was taken just before run 2 started, so it is the record before run 3; your 'Disclose and continue' ruling named only the Record 1 vs Record 2 difference. How should Phase 53 treat run 3's EMS bracket?"
+
+Options offered:
+
+- "Take Record 3 now (Recommended)" -- "You run the same EMS command with ! now; I record it verbatim as Record 3 in 53-EMS-RECORD.md, committed alone, and state whether it equals Record 2. If it differs, I stop and ask again before closing Phase 53."
+- "Accept unbracketed" -- "Record your ruling that run 3 stands without an after-record; the gap is disclosed and carried to the Phase 55 gate with the SC4 difference. Phase 53 then closes."
+- "Hold Phase 53 open" -- "Record nothing yet; Phase 53 stays verified-but-not-closed until you rule."
+
+The "(Recommended)" mark is the orchestrator's; the selection is the developer's.
+
+Selection (verbatim): "Take Record 3 now (Recommended)"
+
+Free-text notes: none.
+
+Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17, after 53-VERIFICATION.md (46bb864bd0) raised the open bracket; answered by the developer in that session.

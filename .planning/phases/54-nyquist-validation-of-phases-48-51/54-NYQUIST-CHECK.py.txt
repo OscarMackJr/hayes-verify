@@ -12,12 +12,19 @@ Modes:
   --nodes --end <rev> <out>                verifies every def at <rev>, writes the unique refs (LF),
                                            prints NODES <n>
   --map --base <P0> --end <rev>            writes 54-NYQUIST-MAP.md from render_map(base, EV)
+  --rehearse --base <P0> --end <rev>       in memory: the three uniform outcome branches over the committed
+                                           map's gaps; prints REHEARSE lines, then REHEARSE <k>/3
+  --apply --base <P0> --end <rev>          refuses unless the record exists at --end and each worktree
+                                           VALIDATION file equals its --base blob; writes the four files (LF)
+  --cited --base <P0> --end <rev>          writes 54-CITED-LINES.md from render_cited(base, AP)
   --base <P0> --end <rev> [--pending-ok]   the default check: PENDING / PROBLEM lines, then PROBLEMS <n>;
                                            a PENDING line is a PROBLEM unless --pending-ok is given
 
-EV is the commit that added 54-RUN-NODES.txt, located from --end. The map is rendered against --base and
-EV only, never against --end, so a later commit that touches only other paths changes no rendered text
-and no verdict. Later scripts import this file with runpy.run_path(..., run_name="p54_nyquist"); the
+EV is the commit that added 54-RUN-NODES.txt; AP, the apply commit, is the last commit at --end that
+changed a VALIDATION file, when it is not in git rev-list --base. The map is rendered against --base and
+EV, the cited record against --base and AP, never against --end, so a later commit that touches only
+other paths changes no rendered text and no verdict. A flag or box is set only when its predicate,
+computed from inputs committed at EV, holds; line 5 is set only from the record. Later scripts import this file with runpy.run_path(..., run_name="p54_nyquist"); the
 __main__ guard keeps that import free of side effects.
 """
 from __future__ import annotations
@@ -977,7 +984,7 @@ def render_map(loader, base: str, ev_commit: str) -> str:
     for nn in FILES:
         own = [r for r in rows if r["nn"] == nn]
         n_gap = sum(not r["maps"] for r in own)
-        out += ["", f"### {nn}-VALIDATION.md ({len(own)} rows, {n_gap} gaps)", ""]
+        out += ["", f"### {nn}-VALIDATION.md ({len(own)} rows, {n_gap} gap{'' if n_gap == 1 else 's'})", ""]
         for r in own:
             parts = [f"- {r['key']} {r['cls']} -- {r['first']}"]
             if not r["maps"]:
@@ -1097,14 +1104,32 @@ def locate(loader, base: str, end: str) -> dict:
 
 
 def applied_legs(loader, base: str, end: str, loc: dict, verdicts) -> tuple[list[str], list[str]]:
-    """(problems, pending) for the four applied files. The core reports them pending."""
-    return [], [f"{path} (not applied)" for path in VAL_PATHS]
+    """(problems, pending) for the four applied files: the files and the record are read at AP."""
+    ap = loc["ap"]
+    if ap is None:
+        return [], [f"{path} (not applied)" for path in VAL_PATHS]
+    if verdicts is None:
+        return [f"the VALIDATION files changed at {ap[:10]} without EV"], []
+    record = loader.show(ap, RECORD_PATH)
+    if record is None or loc["record"] is None:
+        return [f"the VALIDATION files changed at {ap[:10]} without the record at AP"], []
+    preds = predicates(loader, base, loc["ev"], verdicts)
+    current = {nn: (loader.show(ap, spec[0]) or b"").decode("utf-8") for nn, spec in FILES.items()}
+    found = post_problems(base_texts(loader, base), current, gaps_from_verdicts(verdicts),
+                          outcomes_from_record(record.decode("utf-8")), preds, loc["record"][:10])
+    return found, []
 
 
 def cited_leg(loader, base: str, end: str, loc: dict) -> tuple[list[str], list[str]]:
-    if loader.show(end, CITED_PATH) is None:
+    data = loader.show(end, CITED_PATH)
+    if data is None:
         return [], [CITED_PATH]
-    return [f"{CITED_PATH} exists, and the core has no cited-record check"], []
+    if loc["ap"] is None:
+        return [f"{CITED_PATH} exists without an apply commit"], []
+    problems: list[str] = []
+    if data.decode("utf-8") != render_cited(loader, base, loc["ap"], problems):
+        problems.append(f"{CITED_PATH} differs from render_cited(--base, AP)")
+    return problems, []
 
 
 def check_lines(loader, base: str, end: str, pending_ok: bool) -> list[str]:
@@ -1152,6 +1177,303 @@ def check_lines(loader, base: str, end: str, pending_ok: bool) -> list[str]:
     out += [f"PROBLEM {p}" for p in problems]
     out.append(f"PROBLEMS {len(problems)}")
     return out
+
+
+# ---------------------------------------------------------------- expected texts and post-state (D54-03)
+
+APPENDIX = {
+    "49:51": (expand("sg::test_the_49_02_commit_kept_the_three_cited_store_lines"),
+              expand("sg::test_the_cited_store_line_check_is_load_bearing")),
+    "51:61": (expand("s6::test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen"),
+              expand("s6::test_the_phase_51_record_check_is_load_bearing")),
+}
+
+
+def _rng(*parts) -> list[int]:
+    out: list[int] = []
+    for p in parts:
+        out += list(range(p[0], p[1] + 1)) if isinstance(p, tuple) else [p]
+    return out
+
+
+# 54-03-PLAN.md "Expected changed-line sets": the 7 pre-registered gaps, every predicate true.
+EXPECTED_CHANGED = {
+    "accept": {"48": _rng(6, (46, 53), 61, 63, 84), "49": _rng(6, (48, 63), (86, 91), 93),
+               "50": _rng(5, 6, (43, 50), (74, 79), 81),
+               "51": _rng(5, 6, (54, 70), 78, 80, 82, 83, 85, (101, 106), 108)},
+    "carry": {"48": _rng(5, 6, (46, 53), 61, 63, 82, 84), "49": _rng(5, 6, (48, 63), (86, 90), 93),
+              "50": _rng(6, (43, 50), (74, 78), 81),
+              "51": _rng(6, (54, 70), 78, 80, 82, 83, 85, (101, 105), 108)},
+    "not ruled": {"48": _rng(5, 6, 47, 48, (50, 53), 61, 63, 82, 84),
+                  "49": _rng(5, 6, (48, 55), (57, 61), 63, (86, 90), 93),
+                  "50": _rng(6, (43, 47), 49, 50, (74, 78), 81),
+                  "51": _rng(6, (54, 70), 78, 80, 82, 83, 85, (101, 105), 108)},
+}
+
+
+def set_status(line: str, new: str) -> str:
+    if not line.endswith("|"):
+        raise ValueError("a row line does not end with a pipe")
+    j = line.rfind("|", 0, len(line) - 1)
+    return line[: j + 1] + " " + new + " |"
+
+
+def append_command(line: str, refs: tuple[str, str]) -> str:
+    parts = line.split("|")
+    cell = parts[-4]
+    if not cell.endswith(" "):
+        raise ValueError("the Automated Command cell has no trailing space")
+    parts[-4] = cell[:-1] + "; 54-02: " + ", ".join(f"`{r}`" for r in refs) + " "
+    return "|".join(parts)
+
+
+def file_outcomes(nn: str, gaps, outcomes) -> list[str]:
+    return [outcomes.get(f"{nn}:{line}", "not ruled") for line, _ in gaps[nn]]
+
+
+def approval_line(nn: str, gaps, outcomes, rec10: str) -> str:
+    outs = file_outcomes(nn, gaps, outcomes)
+    if not outs:
+        return "**Approval:** Nyquist-compliant (54-NYQUIST-MAP.md)"
+    if all(o == "accept" for o in outs):
+        return ("**Approval:** Nyquist-compliant with ruled residuals (54-NYQUIST-MAP.md; "
+                f"54-CHECKPOINT-NYQ.md at {rec10})")
+    if any(o in ("not ruled", "typed") for o in outs):
+        return f"**Approval:** residuals not ruled (54-CHECKPOINT-NYQ.md at {rec10})"
+    return f"**Approval:** residuals carried open to Phase 55 (54-CHECKPOINT-NYQ.md at {rec10})"
+
+
+def expected_texts(base_texts_: dict, gaps, outcomes, preds, rec10: str) -> dict[str, str]:
+    """Line 6 and each box change only when their predicate holds; line 5 only from the record."""
+    out = {}
+    for nn, text in base_texts_.items():
+        lines = text.split("\n")
+        gap_lines = {line for line, _ in gaps[nn]}
+        for number in range(FILES[nn][4], FILES[nn][5] + 1):
+            key = f"{nn}:{number}"
+            line = lines[number - 1]
+            if key in APPENDIX:
+                line = append_command(line, APPENDIX[key])
+            outcome = outcomes.get(key, "not ruled")
+            if number not in gap_lines:
+                line = set_status(line, GREEN)
+            elif outcome == "accept":
+                line = set_status(line, f"residual, ruled (54-CHECKPOINT-NYQ.md NYQ {key})")
+            elif outcome == "carry":
+                line = set_status(line, f"open, carried to Phase 55 (54-CHECKPOINT-NYQ.md NYQ {key})")
+            lines[number - 1] = line
+        compliant = all(o == "accept" for o in file_outcomes(nn, gaps, outcomes))
+        lines[4] = "nyquist_compliant: " + ("true" if compliant else "false")
+        if preds.get(f"{nn}:6"):
+            lines[5] = "wave_0_complete: true"
+        for number in WAVE0_BOXES.get(nn, ()) + SIGNOFF.get(nn, ()):
+            if preds.get(f"{nn}:{number}") and lines[number - 1].startswith("- [ ]"):
+                lines[number - 1] = "- [x]" + lines[number - 1][5:]
+        box = NYQ_BOX[nn]
+        lines[box - 1] = ("- [x]" if compliant else "- [ ]") + lines[box - 1][5:]
+        last = FILES[nn][2] - 1
+        if not lines[last].startswith("**Approval:**"):
+            raise ValueError(f"{nn}: line {last + 1} is not the Approval line")
+        lines[last] = approval_line(nn, gaps, outcomes, rec10)
+        out[nn] = "\n".join(lines)
+    return out
+
+
+def changed_lines(before: str, after: str) -> list[int]:
+    return [i for i, (a, b) in enumerate(zip(before.split("\n"), after.split("\n")), 1) if a != b]
+
+
+def post_problems(base_texts_: dict, current_texts: dict, gaps, outcomes, preds, rec10: str) -> list[str]:
+    expected = expected_texts(base_texts_, gaps, outcomes, preds, rec10)
+    problems = []
+    for nn in FILES:
+        base, cur, want = base_texts_[nn], current_texts.get(nn), expected[nn]
+        if cur is None:
+            problems.append(f"{nn}: absent")
+            continue
+        if "\r" in cur:
+            problems.append(f"{nn}: holds a CR")
+        if cur.count("\n") != base.count("\n"):
+            problems.append(f"{nn}: {cur.count(chr(10))} LF lines against {base.count(chr(10))} at --base")
+            continue
+        c, b, e = cur.split("\n"), base.split("\n"), want.split("\n")
+        if c[3] != b[3]:
+            problems.append(f"{nn}:4 changed")
+        for number, (x, y, z) in enumerate(zip(c, b, e), 1):
+            if x != z:
+                where = "outside the expected changed set" if y == z else "not the expected text"
+                problems.append(f"{nn}:{number} {where}")
+        box = NYQ_BOX[nn]
+        if (c[4] == "nyquist_compliant: true") != c[box - 1].startswith("- [x]"):
+            problems.append(f"{nn}: SC3 line 5 {c[4]!r} against box {nn}:{box} {c[box - 1][:5]!r}")
+    return problems
+
+
+# ---------------------------------------------------------------- the cited record (D54-05, R54-10)
+
+AUDIT = ".planning/v6.1-MILESTONE-AUDIT.md"
+V61_ROADMAP = ".planning/milestones/v6.1-ROADMAP.md"
+START_RULINGS = ".planning/v6.2-MILESTONE-START-RULINGS.md"
+ROADMAP = ".planning/ROADMAP.md"
+CITATIONS = (
+    ("C1", AUDIT, 39, "49", (5, 91)),
+    ("C2", AUDIT, 191, "48", (4, 5, 6, 77, 78, 79, 80, 81, 82, 84, 63)),
+    ("C3", AUDIT, 192, "49", (4, 5, 6, 86, 87, 88, 89, 90, 91, 93)),
+    ("C4", AUDIT, 193, "50", (4, 5, 6, 74, 75, 76, 77, 78, 79, 81)),
+    ("C5", AUDIT, 194, "51", (4, 5, 6, 101, 102, 103, 104, 105, 106, 108)),
+    ("C6", AUDIT, 260, "49", (5, 91)),
+    ("C7", V61_ROADMAP, 9, "49", (5, 91)),
+    ("C8", V61_ROADMAP, 426, "49", (5, 91)),
+    ("C9", START_RULINGS, 230, "49", (5, 91)),
+    ("C10", ROADMAP, 2445, "49", (5, 91)),
+)
+CITED_ENTRIES = 53
+
+
+def _span(text: str) -> str:
+    return "`` " + text.replace("|", "\\|") + " ``"
+
+
+def render_cited(loader, base: str, ap: str, problems: list | None = None) -> str:
+    """The cited-line record, read only from --base and AP."""
+    problems = problems if problems is not None else []
+    before_t = base_texts(loader, base)
+    after_t = {nn: (loader.show(ap, spec[0]) or b"").decode("utf-8") for nn, spec in FILES.items()}
+    entries = sum(len(c[4]) for c in CITATIONS)
+    if entries != CITED_ENTRIES:
+        problems.append(f"{entries} cited-line entries, pinned {CITED_ENTRIES}")
+    changed = 0
+    body: list[str] = []
+    for cid, path, number, nn, cited in CITATIONS:
+        data = loader.show(ap, path)
+        lines = data.decode("utf-8").split("\n") if data is not None else []
+        text = lines[number - 1] if number <= len(lines) else ""
+        holds = f"{nn}-VALIDATION.md" in text
+        if not holds:
+            problems.append(f"{cid}: {path}:{number} at AP does not hold {nn}-VALIDATION.md")
+        body += ["", f"## {cid} -- `{path}:{number}`", "",
+                 f"Citing line at AP (holds `{nn}-VALIDATION.md`: {'yes' if holds else 'no'}): {_span(text)}",
+                 "", "| Cited line | Text at P0 | Text at AP | Changed |", "|---|---|---|---|"]
+        bl, al = before_t[nn].split("\n"), after_t[nn].split("\n")
+        for n in cited:
+            before = bl[n - 1] if n <= len(bl) else ""
+            after = al[n - 1] if n <= len(al) else ""
+            changed += before != after
+            body.append(f"| {nn}-VALIDATION.md:{n} | {_span(before)} | {_span(after)} | "
+                        f"{'yes' if before != after else 'no'} |")
+    head = [
+        "# Phase 54: cited VALIDATION lines before and after the apply commit (D54-05, R54-10)",
+        "",
+        ("Written by code (`54-NYQUIST-CHECK.py.txt --cited`), not by hand. It rules on nothing. Each "
+         f"citing line is read at the apply commit AP {ap}; each cited VALIDATION line is read at --base "
+         f"{base} (P0) and at AP. Citing lines {len(CITATIONS)}; cited-line entries {entries}; changed "
+         f"{changed}; unchanged {entries - changed}."),
+    ]
+    return "\n".join(head + body) + "\n"
+
+
+# ---------------------------------------------------------------- apply, cited, rehearse
+
+
+def apply_core(loader, base: str, end: str, read_worktree) -> tuple[int, dict[str, bytes], list[str]]:
+    """Refuses (non-zero, nothing returned) unless the record exists at --end and every worktree file
+    equals its --base blob; otherwise returns the four files' bytes. Writes nothing itself."""
+    loc = locate(loader, base, end)
+    msgs = []
+    if loader.show(end, RECORD_PATH) is None:
+        msgs.append(f"{RECORD_PATH} is absent at --end; there is no ruling to apply")
+    if loc["ev"] is None:
+        msgs.append(f"{RUN_NODES} was never added at --end")
+    if msgs:
+        return 1, {}, msgs
+    m = loader.show(end, MAP_PATH)
+    if m is None or m.decode("utf-8") != render_map(loader, base, loc["ev"]):
+        msgs.append(f"{MAP_PATH} is absent at --end or differs from render_map(--base, EV)")
+    texts = base_texts(loader, base)
+    for nn, spec in FILES.items():
+        if read_worktree(spec[0]) != texts[nn].encode("utf-8"):
+            msgs.append(f"{spec[0]} in the worktree differs from its --base blob")
+    if msgs:
+        return 1, {}, msgs
+    verdicts = row_verdicts(loader, base, loc["ev"])
+    preds = predicates(loader, base, loc["ev"], verdicts)
+    gaps = gaps_from_verdicts(verdicts)
+    record = loader.show(loc["record"], RECORD_PATH) or b""
+    outcomes = outcomes_from_record(record.decode("utf-8"))
+    rec10 = loc["record"][:10]
+    expected = expected_texts(texts, gaps, outcomes, preds, rec10)
+    found = post_problems(texts, expected, gaps, outcomes, preds, rec10)
+    if found:
+        return 1, {}, found
+    return 0, {FILES[nn][0]: expected[nn].encode("utf-8") for nn in FILES}, []
+
+
+def run_apply(loader, base: str, end: str) -> int:
+    def read(path: str):
+        p = ROOT / path
+        return p.read_bytes() if p.is_file() else None
+
+    code, outputs, msgs = apply_core(loader, base, end, read)
+    for msg in msgs:
+        print("PROBLEM", msg)
+    if code != 0:
+        print("NOTHING WRITTEN")
+        return 1
+    for path, data in outputs.items():
+        (ROOT / path).write_bytes(data)
+        n_lf, n_cr = data.count(b"\n"), data.count(b"\r")
+        print(f"APPLIED {path} lines {n_lf} cr {n_cr}")
+    return 0
+
+
+def run_cited(loader, base: str, end: str) -> int:
+    loc = locate(loader, base, end)
+    if loc["ap"] is None:
+        print("PROBLEM no apply commit after --base at --end; NOTHING WRITTEN")
+        return 1
+    problems: list[str] = []
+    data = render_cited(loader, base, loc["ap"], problems).encode("utf-8")
+    for p in problems:
+        print("PROBLEM", p)
+    if problems or b"\r" in data:
+        print("NOTHING WRITTEN")
+        return 1
+    (ROOT / CITED_PATH).write_bytes(data)
+    print(f"CITED WRITTEN {CITED_PATH} AP {loc['ap']}")
+    return 0
+
+
+def rehearse_lines(loader, base: str, end: str) -> list[str]:
+    loc = locate(loader, base, end)
+    m = loader.show(end, MAP_PATH)
+    if loc["ev"] is None or m is None:
+        return ["PROBLEM --rehearse needs EV and the committed map", "REHEARSE 0/3"]
+    gaps = map_gaps(m.decode("utf-8"))
+    verdicts = row_verdicts(loader, base, loc["ev"])
+    preds = predicates(loader, base, loc["ev"], verdicts)
+    texts = base_texts(loader, base)
+    rec10 = loc["record"][:10] if loc["record"] else "0000000000"
+    out, ok = [], 0
+    for branch in ("accept", "carry", "not ruled"):
+        outcomes = {f"{nn}:{line}": branch for nn in FILES for line, _ in gaps[nn]}
+        exp = expected_texts(texts, gaps, outcomes, preds, rec10)
+        probs = post_problems(texts, exp, gaps, outcomes, preds, rec10)
+        for nn in FILES:
+            changed = changed_lines(texts[nn], exp[nn])
+            out.append(f"REHEARSE {branch.replace(' ', '-')} {nn} lines {exp[nn].count(chr(10))} cr "
+                       f"{exp[nn].count(chr(13))} bytes {len(exp[nn].encode('utf-8'))} changed {changed}")
+            if changed != EXPECTED_CHANGED[branch][nn]:
+                probs.append(f"{branch} {nn}: changed set differs from the pinned table")
+        out += [f"PROBLEM {p}" for p in probs]
+        ok += not probs
+    out.append(f"REHEARSE {ok}/3")
+    return out
+
+
+def run_rehearse(loader, base: str, end: str) -> int:
+    lines = rehearse_lines(loader, base, end)
+    print("\n".join(lines))
+    return 0 if lines[-1] == "REHEARSE 3/3" else 1
 
 
 # ---------------------------------------------------------------- self-test
@@ -1213,6 +1535,19 @@ def _gov_text(drop=None, plant=None) -> bytes:
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
+def _citing_files() -> dict[str, bytes]:
+    by_path: dict[str, list[tuple[int, str]]] = {}
+    for _, path, number, nn, _ in CITATIONS:
+        by_path.setdefault(path, []).append((number, nn))
+    files = {}
+    for path, items in by_path.items():
+        lines = ["filler"] * max(n for n, _ in items)
+        for n, nn in items:
+            lines[n - 1] = f"cites `{nn}-VALIDATION.md:5` here"
+        files[path] = ("\n".join(lines) + "\n").encode("utf-8")
+    return files
+
+
 _REAL_BASE: dict[str, bytes] = {}
 
 
@@ -1249,7 +1584,7 @@ def world(ev_over=None, run_over=None, tail=()) -> DictLoader:
         (STORE_GATES_AT, "test(51-01): more", {STORE_GATES: b"one\ntwo\n"}),
         (CLAUDE_BASE, "docs: claude", {"CLAUDE.md": b"c\n"}),
         (SC1_COMMIT, "fix(53): last code", {"x.txt": b"x\n"}),
-        (P0, "docs(54): plan", dict(real_base())),
+        (P0, "docs(54): plan", {**real_base(), **_citing_files()}),
         (RUN_LABEL, "test(54-02): files", run_files),
         (EV_LABEL, "docs(54-04): evidence", ev_files),
     ]
@@ -1365,10 +1700,130 @@ def core_cases() -> dict[str, bool]:
     return cases
 
 
-def self_test(extra=None) -> int:
+PINNED_GAPS = {nn: [(int(k.split(":")[1]), "") for k in GAP_KEYS if k.startswith(nn + ":")] for nn in FILES}
+
+
+def _record(option, status: str = "Status: PERFORMED") -> bytes:
+    parts = [status, ""]
+    for key in GAP_KEYS:
+        value = "Not ruled." if option is None else json.dumps(option)
+        parts += [f"- Header: NYQ {key}", f"Option selected (verbatim): {value}", ""]
+    return "\n".join(parts).encode("utf-8")
+
+
+def full_tail(option=OPTION_ACCEPT, cited_edit=None, with_record=True) -> list:
+    """Map, record, apply and cited-record commits after EV, each built by this script's own code."""
+    map_c = (MAP_LABEL, "docs(54-04): map",
+             {MAP_PATH: render_map(world(), P0, EV_LABEL).encode("utf-8")})
+    if not with_record:
+        return [map_c]
+    rec_c = (_sha("rec"), "docs(54-06): record", {RECORD_PATH: _record(option)})
+    w = world(tail=[map_c, rec_c])
+    code, outputs, _ = apply_core(w, P0, rec_c[0], lambda p: w.show(P0, p))
+    if code != 0:
+        return []
+    ap_c = (_sha("ap"), "docs(54-07): apply", outputs)
+    cited = render_cited(world(tail=[map_c, rec_c, ap_c]), P0, ap_c[0])
+    if cited_edit:
+        cited = cited_edit(cited)
+    return [map_c, rec_c, ap_c, (_sha("cited"), "docs(54-07): cited", {CITED_PATH: cited.encode("utf-8")})]
+
+
+def task2_cases() -> dict[str, bool]:
+    cases: dict[str, bool] = {}
+    good = world()
+    v = row_verdicts(good, P0, EV_LABEL)
+    preds = predicates(good, P0, EV_LABEL, v)
+    texts = base_texts(good, P0)
+    all_true = all(preds.values()) and {
+        nn: [line for line, _ in g] for nn, g in gaps_from_verdicts(v).items()} == {
+        nn: [line for line, _ in g] for nn, g in PINNED_GAPS.items()}
+
+    def branch(option: str):
+        outcomes = {f"{nn}:{line}": option for nn in FILES for line, _ in PINNED_GAPS[nn]}
+        exp = expected_texts(texts, PINNED_GAPS, outcomes, preds, "abcdef0123")
+        sets = all(changed_lines(texts[nn], exp[nn]) == EXPECTED_CHANGED[option][nn] for nn in FILES)
+        shape = all(exp[nn].count("\n") == FILES[nn][2] and "\r" not in exp[nn] for nn in FILES)
+        return outcomes, exp, sets and shape and post_problems(texts, exp, PINNED_GAPS, outcomes, preds,
+                                                                "abcdef0123") == []
+
+    _, exp, ok = branch("accept")
+    cases["s5"] = all_true and ok and all(
+        exp[nn].split("\n")[4] == "nyquist_compliant: true"
+        and exp[nn].split("\n")[NYQ_BOX[nn] - 1].startswith("- [x]") for nn in FILES)
+    _, exp_c, ok = branch("carry")
+    l49 = exp_c["49"].split("\n")[55]
+    cases["s6"] = ok and all(
+        exp_c[nn].split("\n")[4] == "nyquist_compliant: false"
+        and exp_c[nn].split("\n")[NYQ_BOX[nn] - 1].startswith("- [ ]") for nn in FILES) and \
+        cell_from_right(l49, 1) == " open, carried to Phase 55 (54-CHECKPOINT-NYQ.md NYQ 49:56) "
+    _, exp_n, ok = branch("not ruled")
+    cases["s7"] = ok and all(exp_n[nn].split("\n")[4] == "nyquist_compliant: false" for nn in FILES) and all(
+        cell_from_right(exp_n[nn].split("\n")[line - 1], 1) == cell_from_right(texts[nn].split("\n")[line - 1], 1)
+        for nn in FILES for line, _ in PINNED_GAPS[nn])
+
+    outcomes = {f"{nn}:{line}": "accept" for nn in FILES for line, _ in PINNED_GAPS[nn]}
+
+    def mutate(nn: str, fn) -> list[str]:
+        cur = dict(exp)
+        cur[nn] = fn(cur[nn])
+        return post_problems(texts, cur, PINNED_GAPS, outcomes, preds, "abcdef0123")
+
+    def set_line(n: int, new: str):
+        def fn(text: str) -> str:
+            lines = text.split("\n")
+            lines[n - 1] = new
+            return "\n".join(lines)
+        return fn
+
+    box50 = exp["50"].split("\n")[78]
+    cases["s8"] = any(p.startswith("50: SC3") for p in mutate("50", set_line(79, "- [ ]" + box50[5:])))
+    cases["s9"] = "49:10 outside the expected changed set" in mutate("49", set_line(10, "# changed"))
+    cases["s10"] = "48: holds a CR" in mutate("48", lambda t: t.replace("\n", "\r\n", 1))
+    cases["s11"] = any("LF lines against" in p for p in mutate("51", lambda t: t + "extra\n"))
+
+    tail = full_tail()
+    e = world(tail=tail)
+    end = tail[-1][0]
+    clean = check_lines(e, P0, end, False)
+    edited = full_tail(cited_edit=lambda t: t.replace("| yes |", "| no |", 1))
+    bad = check_lines(world(tail=edited), P0, edited[-1][0], False)
+    cases["s14"] = (clean == ["ROWS 49 MAPPED 42 GAPS 7", "PROBLEMS 0"]
+                    and f"PROBLEM {CITED_PATH} differs from render_cited(--base, AP)" in bad)
+
+    trk = (_sha("trk"), "docs(54): tracking", {p: b"changed\n" for p in TRACKING})
+    e2 = world(tail=tail + [trk])
+    loc1, loc2 = locate(e, P0, end), locate(e2, P0, trk[0])
+    cases["s17x"] = (loc1["ap"] == loc2["ap"] == _sha("ap")
+                     and render_cited(e, P0, loc1["ap"]) == render_cited(e2, P0, loc2["ap"])
+                     and render_map(e, P0, loc1["ev"]) == render_map(e2, P0, loc2["ev"])
+                     and check_lines(e, P0, end, False) == check_lines(e2, P0, trk[0], False) == clean)
+
+    nodes = node_list()
+    w = world(ev_over={RUN_NODES: _nodes_text([n for n in nodes if n != AST_FLOOR])})
+    pf = predicates(w, P0, EV_LABEL)
+    exp_f = expected_texts(texts, PINNED_GAPS, outcomes, pf, "abcdef0123")
+    l48 = exp_f["48"].split("\n")
+    cases["s18"] = (not pf["48:63"] and not pf["48:6"] and pf["48:61"]
+                    and l48[62].startswith("- [ ]") and l48[60].startswith("- [x]")
+                    and l48[5] == "wave_0_complete: false"
+                    and post_problems(texts, exp_f, PINNED_GAPS, outcomes, pf, "abcdef0123") == [])
+
+    no_rec = full_tail(with_record=False)
+    w = world(tail=no_rec)
+    code, outputs, msgs = apply_core(w, P0, no_rec[-1][0], lambda p: w.show(P0, p))
+    w_ok = world(tail=tail[:2])
+    code_ok, outputs_ok, _ = apply_core(w_ok, P0, tail[1][0], lambda p: w_ok.show(P0, p))
+    cases["s19"] = (code != 0 and outputs == {} and bool(msgs)
+                    and code_ok == 0 and len(outputs_ok) == 4)
+    return cases
+
+
+def self_test() -> int:
     cases = core_cases()
-    if extra:
-        cases.update(extra())
+    extra = task2_cases()
+    cases["s17"] = cases["s17"] and extra.pop("s17x")
+    cases.update(extra)
     order = sorted(cases, key=lambda k: int(k[1:]))
     for name in order:
         print(f"{name} {'ok' if cases[name] else 'FAILED'}")
@@ -1425,18 +1880,22 @@ def parse_args(argv: list[str]) -> tuple[set[str], dict[str, str], list[str]]:
     return flags, opts, rest
 
 
-def main(argv: list[str], extra_cases=None, commands=None) -> int:
+COMMANDS = {"--rehearse": run_rehearse, "--apply": run_apply, "--cited": run_cited}
+
+
+def main(argv: list[str]) -> int:
     flags, opts, rest = parse_args(argv)
     loader = GitLoader()
+    commands = COMMANDS
     try:
         if flags == {"--self-test"} and not opts and not rest:
-            return self_test(extra_cases)
+            return self_test()
         if flags == {"--nodes"} and set(opts) == {"--end"} and len(rest) == 1:
             return run_nodes(loader, opts["--end"], rest[0])
         if set(opts) == {"--base", "--end"} and not rest:
             if flags == {"--map"}:
                 return run_map(loader, opts["--base"], opts["--end"])
-            for flag, command in (commands or {}).items():
+            for flag, command in commands.items():
                 if flags == {flag}:
                     return command(loader, opts["--base"], opts["--end"])
             if flags <= {"--pending-ok"}:
@@ -1447,8 +1906,8 @@ def main(argv: list[str], extra_cases=None, commands=None) -> int:
         print(f"PROBLEM {exc}")
         print("PROBLEMS 1")
         return 1
-    print("usage: --self-test | --nodes --end <rev> <out> | --map --base <P0> --end <rev> | "
-          "--base <P0> --end <rev> [--pending-ok]")
+    print("usage: --self-test | --nodes --end <rev> <out> | --map|--rehearse|--apply|--cited "
+          "--base <P0> --end <rev> | --base <P0> --end <rev> [--pending-ok]")
     return 2
 
 

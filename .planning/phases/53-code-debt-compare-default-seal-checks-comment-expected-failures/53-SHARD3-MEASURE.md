@@ -93,3 +93,58 @@ The "(Recommended)" mark is the orchestrator's; the selection is the developer's
 Free-text notes: none.
 
 Provenance: asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-17 at about 19:35, after the developer returned from a pause; answered by the developer in that session.
+
+## Run 2 -- INVALIDATED (standby during the run; stopped by the orchestrator under the ruling above)
+
+Written by the orchestrator from the run's own output and the Windows System log. It rules on nothing.
+
+- Launched 2026-11-17 15:56:34 local, background, at this repository's HEAD `1281e57c58c57542da8bc7f4b00f8090f21217ab`;
+  same command and same 49-file list as run 1 (the re-read list compared byte-equal to `53-07-files.txt` before launch).
+- Kernel-Power events in the System log from 15:50 (506 = entered standby, 507 = left standby), as listed:
+
+```
+11/17/2026 3:51:06 PM 506
+11/17/2026 3:51:36 PM 507
+11/17/2026 3:59:55 PM 506
+11/17/2026 4:01:25 PM 507
+11/17/2026 4:07:15 PM 506
+11/17/2026 4:23:43 PM 507
+11/17/2026 4:27:47 PM 506
+11/17/2026 4:29:43 PM 507
+11/17/2026 4:33:09 PM 506
+11/17/2026 4:49:25 PM 507
+11/17/2026 4:54:22 PM 506
+11/17/2026 4:54:23 PM 507
+11/17/2026 4:54:23 PM 506
+11/17/2026 5:33:20 PM 507
+11/17/2026 5:33:20 PM 506
+11/17/2026 7:29:43 PM 507
+11/17/2026 7:29:43 PM 506
+11/17/2026 7:29:47 PM 507
+11/17/2026 7:29:47 PM 506
+11/17/2026 7:29:52 PM 507
+11/17/2026 7:30:34 PM 506
+11/17/2026 7:30:59 PM 507
+```
+
+- Progress before the stop: at 19:33:21 the output file held 432 progress characters (of 1192). The orchestrator
+  stopped the background task at about 19:37 (TaskStop on the wrapper). The output file was last written at 19:37:28.
+- After the stop, pytest printed a final line anyway. It is recorded here as printed, and it is **not a result**: the
+  roughly 760 tests after the stop point ran in about four minutes, and the first `E` lines after it read
+  `hayes_verify.demo1a_git_reader.GitReadError: rev-parse --verify HEAD^{commit} failed`. Final line, exactly as printed:
+
+```
+121 failed, 1059 passed, 12 errors in 13253.45s (3:40:53)
+```
+
+- Output file sha256 (`53-shard-3-run2.txt`): `cac6c71341599e2754014453aeea277fe0d7dc2bed3650508638ae4ba5c7f3db`
+- After the stop: `git rev-parse --verify 'HEAD^{commit}'` printed `154bbb3fb782a4a28ad1e7a2181c04148ae100c7`; no
+  `.git/*.lock`; the `-uall` porcelain and the `git diff` sha256 compared equal (`cmp` exit 0) to the snapshots taken
+  at launch; porcelain 268. The test running at the stop point was in `tests/test_demo0_terminal_refusals.py`, not the
+  mutation harness.
+
+## Run 1 standby disclosure
+
+The 15:51:06-15:51:36 standby above (30 s) falls inside run 1's window (launched about 15:08, final line
+`... in 2601.51s`, so ending about 15:51:50). It is disclosed here beside run 1's result. Run 1's record above is not
+edited.

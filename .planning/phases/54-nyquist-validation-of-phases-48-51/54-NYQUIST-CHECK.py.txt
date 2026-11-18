@@ -1,0 +1,1456 @@
+#!/usr/bin/env python3
+"""Plan 54-03 (D54-01, D54-02, D54-03, D54-05, KNYQ-01): the Nyquist row check over 48..51-VALIDATION.md.
+
+Standard library only. Written by an agent; it rules on nothing. The row data is the research row map
+pinned in 54-03-PLAN.md (picks R54-01..R54-07); no row text is parsed for references.
+
+Every input is read as bytes from `git show <rev>:<path>` and decoded as UTF-8, with every GIT_*
+variable dropped from the environment; a non-zero git exit is a PROBLEM. The working tree is never read.
+
+Modes:
+  --self-test                              in-memory cases over a dict-backed loader; prints SELF-TEST n/n
+  --nodes --end <rev> <out>                verifies every def at <rev>, writes the unique refs (LF),
+                                           prints NODES <n>
+  --map --base <P0> --end <rev>            writes 54-NYQUIST-MAP.md from render_map(base, EV)
+  --base <P0> --end <rev> [--pending-ok]   the default check: PENDING / PROBLEM lines, then PROBLEMS <n>;
+                                           a PENDING line is a PROBLEM unless --pending-ok is given
+
+EV is the commit that added 54-RUN-NODES.txt, located from --end. The map is rendered against --base and
+EV only, never against --end, so a later commit that touches only other paths changes no rendered text
+and no verdict. Later scripts import this file with runpy.run_path(..., run_name="p54_nyquist"); the
+__main__ guard keeps that import free of side effects.
+"""
+from __future__ import annotations
+
+import difflib
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+P0 = "16d6df9c5de7176231a848b639c36ba9ccc0facc"
+PH = ".planning/phases/54-nyquist-validation-of-phases-48-51"
+RUN_NODES = PH + "/54-RUN-NODES.txt"
+GATE48 = PH + "/54-GATE48-RUN.txt"
+RECORD_RUNS = PH + "/54-RECORD-RUNS.txt"
+TRANSCRIPTS = (RUN_NODES, GATE48, RECORD_RUNS)
+MAP_PATH = PH + "/54-NYQUIST-MAP.md"
+RECORD_PATH = PH + "/54-CHECKPOINT-NYQ.md"
+CITED_PATH = PH + "/54-CITED-LINES.md"
+
+# nn: (path, blob at --base, LF lines, bytes, first row line, last row line, behavior header)
+FILES = {
+    "48": (".planning/phases/48-entry-seal-path/48-VALIDATION.md",
+           "af335fac08754b8854676547114b802738dda40a", 84, 6830, 46, 53, "Secure Behavior"),
+    "49": (".planning/phases/49-contract-store-terminal-retained-hardening/49-VALIDATION.md",
+           "9b885a815175f9b9498a421722bd7ef9ea5a4dd6", 93, 7415, 48, 63, "Secure Behavior"),
+    "50": (".planning/phases/50-test-governance-expected-failures-nyquist/50-VALIDATION.md",
+           "3f66954711bcf7fc4c07c0226670b79add8a457e", 81, 4433, 43, 50, "Behavior"),
+    "51": (".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/"
+           "51-VALIDATION.md",
+           "d6ae05baaa73c53b707899b3565cf54d3bfcd8ab", 108, 7338, 54, 70, "Behavior"),
+}
+VAL_PATHS = tuple(v[0] for v in FILES.values())
+
+GREEN = "\u2705 green"
+CROSS = "\u274c"
+PENDING_MARK = "\u2b1c pending"
+OPTION_ACCEPT = "Accept as ruled residual"
+OPTION_CARRY = "Do not accept; carry open to Phase 55"
+
+STORE_SRC = "src/hayes_verify/run_service_store.py"
+STORE_GATES = "tests/test_run_service_store_gates.py"
+SIX_TOOLS = "tests/test_suite_shard_six_tools.py"
+STORE_BASE = "2fba8776f0594809f70e4dfe4a76322e81db3d5c"
+STORE_GATES_AT = "3e187430b5ef230ca0c6f200f2c168e829721bc5"
+CLAUDE_BASE = "1e84ed5e898910dccc3bcb19511db861d0011ad7"
+SC1_COMMIT = "7a5671a9762e39bd5f16395594d2b882432dd00b"
+E4F = "e4f54e6ec2a7d5b541df843c611bf5ad8e1717c6"
+PREREG49 = ".planning/phases/49-contract-store-terminal-retained-hardening/49-PREREGISTRATION.md"
+VAL47 = ".planning/phases/47-governance-records-debt-closed-by-record/47-VALIDATION.md"
+RANGE47 = ("4ef0f890aff840ed5d4779683c2e99f490ad9ec0", "a066f886d8cc55dfd61f8036cb58082e305ad309")
+SHORTS47 = (
+    "c8cbc4a60d", "829a95ebb3", "6d417c5365", "dd00c055e1", "5bd3afac91", "59d5c0eb45",
+    "209ef83c27", "9c0c6d8b4d", "845d390187", "0f7b951abc", "63ce485153", "2d994a6ee3",
+    "de7e38d968", "7e16f65ce2", "41f9a3fb8a", "b625cad72d", "85881a88c3", "a066f886d8",
+)
+GOV_RECORD = ".planning/phases/50-test-governance-expected-failures-nyquist/50-GOVERNANCE-RECORD.md"
+SHARDS_JSON = "tests/suite_shards.json"
+ESTIMATES_JSON = "tests/suite_estimates.json"
+LINE_50_58 = ("Existing infrastructure covers all phase requirements. No new test file is needed "
+              "(research \u00a7 shard arithmetic; shard-6 AST-floor margin is 74).")
+LATENCY = {
+    "49": "**Max feedback latency:** 60 s per task (background anything longer).",
+    "50": "(run in the background if over 1 min)",
+    "51": "Background any run expected to take more than a minute",
+}
+PARTITION = "tests/test_suite_shard_partition.py::test_every_test_file_is_assigned_to_exactly_one_shard"
+AST_FLOOR = ("tests/test_suite_shard_partition.py::"
+             "test_the_recorded_collected_counts_sum_and_clear_the_ast_floor")
+ALLOWLIST_49 = ("tests/test_run_service_retained_gaps_two.py::"
+                "test_every_existing_fixture_source_passes_the_allowlist")
+
+# id: (relative path, expected no-arg last line, expected --self-test last line); order is the
+# order of 54-RECORD-RUNS.txt. 50-RECORD is context only: credited to no row (plan-check round 2, W-A).
+RECORD_CHECKS = {
+    "48PD": (".planning/phases/48-entry-seal-path/48-PIN-DELTA-CHECK.py.txt",
+             "PROBLEMS 0", "SELF-TEST 5/5"),
+    "49REC": (".planning/phases/49-contract-store-terminal-retained-hardening/49-RECORD-CHECK.py.txt",
+              "PROBLEMS 0", "SELF-TEST 10/10"),
+    "50XF": (".planning/phases/50-test-governance-expected-failures-nyquist/50-XF-CHECK.py.txt",
+             "PROBLEMS 0", "SELF-TEST 10/10"),
+    "50NYQ": (".planning/phases/50-test-governance-expected-failures-nyquist/50-NYQUIST-CHECK.py.txt",
+              "PROBLEMS 0", "SELF-TEST 11/11"),
+    "47DEBT": (".planning/phases/47-governance-records-debt-closed-by-record/47-DEBT-ALL-CHECK.py.txt",
+               "PROBLEMS 0", "SELF-TEST 5/5"),
+    "50CNYQ": (".planning/phases/50-test-governance-expected-failures-nyquist/"
+               "50-CHECKPOINT-NYQ-CHECK.py.txt", "PROBLEMS 0", "SELF-TEST 10/10"),
+    "50REC": (".planning/phases/50-test-governance-expected-failures-nyquist/50-RECORD-CHECK.py.txt",
+              None, None),
+    "51ITEMS": (".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/"
+                "51-ITEMS-CHECK.py.txt", "PROBLEMS 0", "SELF-TEST 22/22"),
+    "51EMS": (".planning/phases/51-closing-gate-review-packet-governed-suite-blocking-ruling/"
+              "51-EMS-CHECK.py.txt", "PROBLEMS 0", "SELF-TEST 12/12"),
+}
+MODES = ("no-arg", "--self-test")
+
+# Row data (54-03-PLAN.md "Row data"). Classes: N named, S substitute, H HTST-04 table, R record or
+# git legs, G gate, X residual. Tokens: rs/<x>::f = tests/test_run_service_<x>.py::f,
+# t/<x>::f = tests/<x>.py::f, s6::f / sg::f = six_tools / store_gates; @... are legs.
+ROW_DATA = """
+48:46 X rs/crash_matrix::test_every_seal_call_site_is_pinned_and_named rs/entry_gates::test_the_entry_catches_exception_once_and_never_base_exception rs/entry::test_the_exit_code_table_is_the_ruled_one rs/entry_gates::test_no_coded_seal_sits_in_a_try_body_that_catches_exception rs/entry_gates::test_the_coded_seal_placement_rule_is_load_bearing
+48:47 N rs/retained_seal::test_a_retained_binding_refusal_leaves_no_package_beside_its_record rs/retained_seal::test_the_pre_publish_binding_check_is_load_bearing rs/retained_seal::test_a_fixture_only_package_whose_corpus_differs_is_failed_before_publish rs/retained_seal::test_a_fixture_only_binding_refusal_replays_as_stop_differs rs/entry::test_a_failure_in_each_coded_seal_is_never_recoded_raised rs/entry_gates::test_no_coded_seal_sits_in_a_try_body_that_catches_exception rs/entry_gates::test_the_coded_seal_placement_rule_is_load_bearing rs/command::test_a_failure_escaping_run_prints_one_envelope rs/command::test_the_command_guard_is_load_bearing
+48:48 N rs/resume::test_a_failure_in_each_existing_run_seal_is_never_recoded_raised rs/single_use::test_a_stale_consumed_set_journals_a_spent_authorization rs/single_use::test_the_ledger_union_is_load_bearing rs/single_use::test_a_ledger_refusal_in_run_answers_33_and_writes_nothing rs/crash_matrix::test_every_seal_call_site_is_pinned_and_named rs/crash_matrix::test_each_moved_run_opened_seal_site_is_load_bearing rs/crash_matrix::test_a_fault_after_the_package_publish_never_seals_raised rs/pins::test_every_pinned_file_has_its_blob_at_the_v6_opening_commit
+48:49 X rs/entry_gates::test_the_entry_catches_exception_once_and_never_base_exception rs/ledger::test_the_shared_tail_keeps_one_exception_handler rs/resume::test_an_uncoded_error_in_the_verify_input_check_falls_through_and_seals_failed rs/crash_matrix::test_every_seal_call_site_is_pinned_and_named rs/entry::test_the_exit_code_table_is_the_ruled_one rs/resume::test_the_verify_input_binding_check_is_load_bearing
+48:50 N rs/resume::test_verify_over_a_missing_fixture_directory_refuses_and_leaves_the_run_open rs/resume::test_verify_over_a_wrong_fixture_directory_refuses_and_leaves_the_run_open rs/resume::test_verify_over_a_different_corpus_refuses_and_leaves_the_run_open rs/resume::test_verify_over_bound_file_drift_refuses_at_34_and_leaves_the_run_open rs/resume::test_verify_over_a_bound_rebuild_that_differs_still_seals_failed rs/resume::test_verify_over_unbound_applicability_records_still_seals_failed rs/resume::test_the_verify_input_binding_check_is_load_bearing rs/resume::test_a_durable_package_that_differs_seals_failed_and_unbound_inputs_refuse rs/retained_recovery::test_verify_with_another_retained_set_refuses_and_leaves_the_run_open
+48:51 N rs/entry_gates::test_the_module_docstring_names_every_file_the_entry_reads rs/entry_gates::test_the_read_list_gate_is_load_bearing
+48:52 G @gate
+48:53 R @rec/48PD/no-arg @rec/48PD/--self-test
+49:48 S rs/request::test_a_dot_git_target_is_refused_by_every_target_surface rs/identity::test_fixture_run_ids_do_not_move_under_the_target_rule
+49:49 N rs/authorization::test_a_dot_git_scope_target_is_malformed rs/authorization::test_a_case_variant_target_fails_the_authorization_scope_match rs/request::test_a_case_variant_target_gets_its_own_identity rs/request::test_the_dot_git_rule_is_load_bearing
+49:50 N rs/lifecycle::test_is_legal_is_false_for_non_str_states rs/lifecycle::test_the_is_legal_type_guard_is_load_bearing rs/retained_gates::test_a_dot_git_target_is_refused_by_all_three_schema_patterns rs/retained_gates::test_every_schema_required_list_is_sorted
+49:51 X sg::test_the_49_02_commit_kept_the_three_cited_store_lines sg::test_the_cited_store_line_check_is_load_bearing rs/store_sealed::test_the_package_into_terminal_refusal_is_load_bearing
+49:52 N rs/store_sealed::test_a_package_cannot_be_published_into_a_run_with_a_terminal_record rs/store_sealed::test_the_package_into_terminal_refusal_is_load_bearing rs/resume::test_a_terminal_record_beside_an_unmatched_package_is_refused_not_finished rs/resume::test_finishable_equals_the_post_append_seal_intact
+49:53 N rs/store_records::test_a_non_file_at_manifest_json_is_not_intact rs/store_records::test_the_non_file_manifest_check_is_load_bearing rs/store_journal::test_read_journal_round_trips_a_journaled_refusal
+49:54 N rs/entry_gates::test_the_location_gate_reports_aliased_and_dynamic_spellings rs/entry_gates::test_the_location_site_gate_is_load_bearing
+49:55 N rs/entry::test_the_document_bindings_check_is_load_bearing rs/replay::test_a_bound_file_change_that_makes_demo3_refuse_seals_changed_during_run rs/entry::test_the_bound_file_recheck_is_load_bearing
+49:56 X rs/terminal::test_the_code_table_is_complete_and_shaped rs/terminal::test_seal_problems_binds_package_presence_to_terminal_state rs/terminal::test_the_package_content_check_is_load_bearing rs/terminal::test_the_row_condition_control_id_check_is_load_bearing
+49:57 N rs/terminal::test_a_swapped_sealed_package_is_a_content_mismatch rs/terminal::test_the_package_content_check_is_load_bearing rs/terminal::test_the_row_condition_control_id_check_is_load_bearing rs/terminal::test_seal_problems_binds_package_presence_to_terminal_state
+49:58 N rs/replay::test_replay_reports_each_planted_difference rs/resume::test_the_finish_digest_check_is_load_bearing
+49:59 S rs/retained_gaps::test_a_retained_response_with_a_forged_method_is_refused rs/retained_gaps_two::test_fixture_source_look_alikes_are_refused rs/retained_gaps::test_a_none_retained_directory_is_a_binding_refusal rs/retained_gaps_two::test_deeply_nested_retained_json_is_unreadable_not_a_traceback
+49:60 N rs/retained_gaps::test_a_retained_response_with_a_forged_method_is_refused rs/retained_gaps::test_provenance_method_check_is_load_bearing rs/retained_gaps_two::test_fixture_source_look_alikes_are_refused rs/retained_gaps_two::test_every_existing_fixture_source_passes_the_allowlist rs/retained_gaps_two::test_source_names_retained_is_load_bearing rs/retained_gaps::test_a_none_retained_directory_is_a_binding_refusal rs/retained_gaps_two::test_deeply_nested_retained_json_is_unreadable_not_a_traceback rs/retained_gaps_two::test_the_recursion_error_conversion_is_load_bearing
+49:61 N rs/retained::test_decode_base64_accepts_a_newline_at_any_position rs/retained::test_an_index_schema_version_must_be_the_int_one rs/retained::test_the_index_version_type_check_is_load_bearing rs/retained::test_the_replay_docstring_limits_the_null_binding_rule rs/retained_gaps_two::test_a_blocked_retained_replay_is_not_guarded
+49:62 X @rec/49REC/no-arg
+49:63 R @rec/49REC/no-arg @rec/49REC/--self-test
+50:43 S rs/crash_matrix::test_the_enumeration_label_set_fails_closed_off_win32_3_12 rs/crash_matrix::test_the_enumeration_pins_and_the_independent_tree_reader_hold
+50:44 S rs/crash_matrix::test_the_widened_frame_rules_are_load_bearing rs/crash_matrix::test_no_other_tracked_src_module_introspects_frames rs/crash_matrix::test_the_debugger_variant_spellings_are_sites rs/crash_matrix::test_the_debugger_variant_rules_are_load_bearing
+50:45 N rs/pins::test_the_crlf_allowlist_is_load_bearing rs/pins::test_the_crlf_allowlist_is_the_seven_measured_paths rs/crash_matrix::test_no_swept_src_file_holds_a_cr_after_crlf_stripping rs/crash_matrix::test_every_swept_src_file_matches_its_head_blob rs/crash_matrix::test_the_head_blob_allowlist_is_load_bearing
+50:46 H @table
+50:47 S s6::test_no_estimate_summary_line_carries_a_clock_suffix s6::test_the_estimates_file_is_closed_and_each_seconds_matches_its_summary_line
+50:48 X @rec/50XF/no-arg @rec/50XF/--self-test
+50:49 S s6::test_the_v61_default_reports_a_fixed_id_that_fails_again s6::test_the_v61_expected_ids_are_the_thirteen_kept_in_order
+50:50 R @rec/50NYQ/no-arg @rec/50NYQ/--self-test @rec/47DEBT/no-arg @rec/47DEBT/--self-test @rec/50CNYQ/no-arg @rec/50CNYQ/--self-test
+51:54 N sg::test_the_store_uses_exactly_the_pinned_namespace_shapes
+51:55 N sg::test_every_namespace_escape_family_is_refused_by_the_allowlist
+51:56 N sg::test_the_namespace_allowlist_is_load_bearing
+51:57 R @git/51:57
+51:58 R @git/51:58
+51:59 N t/test_v61_closing_packet::test_the_committed_packet_passes_every_sweep
+51:60 R @rec/51ITEMS/no-arg @rec/51ITEMS/--self-test
+51:61 X s6::test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen s6::test_the_phase_51_record_check_is_load_bearing
+51:62 N t/test_v61_closing_packet::test_the_suite_figures_equal_the_measurement_record
+51:63 R @rec/51EMS/no-arg @rec/51EMS/--self-test
+51:64 N t/test_v61_closing_gate::test_the_q11_questions_quote_their_source_verbatim
+51:65 N t/test_v61_closing_gate::test_the_quote_span_exemption_is_load_bearing
+51:66 N t/test_v61_closing_gate::test_the_quote_span_exempt_set_is_exactly_the_ruled_five
+51:67 N t/test_v61_closing_gate::test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer
+51:68 N t/test_v61_closing_gate::test_the_ruling_commit_follows_the_records_commit
+51:69 N t/test_v61_closing_gate::test_claude_md_is_unchanged_over_committed_trees @git/51:69
+51:70 N t/test_v61_closing_gate::test_no_answer_value_starts_a_run
+"""
+
+# The HTST-04 table for 50:46 (R54-03): 18 fixed items (15 id-map rows + three gap-closure entries).
+TABLE_DATA = """
+CR40-09 s6::test_union_check_reports_xfail_and_xpass_ids
+CR40R4-08 s6::test_union_check_prints_a_duplicates_problem_only_when_the_whole_repeats_an_id
+CR40R4-15 s6::test_collect_check_reports_an_empty_whole
+CR40R5-04 s6::test_commit_ok_refuses_an_annotated_tag_and_ignores_git_dir
+CR40R5-06 s6::test_the_tool_docstring_says_it_launches_no_test_run
+CR40R7-02 s6::test_measure_record_reads_the_collect_only_file_once
+CR40-20 s6::test_the_junit_helpers_refuse_two_known_files_with_one_stem s6::test_merged_junit_seconds_equal_the_sum_of_the_inputs
+CR43-11 rs/command::test_the_five_undriven_exits_read_no_environment_variable_at_run_time
+R5-IN42-02 sg::test_a_namespace_name_is_resolved_in_its_binding_scope sg::test_the_namespace_scope_rule_is_load_bearing
+R5-IN42-03 sg::test_a_namespace_name_is_resolved_in_its_binding_scope
+CR45R2-I1 rs/retained_recovery::test_replay_of_a_failed_retained_run_keeps_its_bound_cause
+CR40R7-03 s6::test_a_non_utf8_byte_in_a_failed_tail_parses_and_in_an_id_fails_closed
+CR40-19 s6::test_the_eleven_expected_failed_ids_equal_the_measurement_tests_known_ids
+CR40R8-02 s6::test_the_measure_record_command_refuses_a_prior_record_forged_in_one_limb
+IN41-05 rs/pins::test_every_pinned_file_has_its_opening_blob_at_head
+G50-13 sg::test_every_scope_escape_found_in_review_is_reported_by_rule_c
+G50-15 sg::test_every_scope_escape_found_in_review_is_reported_by_rule_c sg::test_a_namespace_bound_in_a_class_body_is_reported sg::test_the_round_five_rules_are_load_bearing sg::test_a_namespace_name_is_resolved_in_its_binding_scope sg::test_the_namespace_scope_rule_is_load_bearing
+G51-01 sg::test_the_store_uses_exactly_the_pinned_namespace_shapes sg::test_every_namespace_escape_family_is_refused_by_the_allowlist sg::test_the_namespace_allowlist_is_load_bearing
+"""
+GAP_CLOSURE_IDS = ("G50-13", "G50-15", "G51-01")
+SUBSTITUTE_DATA = (
+    "s6::test_a_skipped_id_is_collected_in_its_shard_and_partitioned",
+    "rs/command::test_the_command_reads_no_environment_variable_at_run_time",
+    "rs/command::test_a_bad_ledger_answers_33_before_an_unreadable_fixture_manifest",
+    "rs/retained_gates::test_the_transport_importer_gate_is_load_bearing",
+    "rs/entry::test_a_store_refusal_mid_run_leaves_the_run_unsealed_with_exit_33",
+)
+RECORDED_IDS = (
+    "CR40R4-09", "CR40R4-10", "CR40R4-11", "CR40R4-12", "CR40R4-13", "CR40R4-14", "CR40R5-03",
+    "CR40R4-17", "CR40-04", "CR40-05", "CR40-06", "CR40-14", "CR40-15", "CR40-16", "CR40-17",
+    "CR40-18", "CR45R2-I3", "UR44-07", "CR40R7-04", "CR40R5-09",
+)
+
+# Pinned residual reasons (X rows); no backtick.
+RESIDUAL = {
+    "48:46": ('red-set: the row\'s exclusivity claim "only the F1-F5/F9 nodes go red" was observed once '
+              "against the pre-fix 48-01 src and no test at HEAD can re-observe it; its \"handler 3\" "
+              "reads 4 at HEAD (R48-09, R48-10); the rest of the row is settled by "
+              "test_every_seal_call_site_is_pinned_and_named, "
+              "test_the_entry_catches_exception_once_and_never_base_exception, "
+              "test_the_exit_code_table_is_the_ruled_one, "
+              "test_no_coded_seal_sits_in_a_try_body_that_catches_exception and "
+              "test_the_coded_seal_placement_rule_is_load_bearing (R54-02)"),
+    "48:49": ('red-set: the row\'s exclusivity claim "only F6-F8 go red" was observed once against the '
+              "pre-fix 48-02 src and no test at HEAD can re-observe it; the rest of the row is settled "
+              "by test_the_verify_input_binding_check_is_load_bearing, "
+              "test_an_uncoded_error_in_the_verify_input_check_falls_through_and_seals_failed, "
+              "test_the_shared_tail_keeps_one_exception_handler, "
+              "test_every_seal_call_site_is_pinned_and_named, "
+              "test_the_entry_catches_exception_once_and_never_base_exception and "
+              "test_the_exit_code_table_is_the_ruled_one (R54-02)"),
+    "49:51": ('red-set: the row\'s exclusivity claim "red set = F1\'s three" was observed once against the '
+              "pre-fix 49-02 src and no test at HEAD can re-observe it; the line-pin leg is settled by "
+              "the new 54-02 tests test_the_49_02_commit_kept_the_three_cited_store_lines and "
+              "test_the_cited_store_line_check_is_load_bearing, and the F1 behaviour by "
+              "test_the_package_into_terminal_refusal_is_load_bearing (R54-02, R54-05)"),
+    "49:56": ('red-set: the row\'s exclusivity claim "red set = F2-F6" was observed once against the '
+              "pre-fix 49-04 src and no test at HEAD can re-observe it; the 14 seal codes are settled "
+              "by test_the_code_table_is_complete_and_shaped and "
+              "test_seal_problems_binds_package_presence_to_terminal_state, and F2-F6 by "
+              "test_the_package_content_check_is_load_bearing and "
+              "test_the_row_condition_control_id_check_is_load_bearing (R54-02)"),
+    "49:62": ("unrepeatable-run: the D49-12 gate includes tests/test_demo0_*.py with "
+              "tests/test_demo0_terminal_determinism.py, which this phase must not run, and its input "
+              "$SP/g49.txt no longer exists; only the record leg (49-RECORD-CHECK.py.txt, no argument) "
+              "is re-run (R54-01)"),
+    "50:48": ("unrepeatable-run: the 13-id run (1137.64 s, including DEMO-0 terminal-determinism ids) "
+              "is not re-run in this phase; only the diagnosis record leg (50-XF-CHECK.py.txt) is "
+              "re-run (R54-01)"),
+    "51:61": ("unrepeatable-run: the governed six-shard run at frozen commit F is Phase 55's and is not "
+              "re-run here; its record leg maps to the new 54-02 tests "
+              "test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen and "
+              "test_the_phase_51_record_check_is_load_bearing over SUITE-MEASURE-PHASE-51.json "
+              "(R54-01, R54-05)"),
+}
+GAP_PICKS = {
+    "48:46": "R54-02", "48:49": "R54-02", "49:51": "R54-02, R54-05", "49:56": "R54-02",
+    "49:62": "R54-01", "50:48": "R54-01", "51:61": "R54-01, R54-05",
+}
+GAP_KEYS = tuple(RESIDUAL)
+
+
+def expand(tok: str) -> str:
+    head, sep, name = tok.partition("::")
+    if not sep or not name:
+        raise ValueError(f"bad ref token {tok!r}")
+    if head == "s6":
+        path = SIX_TOOLS
+    elif head == "sg":
+        path = STORE_GATES
+    elif head.startswith("rs/"):
+        path = "tests/test_run_service_" + head[3:] + ".py"
+    elif head.startswith("t/"):
+        path = "tests/" + head[2:] + ".py"
+    else:
+        raise ValueError(f"bad ref token {tok!r}")
+    return path + "::" + name
+
+
+def _parse_rows() -> list[dict]:
+    rows = []
+    for raw in ROW_DATA.strip().split("\n"):
+        key, cls, *items = raw.split(" ")
+        nn, line = key.split(":")
+        refs, legs = [], []
+        for item in items:
+            if item.startswith("@"):
+                legs.append(tuple(item[1:].split("/")))
+            else:
+                refs.append(expand(item))
+        rows.append({"key": key, "nn": nn, "line": int(line), "cls": cls,
+                     "refs": tuple(refs), "legs": tuple(legs)})
+    return rows
+
+
+def _parse_table() -> list[tuple[str, tuple[str, ...]]]:
+    out = []
+    for raw in TABLE_DATA.strip().split("\n"):
+        ident, *toks = raw.split(" ")
+        out.append((ident, tuple(expand(t) for t in toks)))
+    return out
+
+
+ROWS = _parse_rows()
+TABLE = _parse_table()
+SUBSTITUTES = tuple(expand(t) for t in SUBSTITUTE_DATA)
+FIXED_ID_MAP = tuple(i for i, _ in TABLE if i not in GAP_CLOSURE_IDS)
+ID_MAP_IDS = frozenset(FIXED_ID_MAP) | frozenset(RECORDED_IDS)
+
+
+def table_refs() -> list[str]:
+    out = []
+    for _, refs in TABLE:
+        out += list(refs)
+    return out + list(SUBSTITUTES)
+
+
+def node_list() -> list[str]:
+    """Unique test functions: row order, then the HTST-04 table's refs, then the partition pair."""
+    seen: list[str] = []
+    for ref in [r for row in ROWS for r in row["refs"]] + table_refs() + [PARTITION, AST_FLOOR]:
+        if ref not in seen:
+            seen.append(ref)
+    return seen
+
+
+# ---------------------------------------------------------------- loaders
+
+
+class GitFailure(Exception):
+    pass
+
+
+def norm_spec(spec: str) -> str:
+    return spec.rstrip("/")
+
+
+class GitLoader:
+    """Reads committed bytes only, through git, with every GIT_* variable dropped."""
+
+    def __init__(self, root: Path = ROOT):
+        self.root = root
+        self._revs: dict[str, frozenset] = {}
+
+    def git(self, *args: str, ok=(0,)) -> tuple[int, bytes]:
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        out = subprocess.run(("git", *args), cwd=self.root, env=env, capture_output=True, check=False)
+        if out.returncode not in ok:
+            raise GitFailure(f"git {' '.join(args)} exited {out.returncode}")
+        return out.returncode, out.stdout
+
+    def show(self, rev: str, path: str) -> bytes | None:
+        _, listing = self.git("ls-tree", "--name-only", rev, "--", path)
+        if listing.decode("utf-8").strip() != path:
+            return None
+        return self.git("show", f"{rev}:{path}")[1]
+
+    def added_by(self, path: str, end: str) -> str | None:
+        out = self.git("log", "--diff-filter=A", "--format=%H", end, "--", path)[1]
+        lines = [x for x in out.decode("utf-8").split("\n") if x.strip()]
+        return lines[-1] if lines else None
+
+    def last_change(self, paths, end: str) -> str | None:
+        out = self.git("log", "--max-count=1", "--format=%H", end, "--", *paths)[1]
+        lines = [x for x in out.decode("utf-8").split("\n") if x.strip()]
+        return lines[0] if lines else None
+
+    def rev_list(self, rev: str) -> frozenset:
+        if rev not in self._revs:
+            out = self.git("rev-list", rev)[1]
+            self._revs[rev] = frozenset(x for x in out.decode("utf-8").split("\n") if x.strip())
+        return self._revs[rev]
+
+    def diff_quiet(self, a: str, b: str, paths) -> bool:
+        code, _ = self.git("diff", "--quiet", a, b, "--", *paths, ok=(0, 1))
+        return code == 0
+
+    def src_log(self, end: str) -> list[tuple[str, str]]:
+        out = self.git("log", "--reverse", "--format=%H%x09%s", end, "--", "src")[1]
+        rows = []
+        for line in out.decode("utf-8").split("\n"):
+            if line.strip():
+                sha, _, subject = line.partition("\t")
+                rows.append((sha, subject))
+        return rows
+
+    def short_log(self, a: str, b: str) -> list[str]:
+        out = self.git("log", "--reverse", "--format=%h", "--abbrev=10", f"{a}..{b}")[1]
+        return [x for x in out.decode("utf-8").split("\n") if x.strip()]
+
+    def diff_u0(self, a: str, b: str, path: str) -> bytes:
+        return self.git("diff", "-U0", a, b, "--", path)[1]
+
+
+class DictLoader:
+    """An in-memory linear history for the self-test: commits = [(sha, subject, {path: bytes|None})]."""
+
+    def __init__(self, commits, short=SHORTS47):
+        self.order, self.subjects, self.trees, self.changed = [], {}, {}, {}
+        self.short = list(short)
+        tree: dict[str, bytes] = {}
+        for sha, subject, changes in commits:
+            tree = dict(tree)
+            for p, v in changes.items():
+                if v is None:
+                    tree.pop(p, None)
+                else:
+                    tree[p] = v
+            self.order.append(sha)
+            self.subjects[sha] = subject
+            self.trees[sha] = tree
+            self.changed[sha] = set(changes)
+
+    def _resolve(self, rev: str) -> str:
+        base, _, n = rev.partition("~")
+        idx = self.order.index(base) - (int(n) if n else 0)
+        if idx < 0:
+            raise GitFailure(f"bad revision {rev}")
+        return self.order[idx]
+
+    def _ancestry(self, rev: str) -> list[str]:
+        return self.order[: self.order.index(self._resolve(rev)) + 1]
+
+    def show(self, rev: str, path: str) -> bytes | None:
+        return self.trees[self._resolve(rev)].get(path)
+
+    def added_by(self, path: str, end: str) -> str | None:
+        prev: dict = {}
+        adds = []
+        for sha in self._ancestry(end):
+            if path not in prev and path in self.trees[sha]:
+                adds.append(sha)
+            prev = self.trees[sha]
+        return adds[0] if adds else None
+
+    def last_change(self, paths, end: str) -> str | None:
+        hit = None
+        for sha in self._ancestry(end):
+            if self.changed[sha] & set(paths):
+                hit = sha
+        return hit
+
+    def rev_list(self, rev: str) -> frozenset:
+        return frozenset(self._ancestry(rev))
+
+    @staticmethod
+    def _select(tree, paths):
+        specs = [norm_spec(s) for s in paths]
+        return {k: v for k, v in tree.items() if any(k == s or k.startswith(s + "/") for s in specs)}
+
+    def diff_quiet(self, a: str, b: str, paths) -> bool:
+        ta, tb = self.trees[self._resolve(a)], self.trees[self._resolve(b)]
+        return self._select(ta, paths) == self._select(tb, paths)
+
+    def src_log(self, end: str) -> list[tuple[str, str]]:
+        return [(s, self.subjects[s]) for s in self._ancestry(end)
+                if any(p == "src" or p.startswith("src/") for p in self.changed[s])]
+
+    def short_log(self, a: str, b: str) -> list[str]:
+        return list(self.short)
+
+    def diff_u0(self, a: str, b: str, path: str) -> bytes:
+        x = (self.show(a, path) or b"").decode("utf-8").splitlines(True)
+        y = (self.show(b, path) or b"").decode("utf-8").splitlines(True)
+        return "".join(difflib.unified_diff(x, y, "a/" + path, "b/" + path, n=0)).encode("utf-8")
+
+
+# ---------------------------------------------------------------- base files
+
+
+def blob_id(data: bytes) -> str:
+    return hashlib.sha1(b"blob " + str(len(data)).encode("ascii") + b"\0" + data).hexdigest()
+
+
+def table_rows(text: str) -> tuple[list[int], list[str] | None]:
+    """Line numbers of the Per-Task table's row lines, and its header cells."""
+    lines = text.split("\n")
+    for i, line in enumerate(lines):
+        cells = [c.strip() for c in line.split("|")[1:-1]] if line.startswith("|") else []
+        if cells and "Automated Command" in cells and cells[-1] == "Status":
+            rows = []
+            j = i + 2
+            while j < len(lines) and lines[j].startswith("|"):
+                rows.append(j + 1)
+                j += 1
+            return rows, cells
+    return [], None
+
+
+def base_problems(nn: str, data: bytes | None) -> list[str]:
+    path, blob, lf, size, first, last, behavior = FILES[nn]
+    if data is None:
+        return [f"{nn}: {path} is absent at --base"]
+    problems = []
+    if blob_id(data) != blob:
+        problems.append(f"{nn}: blob {blob_id(data)} at --base, pinned {blob}")
+    n_lf, n_cr = data.count(b"\n"), data.count(b"\r")
+    if n_lf != lf or len(data) != size or n_cr:
+        problems.append(f"{nn}: LF {n_lf} bytes {len(data)} CR {n_cr}, pinned {lf} / {size} / 0")
+    rows, header = table_rows(data.decode("utf-8"))
+    if rows != list(range(first, last + 1)):
+        problems.append(f"{nn}: row lines {rows[:1]}..{rows[-1:]} ({len(rows)}), pinned {first}-{last}")
+    if header is None or behavior not in header:
+        problems.append(f"{nn}: header has no {behavior!r} cell")
+    return problems
+
+
+def cell_from_right(line: str, k: int) -> str:
+    """k=1 is the Status cell (the last), k=2 File Exists, k=3 Automated Command."""
+    parts = line.split("|")
+    return parts[-1 - k]
+
+
+def cell_from_left(line: str, header: list[str], name: str) -> str:
+    return line.split("|")[1 + header.index(name)].strip()
+
+
+# ---------------------------------------------------------------- evidence
+
+HEADER_RES = (re.compile(r"# command: \S.*"), re.compile(r"# run_commit: [0-9a-f]{40}"),
+              re.compile(r"# date: \d{4}-\d{2}-\d{2}"))
+RUN_RE = re.compile(r"RUN (\S+) (no-arg|--self-test) -> EXIT (-?\d+) LAST (.*)")
+
+
+class Evidence:
+    def __init__(self):
+        self.passed: set[str] = set()
+        self.bad: set[str] = set()
+        self.headers: dict[str, dict[str, str]] = {}
+        self.nodes_final = ""
+        self.gate: dict = {}
+        self.runs: dict[tuple[str, str], tuple[int, str]] = {}
+        self.run_lines: list[str] = []
+        self.problems: list[str] = []
+
+
+def _header(path: str, lines: list[str], ev: Evidence) -> list[str]:
+    head = lines[:3]
+    if len(head) < 3 or not all(r.fullmatch(h) for r, h in zip(HEADER_RES, head)):
+        ev.problems.append(f"{path}: the three header lines are malformed")
+        ev.headers[path] = {}
+        return lines[3:]
+    ev.headers[path] = {h.split(": ", 1)[0][2:]: h.split(": ", 1)[1] for h in head}
+    return lines[3:]
+
+
+def _body(text: str) -> list[str]:
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return lines
+
+
+def parse_nodes(text: str, ev: Evidence) -> None:
+    body = _header(RUN_NODES, _body(text), ev)
+    finals = [x for x in body if x.startswith("# final: ")]
+    if len(finals) != 1 or body[-1:] != finals:
+        ev.problems.append(f"{RUN_NODES}: one '# final:' line, last, is required")
+    ev.nodes_final = finals[-1][len("# final: "):] if finals else ""
+    for line in body:
+        if line.startswith("# final: "):
+            continue
+        status, _, rest = line.partition(" ")
+        if status == "PASSED" and rest:
+            ev.passed.add(rest)
+        elif status in ("FAILED", "ERROR") and rest:
+            ev.bad.add(rest.split(" - ", 1)[0])
+        else:
+            ev.problems.append(f"{RUN_NODES}: unreadable line {line[:80]!r}")
+
+
+def parse_gate(text: str, ev: Evidence) -> None:
+    body = _header(GATE48, _body(text), ev)
+    gate = {"collected": None, "collect_final": "", "final": "", "bad": []}
+    for line in body:
+        if line.startswith("# collected: ") and line[13:].isdigit():
+            gate["collected"] = int(line[13:])
+        elif line.startswith("# collect-final: "):
+            gate["collect_final"] = line[len("# collect-final: "):]
+        elif line.startswith("# final: "):
+            gate["final"] = line[len("# final: "):]
+        elif line.startswith(("FAILED ", "ERROR ")):
+            gate["bad"].append(line)
+        else:
+            ev.problems.append(f"{GATE48}: unreadable line {line[:80]!r}")
+    if gate["collected"] is None or not gate["final"]:
+        ev.problems.append(f"{GATE48}: '# collected:' and '# final:' are required")
+    ev.gate = gate
+
+
+def parse_runs(text: str, ev: Evidence) -> None:
+    body = _header(RECORD_RUNS, _body(text), ev)
+    known = {(p, m) for p, _, _ in RECORD_CHECKS.values() for m in MODES}
+    for line in body:
+        m = RUN_RE.fullmatch(line)
+        if not m or (m[1], m[2]) not in known or (m[1], m[2]) in ev.runs:
+            ev.problems.append(f"{RECORD_RUNS}: unreadable or repeated line {line[:80]!r}")
+            continue
+        ev.runs[(m[1], m[2])] = (int(m[3]), m[4])
+        ev.run_lines.append(line)
+    if len(ev.runs) != len(known):
+        ev.problems.append(f"{RECORD_RUNS}: {len(ev.runs)} RUN lines, 18 are required")
+
+
+def load_evidence(loader, ev_commit: str) -> Evidence:
+    ev = Evidence()
+    for path, parse in ((RUN_NODES, parse_nodes), (GATE48, parse_gate), (RECORD_RUNS, parse_runs)):
+        data = loader.show(ev_commit, path)
+        if data is None:
+            ev.problems.append(f"{path} is not present at EV {ev_commit[:10]}")
+            ev.headers[path] = {}
+            continue
+        parse(data.decode("utf-8"), ev)
+    revs = loader.rev_list(ev_commit)
+    for path in TRANSCRIPTS:
+        run = ev.headers.get(path, {}).get("run_commit")
+        if run is None:
+            continue
+        if run not in revs:
+            ev.problems.append(f"{path}: run_commit {run[:10]} is not in git rev-list EV")
+        elif not loader.diff_quiet(run, ev_commit, ["src/", "tests/", "schemas/"]):
+            ev.problems.append(f"{path}: src/ tests/ schemas/ differ between run_commit and EV")
+    return ev
+
+
+def node_matches(ref: str, nodes: set[str]) -> bool:
+    return any(n == ref or n.startswith(ref + "[") for n in nodes)
+
+
+def passed_clean(ev: Evidence, ref: str) -> bool:
+    return node_matches(ref, ev.passed) and not node_matches(ref, ev.bad)
+
+
+def def_counts(loader, rev: str, refs) -> dict[str, int]:
+    texts: dict[str, str] = {}
+    counts = {}
+    for ref in refs:
+        path, _, name = ref.partition("::")
+        if path not in texts:
+            data = loader.show(rev, path)
+            texts[path] = data.decode("utf-8") if data is not None else ""
+        pattern = re.compile(r"^(?:async )?def " + re.escape(name) + r"\(", re.MULTILINE)
+        counts[ref] = len(pattern.findall(texts[path]))
+    return counts
+
+
+def ref_state(ref: str, ev: Evidence, defs: dict[str, int]) -> str:
+    if defs.get(ref) != 1:
+        return "missing def"
+    if node_matches(ref, ev.bad):
+        return "failing"
+    if not node_matches(ref, ev.passed):
+        return "not run"
+    return "ok"
+
+
+def ref_reason(refs, ev: Evidence, defs) -> str:
+    groups: dict[str, list[str]] = {"missing def": [], "failing": [], "not run": []}
+    for ref in refs:
+        state = ref_state(ref, ev, defs)
+        if state != "ok":
+            groups[state].append(ref)
+    return "; ".join(f"{k}: {', '.join(v)}" for k, v in groups.items() if v)
+
+
+def check_name(cid: str) -> str:
+    return RECORD_CHECKS[cid][0].rsplit("/", 1)[1]
+
+
+def leg_reason(loader, ev_commit: str, ev: Evidence, leg: tuple) -> str:
+    """'' when the leg holds; otherwise the generated reason (no backtick)."""
+    if leg[0] == "rec":
+        cid, mode = leg[1], leg[2]
+        path, no_arg, self_test = RECORD_CHECKS[cid]
+        want = no_arg if mode == "no-arg" else self_test
+        got = ev.runs.get((path, mode))
+        if got == (0, want):
+            return ""
+        code, last = got if got else ("none", "none")
+        return f"record leg: {check_name(cid)} {mode} exit {code} last {last}".replace("`", "'")
+    if leg == ("git", "51:57"):
+        if loader.diff_quiet(STORE_BASE, ev_commit, [STORE_SRC]):
+            return ""
+        return f"git leg: git diff --quiet {STORE_BASE[:10]} {ev_commit[:10]} -- {STORE_SRC} exits 1"
+    if leg == ("git", "51:58"):
+        a, b = loader.show(STORE_BASE, STORE_GATES), loader.show(STORE_GATES_AT, STORE_GATES)
+        if a is None or b is None or not b.startswith(a):
+            return (f"git leg: {STORE_GATES} at {STORE_BASE[:10]} is not a byte prefix of its blob "
+                    f"at {STORE_GATES_AT[:10]}")
+        removed = len(re.findall(rb"^-[^-]", loader.diff_u0(STORE_BASE, STORE_GATES_AT, STORE_GATES),
+                                 re.MULTILINE))
+        if removed:
+            return f"git leg: git diff -U0 {STORE_BASE[:10]} {STORE_GATES_AT[:10]} has {removed} removed lines"
+        return ""
+    if leg == ("git", "51:69"):
+        if loader.diff_quiet(CLAUDE_BASE, ev_commit, ["CLAUDE.md"]):
+            return ""
+        return f"git leg: git diff --quiet {CLAUDE_BASE[:10]} {ev_commit[:10]} -- CLAUDE.md exits 1"
+    if leg == ("gate",):
+        g = ev.gate
+        final = g.get("final", "")
+        m = re.search(r"\b(\d+) passed\b", final)
+        ok = (g and not g["bad"] and m is not None and int(m[1]) == g["collected"]
+              and not re.search(r"\b(failed|errors?)\b", final))
+        return "" if ok else f"gate: {final or 'no final line'}".replace("`", "'")
+    raise ValueError(f"unknown leg {leg}")
+
+
+def leg_name(leg: tuple) -> str:
+    if leg[0] == "rec":
+        return f"{check_name(leg[1])} {leg[2]}"
+    return " ".join(leg)
+
+
+def parse_id_map(text: str) -> tuple[list[str], dict[str, str]]:
+    ids, outcomes, inside, seen_header = [], {}, False, False
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            inside = line.strip() == "## HTST-04 id map"
+            continue
+        if not inside or not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.split("|")[1:-1]]
+        if not seen_header:
+            seen_header = True
+            continue
+        if set(line) <= set("|-: "):
+            continue
+        ids.append(cells[0])
+        outcomes[cells[0]] = cells[2] if len(cells) > 2 else ""
+    return ids, outcomes
+
+
+def json_strings(node) -> set[str]:
+    if isinstance(node, str):
+        return {node}
+    if isinstance(node, dict):
+        out = set(node)
+        for v in node.values():
+            out |= json_strings(v)
+        return out
+    if isinstance(node, list):
+        out = set()
+        for v in node:
+            out |= json_strings(v)
+        return out
+    return set()
+
+
+def json_names(loader, rev: str, path: str) -> set[str]:
+    data = loader.show(rev, path)
+    if data is None:
+        return set()
+    try:
+        return json_strings(json.loads(data.decode("utf-8")))
+    except ValueError:
+        return set()
+
+
+def fixed_fact_problems(loader, ev_commit: str) -> list[str]:
+    problems = []
+    if SC1_COMMIT not in loader.rev_list(ev_commit):
+        problems.append(f"SC1: {SC1_COMMIT[:10]} is not in git rev-list EV")
+    shards = json_names(loader, ev_commit, SHARDS_JSON)
+    for path in (STORE_GATES, SIX_TOOLS):
+        if path not in shards:
+            problems.append(f"{path} is not listed in {SHARDS_JSON} at EV")
+    v47 = loader.show(ev_commit, VAL47)
+    text = v47.decode("utf-8") if v47 is not None else ""
+    for h in RANGE47 + SHORTS47:
+        if h not in text:
+            problems.append(f"47-VALIDATION.md at EV lacks {h}")
+    if tuple(loader.short_log(RANGE47[0], RANGE47[1])) != SHORTS47:
+        problems.append("the 47 range log differs from the 18 pinned short hashes")
+    return problems
+
+
+# ---------------------------------------------------------------- verdicts
+
+
+def base_texts(loader, base: str) -> dict[str, str]:
+    out = {}
+    for nn, spec in FILES.items():
+        data = loader.show(base, spec[0])
+        out[nn] = data.decode("utf-8") if data is not None else ""
+    return out
+
+
+def row_verdicts(loader, base: str, ev_commit: str) -> dict:
+    """Every row's verdict, computed only from --base and EV."""
+    ev = load_evidence(loader, ev_commit)
+    problems = list(ev.problems)
+    nodes = node_list()
+    defs = def_counts(loader, ev_commit, nodes)
+    for ref in nodes:
+        if defs[ref] != 1:
+            problems.append(f"def count {defs[ref]} for {ref} at EV")
+    gov = loader.show(ev_commit, GOV_RECORD)
+    ids, id_outcomes = parse_id_map(gov.decode("utf-8") if gov is not None else "")
+    if set(ids) != ID_MAP_IDS or len(ids) != len(ID_MAP_IDS):
+        problems.append(f"HTST-04 id map at EV: {len(ids)} ids, set differs from the 35 pinned "
+                        f"(missing {sorted(ID_MAP_IDS - set(ids))}, extra {sorted(set(ids) - ID_MAP_IDS)})")
+    problems += fixed_fact_problems(loader, ev_commit)
+    texts = base_texts(loader, base)
+    headers = {nn: table_rows(texts[nn])[1] or [] for nn in FILES}
+    table = []
+    for ident, refs in TABLE:
+        reason = ref_reason(refs, ev, defs)
+        table.append({"id": ident, "refs": refs, "maps": not reason, "reason": reason})
+    disclosed = [(i, id_outcomes.get(i, "")) for i in RECORDED_IDS]
+    rows = []
+    for row in ROWS:
+        nn, line = row["nn"], row["line"]
+        lines = texts[nn].split("\n")
+        text = lines[line - 1] if line <= len(lines) else ""
+        failed = [r for r in row["refs"] if ref_state(r, ev, defs) != "ok"]
+        reasons = []
+        if row["refs"] and failed and row["cls"] != "X":
+            reasons.append(ref_reason(row["refs"], ev, defs))
+        leg_fail = []
+        for leg in row["legs"]:
+            if leg == ("table",):
+                reasons += [f"table item {t['id']}: {t['reason']}" for t in table if not t["maps"]]
+                sub = ref_reason(SUBSTITUTES, ev, defs)
+                if sub:
+                    reasons.append(sub)
+                continue
+            why = leg_reason(loader, ev_commit, ev, leg)
+            if why:
+                leg_fail.append(leg_name(leg))
+                reasons.append(why)
+        if row["cls"] == "X":
+            reason = RESIDUAL[row["key"]]
+            also = failed + leg_fail
+            if also:
+                reason += "; also failing: " + ", ".join(also)
+            maps = False
+        else:
+            reason = "; ".join(reasons)
+            maps = not reason and bool(row["refs"] or row["legs"])
+        if "`" in reason:
+            problems.append(f"{row['key']}: a gap reason holds a backtick")
+        if not maps and "\\|" in text:
+            problems.append(f"{row['key']}: a gap row holds an escaped pipe")
+        first = text.split("|")[1].strip() if text.startswith("|") else ""
+        behavior = (cell_from_left(text, headers[nn], FILES[nn][6])
+                    if not maps and text.startswith("|") and headers[nn] else "")
+        rows.append({"key": row["key"], "nn": nn, "line": line, "cls": row["cls"], "maps": maps,
+                     "reason": reason if not maps else "", "refs": row["refs"],
+                     "legs": [leg_name(x) for x in row["legs"]], "first": first, "behavior": behavior})
+    return {"rows": rows, "table": table, "disclosed": disclosed, "problems": problems,
+            "evidence": ev, "defs": defs}
+
+
+def gaps_from_verdicts(verdicts: dict) -> dict[str, list[tuple[int, str]]]:
+    out: dict[str, list[tuple[int, str]]] = {nn: [] for nn in FILES}
+    for r in verdicts["rows"]:
+        if not r["maps"]:
+            out[r["nn"]].append((r["line"], r["reason"]))
+    return out
+
+
+def map_gaps(map_text: str) -> dict[str, list[tuple[int, str]]]:
+    out: dict[str, list[tuple[int, str]]] = {nn: [] for nn in FILES}
+    inside = False
+    for line in map_text.split("\n"):
+        if line.startswith("## "):
+            inside = line.strip() == "## Gaps"
+            continue
+        m = re.match(r"- (\d\d)-VALIDATION\.md:(\d+) -- ", line) if inside else None
+        if m and m[1] in out:
+            out[m[1]].append((int(m[2]), line))
+    return out
+
+
+# ---------------------------------------------------------------- predicates (B4, R54-07)
+
+SIGNOFF = {"49": (86, 87, 88, 89, 90), "50": (74, 75, 76, 77, 78), "51": (101, 102, 103, 104, 105)}
+NYQ_BOX = {"48": 82, "49": 91, "50": 79, "51": 106}
+WAVE0_BOXES = {"48": (61, 63), "51": (78, 80, 82, 83, 85)}
+PRED_TEXT = {
+    "48:61": "every 48 N row resolves and the partition test is PASSED",
+    "48:63": "the AST-floor test is PASSED",
+    "48:6": "48:61 and 48:63",
+    "49:6": ("49-PREREGISTRATION.md was added before the first 49 src commit (e4f54e6ec2, confirmed), "
+             "and the 24/24 allowlist test is PASSED"),
+    "50:6": "50:58 reads the pinned prose at --base, and the partition test is PASSED",
+    "51:78": "rows 51:54-56 resolve",
+    "51:80": "the v61 closing gate module and test exist at EV and the test is in both shard files",
+    "51:82": "the v61 closing packet module and test exist at EV and the test is in both shard files",
+    "51:83": "the 51-ITEMS and 51-EMS no-arg runs read EXIT 0 and LAST PROBLEMS 0",
+    "51:85": "pyproject.toml is unchanged from 2fba8776f0 to EV",
+    "51:6": "all five 51 Wave 0 predicates",
+    "box1": "every row's Automated Command cell at --base is non-empty",
+    "box2": "no three consecutive rows fail to map",
+    "box3": "every row whose File Exists cell holds the cross mark or W0 maps",
+    "box4": "no row line holds --watch, --looponfail or ' -f '",
+    "box5": "the file at --base holds its pinned latency phrase",
+}
+
+
+def predicates(loader, base: str, ev_commit: str, verdicts: dict | None = None) -> dict[str, bool]:
+    """Each flag and box predicate, computed only from blobs at EV (VALIDATION text at --base)."""
+    if verdicts is None:
+        verdicts = row_verdicts(loader, base, ev_commit)
+    ev = verdicts["evidence"]
+    maps = {r["key"]: r["maps"] for r in verdicts["rows"]}
+    texts = base_texts(loader, base)
+    p: dict[str, bool] = {}
+    p["48:61"] = all(maps[r["key"]] for r in ROWS if r["nn"] == "48" and r["cls"] == "N") and \
+        passed_clean(ev, PARTITION)
+    p["48:63"] = passed_clean(ev, AST_FLOOR)
+    p["48:6"] = p["48:61"] and p["48:63"]
+    prereg = loader.added_by(PREREG49, ev_commit)
+    first49 = next((s for s, subj in loader.src_log(ev_commit) if "(49-" in subj), None)
+    p["49:6"] = (prereg is not None and first49 == E4F and prereg in loader.rev_list(E4F + "~1")
+                 and passed_clean(ev, ALLOWLIST_49))
+    lines50 = texts["50"].split("\n")
+    p["50:6"] = len(lines50) > 58 and lines50[57] == LINE_50_58 and passed_clean(ev, PARTITION)
+    p["51:78"] = all(maps[k] for k in ("51:54", "51:55", "51:56"))
+    shards = json_names(loader, ev_commit, SHARDS_JSON)
+    estimates = json_names(loader, ev_commit, ESTIMATES_JSON)
+    for box, stem in (("51:80", "v61_closing_gate"), ("51:82", "v61_closing_packet")):
+        mod, test = f"tests/{stem}.py", f"tests/test_{stem}.py"
+        p[box] = (loader.show(ev_commit, mod) is not None and loader.show(ev_commit, test) is not None
+                  and test in shards and test in estimates)
+    p["51:83"] = all(ev.runs.get((RECORD_CHECKS[c][0], "no-arg")) == (0, "PROBLEMS 0")
+                     for c in ("51ITEMS", "51EMS"))
+    p["51:85"] = loader.diff_quiet(STORE_BASE, ev_commit, ["pyproject.toml"])
+    p["51:6"] = all(p[k] for k in ("51:78", "51:80", "51:82", "51:83", "51:85"))
+    for nn, boxes in SIGNOFF.items():
+        rows = [r for r in ROWS if r["nn"] == nn]
+        lines = texts[nn].split("\n")
+        row_lines = [lines[r["line"] - 1] if r["line"] <= len(lines) else "" for r in rows]
+        flags = [not maps[r["key"]] for r in rows]
+        p[f"{nn}:{boxes[0]}"] = all(cell_from_right(x, 3).strip() for x in row_lines)
+        p[f"{nn}:{boxes[1]}"] = not any(all(flags[i:i + 3]) for i in range(len(flags) - 2))
+        p[f"{nn}:{boxes[2]}"] = all(maps[r["key"]] for r, x in zip(rows, row_lines)
+                                    if CROSS in cell_from_right(x, 2) or "W0" in cell_from_right(x, 2))
+        p[f"{nn}:{boxes[3]}"] = not any(("--watch" in x or "--looponfail" in x or " -f " in x)
+                                        for x in row_lines)
+        p[f"{nn}:{boxes[4]}"] = LATENCY[nn] in texts[nn]
+    return p
+
+
+def pred_text(key: str) -> str:
+    nn, line = key.split(":")
+    if nn in SIGNOFF and int(line) in SIGNOFF[nn]:
+        return PRED_TEXT[f"box{SIGNOFF[nn].index(int(line)) + 1}"]
+    return PRED_TEXT[key]
+
+
+# ---------------------------------------------------------------- the map
+
+
+def render_map(loader, base: str, ev_commit: str) -> str:
+    """The row map, read only from --base and EV."""
+    v = row_verdicts(loader, base, ev_commit)
+    preds = predicates(loader, base, ev_commit, v)
+    ev = v["evidence"]
+    rows = v["rows"]
+    gaps = [r for r in rows if not r["maps"]]
+    runs = "; ".join(f"`{p.rsplit('/', 1)[1]}` run_commit {ev.headers.get(p, {}).get('run_commit', 'none')}"
+                     for p in TRANSCRIPTS)
+    out = [
+        "# Phase 54: the Nyquist row map over 48..51-VALIDATION.md (D54-01, R54-01..R54-07, KNYQ-01)",
+        "",
+        ("Written by code (`54-NYQUIST-CHECK.py.txt --map`), not by hand. It rules on nothing. Every row "
+         f"is read from each file's bytes at --base {base}; the evidence is read at EV {ev_commit}, the "
+         f"commit that added `54-RUN-NODES.txt`. The three transcripts are: {runs}. A row maps only when "
+         "each of its test refs has a single def at column 0 at EV, at least one PASSED node and no "
+         "FAILED or ERROR node, and each of its record, git or gate legs holds. A class X row is a "
+         "residual whatever the evidence. "
+         f"Rows {len(rows)}; mapped {len(rows) - len(gaps)}; gaps {len(gaps)}. "
+         "Reproduce with a fixed end: `./.venv/Scripts/python.exe "
+         f"{PH}/54-NYQUIST-CHECK.py.txt --base {base} --end <the commit that adds this file>`."),
+        "",
+        "## Rows",
+    ]
+    for nn in FILES:
+        own = [r for r in rows if r["nn"] == nn]
+        n_gap = sum(not r["maps"] for r in own)
+        out += ["", f"### {nn}-VALIDATION.md ({len(own)} rows, {n_gap} gaps)", ""]
+        for r in own:
+            parts = [f"- {r['key']} {r['cls']} -- {r['first']}"]
+            if not r["maps"]:
+                parts.append(r["behavior"])
+            refs = "; ".join(r["refs"] + tuple(r["legs"])) or "none"
+            parts.append(f"refs: {refs}")
+            parts.append("MAPS" if r["maps"] else "GAP: " + r["reason"])
+            out.append(" -- ".join(parts))
+    out += ["", "## HTST-04 table (50:46)", "",
+            ("Research substitutes, kept as additional refs of 50:46: " + "; ".join(SUBSTITUTES) + "."),
+            ""]
+    for t in v["table"]:
+        out.append(f"- {t['id']} -- refs: {'; '.join(t['refs'])} -- "
+                   + ("MAPS" if t["maps"] else t["reason"]))
+    out += ["", "## HTST-04 recorded items (disclosure, outside 50:46's claim)", ""]
+    for ident, outcome in v["disclosed"]:
+        out.append(f"- {ident} -- disclosed, not mapped -- {outcome}")
+    out += ["", "## Gaps"]
+    gap_map = gaps_from_verdicts(v)
+    for nn in FILES:
+        own = gap_map[nn]
+        out += ["", f"### {nn}-VALIDATION.md ({len(own)} gap{'' if len(own) == 1 else 's'})", ""]
+        out += [f"- {nn}-VALIDATION.md:{line} -- {reason}" for line, reason in own] or ["- none"]
+    texts = base_texts(loader, base)
+    out += ["", "## Flags", ""]
+    for nn in FILES:
+        lines = texts[nn].split("\n")
+        out.append(
+            f"- {nn}-VALIDATION.md: line 5 at --base `{lines[4]}`; line 6 at --base `{lines[5]}`; "
+            f"gaps {len(gap_map[nn])}; line 5 after --apply: true exactly when the file has no gap or "
+            f"every gap is accepted in the record; line 6 after --apply: "
+            + ("`wave_0_complete: true`" if preds[f"{nn}:6"] else "unchanged")
+            + f" (predicate {nn}:6 {str(preds[nn + ':6']).lower()}: {pred_text(nn + ':6')})")
+    out += ["", "## Boxes", ""]
+    for nn in FILES:
+        lines = texts[nn].split("\n")
+        keys = list(WAVE0_BOXES.get(nn, ())) + list(SIGNOFF.get(nn, ()))
+        for line in keys:
+            key = f"{nn}:{line}"
+            out.append(f"- {nn}-VALIDATION.md:{line} `{lines[line - 1][:5]}` -- {pred_text(key)} -- "
+                       f"{str(preds[key]).lower()}")
+        if nn == "48":
+            out.append("- 48-VALIDATION.md:77-81 `- [x]` -- already ticked at --base; not evaluated")
+        out.append(f"- {nn}-VALIDATION.md:{NYQ_BOX[nn]} `{lines[NYQ_BOX[nn] - 1][:5]}` -- the nyquist "
+                   "box: ticked exactly when line 5 is true after --apply")
+    out += ["", "## Evidence", ""]
+    for path in TRANSCRIPTS:
+        h = ev.headers.get(path, {})
+        out.append(f"- `{path}`: command `{h.get('command', 'none')}`; run_commit "
+                   f"{h.get('run_commit', 'none')}; date {h.get('date', 'none')}")
+    out.append(f"- node run: {len(ev.passed)} PASSED nodes, {len(ev.bad)} FAILED or ERROR nodes; "
+               f"final `{ev.nodes_final}`; unique refs {len(node_list())}")
+    g = ev.gate or {}
+    out.append(f"- D48-08 gate: collected {g.get('collected')}; collect-final `{g.get('collect_final', '')}`; "
+               f"FAILED or ERROR lines {len(g.get('bad', []))}; final `{g.get('final', '')}`")
+    out += [f"- `{line}`" for line in ev.run_lines]
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- record outcomes
+
+
+def outcomes_from_record(text: str) -> dict[str, str]:
+    """Per gap: accept, carry, not ruled or typed (typed counts as not ruled; a developer stop)."""
+    out = {k: "not ruled" for k in GAP_KEYS}
+    status = [x for x in text.split("\n") if x.startswith("Status: ")]
+    if status != ["Status: PERFORMED"] and status != ["Status: PERFORMED (partial)"]:
+        return out
+    current = None
+    for line in text.split("\n"):
+        m = re.fullmatch(r"\s*- Header: NYQ (\d\d:\d+)\s*", line)
+        if m:
+            current = m[1]
+            continue
+        m = re.match(r"\s*Option selected \(verbatim\): (.*)$", line)
+        if m and current is not None:
+            value = m[1].rstrip()
+            if value == "Not ruled.":
+                out[current] = "not ruled"
+            else:
+                try:
+                    answer = json.loads(value)
+                except ValueError:
+                    answer = None
+                if answer == OPTION_ACCEPT:
+                    out[current] = "accept"
+                elif answer == OPTION_CARRY:
+                    out[current] = "carry"
+                else:
+                    out[current] = "typed"
+            current = None
+    return out
+
+
+def record_problems(text: str) -> list[str]:
+    status = [x for x in text.split("\n") if x.startswith("Status: ")]
+    if len(status) != 1 or status[0] not in (
+            "Status: PERFORMED", "Status: PERFORMED (partial)", "Status: NOT PERFORMED"):
+        return [f"{RECORD_PATH}: exactly one Status line of the three forms is required"]
+    return []
+
+
+# ---------------------------------------------------------------- locate and the default check
+
+
+def locate(loader, base: str, end: str) -> dict:
+    ap = loader.last_change(VAL_PATHS, end)
+    if ap is not None and ap in loader.rev_list(base):
+        ap = None
+    return {
+        "ev": loader.added_by(RUN_NODES, end),
+        "ap": ap,
+        "map": loader.added_by(MAP_PATH, end),
+        "record": loader.added_by(RECORD_PATH, end),
+        "cited": loader.added_by(CITED_PATH, end),
+    }
+
+
+def applied_legs(loader, base: str, end: str, loc: dict, verdicts) -> tuple[list[str], list[str]]:
+    """(problems, pending) for the four applied files. The core reports them pending."""
+    return [], [f"{path} (not applied)" for path in VAL_PATHS]
+
+
+def cited_leg(loader, base: str, end: str, loc: dict) -> tuple[list[str], list[str]]:
+    if loader.show(end, CITED_PATH) is None:
+        return [], [CITED_PATH]
+    return [f"{CITED_PATH} exists, and the core has no cited-record check"], []
+
+
+def check_lines(loader, base: str, end: str, pending_ok: bool) -> list[str]:
+    problems: list[str] = []
+    pending: list[str] = []
+    out: list[str] = []
+    for nn, spec in FILES.items():
+        problems += base_problems(nn, loader.show(base, spec[0]))
+    loc = locate(loader, base, end)
+    ev_commit = loc["ev"]
+    verdicts = None
+    if ev_commit is None:
+        for path in TRANSCRIPTS:
+            if loader.show(end, path) is None:
+                pending.append(path)
+            else:
+                problems.append(f"{path} exists at --end but 54-RUN-NODES.txt was never added")
+    else:
+        verdicts = row_verdicts(loader, base, ev_commit)
+        problems += verdicts["problems"]
+        rows = verdicts["rows"]
+        mapped = sum(r["maps"] for r in rows)
+        out.append(f"ROWS {len(rows)} MAPPED {mapped} GAPS {len(rows) - mapped}")
+    map_data = loader.show(end, MAP_PATH)
+    if map_data is None:
+        pending.append(MAP_PATH)
+    elif ev_commit is None:
+        problems.append(f"{MAP_PATH} exists without EV")
+    elif map_data.decode("utf-8") != render_map(loader, base, ev_commit):
+        problems.append(f"{MAP_PATH} differs from render_map(--base, EV)")
+    record = loader.show(end, RECORD_PATH)
+    if record is None:
+        pending.append(RECORD_PATH)
+    else:
+        problems += record_problems(record.decode("utf-8"))
+    found, pend = applied_legs(loader, base, end, loc, verdicts)
+    problems += found
+    pending += pend
+    found, pend = cited_leg(loader, base, end, loc)
+    problems += found
+    pending += pend
+    out += [f"PENDING {p}" for p in pending]
+    if not pending_ok:
+        problems += [f"pending without --pending-ok: {p}" for p in pending]
+    out += [f"PROBLEM {p}" for p in problems]
+    out.append(f"PROBLEMS {len(problems)}")
+    return out
+
+
+# ---------------------------------------------------------------- self-test
+
+
+def _sha(label: str) -> str:
+    return hashlib.sha1(label.encode("ascii")).hexdigest()
+
+
+EV_LABEL, RUN_LABEL, MAP_LABEL = _sha("ev"), _sha("run"), _sha("map")
+
+
+def _nodes_text(passed, extra=()) -> bytes:
+    lines = ["# command: ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock ...",
+             f"# run_commit: {RUN_LABEL}", "# date: 2026-11-18"]
+    lines += [f"PASSED {n}" for n in passed] + list(extra)
+    lines.append(f"# final: {len(passed)} passed in 10.00s")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def _gate_text(final="1554 passed in 900.00s") -> bytes:
+    lines = ["# command: ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock ...",
+             f"# run_commit: {RUN_LABEL}", "# date: 2026-11-18", "# collected: 1554",
+             "# collect-final: 1554 tests collected in 5.00s", f"# final: {final}"]
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def _runs_text(drop=()) -> bytes:
+    lines = ["# command: (eighteen record-check runs)", f"# run_commit: {RUN_LABEL}", "# date: 2026-11-18"]
+    for cid, (path, no_arg, self_test) in RECORD_CHECKS.items():
+        for mode, want in (("no-arg", no_arg or "PROBLEMS 0"), ("--self-test", self_test or "SELF-TEST 1/1")):
+            if (cid, mode) not in drop:
+                lines.append(f"RUN {path} {mode} -> EXIT 0 LAST {want}")
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def _test_files(refs, dup=None, drop=None) -> dict[str, bytes]:
+    files: dict[str, list[str]] = {}
+    for ref in refs:
+        path, _, name = ref.partition("::")
+        files.setdefault(path, [])
+        if ref != drop:
+            files[path].append(f"def {name}():\n    pass\n")
+        if ref == dup:
+            files[path].append(f"def {name}():\n    pass\n")
+    return {p: "\n".join(v).encode("utf-8") for p, v in files.items()}
+
+
+def _gov_text(drop=None, plant=None) -> bytes:
+    lines = ["# record", "", "## HTST-04 id map", "",
+             "| Id | Ruling | Outcome | Plan, commit | HEAD path:line |",
+             "|----|--------|---------|--------------|----------------|"]
+    for ident in list(FIXED_ID_MAP) + list(RECORDED_IDS):
+        if ident == drop:
+            continue
+        outcome = plant if (plant and ident == RECORDED_IDS[0]) else f"recorded: outcome of {ident}"
+        lines.append(f"| {ident} | D50-09 | {outcome} | 50-06 | x |")
+    lines += ["", "## Closed by record", ""]
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+_REAL_BASE: dict[str, bytes] = {}
+
+
+def real_base() -> dict[str, bytes]:
+    if not _REAL_BASE:
+        git = GitLoader()
+        for nn, spec in FILES.items():
+            _REAL_BASE[spec[0]] = git.show(P0, spec[0]) or b""
+    return _REAL_BASE
+
+
+def world(ev_over=None, run_over=None, tail=()) -> DictLoader:
+    """A synthetic history: pinned commits, base (real VALIDATION bytes), run, EV, then tail commits."""
+    nodes = node_list()
+    run_files = {
+        **_test_files(nodes),
+        SHARDS_JSON: json.dumps({"shards": [{"files": [STORE_GATES, SIX_TOOLS, "tests/test_v61_closing_gate.py",
+                                                       "tests/test_v61_closing_packet.py"]}]}).encode(),
+        ESTIMATES_JSON: json.dumps({"entries": [{"path": "tests/test_v61_closing_gate.py"},
+                                                {"path": "tests/test_v61_closing_packet.py"}]}).encode(),
+        "tests/v61_closing_gate.py": b"x = 1\n", "tests/v61_closing_packet.py": b"x = 1\n",
+        GOV_RECORD: _gov_text(),
+        VAL47: (" ".join(RANGE47 + SHORTS47) + "\n").encode(),
+    }
+    run_files.update(run_over or {})
+    ev_files = {RUN_NODES: _nodes_text(nodes), GATE48: _gate_text(), RECORD_RUNS: _runs_text()}
+    ev_files.update(ev_over or {})
+    commits = [
+        (_sha("c0"), "feat(48-01): src", {"src/hayes_verify/a.py": b"a\n"}),
+        (_sha("prereg"), "docs(49-01): prereg", {PREREG49: b"prereg\n"}),
+        (E4F, "fix(49-01): x", {"src/hayes_verify/a.py": b"b\n"}),
+        (STORE_BASE, "feat(51-01): store", {STORE_SRC: b"s\n", STORE_GATES: b"one\n",
+                                            "pyproject.toml": b"p\n"}),
+        (STORE_GATES_AT, "test(51-01): more", {STORE_GATES: b"one\ntwo\n"}),
+        (CLAUDE_BASE, "docs: claude", {"CLAUDE.md": b"c\n"}),
+        (SC1_COMMIT, "fix(53): last code", {"x.txt": b"x\n"}),
+        (P0, "docs(54): plan", dict(real_base())),
+        (RUN_LABEL, "test(54-02): files", run_files),
+        (EV_LABEL, "docs(54-04): evidence", ev_files),
+    ]
+    return DictLoader(commits + list(tail))
+
+
+def _row(v: dict, key: str) -> dict:
+    return next(r for r in v["rows"] if r["key"] == key)
+
+
+def _verdict_view(v: dict):
+    return ([(r["key"], r["maps"], r["reason"]) for r in v["rows"]],
+            [(t["id"], t["maps"], t["reason"]) for t in v["table"]], v["disclosed"], v["problems"])
+
+
+TRACKING = (".planning/ROADMAP.md", ".planning/STATE.md", ".planning/REQUIREMENTS.md",
+            PH + "/54-01-SUMMARY.md", PH + "/54-VALIDATION.md")
+
+
+def s17_worlds(extra_tail=()):
+    """E ends at the map commit (plus extra_tail); E' adds one commit touching only tracking paths."""
+    base_world = world()
+    text = render_map(base_world, P0, EV_LABEL).encode("utf-8")
+    tail = [(MAP_LABEL, "docs(54-04): map", {MAP_PATH: text})] + list(extra_tail)
+    e = world(tail=tail)
+    trk = (_sha("trk"), "docs(54): tracking", {p: b"changed\n" for p in TRACKING})
+    e2 = world(tail=tail + [trk])
+    return e, tail[-1][0], e2, trk[0]
+
+
+def core_cases() -> dict[str, bool]:
+    cases: dict[str, bool] = {}
+    nodes = node_list()
+    good = world()
+    v0 = row_verdicts(good, P0, EV_LABEL)
+    clean = (v0["problems"] == [] and sum(not r["maps"] for r in v0["rows"]) == 7
+             and {r["key"] for r in v0["rows"] if not r["maps"]} == set(GAP_KEYS))
+
+    ref = _row(v0, "48:47")["refs"][0]
+    v = row_verdicts(world(ev_over={RUN_NODES: _nodes_text(nodes, [f"FAILED {ref} - AssertionError"])}),
+                     P0, EV_LABEL)
+    r = _row(v, "48:47")
+    cases["s1"] = clean and not r["maps"] and r["reason"] == f"failing: {ref}"
+
+    ref = _row(v0, "48:51")["refs"][1]
+    v = row_verdicts(world(ev_over={RUN_NODES: _nodes_text([n for n in nodes if n != ref])}), P0, EV_LABEL)
+    r = _row(v, "48:51")
+    cases["s2"] = not r["maps"] and r["reason"] == f"not run: {ref}"
+
+    ref = _row(v0, "49:49")["refs"][0]
+    v_zero = row_verdicts(world(run_over=_test_files(nodes, drop=ref)), P0, EV_LABEL)
+    v_two = row_verdicts(world(run_over=_test_files(nodes, dup=ref)), P0, EV_LABEL)
+    cases["s3"] = (f"def count 0 for {ref} at EV" in v_zero["problems"]
+                   and f"def count 2 for {ref} at EV" in v_two["problems"]
+                   and _row(v_zero, "49:49")["reason"] == f"missing def: {ref}")
+
+    real = real_base()[FILES["48"][0]]
+    lines = real.split(b"\n")
+    blob_only = b"\n".join(lines[:9] + [lines[9] + b" "] + lines[10:])
+    lines2 = list(lines)
+    lines2[53] = lines[52]
+    rows_moved = b"\n".join(lines2)
+    p_blob, p_rows = base_problems("48", blob_only), base_problems("48", rows_moved)
+    cases["s4"] = (base_problems("48", real) == [] and any("blob" in x for x in p_blob)
+                   and not any("row lines" in x for x in p_blob)
+                   and any("row lines" in x for x in p_rows))
+
+    v = row_verdicts(world(ev_over={GATE48: _gate_text("1 failed, 1553 passed in 900.00s")}), P0, EV_LABEL)
+    r = _row(v, "48:52")
+    cases["s12"] = not r["maps"] and r["reason"] == "gate: 1 failed, 1553 passed in 900.00s"
+
+    v = row_verdicts(world(ev_over={RECORD_RUNS: _runs_text(drop={("48PD", "--self-test")})}), P0, EV_LABEL)
+    r = _row(v, "48:53")
+    cases["s13"] = (not r["maps"] and r["reason"]
+                    == "record leg: 48-PIN-DELTA-CHECK.py.txt --self-test exit none last none")
+
+    short = " ".join(RANGE47 + SHORTS47[1:]) + "\n"
+    v = row_verdicts(world(run_over={VAL47: short.encode()}), P0, EV_LABEL)
+    cases["s15"] = (fixed_fact_problems(good, EV_LABEL) == []
+                    and f"47-VALIDATION.md at EV lacks {SHORTS47[0]}" in v["problems"])
+
+    rec = ("Status: PERFORMED (partial)\n\n## Call 1\n\n- Header: NYQ 48:46\n"
+           f"Option selected (verbatim): {json.dumps('my own words')}\n\n- Header: NYQ 48:49\n"
+           "Option selected (verbatim): Not ruled.\n\n- Header: NYQ 49:51\n"
+           f"Option selected (verbatim): {json.dumps(OPTION_ACCEPT)}\n\n- Header: NYQ 49:56\n"
+           f"Option selected (verbatim): {json.dumps(OPTION_CARRY)}\n")
+    o = outcomes_from_record(rec)
+    o2 = outcomes_from_record(rec.replace("Status: PERFORMED (partial)", "Status: NOT PERFORMED"))
+    cases["s16"] = (o["48:46"] == "typed" and o["48:49"] == "not ruled" and o["49:51"] == "accept"
+                    and o["49:56"] == "carry" and o["49:62"] == "not ruled"
+                    and o2 == {k: "not ruled" for k in GAP_KEYS} and len(o2) == 7)
+
+    e, end, e2, end2 = s17_worlds()
+    ev1, ev2 = locate(e, P0, end)["ev"], locate(e2, P0, end2)["ev"]
+    cases["s17"] = (ev1 == ev2 == EV_LABEL
+                    and render_map(e, P0, ev1) == render_map(e2, P0, ev2)
+                    and _verdict_view(row_verdicts(e, P0, ev1)) == _verdict_view(row_verdicts(e2, P0, ev2))
+                    and check_lines(e, P0, end, True) == check_lines(e2, P0, end2, True)
+                    and check_lines(e, P0, end, True)[-1] == "PROBLEMS 0")
+
+    v = row_verdicts(world(run_over={GOV_RECORD: _gov_text(drop="CR40-05")}), P0, EV_LABEL)
+    leg1 = any(x.startswith("HTST-04 id map at EV") for x in v["problems"])
+    ref = TABLE[0][1][0]
+    v = row_verdicts(world(ev_over={RUN_NODES: _nodes_text(nodes, [f"FAILED {ref} - boom"])}), P0, EV_LABEL)
+    r = _row(v, "50:46")
+    leg2 = not r["maps"] and r["reason"].startswith(f"table item {TABLE[0][0]}: failing: {ref}")
+    planted = "fixed: test `test_never_run` FAILED"
+    v = row_verdicts(world(run_over={GOV_RECORD: _gov_text(plant=planted)}), P0, EV_LABEL)
+    r = _row(v, "50:46")
+    leg3 = (r["maps"] and (RECORDED_IDS[0], planted) in v["disclosed"] and len(v["table"]) == 18
+            and not ({t["id"] for t in v["table"]} & set(RECORDED_IDS)) and v["problems"] == [])
+    cases["s20"] = leg1 and leg2 and leg3
+    return cases
+
+
+def self_test(extra=None) -> int:
+    cases = core_cases()
+    if extra:
+        cases.update(extra())
+    order = sorted(cases, key=lambda k: int(k[1:]))
+    for name in order:
+        print(f"{name} {'ok' if cases[name] else 'FAILED'}")
+    passed = sum(bool(cases[k]) for k in order)
+    print(f"SELF-TEST {passed}/{len(order)}")
+    return 0 if passed == len(order) else 1
+
+
+# ---------------------------------------------------------------- commands
+
+
+def run_nodes(loader, end: str, out_path: str) -> int:
+    nodes = node_list()
+    defs = def_counts(loader, end, nodes)
+    bad = [f"def count {defs[n]} for {n} at {end}" for n in nodes if defs[n] != 1]
+    for b in bad:
+        print("PROBLEM", b)
+    if bad:
+        print("NODES NOT WRITTEN")
+        return 1
+    Path(out_path).write_bytes(("\n".join(nodes) + "\n").encode("ascii"))
+    print(f"NODES {len(nodes)}")
+    return 0
+
+
+def run_map(loader, base: str, end: str) -> int:
+    loc = locate(loader, base, end)
+    if loc["ev"] is None:
+        print("PROBLEM 54-RUN-NODES.txt was never added at --end; MAP NOT WRITTEN")
+        return 1
+    data = render_map(loader, base, loc["ev"]).encode("utf-8")
+    if b"\r" in data:
+        print("PROBLEM the map holds a CR; MAP NOT WRITTEN")
+        return 1
+    (ROOT / MAP_PATH).write_bytes(data)
+    print(f"MAP WRITTEN {MAP_PATH} EV {loc['ev']}")
+    return 0
+
+
+def parse_args(argv: list[str]) -> tuple[set[str], dict[str, str], list[str]]:
+    flags, opts, rest = set(), {}, []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--base", "--end") and i + 1 < len(argv):
+            opts[a] = argv[i + 1]
+            i += 2
+            continue
+        if a.startswith("--"):
+            flags.add(a)
+        else:
+            rest.append(a)
+        i += 1
+    return flags, opts, rest
+
+
+def main(argv: list[str], extra_cases=None, commands=None) -> int:
+    flags, opts, rest = parse_args(argv)
+    loader = GitLoader()
+    try:
+        if flags == {"--self-test"} and not opts and not rest:
+            return self_test(extra_cases)
+        if flags == {"--nodes"} and set(opts) == {"--end"} and len(rest) == 1:
+            return run_nodes(loader, opts["--end"], rest[0])
+        if set(opts) == {"--base", "--end"} and not rest:
+            if flags == {"--map"}:
+                return run_map(loader, opts["--base"], opts["--end"])
+            for flag, command in (commands or {}).items():
+                if flags == {flag}:
+                    return command(loader, opts["--base"], opts["--end"])
+            if flags <= {"--pending-ok"}:
+                lines = check_lines(loader, opts["--base"], opts["--end"], "--pending-ok" in flags)
+                print("\n".join(lines))
+                return 0 if lines[-1] == "PROBLEMS 0" else 1
+    except GitFailure as exc:
+        print(f"PROBLEM {exc}")
+        print("PROBLEMS 1")
+        return 1
+    print("usage: --self-test | --nodes --end <rev> <out> | --map --base <P0> --end <rev> | "
+          "--base <P0> --end <rev> [--pending-ok]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

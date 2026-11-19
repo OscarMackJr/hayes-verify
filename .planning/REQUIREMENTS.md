@@ -64,20 +64,20 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 
 ### KGATE / KCARRY / KROUTE — Closing gate
 
-- [ ] **KGATE-01**: An agent-prepared v6.2 review packet, built by new `tests/v62_*` modules that import
+- [x] **KGATE-01**: An agent-prepared v6.2 review packet, built by new `tests/v62_*` modules that import
   the v6.1 primitives (no v6.1 module edited except under KWR-04), quotes every carried item with its
   source record and outcome; every figure names its command, including FIG lines for the seal-code
   count (14, with TERMINAL_PACKAGE_CONTENT_MISMATCH) and the exit-code set including 36, each computed
   from code at F. [Q11, Q18]
-- [ ] **KCARRY-01**: Every ruling id on a `**Carried to the packet:**` line in a v6.2 ruling record
+- [x] **KCARRY-01**: Every ruling id on a `**Carried to the packet:**` line in a v6.2 ruling record
   appears in the packet, enforced by a packet test whose positive and negative controls are both
   proven in memory. [Q17]
-- [ ] **KROUTE-01**: The 41 CR5129* findings (as one group) and T-50-98 (singly) are put to the closing
+- [x] **KROUTE-01**: The 41 CR5129* findings (as one group) and T-50-98 (singly) are put to the closing
   gate as items; whether T-50-98 also gets a fail-closed committed test case is a sub-fork at the
   phase. [Q16]
-- [ ] **KGATE-02**: The governed six-shard full suite runs at a frozen commit F, and its failed ids
+- [x] **KGATE-02**: The governed six-shard full suite runs at a frozen commit F, and its failed ids
   equal the expected failed set as ruled under KXF-01. [Q4, Q19]
-- [ ] **KGATE-03**: A blocking developer checkpoint rules on each carried item's outcome, with
+- [x] **KGATE-03**: A blocking developer checkpoint rules on each carried item's outcome, with
   NEXT/NEXT_NONE from the v6.0 gate put to the developer again. It is never auto-approved, its answers
   are recorded verbatim, and the record is committed alone. [Q4, Q19]
 
@@ -106,11 +106,11 @@ warnings WR1-WR5; WR3 is delivered by KGATE-01, so there is no KWR-03.
 | KWR-04 | Phase 53 | Complete (2026-11-17, by hand: tests/v61_closing_packet.py :690 and :725 comments rewritten line-neutral at a25cadc197; v6.1 packet tests 49 passed) |
 | KXF-01 | Phase 53 | Complete (2026-11-17, by hand: 53-XF-RECORD.md at 1dd1738e57/fdf4bad70d, 53-XF-CHECK PROBLEMS 0 and SELF-TEST 7/7; #8/#9 fixed 2b8eca1f0d, #10/#11 fixed 7a5671a976 with shard-3 run 3 at 82e7521548; nine kept = V62_EXPECTED_FAILED_IDS; EMS records differ, developer ruled "Disclose and continue" 37d86385cf) |
 | KNYQ-01 | Phase 54 | Complete (2026-11-18, by hand: 48..51-VALIDATION.md nyquist_compliant/wave_0_complete true at 2b0eeff5aa, seven gaps developer-ruled "Accept as ruled residual" at fe62f369bf; 47-VALIDATION.md N/A records-only at 1c29567700; 54-NYQUIST-CHECK and 54-CHECKPOINT-NYQ-CHECK PROBLEMS 0 at --end 2196f98b9d) |
-| KGATE-01 | Phase 55 | Pending |
-| KCARRY-01 | Phase 55 | Pending |
-| KROUTE-01 | Phase 55 | Pending |
-| KGATE-02 | Phase 55 | Pending |
-| KGATE-03 | Phase 55 | Pending |
+| KGATE-01 | Phase 55 | Complete (packet 0c1d11be43, re-rendered at REC 658444f155; 55-05 SUMMARY) |
+| KCARRY-01 | Phase 55 | Complete (KCARRY guard 36bb33eac6; carried ids all in the packet; 55-05 SUMMARY) |
+| KROUTE-01 | Phase 55 | Complete (CR5129* group, T-50-98, NEXT/NEXT_NONE ruled at R 1ec1ad6674) |
+| KGATE-02 | Phase 55 | Complete (six shards at F 1d72f59bc3; union-check --expected v62 PROBLEMS 0; REC 658444f155; shard-6 over ceiling and EMS records differ, both ruled at R) |
+| KGATE-03 | Phase 55 | Complete (R 1ec1ad6674: 40 items answered by the developer, gate check PROBLEMS 0 at R) |
 
 ---
 *Requirements defined: 2026-11-17 under the v6.2 start rulings Q1-Q20; wording is the orchestrator's,

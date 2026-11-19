@@ -6,14 +6,14 @@ status: planning
 stopped_at: v6.2 OPENED 2026-11-17 (/gsd-new-milestone; Q1 answered in plain text and Q2-Q5 asked at the orchestrator's own AskUserQuestion 2026-11-16, Q6-Q20 on 2026-11-17, the answers verbatim in .planning/v6.2-MILESTONE-START-RULINGS.md, committed at 8e8c6c0773, 0a30aa7bbe and 0f44a69211, and not restated here); next - requirements for the developer's approval, then the roadmap for the developer's approval; phases 52-55. v6.1 shipped 2026-11-16 at 13529b2646 (local tag v6.1). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-11-17
-last_activity_desc: Phase 53 Complete -- 53-VERIFICATION.md human_needed (46bb864bd0); EMS Records 1/2/3 all differ, each difference ruled by the developer (37d86385cf, 230762169d) and carried to the Phase 55 gate; Phase 54 Complete -- 54-VERIFICATION.md passed 7/7; seven residuals developer-ruled "Accept as ruled residual" (fe62f369bf); warnings W1/W2/W4 carried to the Phase 55 gate; Phase 55 context D55-01..07 and planned -- 9 plans (plan-checker round 2 warnings fixed), R55-01..07; next execute 55-01.
+last_activity: 2026-11-19
+last_activity_desc: Phase 55 executed -- governed six-shard suite at F 1d72f59bc3 (9 expected failures, shard-6 4121 s over the ceiling, 0 standby events, EMS records differ), REC 658444f155, closing gate R 1ec1ad6674 performed by the developer (40 items, PROBLEMS 0 at R); post-REC test repair 7475a20f81 per the developer's ruling; SUMMARYs 5be4771f42; next Phase 55 verification, then close.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 28
-  completed_plans: 19
+  completed_plans: 28
   percent: 75
 # v6.2 opened 2026-11-17: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-17: v6.2 roadmap approved (Q22), phases 52-55 (4), plans TBD -> total_phases 4, plans 0/0, percent 0.
@@ -27,6 +27,7 @@ progress:
 # 2026-11-18: gap plan 54-08 added after 54-07 stopped (CRLF citing file) -> plans 11/19; 54-01..08 executed, SUMMARYs fe01b54fdd -> ROADMAP 8/8 In Progress, plans 19/19; KNYQ-01 ticked by hand; phase not yet verified, percent unchanged (phases).
 # 2026-11-18: Phase 54 Complete (8/8, ROADMAP Progress row; 54-VERIFICATION.md passed 7/7, W1/W2 map imprecision and W4 54-VALIDATION.md flag carried to Phase 55) -> completed_phases 3 of 4, plans 19/19, percent 3/4 = 75.
 # 2026-11-18: Phase 55 planned, 9 plans (55-01..09) -> plans 19/28; percent unchanged (phases).
+# 2026-11-19: 55-01..09 executed (55-07/08 orchestrator-run, 55-09 the developer's gate R 1ec1ad6674), SUMMARYs 55-01..06 5be4771f42 (55-07/08/09 none by S16) -> ROADMAP 9/9 In Progress, plans 28/28; KGATE-01/02/03, KCARRY-01, KROUTE-01 ticked by hand; phase not yet verified, percent unchanged (phases).
 # The v6.1 derivation below is history (shipped 5/5, 80/80).
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.

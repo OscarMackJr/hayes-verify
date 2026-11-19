@@ -2487,15 +2487,15 @@ CLAUDE.md is not edited.
      a partial ruling closes only the items it names, and `git diff --quiet 1e84ed5e89 HEAD -- CLAUDE.md`
      exits 0.
 **Plans**: 9 plans (55-01..55-09), 9 strictly sequential waves; 55-07 and 55-08 are orchestrator-run (governed run at F, the developer's ! EMS records); 55-09 is the blocking closing gate (40 questions, 10 calls), not autonomous; rulings D55-01..07 in 55-CONTEXT.md, picks R55-01..07 in 55-RULINGS-PLAN.md
-- [ ] 55-01-PLAN.md -- T-50-98 fail-closed test (D55-01) and --expected {v61,v62} for union-check/measure-record with three tests (D55-02)
-- [ ] 55-02-PLAN.md -- tests/v62_closing_gate.py: forty items, Covers, carried-id scan pinned at P0, neutral questions, ask payloads (D55-05, D55-07, KCARRY-01)
-- [ ] 55-03-PLAN.md -- gate record grammar, apply/rehearse, skeleton record committed (KGATE-03)
-- [ ] 55-04-PLAN.md -- tests/v62_closing_packet.py: v6.1 primitives, seal/exit FIG lines (Q11), EMS record skeleton and check (KGATE-01, D55-06)
-- [ ] 55-05-PLAN.md -- the forty item sections, KCARRY guard, SC1 rule, disclosures; 55-REVIEW-PACKET.md rendered and committed (KGATE-01, KCARRY-01)
-- [ ] 55-06-PLAN.md -- 55-GATE-CHECK.py.txt, test battery, collections, 55-PREREGISTRATION.md (READY)
-- [ ] 55-07-PLAN.md -- EMS Record 1 by the developer = F; six shards serially with the keep-awake helper (KGATE-02) -- not autonomous
-- [ ] 55-08-PLAN.md -- EMS Record 2; union-check/measure-record --expected v62; run record and packet re-render (KGATE-02) -- not autonomous
-- [ ] 55-09-PLAN.md -- blocking closing gate: the developer rules each carried item by the orchestrator's own AskUserQuestion (KGATE-03) -- not autonomous
+- [x] 55-01-PLAN.md -- T-50-98 fail-closed test (D55-01) and --expected {v61,v62} for union-check/measure-record with three tests (D55-02)
+- [x] 55-02-PLAN.md -- tests/v62_closing_gate.py: forty items, Covers, carried-id scan pinned at P0, neutral questions, ask payloads (D55-05, D55-07, KCARRY-01)
+- [x] 55-03-PLAN.md -- gate record grammar, apply/rehearse, skeleton record committed (KGATE-03)
+- [x] 55-04-PLAN.md -- tests/v62_closing_packet.py: v6.1 primitives, seal/exit FIG lines (Q11), EMS record skeleton and check (KGATE-01, D55-06)
+- [x] 55-05-PLAN.md -- the forty item sections, KCARRY guard, SC1 rule, disclosures; 55-REVIEW-PACKET.md rendered and committed (KGATE-01, KCARRY-01)
+- [x] 55-06-PLAN.md -- 55-GATE-CHECK.py.txt, test battery, collections, 55-PREREGISTRATION.md (READY)
+- [x] 55-07-PLAN.md -- EMS Record 1 by the developer = F; six shards serially with the keep-awake helper (KGATE-02) -- not autonomous
+- [x] 55-08-PLAN.md -- EMS Record 2; union-check/measure-record --expected v62; run record and packet re-render (KGATE-02) -- not autonomous
+- [x] 55-09-PLAN.md -- blocking closing gate: the developer rules each carried item by the orchestrator's own AskUserQuestion (KGATE-03) -- not autonomous
 
 ## Progress
 
@@ -2558,7 +2558,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | Complete | 2026-11-17 |
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 8/8 | Complete | 2026-11-17 |
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | Complete | 2026-11-18 |
-| 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 0/9 | Planned | - |
+| 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 9/9 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

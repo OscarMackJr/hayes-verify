@@ -1,0 +1,8 @@
+# command: ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock $(cat "/c/Users/OMack/AppData/Local/Temp/claude/0debfb08ff384206/baf1efc8-30c2-4cbc-beaa-78fab4cb35c8/scratchpad/p57/57-03-long.txt")
+# run_commit: 21e17e4bf2601f72af5b548f95207047e876fa42
+# date: 2026-11-19
+# worktree_diff_names: 9 CLAUDE.md examples/pilot_request.json generated/wave2d/evaluator-expansion/priority2_remaining_family_plan.json generated/wave2d/evaluator-expansion/priority2_remaining_implementation_backlog.json generated/wave2d/evaluator-expansion/priority2_remaining_summary.json scripts/Build-Wave2DPriority2RemainingBacklog.ps1 scripts/Protect-HayesVerifyDefaultBranch.ps1 scripts/build_priority2_remaining_backlog.py tests/demo3_run_request_draft.py
+# worktree_diff_sha256: d84eeab91bacc574086da89d0c26ea5f2bf07af9e7c552eebf88ca1a666b8e62
+PASSED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected
+PASSED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist
+# final: 2 passed in 683.93s (0:11:23)

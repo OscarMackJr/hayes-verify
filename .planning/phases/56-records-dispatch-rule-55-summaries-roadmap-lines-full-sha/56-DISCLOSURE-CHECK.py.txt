@@ -1,0 +1,240 @@
+# 56-DISCLOSURE-CHECK -- check of 56-RECORD.md section LREC-02 (the Phase 54 check commands with the
+# full base sha beside the v6.2 audit's short-sha form).
+#
+# Run: ./.venv/Scripts/python.exe <this file> [--self-test]
+# Standard library only. Reads 56-RECORD.md from the working tree; the v6.2 audit, 56-RULINGS-PLAN.md
+# and the 56-03 record blob through git; re-runs the eight Phase 54 check commands (default check mode
+# only, which writes nothing) one at a time. Writes nothing; the self-test mutates inputs in memory only
+# and never re-runs a command.
+# Agent-written (plan 56-04 Task 2, LREC-02, start ruling Q13 "Disclose in the 56 record"). It rules on
+# nothing.
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH56 = ".planning/phases/56-records-dispatch-rule-55-summaries-roadmap-lines-full-sha"
+RECORD = f"{PH56}/56-RECORD.md"
+RULINGS_PLAN = f"{PH56}/56-RULINGS-PLAN.md"
+AUDIT = ".planning/v6.2-MILESTONE-AUDIT.md"
+AUDIT_BASE = "33eb2182dc"
+PH54 = ".planning/phases/54-nyquist-validation-of-phases-48-51"
+N = f"{PH54}/54-NYQUIST-CHECK.py.txt"
+K = f"{PH54}/54-CHECKPOINT-NYQ-CHECK.py.txt"
+SHORT = "16d6df9c5d"
+FULL = "16d6df9c5de7176231a848b639c36ba9ccc0facc"
+E54 = "2196f98b9de9d8d6c6acb8fb5a133b1cd17805f4"
+PY = "./.venv/Scripts/python.exe"
+CMD_PREFIX = f"{PY} {PH54}/"
+EXPECTED = [
+    ("R1", N, SHORT, "HEAD"),
+    ("R2", N, FULL, "HEAD"),
+    ("R3", K, SHORT, "HEAD"),
+    ("R4", K, FULL, "HEAD"),
+    ("R5", N, SHORT, E54),
+    ("R6", N, FULL, E54),
+    ("R7", K, SHORT, E54),
+    ("R8", K, FULL, E54),
+]
+PINNED_LAST = {"R1": "PROBLEMS 2", "R2": "PROBLEMS 0", "R4": "PROBLEMS 0"}
+AUDIT_CMDS = [
+    f"54-NYQUIST-CHECK --base {SHORT} --end HEAD",
+    f"54-CHECKPOINT-NYQ-CHECK --base {SHORT} --end HEAD",
+]
+SECTION_HEAD = "## LREC-02"
+DISCREPANCY_HEAD = "### Short-sha discrepancy (ruled at R56-01)"
+LABEL = '"Record as measured (Recommended)"'
+SELECTED_LINE = '**Selected (verbatim):** "Record as measured (Recommended)"'
+C03_PREFIX = "docs(56-03):"
+ROW_RE = re.compile(r"^\| (R[0-9]) \| `([^`]*)` \| ([^|]*?) \| ([^|]*?) \|$", re.M)
+BLOCK_RE = re.compile(r"^#### (R[0-9])\n\n```\n(.*?)\n```$", re.M | re.S)
+
+
+def _env() -> dict:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(args: list[str]) -> tuple[int, bytes]:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout
+
+
+def git_ok(args: list[str], lp: list[str]) -> bytes:
+    code, out = git(args)
+    if code != 0:
+        lp.append(f"LOAD git {' '.join(args)} exited {code}")
+        return b""
+    return out
+
+
+def last_line(text: str) -> str:
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    return lines[-1] if lines else ""
+
+
+def run_one(script: str, base: str, end: str) -> tuple[int, str]:
+    proc = subprocess.run(
+        [sys.executable, script, "--base", base, "--end", end],
+        cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=_env(),
+    )
+    return proc.returncode, last_line(proc.stdout.decode("utf-8", errors="replace"))
+
+
+def load() -> tuple[bytes, str, list, dict]:
+    lp: list[str] = []
+    p = ROOT / RECORD
+    record = p.read_bytes() if p.is_file() else b""
+    if not record:
+        lp.append(f"LOAD {RECORD} missing or empty in the working tree")
+    audit = git_ok(["show", f"HEAD:{AUDIT}"], lp).decode("utf-8")
+    audit_diff, _ = git(["diff", "--quiet", AUDIT_BASE, "HEAD", "--", AUDIT])
+    short = git_ok(["rev-parse", SHORT], lp).decode("utf-8").strip()
+    log = git_ok(["log", "--format=%H%x09%s", "--", RECORD], lp).decode("utf-8")
+    c03 = [ln.split("\t", 1)[0] for ln in log.splitlines()
+           if "\t" in ln and ln.split("\t", 1)[1].startswith(C03_PREFIX)]
+    c03_blob = git_ok(["show", f"{c03[0]}:{RECORD}"], lp) if len(c03) == 1 else b""
+    rulings_plan = git_ok(["show", f"HEAD:{RULINGS_PLAN}"], lp).decode("utf-8")
+    runs = [run_one(script, base, end) for (_, script, base, end) in EXPECTED]
+    facts = {
+        "exe": str(Path(sys.executable).resolve()),
+        "venv": str((ROOT / ".venv/Scripts/python.exe").resolve()),
+        "short": short,
+        "audit_diff": audit_diff,
+        "c03_count": len(c03),
+        "c03_blob": c03_blob,
+        "rulings_plan": rulings_plan,
+        "load_problems": lp,
+    }
+    return record, audit, runs, facts
+
+
+def section(text: str) -> str:
+    i = text.find("\n" + SECTION_HEAD)
+    return text[i + 1:] if i >= 0 else ""
+
+
+def check(record: bytes, audit: str, runs: list, facts: dict) -> list[str]:
+    probs: list[str] = list(facts.get("load_problems", []))
+    text = record.decode("utf-8", errors="replace")
+    sec = section(text)
+    if not sec:
+        probs.append(f"X0 record has no '{SECTION_HEAD}' section")
+    # X1 interpreter (T-1-28)
+    if facts["exe"] != facts["venv"]:
+        probs.append(f"X1 interpreter {facts['exe']} is not {facts['venv']}")
+    # X2 sha
+    if facts["short"] != FULL:
+        probs.append(f"X2 git rev-parse {SHORT} gave {facts['short']!r}, not {FULL}")
+    if f"**Short sha resolves to:** {FULL}" not in sec.splitlines():
+        probs.append("X2 record's '**Short sha resolves to:** ' line does not name the full sha")
+    # X3 audit
+    if facts["audit_diff"] != 0:
+        probs.append(f"X3 git diff --quiet {AUDIT_BASE} HEAD -- {AUDIT} exited {facts['audit_diff']}")
+    for cmd in AUDIT_CMDS:
+        n = audit.count(cmd)
+        if n != 1:
+            probs.append(f"X3 audit holds '{cmd}' {n} times, not once")
+    audit_lines = audit.splitlines()
+    quoted = [ln[2:] for ln in sec.splitlines() if ln.startswith("> ")]
+    if len(quoted) < 2:
+        probs.append(f"X3 LREC-02 quotes {len(quoted)} audit lines, fewer than 2")
+    for q in quoted:
+        if q not in audit_lines:
+            probs.append(f"X3 quoted line is not a whole line of the audit: {q[:80]}")
+    # X4 table vs reality
+    rows = ROW_RE.findall(sec)
+    if [r[0] for r in rows] != [e[0] for e in EXPECTED]:
+        probs.append(f"X4 table rows are {[r[0] for r in rows]}, not R1..R8 in order")
+    row_last: dict[str, str] = {}
+    for (name, cmd, exit_s, last), exp, run in zip(rows, EXPECTED, runs):
+        _, script, base, end = exp
+        row_last[name] = last
+        want = f"{PY} {script} --base {base} --end {end}"
+        if not cmd.startswith(CMD_PREFIX) or cmd != want:
+            probs.append(f"X4 {name} command is '{cmd}', not '{want}'")
+        if exit_s.strip() != str(run[0]):
+            probs.append(f"X4 {name} Exit '{exit_s}' but the re-run exited {run[0]}")
+        if last != run[1]:
+            probs.append(f"X4 {name} Last line '{last}' but the re-run printed '{run[1]}'")
+        if name in PINNED_LAST and last != PINNED_LAST[name]:
+            probs.append(f"X4 {name} Last line '{last}', must be '{PINNED_LAST[name]}'")
+    # X5 outputs
+    blocks = BLOCK_RE.findall(sec)
+    if [b[0] for b in blocks] != [e[0] for e in EXPECTED]:
+        probs.append(f"X5 output blocks are {[b[0] for b in blocks]}, not R1..R8 in order")
+    for name, body in blocks:
+        if name in row_last and last_line(body) != row_last[name]:
+            probs.append(f"X5 {name} block ends '{last_line(body)}', row says '{row_last[name]}'")
+    # X6 prefix
+    if facts["c03_count"] != 1:
+        probs.append(f"X6 {facts['c03_count']} commits with subject '{C03_PREFIX}' touch the record, not 1")
+    elif not record.startswith(facts["c03_blob"]) or len(record) <= len(facts["c03_blob"]):
+        probs.append("X6 the 56-03 record blob is not a byte prefix of the working record")
+    if b"\r" in record:
+        probs.append("X6 the record holds a CR byte")
+    # X7 ruling cited (never pins R3)
+    for lit in (DISCREPANCY_HEAD, "R56-01", "56-RULINGS-PLAN.md", LABEL):
+        if lit not in sec:
+            probs.append(f"X7 LREC-02 section lacks {lit!r}")
+    if SELECTED_LINE not in facts["rulings_plan"]:
+        probs.append(f"X7 {RULINGS_PLAN} at HEAD lacks {SELECTED_LINE!r}")
+    return probs
+
+
+def self_test() -> int:
+    record, audit, runs, facts = load()
+    base = check(record, audit, runs, facts)
+    if base:
+        for p in base:
+            print(f"PROBLEM {p}")
+        print("SELF-TEST 0/6 (real inputs not clean)")
+        return 1
+    text = record.decode("utf-8")
+    i = text.find("\n" + SECTION_HEAD) + 1
+    head, sec = text[:i], text[i:]
+    r2_old = next(ln for ln in sec.splitlines() if ln.startswith("| R2 |"))
+    r2_new = r2_old[: r2_old.rfind("| PROBLEMS 0 |")] + "| PROBLEMS 1 |"
+    l01 = record.find(b"## LREC-01 -- ROADMAP lines")
+    m4 = bytearray(record)
+    m4[l01 + 3] = ord("l")  # 'L' -> 'l' inside the LREC-01 heading
+    runs5 = list(runs)
+    runs5[2] = (1, runs[2][1])
+    mutants = [
+        ("m1", (head + sec.replace(r2_old, r2_new)).encode("utf-8"), audit, runs, "X4"),
+        ("m2", record, audit.replace(f"`{AUDIT_CMDS[1]}`", "``"), runs, "X3"),
+        ("m3", record + b"\r\n", audit, runs, "X6"),
+        ("m4", bytes(m4), audit, runs, "X6"),
+        ("m5", record, audit, runs5, "X4"),
+        ("m6", (head + sec.replace("R56-01", "")).encode("utf-8"), audit, runs, "X7"),
+    ]
+    k = 0
+    for name, rec, aud, rns, want in mutants:
+        got = [p for p in check(rec, aud, rns, facts) if p.startswith(want)]
+        if got:
+            k += 1
+            print(f"{name} caught: {got[0]}")
+        else:
+            print(f"{name} MISSED")
+    print(f"SELF-TEST {k}/6")
+    return 0 if k == 6 else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv:
+        print(f"usage: {PY} <this file> [--self-test]")
+        return 2
+    probs = check(*load())
+    for p in probs:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

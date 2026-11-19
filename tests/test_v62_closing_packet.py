@@ -1348,16 +1348,23 @@ def test_the_committed_packet_passes_every_sweep(monkeypatch: pytest.MonkeyPatch
     inputs = p.head_inputs_without_carry()
     assert p.packet_problems(text, inputs=inputs) == []
     assert text.startswith(p.PACKET_TITLE + "\n")
-    # The suite-dependent item sections and the three state-keyed sections are pending.
-    assert p.suite_state(inputs["record_json"], inputs["mismatch_text"]) == "PENDING"
+    # The suite-dependent item sections and the three state-keyed sections follow the committed
+    # suite state: pending before REC, rendered from the records after it (55-POSTREC-RULING.md).
+    state = p.suite_state(inputs["record_json"], inputs["mismatch_text"])
+    assert state in ("PENDING", "MEASURED", "MISMATCH")
+    pending = state == "PENDING"
     for item in SUITE_ITEM_IDS:
-        assert section_problems(item, _section_of(text, item)) == [], item
+        assert section_problems(item, _section_of(text, item), pending) == [], item
     for heading, line in PENDING_SECTIONS.items():
-        assert _part(text, heading) == f"{heading}\n\n{line}", heading
+        part = _part(text, heading)
+        assert (part == f"{heading}\n\n{line}") if pending else (part and line not in part), heading
+    suite_line = p.MEASURED_INTRO if state == "MEASURED" else p.MISMATCH_STATEMENT
+    measured = (suite_line, p.EMS_INTRO, p.RUN_INTRO)
+    judges = JUDGES if pending else tuple((f, n, m) for (f, n, _), m in zip(JUDGES, measured))
     # The section judges sit outside SWEEP_FLAGS, each load-bearing in memory.
     assert not set(p.SECTION_JUDGE_FLAGS) & set(p.SWEEP_FLAGS)
     assert tuple(flag for flag, _, _ in JUDGES) == p.SECTION_JUDGE_FLAGS
-    for flag, name, line in JUDGES:
+    for flag, name, line in judges:
         tampered = text.replace(line, line + " Edited.", 1)
         assert tampered != text, flag
 

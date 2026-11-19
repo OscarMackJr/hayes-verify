@@ -1,0 +1,71 @@
+"""Plan 55-04 Task 2 (D55-06): the committed 51 EMS check applied to 55-EMS-RECORD.md.
+
+Run with no argument, it loads ../51-closing-gate-review-packet-governed-suite-blocking-ruling/
+51-EMS-CHECK.py.txt relative to its own directory (without writing bytecode beside it), reads
+55-EMS-RECORD.md from its own directory and nothing else, and prints the 51 `check()` report
+lines, one `PROBLEM ...` line per problem and `PROBLEMS <n>`, exactly as the 51 `main` does; it
+exits 0 only at 0 problems. `--require-taken 1` (or `2`) makes that record a problem unless it is
+TAKEN. `--self-test` runs the 51 `self_test` and prints `SELF-TEST <passed>/<total>`.
+
+It names no sibling tree path and holds no record; the record rule is the 51 one, unchanged.
+Standard library only, ASCII.
+"""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import sys
+from pathlib import Path
+from types import ModuleType
+
+HERE = Path(__file__).resolve().parent
+CHECK_PATH = (
+    HERE.parent / "51-closing-gate-review-packet-governed-suite-blocking-ruling"
+    / "51-EMS-CHECK.py.txt"
+)
+RECORD_PATH = HERE / "55-EMS-RECORD.md"
+
+
+def load_check() -> ModuleType:
+    """The committed 51 EMS check, loaded without writing bytecode beside it."""
+    loader = importlib.machinery.SourceFileLoader("ems_check_51_for_55", str(CHECK_PATH))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    if spec is None:
+        raise ImportError("no spec for the 51 EMS check")
+    module = importlib.util.module_from_spec(spec)
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
+    return module
+
+
+def check_record(data: bytes, require: frozenset[int] = frozenset()) -> tuple[list[str], list[str]]:
+    """The 51 check's report lines and problems over the bytes of a 55 record file."""
+    return load_check().check(data, require)
+
+
+def main(argv: list[str]) -> int:
+    check = load_check()
+    if argv == ["--self-test"]:
+        return check.self_test()
+    require: frozenset[int] = frozenset()
+    if len(argv) == 2 and argv[0] == "--require-taken" and argv[1] in ("1", "2"):
+        require = frozenset({int(argv[1])})
+    elif argv:
+        print("usage: 55-EMS-CHECK.py.txt [--self-test | --require-taken 1|2]")
+        return 2
+    report, problems = check.check(RECORD_PATH.read_bytes(), require)
+    for line in report:
+        print(line)
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

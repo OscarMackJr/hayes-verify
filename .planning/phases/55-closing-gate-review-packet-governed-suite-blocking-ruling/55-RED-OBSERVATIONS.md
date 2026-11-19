@@ -271,3 +271,41 @@ GREEN: `tests/test_v62_closing_packet.py` whole file, `6 passed in 5.12s` (the e
 summary line). Ruff on both files: `All checks passed!`. Manifest and estimate:
 `tests/test_suite_shard_partition.py` with the six_tools estimates node `12 passed in 1.51s`;
 `tests/test_aa4_suite_offline.py` with `tests/test_aa4_suite_lint.py` `40 passed in 1.03s`.
+
+## 55-04 Task 2
+
+KGATE-01 / KGATE-02 / D55-04 / D55-06 / R55-06. Base: the Task 1 commit `d6efe0e00e`.
+
+RED (in memory, `$SCRATCH/55-04-red-t2.py`, through `pytest.MonkeyPatch` on the imported modules;
+nothing written to disk; no ImportError). Before the commit the two new 55 files are not at HEAD,
+so both legs serve `blob_at(root, "HEAD", <that path>)` from the written file's bytes, in memory.
+Leg STUBBED replaces the three `render_*_section` functions by stubs returning an empty string,
+`suite_figure_problems`, `ems_figure_problems`, `run_figure_problems` and `run_record_problems` by
+stubs returning `[]`, and the test module's `_load_wrapper` by a stub wrapper whose `check_record`
+returns an empty report:
+
+```
+STUBBED FAIL test_the_suite_section_renders_each_state_and_fails_closed: AssertionError at line 524: assert pending_section == f"{SUITE}\n\n{p.PENDING_LINE}" --
+STUBBED FAIL test_the_suite_figure_judge_is_load_bearing: AssertionError at line 585: assert len(p.suite_figure_problems(pending, measured_json, None)) == 1 --
+STUBBED FAIL test_the_ems_section_reads_the_55_record_through_the_51_check: AssertionError at line 630: assert p.render_ems_section("PENDING", data) == pending_text --
+STUBBED FAIL test_the_ems_check_wrapper_reports_the_committed_55_record: AssertionError at line 698: assert [line[: len("RECORD 1 ")] for line in report[:2]] == ["RECORD 1 ", "RECORD 2 "] --
+STUBBED FAIL test_the_run_record_grammar_accepts_the_template_and_refuses_defects: AssertionError at line 737: assert len(found) == 1, (name, found) -- ('missing shard-4', [])
+STUBBED FAIL test_the_run_conditions_section_is_pending_until_the_suite_is_measured: AssertionError at line 748: assert p.render_run_section("PENDING", None) == pending_text --
+STUBBED: 6 failed, 0 passed
+```
+
+The same script without stubs (HEAD serving only): `REAL: 0 failed, 6 passed`. The Task 1 script
+over the grown module: `STUBBED: 6 failed, 0 passed`, `CHECK-STUB: 2 failed, 4 passed`,
+`REAL: 0 failed, 6 passed`.
+
+Section statements pinned: of the nine section texts, only the EMS difference statement (an item
+id with digits) and the run-conditions pending line (the event ids) are reported by the number
+sweep unpinned; `SECTION_PINNED_LINES` holds those two and nothing else.
+
+EMS record skeleton: written by `$SCRATCH/55-04-ems-skeleton.py` (Write tool) from the bytes of the
+committed 53 record's one fenced command block, 1168 bytes, LF only, ASCII, two `Not performed.`
+lines. The wrapper over it: `RECORD 1 NOT PERFORMED`, `RECORD 2 NOT PERFORMED`, `PROBLEMS 0`,
+exit 0; `--self-test`: `SELF-TEST 12/12`; `--require-taken 1`: `PROBLEMS 1`, exit 1.
+
+Ruff on both Python files: `All checks passed!`. The whole test file runs after the commit, since
+the wrapper test reads HEAD.

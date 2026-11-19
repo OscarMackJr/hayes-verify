@@ -309,3 +309,29 @@ exit 0; `--self-test`: `SELF-TEST 12/12`; `--require-taken 1`: `PROBLEMS 1`, exi
 
 Ruff on both Python files: `All checks passed!`. The whole test file runs after the commit, since
 the wrapper test reads HEAD.
+
+## 55-05 Task 1
+
+KGATE-01 / KROUTE-01 / R55-05. PLAN_BASE `d3c4b2367c14e1c1bf61cee0ea0f18ad97beab3f`; N0 268.
+
+RED (in memory, `$SCRATCH/55-05-red-t1.py`, through `pytest.MonkeyPatch` on the imported module;
+nothing written to disk; no ImportError). Leg STUBBED replaces `render_item_section` by a stub
+returning an empty string:
+
+```
+STUBBED FAIL test_every_item_section_quotes_its_source_and_states_one_outcome_per_id: AssertionError at line 853: assert section_problems(item, _section_of(text, item)) == [], item -- R55_01
+STUBBED FAIL test_every_quote_block_equals_its_source: AssertionError at line 911: assert [block.ident for block in blocks] == [ --
+STUBBED FAIL test_the_questions_appear_exactly_as_pinned: AssertionError at line 977: assert question_problems(item, _section_of(text, item)) == [], item -- R55_01
+STUBBED FAIL test_the_pick_display_is_the_packets_pick_sections_verbatim: AssertionError at line 1016: assert text.split("\n").count(p.SECTION_HEADING_PREFIX + item) == 1, item -- R55_01
+STUBBED: 4 failed, 0 passed
+```
+
+The same script without the stub: `REAL: 0 failed, 4 passed`. GREEN, the whole file:
+`16 passed in 15.48s`.
+
+Quote markers: every start marker is unique in its source. Three sources gained text after the
+commit that first holds a start marker, so the slice there differed from HEAD; each was fixed by a
+longer or narrower marker in the same source, never by another source: the R52-02 and R53-04
+sections end through their own carry line (the next heading was added by a later commit), and each
+of NEXT and NEXT_NONE is quoted as its heading line alone (skeleton commit) plus its answered part
+from its question line (answer commit), as v6.1's `_gate46` quotes v6.0 gate items.

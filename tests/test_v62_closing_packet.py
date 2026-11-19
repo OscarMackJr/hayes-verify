@@ -17,6 +17,7 @@ import importlib
 import importlib.machinery
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import types
@@ -790,3 +791,234 @@ def test_the_run_conditions_section_is_pending_until_the_suite_is_measured(
     p.print_run_figures()
     printed = capsys.readouterr().out.strip().split("\n")
     assert printed == [f"{name} {value}" for name, value in expected]
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-05 Task 1: the item sections (KGATE-01, KROUTE-01, R55-05). Each section quotes its source
+# records, states one agent-prepared outcome line and shows its question and options as pinned.
+# The outcome lines are the agent's reading of committed records; no test states a ruling.
+# ---------------------------------------------------------------------------------------------
+
+CR5129_COUNT: Final[str] = "41"
+PICK_COUNT: Final[int] = 24
+SUITE_ITEM_IDS: Final[tuple[str, ...]] = ("RUN_FAILED", "RUN_CEILING", "RUN_STANDBY", "EMS55")
+MEASURED_INPUTS: Final[dict[str, Any]] = {"record_json": "{}", "mismatch_text": None}
+
+
+@functools.cache
+def _item_sections() -> str:
+    return p.render_item_sections()
+
+
+def _section_of(text: str, item: str) -> str:
+    """The item's section, or "" when the text does not hold its heading exactly once."""
+    heading = p.SECTION_HEADING_PREFIX + item
+    if text.split("\n").count(heading) != 1:
+        return ""
+    return p.packet_section(text, heading).rstrip("\n")
+
+
+def _token_in(ident: str, text: str) -> bool:
+    return re.search(rf"(?<![A-Za-z0-9-]){re.escape(ident)}(?![A-Za-z0-9-])", text) is not None
+
+
+def section_problems(item: str, section: str, pending: bool = True) -> list[str]:
+    """Why `section` is not item `item`'s section: heading, title and Covers lines, every Covers
+    id, its quote blocks in order, exactly one outcome line of its own, and for a suite item the
+    pending reading with no figure and no quote."""
+    lines = section.split("\n")
+    problems: list[str] = []
+    if lines[0] != p.SECTION_HEADING_PREFIX + item:
+        problems.append(f"{item}: the section does not open with its heading")
+    for line in (p.title_line(item), g.covers_line(item)):
+        if lines.count(line) != 1:
+            problems.append(f"{item}: {line[:40]!r} is not held exactly once")
+    problems += [f"{item}: {i} is absent" for i in g.COVERS[item] if not _token_in(i, section)]
+    quoted = [block.ident for block in p.find_quote_blocks(section)]
+    if quoted != list(p.item_quote_ids(item)):
+        problems.append(f"{item}: its quote blocks are {quoted}")
+    outcomes = [line for line in lines if line.startswith(p.OUTCOME_PREFIX)]
+    rows = p.outcome_rows(item)
+    want = rows[0] if pending or item not in SUITE_ITEM_IDS else rows[-1]
+    if outcomes != [p.outcome_line(*want)]:
+        problems.append(f"{item}: its outcome lines are {outcomes}")
+    if item in SUITE_ITEM_IDS and pending and (p.fig_lines(section) or quoted):
+        problems.append(f"{item}: a pending suite item holds a figure or a quote")
+    return problems
+
+
+def test_every_item_section_quotes_its_source_and_states_one_outcome_per_id() -> None:
+    text = _item_sections()
+    for item in g.ITEM_IDS:
+        assert section_problems(item, _section_of(text, item)) == [], item
+    outcomes = [line for line in text.split("\n") if line.startswith(p.OUTCOME_PREFIX)]
+    assert len(outcomes) == len(g.ITEM_IDS) == 40
+    assert set(p.ITEM_QUALIFIERS) | set(SUITE_ITEM_IDS) == set(g.ITEM_IDS)
+    for item in SUITE_ITEM_IDS:
+        assert p.outcome_rows(item)[0] == ("not yet measured", "pending, measured after F")
+        assert p.outcome_rows(item)[1] == ("recorded", "recorded as measured at F")
+    kinds = {
+        g.PICK: {p.AGENT_PICK, p.ORCHESTRATOR_PICK, p.PLANNER_PICK},
+        g.NEXT_PAIR: {p.NEXT_QUALIFIER},
+    }
+    for item, qualifier in p.ITEM_QUALIFIERS.items():
+        if g.ITEM_KINDS[item] in kinds:
+            assert qualifier in kinds[g.ITEM_KINDS[item]], item
+    for name in ("assessment", "preference", "conclusion", "authorizing", "bare_word"):
+        assert getattr(p, f"{name}_problems")("\n".join(outcomes)) == [], name
+
+    # KROUTE-01: G_CR5129 names the 41 ids with a FIG line for the count, and T_50_98 names the
+    # D55-01 test and quotes its plan row and the agent-reading line.
+    cr5129 = _section_of(text, "G_CR5129")
+    (fig,) = p.fig_lines(cr5129)
+    assert (fig.name, fig.value, fig.path) == (
+        "cr5129_distinct_id_count", CR5129_COUNT, g.CR5129_SOURCE_PATH
+    )
+    assert fig.ident == p.short(p.blob_id(p.blob_at(
+        p.REPO_ROOT, g.CR5129_SOURCE_COMMIT, g.CR5129_SOURCE_PATH
+    )))
+    assert len(g.COVERS["G_CR5129"]) == int(CR5129_COUNT)
+    t5098 = _section_of(text, "T_50_98")
+    assert p.D55_01_TEST in t5098 and "| T-50-98 |" in t5098
+    assert "Agent reading, not a ruling: the store side of rule (c)" in t5098
+
+    # Measured inputs: each suite item points at its section and reads as measured.
+    for item in SUITE_ITEM_IDS:
+        measured = p.render_item_section(item, MEASURED_INPUTS)
+        assert section_problems(item, measured, pending=False) == [], item
+        pointer = f"{p.POINTER_PREFIX}{p.SUITE_ITEM_SECTIONS[item].removeprefix('## ')}."
+        assert measured.split("\n").count(pointer) == 1, item
+
+    # Planted: an outcome line doubled, a Covers id dropped, a quote block dropped.
+    section = _section_of(text, "R52_02")
+    line = p.outcome_line(*p.outcome_rows("R52_02")[0])
+    doubled = section.replace(line, line + "\n\n" + line)
+    assert section_problems("R52_02", doubled) == [f"R52_02: its outcome lines are {[line] * 2}"]
+    covers = _section_of(text, "G_CR5129")
+    dropped = covers.replace(g.covers_line("G_CR5129"), "**Covers ids:** CR5129-W1")
+    found = section_problems("G_CR5129", dropped)  # the question names the ids too
+    assert len(found) == 1 and found[0].startswith("G_CR5129: '**Covers"), found
+    lines = _section_of(text, "W52_01").split("\n")
+    begin = next(n for n, x in enumerate(lines) if "(quote W52_01-Q2):**" in x)
+    end = lines.index("**End of quote W52_01-Q2.**")
+    cut = "\n".join(lines[:begin] + lines[end + 1:])
+    assert section_problems("W52_01", cut) == ["W52_01: its quote blocks are ['W52_01-Q1']"]
+
+
+def test_every_quote_block_equals_its_source() -> None:
+    text = _item_sections()
+    blocks = p.find_quote_blocks(text)
+    assert [block.ident for block in blocks] == [
+        quote for item in g.ITEM_IDS for quote in p.item_quote_ids(item)
+    ]
+    assert all(block.kind == "quote" for block in blocks)
+    assert len(blocks) == len(p.ITEM_QUOTES) + len(p.ITEM_BLOB_QUOTES)
+    assert all(p.QUOTES[quote] == p.ITEM_QUOTES[quote] for quote in p.ITEM_QUOTES)
+    assert all(p.BLOB_QUOTES[q] == p.ITEM_BLOB_QUOTES[q] for q in p.ITEM_BLOB_QUOTES)
+    assert p.block_problems(text) == []
+    for block in blocks:
+        assert "\r" not in "\n".join(block.lines), block.ident
+
+    # Planted: one byte of a quote body, its cited commit, its line, and the blob quote's body.
+    section = _section_of(text, "V50R3_01")
+    body = "> - **V50R3-01.**"
+    assert section.count(body) == 1
+    edited = section.replace(body, "> - **V50R3-01!**")
+    assert p.block_problems(edited) == [
+        "quote V50R3_01-Q1: body differs from its source at cited commit",
+        "quote V50R3_01-Q1: body differs from its source at HEAD",
+    ]
+    (block,) = p.find_quote_blocks(section)
+    moved = section.replace(f" at {block.commit} line ", " at 0000000000 line ", 1)
+    assert p.block_problems(moved) == [
+        "quote V50R3_01-Q1: commit 0000000000 is not the earliest holding its start"
+    ]
+    shifted = section.replace(f" line {block.where} (", f" line {int(block.where) + 1} (", 1)
+    assert p.block_problems(shifted) == [
+        f"quote V50R3_01-Q1: line {int(block.where) + 1} is not its start marker's line"
+    ]
+    ems = _section_of(text, "EMS53")
+    (first, *_) = p.find_quote_blocks(ems)
+    assert first.ident == "EMS53-Q1" and first.where == "1"
+    target = first.lines[1]
+    edited = ems.replace(target, target + "!", 1)
+    assert p.block_problems(edited) == ["quote EMS53-Q1: body differs from its source at HEAD"]
+    unknown = section.replace("(quote V50R3_01-Q1)", "(quote V50R3_01-Q9)").replace(
+        "**End of quote V50R3_01-Q1.**", "**End of quote V50R3_01-Q9.**"
+    )
+    assert p.block_problems(unknown) == ["quote V50R3_01-Q9: not in the quote table"]
+
+
+def _options_after(section: str) -> list[str]:
+    lines = section.split("\n")
+    return lines[lines.index(p.OPTIONS_LABEL) + 2:]
+
+
+def question_problems(item: str, section: str) -> list[str]:
+    """The question, labels and descriptions exactly as the gate module pins them."""
+    lines = section.split("\n")
+    problems: list[str] = []
+    at = lines.index(p.QUESTION_LABEL) if p.QUESTION_LABEL in lines else -1
+    if at < 0 or lines[at + 2] != g.QUESTIONS[item] or lines.count(g.QUESTIONS[item]) != 1:
+        problems.append(f"{item}: the question is not QUESTIONS[{item}] after its label")
+    want = [
+        f"- `{label}` -- {g.OPTION_DESCRIPTIONS[item][label]}" for label in g.OFFERED_OPTIONS[item]
+    ]
+    if p.OPTIONS_LABEL not in lines or _options_after(section) != want:
+        problems.append(f"{item}: the options are not OFFERED_OPTIONS[{item}] in order")
+    if packet46.RECOMMENDED_MARK in p.scannable_text(section):  # quoted records may hold it
+        problems.append(f"{item}: an option is marked (Recommended)")
+    return problems
+
+
+def test_the_questions_appear_exactly_as_pinned() -> None:
+    text = _item_sections()
+    for item in g.ITEM_IDS:
+        assert question_problems(item, _section_of(text, item)) == [], item
+    # Each section shows what the orchestrator's call carries: question, labels, descriptions.
+    for index, call in enumerate(g.ASK_CALLS):
+        for item, entry in zip(call, g.ask_payload(index)):
+            section = _section_of(text, item)
+            assert entry["question"] in section.split("\n"), item
+            for option in entry["options"]:
+                line = f"- `{option['label']}` -- {option['description']}"
+                assert section.split("\n").count(line) == 1, item
+    assert packet46.RECOMMENDED_MARK not in p.scannable_text(text)
+    for item in g.ITEM_IDS:
+        for line in [g.QUESTIONS[item], *p.option_lines(item)]:
+            assert packet46.RECOMMENDED_MARK not in line, item
+
+    # Planted: one word of a question, two options swapped, a preference mark.
+    section = _section_of(text, "R55_01")
+    question = g.QUESTIONS["R55_01"]
+    changed = section.replace(question, question.replace("ratified", "approved"), 1)
+    assert question_problems("R55_01", changed) == [
+        "R55_01: the question is not QUESTIONS[R55_01] after its label"
+    ]
+    first, second = p.option_lines("R55_01")[:2]
+    swapped = section.replace(first, "SWAP").replace(second, first).replace("SWAP", second)
+    assert question_problems("R55_01", swapped) == [
+        "R55_01: the options are not OFFERED_OPTIONS[R55_01] in order"
+    ]
+    marked = section.replace("- `Ratify` --", "- `Ratify (Recommended)` --", 1)
+    assert question_problems("R55_01", marked) == [
+        "R55_01: the options are not OFFERED_OPTIONS[R55_01] in order",
+        "R55_01: an option is marked (Recommended)",
+    ]
+
+
+def test_the_pick_display_is_the_packets_pick_sections_verbatim() -> None:
+    picks = p.pick_items()
+    assert len(picks) == PICK_COUNT
+    assert picks == tuple(item for item in g.ITEM_IDS if g.ITEM_KINDS[item] == g.PICK)
+    text = _item_sections()
+    for item in picks:
+        assert text.split("\n").count(p.SECTION_HEADING_PREFIX + item) == 1, item
+    display = p.picks_display(text)
+    assert display == "\n\n".join(p.render_item_section(item) for item in picks)
+    headings = [line for line in display.split("\n") if line.startswith("## ")]
+    assert headings == [p.SECTION_HEADING_PREFIX + item for item in picks]
+    for item in g.ITEM_IDS:
+        assert (p.SECTION_HEADING_PREFIX + item in headings) == (item in picks), item
+    # Planted: one pick section edited in the shown text no longer equals the packet's.
+    assert p.picks_display(text.replace(g.QUESTIONS["R52_01"], "Edited.", 1)) != display

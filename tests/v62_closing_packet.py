@@ -299,14 +299,18 @@ PINNED_FORMS_ARMED: bool = True
 @functools.cache
 def pinned_form_lines() -> frozenset[str]:
     """Each item's section heading, question text, Covers line and options line, as the v6.2
-    gate pins them."""
+    gate pins them; 55-05 adds each item's title line, its outcome line (both forms of a
+    suite-dependent item) and each of its option lines, and the packet's own pinned lines."""
     forms: set[str] = set()
     for item in g.ITEM_IDS:
         forms.add(SECTION_HEADING_PREFIX + item)
         forms.add(g.QUESTIONS[item])
         forms.add(g.covers_line(item))
         forms.add(g._expected_options_line(item))
-    return frozenset(forms)
+        forms.add(title_line(item))  # 55-05 Task 1
+        forms.update(outcome_line(*row) for row in outcome_rows(item))
+        forms.update(option_lines(item))
+    return frozenset(forms | PACKET_PINNED_LINES)
 
 
 def blank_pinned_forms(text: str) -> str:
@@ -407,10 +411,7 @@ def packet_problems(
         add("fig", fig_problems(scannable))
     if BLOCKS_ARMED:
         table = QUOTES if quotes is None else quotes
-        add(
-            "blocks",
-            p61.block_problems(text, repository_root=root, quotes=table, blob_quotes=BLOB_QUOTES),
-        )
+        add("blocks", block_problems(text, repository_root=root, quotes=table))  # 55-05 Task 1
     if NUMBERS_ARMED:
         add("numbers", number_problems(text, references(root) if known is None else known))
     if NO_RULING_ARMED:
@@ -909,3 +910,414 @@ def run_figure_problems(
 # 506/507): blanked before the number and no-ruling sweeps, like the gate's pinned lines. The
 # other statements pass every sweep unpinned (measured in plan 55-04).
 SECTION_PINNED_LINES: Final[frozenset[str]] = frozenset({EMS_DIFFER_STATEMENT, RUN_PENDING_LINE})
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-05 Task 1: the item sections (KGATE-01, KROUTE-01, R55-05). Each item's section quotes its
+# source records, states one outcome line and shows its question and options exactly as the
+# gate pins them. The outcome line is the agent's reading of the committed records, labelled so;
+# it rules on nothing. Every quote is sliced at the earliest commit holding its start marker and
+# checked there and at HEAD by `block_problems`.
+# ---------------------------------------------------------------------------------------------
+
+ONE_LINE: Final[str] = packet46.ONE_LINE
+PARAGRAPH: Final[str] = packet46.PARAGRAPH
+_PH: Final[str] = ".planning/phases/"
+P46: Final[str] = _PH + "46-closing-gate-review-packet-blocking-ruling"
+P50: Final[str] = _PH + "50-test-governance-expected-failures-nyquist"
+P51: Final[str] = _PH + "51-closing-gate-review-packet-governed-suite-blocking-ruling"
+P52: Final[str] = _PH + "52-records-dispatch-rule-metadata-phase-50-round-3-phase-48-line"
+P53: Final[str] = _PH + "53-code-debt-compare-default-seal-checks-comment-expected-failures"
+P54: Final[str] = _PH + "54-nyquist-validation-of-phases-48-51"
+START_RULINGS_PATH: Final[str] = ".planning/v6.2-MILESTONE-START-RULINGS.md"
+EMS53_RECORD_PATH: Final[str] = f"{P53}/53-EMS-RECORD.md"
+_EM: Final[str] = chr(0x2014)
+_BT: Final[str] = chr(96)
+
+QuoteSource = tuple[str, str, "str | None"]
+
+
+def _chain(path: str, idents: tuple[str, ...], last: str | None) -> list[QuoteSource]:
+    """Section quotes of `path`: each `## <id> -- ` heading up to the next one in `idents`, the
+    last up to `## <last> -- ` (to the end of the file when `last` is None)."""
+    ends: list[str | None] = [f"## {ident} -- " for ident in idents[1:]]
+    ends.append(None if last is None else f"## {last} -- ")
+    return [(path, f"## {ident} -- ", end) for ident, end in zip(idents, ends)]
+
+
+def _through_carry(source: QuoteSource, carried: str) -> QuoteSource:
+    """`source` ended through its own carry line: the next heading was added by a later commit,
+    so the section is cut at the line both commits hold (a longer end marker, plan 55-05)."""
+    return (source[0], source[1], packet46.through(f"**Carried to the packet:** {carried}"))
+
+
+_R52: Final[list[QuoteSource]] = _chain(
+    f"{P52}/52-RULINGS-PLAN.md", ("R52-01", "R52-02", "R52-03"), None
+)
+_R52[1] = _through_carry(_R52[1], "R52-01, R52-02")
+_R53: Final[list[QuoteSource]] = _chain(
+    f"{P53}/53-RULINGS-PLAN.md", ("R53-04", "R53-05", "R53-06", "R53-07"), "R53-08"
+)
+_R53[0] = _through_carry(_R53[0], "R53-01, R53-04")
+_R54: Final[list[QuoteSource]] = _chain(
+    f"{P54}/54-RULINGS-PLAN.md", tuple(f"R54-{n:02d}" for n in range(1, 11)), None
+)
+_R55: Final[list[QuoteSource]] = _chain(
+    f"{g.PHASE_RELATIVE_DIR}/55-RULINGS-PLAN.md", tuple(f"R55-{n:02d}" for n in range(1, 8)),
+    None,
+)
+_V54: Final[str] = f"{P54}/54-VERIFICATION.md"
+_V53: Final[str] = f"{P53}/53-VERIFICATION.md"
+_SHARD3: Final[str] = f"{P53}/53-SHARD3-MEASURE.md"
+_GATE46: Final[str] = f"{P46}/46-CHECKPOINT-CLOSING-GATE.md"
+
+# item -> its quote sources, in the order the section shows them (plan 55-05, "Sources and
+# outcomes per item"). The EMS53 whole-file quote is a blob quote (ITEM_BLOB_SOURCES).
+ITEM_QUOTE_SOURCES: Final[dict[str, tuple[QuoteSource, ...]]] = {
+    "V50R3_01": ((f"{P52}/52-03-SUMMARY.md", "- **V50R3-01.**", PARAGRAPH),),
+    "W52_01": (
+        (
+            f"{P52}/52-VERIFICATION.md",
+            "### 1. Reading of the HEAD-red 52-RECORDS-CHECK (W52-01)",
+            "### 2. v6.1 packet tests after the back-fill",
+        ),
+        (
+            f"{P52}/52-VERIFICATION.md",
+            "| " + _BT + "52-RECORDS-CHECK.py.txt --base 3c698a02d1..." + _BT,
+            ONE_LINE,
+        ),
+    ),
+    "R52_01": (_R52[0],),
+    "R52_02": (_R52[1],),
+    "R52_03": (_R52[2],),
+    "R53_01": ((f"{P53}/53-RULINGS-PLAN.md", "## R53-01 -- ", "## R53-02 -- "),),
+    "R53_04": (_R53[0],),
+    "R53_05": (_R53[1],),
+    "R53_06": (_R53[2],),
+    "R53_07": (_R53[3],),
+    "EMS53": ((_V53, "1. **SC4 EMS bracket.**", PARAGRAPH),),
+    "T11_HEADROOM": (
+        (_V53, "| `tests/test_demo0_terminal_determinism.py` | 33 |", ONE_LINE),
+        (_SHARD3, "- Call durations as printed:", ONE_LINE),
+        (_SHARD3, "Everywhere above, including the question text", PARAGRAPH),
+    ),
+    "P54_W1": ((_V54, "- **W1.", "- **W2."),),
+    "P54_W2": ((_V54, "- **W2.", "- **W3."),),
+    "P54_W4": ((_V54, "- **W4.", PARAGRAPH),),
+    "G_CR5129": ((START_RULINGS_PATH, "## Q16 -- Routing", "## Q17 -- Carry guard"),),
+    "T_50_98": (
+        (f"{P50}/50-13-PLAN.md", "| T-50-98 |", ONE_LINE),
+        (
+            f"{P50}/50-13-SUMMARY.md",
+            '  - "Agent reading, not a ruling: the store side of rule (c)',
+            ONE_LINE,
+        ),
+    ),
+    # The headings date from the skeleton (6cd832bce6) and the answers from c89791251b, so each
+    # heading is quoted alone and the answered part from its question line (as v6.1's _gate46).
+    "NEXT": (
+        (_GATE46, f"## NEXT {_EM} Next steps after v6.0", ONE_LINE),
+        (_GATE46, "**Question as asked:** Which next steps after v6.0", f"## NEXT_NONE {_EM}"),
+    ),
+    "NEXT_NONE": (
+        (_GATE46, f"## NEXT_NONE {_EM}", ONE_LINE),
+        (_GATE46, "**Question as asked:** Do you select 'None now", f"## ACCEPT {_EM}"),
+    ),
+    "RUN_FAILED": (),
+    "RUN_CEILING": (),
+    "RUN_STANDBY": (),
+    "EMS55": (),
+    **{f"R54_{n:02d}": (_R54[n - 1],) for n in range(1, 11)},
+    **{f"R55_{n:02d}": (_R55[n - 1],) for n in range(1, 8)},
+}
+# Whole-file quotes of a record, cited by its blob at HEAD: item -> its paths, shown first.
+ITEM_BLOB_SOURCES: Final[dict[str, tuple[str, ...]]] = {"EMS53": (EMS53_RECORD_PATH,)}
+
+
+def item_quote_ids(item: str) -> tuple[str, ...]:
+    """The quote ids of `item`, in section order: its blob quotes first, then its quotes."""
+    count = len(ITEM_BLOB_SOURCES.get(item, ())) + len(ITEM_QUOTE_SOURCES[item])
+    return tuple(f"{item}-Q{n}" for n in range(1, count + 1))
+
+
+def _split_quote_ids(item: str) -> tuple[dict[str, str], dict[str, QuoteSource]]:
+    ids = item_quote_ids(item)
+    blobs = ITEM_BLOB_SOURCES.get(item, ())
+    return (
+        dict(zip(ids[: len(blobs)], blobs)),
+        dict(zip(ids[len(blobs):], ITEM_QUOTE_SOURCES[item])),
+    )
+
+
+ITEM_QUOTES: Final[dict[str, QuoteSource]] = {
+    quote: source for item in g.ITEM_IDS for quote, source in _split_quote_ids(item)[1].items()
+}
+ITEM_BLOB_QUOTES: Final[dict[str, str]] = {
+    quote: path for item in g.ITEM_IDS for quote, path in _split_quote_ids(item)[0].items()
+}
+# The packet's quote tables (55-04: "plan 55-05 fills it").
+QUOTES.update(ITEM_QUOTES)
+BLOB_QUOTES.update(ITEM_BLOB_QUOTES)
+
+# The outcome readings (agent-prepared, labelled so). Outcome words, then the pinned qualifiers.
+RECORDED: Final[str] = "recorded"
+NOT_YET_MEASURED: Final[str] = "not yet measured"
+OUTCOME_WORDS: Final[tuple[str, ...]] = (RECORDED, NOT_YET_MEASURED)
+OPEN_BY_SOURCE: Final[str] = "open, carried to this gate by its source record"
+AGENT_PICK: Final[str] = "agent pick, not a developer selection"
+ORCHESTRATOR_PICK: Final[str] = "orchestrator pick, not a developer selection"
+PLANNER_PICK: Final[str] = "planner pick, not a developer selection"
+R53_01_QUALIFIER: Final[str] = (
+    "ruled in its source record; carried out in Phase 55 by D55-02 (plan 55-01)"
+)
+EMS53_QUALIFIER: Final[str] = (
+    "ruled three times in its source record; the records differ; carried to this gate by "
+    "53-VERIFICATION.md"
+)
+WARNING_BY_SOURCE: Final[str] = "open, a warning carried to this gate by its source record"
+VERIFICATION_WARNING: Final[str] = "open, a verification warning carried to this gate"
+CR5129_QUALIFIER: Final[str] = (
+    "each id ruled in its R51 ruling in Phase 51; never put to the v6.1 gate"
+)
+D55_01_TEST: Final[str] = (
+    "test_a_store_side_global_or_nonlocal_namespace_binding_is_reported_bound_more_than_once"
+)
+T5098_QUALIFIER: Final[str] = (
+    "plan disposition accept, an agent reading, not a developer ruling; D55-01 added "
+    f"`{D55_01_TEST}`"
+)
+NEXT_QUALIFIER: Final[str] = (
+    "selections recorded in v6.0; the pair is contradictory and both items stay NOT YET RULED"
+)
+PENDING_QUALIFIER: Final[str] = "pending, measured after F"
+MEASURED_QUALIFIER: Final[str] = "recorded as measured at F"
+SUITE_ITEMS: Final[tuple[str, ...]] = ("RUN_FAILED", "RUN_CEILING", "RUN_STANDBY", "EMS55")
+# A measured suite item points at the section that holds its figures.
+SUITE_ITEM_SECTIONS: Final[dict[str, str]] = {
+    "RUN_FAILED": SUITE_HEADING,
+    "RUN_CEILING": SUITE_HEADING,
+    "RUN_STANDBY": RUN_HEADING,
+    "EMS55": EMS_HEADING,
+}
+
+ITEM_QUALIFIERS: Final[dict[str, str]] = {
+    "V50R3_01": OPEN_BY_SOURCE,
+    "W52_01": OPEN_BY_SOURCE,
+    "R52_01": AGENT_PICK,
+    "R52_02": AGENT_PICK,
+    "R52_03": AGENT_PICK,
+    "R53_01": R53_01_QUALIFIER,
+    "R53_04": ORCHESTRATOR_PICK,
+    "R53_05": ORCHESTRATOR_PICK,
+    "R53_06": ORCHESTRATOR_PICK,
+    "R53_07": ORCHESTRATOR_PICK,
+    "EMS53": EMS53_QUALIFIER,
+    "T11_HEADROOM": WARNING_BY_SOURCE,
+    "P54_W1": VERIFICATION_WARNING,
+    "P54_W2": VERIFICATION_WARNING,
+    "P54_W4": VERIFICATION_WARNING,
+    "G_CR5129": CR5129_QUALIFIER,
+    "T_50_98": T5098_QUALIFIER,
+    "NEXT": NEXT_QUALIFIER,
+    "NEXT_NONE": NEXT_QUALIFIER,
+    **{f"R54_{n:02d}": AGENT_PICK for n in range(1, 11)},
+    **{f"R55_{n:02d}": ORCHESTRATOR_PICK for n in range(1, 5)},
+    **{f"R55_{n:02d}": PLANNER_PICK for n in range(5, 8)},
+}
+
+TITLE_PREFIX: Final[str] = "**Title:** "
+OUTCOME_PREFIX: Final[str] = "**Outcome (agent-prepared reading):** "
+OUTCOME_SEPARATOR: Final[str] = " -- "
+QUESTION_LABEL: Final[str] = "**Question as it will be asked:**"
+OPTIONS_LABEL: Final[str] = "**Options offered, in order:**"
+POINTER_PREFIX: Final[str] = "The measured figures are in the section "
+
+# G_CR5129 (KROUTE-01): the count of its Covers ids, as a FIG line read from the Phase 51 record.
+CR5129_FIG_NAME: Final[str] = "cr5129_distinct_id_count"
+CR5129_COMMAND: Final[str] = (
+    "./.venv/Scripts/python.exe -c \"import sys; sys.path.insert(0, 'tests'); import "
+    'v62_closing_gate as g; print(len(g.cr5129_ids_at(g.CR5129_SOURCE_COMMIT)))"'
+)
+
+
+def title_line(item: str) -> str:
+    return f"{TITLE_PREFIX}{g.ITEM_TITLES[item]}"
+
+
+def outcome_line(outcome: str, qualifier: str) -> str:
+    return f"{OUTCOME_PREFIX}{outcome}{OUTCOME_SEPARATOR}{qualifier}"
+
+
+def outcome_rows(item: str) -> tuple[tuple[str, str], ...]:
+    """Every (outcome, qualifier) `item` can state: one row, or two for a suite-dependent item
+    (pending, then measured)."""
+    if item in SUITE_ITEMS:
+        return ((NOT_YET_MEASURED, PENDING_QUALIFIER), (RECORDED, MEASURED_QUALIFIER))
+    return ((RECORDED, ITEM_QUALIFIERS[item]),)
+
+
+def option_lines(item: str) -> list[str]:
+    """Each offered label with its description, in order, exactly as the gate pins them."""
+    return [
+        f"- {_BT}{label}{_BT}{OUTCOME_SEPARATOR}{g.OPTION_DESCRIPTIONS[item][label]}"
+        for label in g.OFFERED_OPTIONS[item]
+    ]
+
+
+@functools.cache
+def _earliest(root: Path, path: str, start: str) -> str:
+    """earliest_commit_holding, read once per (root, path, marker) in a process."""
+    return earliest_commit_holding(root, path, start)
+
+
+@functools.cache
+def _item_quote_lines(quote: str, root: Path = REPO_ROOT) -> tuple[str, ...]:
+    """The quote block of an item quote: a blob quote of the path's bytes at HEAD, or a slice at
+    the earliest commit holding its start marker, as `quote_block` renders it."""
+    if quote in ITEM_BLOB_QUOTES:
+        path = ITEM_BLOB_QUOTES[quote]
+        return tuple(blob_quote_lines(quote, path, blob_at(root, "HEAD", path)))
+    path, start, end = ITEM_QUOTES[quote]
+    commit = _earliest(root, path, start)
+    source = p61._decoded(blob_at(root, commit, path))
+    text = slice_quote(source, start, end)
+    return tuple(
+        packet46.quote_lines(quote, path, commit, packet46.start_line(source, start), text)
+    )
+
+
+def cr5129_fig_line(root: Path = REPO_ROOT) -> str:
+    """The G_CR5129 count, from 51-RULINGS-EXECUTE.md at g.CR5129_SOURCE_COMMIT."""
+    data = blob_at(root, g.CR5129_SOURCE_COMMIT, g.CR5129_SOURCE_PATH)
+    count = len(g.cr5129_ids(p61._decoded(data)))
+    return _fig(CR5129_FIG_NAME, count, _source(g.CR5129_SOURCE_PATH, data), CR5129_COMMAND)
+
+
+def _inputs_state(inputs: dict[str, Any] | None) -> str:
+    """The suite state of the inputs; None is the PENDING inputs (no suite record)."""
+    if inputs is None:
+        return "PENDING"
+    return suite_state(inputs.get("record_json"), inputs.get("mismatch_text"))
+
+
+def render_item_section(item: str, inputs: dict[str, Any] | None = None) -> str:
+    """One gate item's packet section, without a trailing newline. `inputs` None reads as the
+    PENDING inputs."""
+    out: list[str] = [SECTION_HEADING_PREFIX + item, "", title_line(item), ""]
+    out += [g.covers_line(item), ""]
+    for quote in item_quote_ids(item):
+        out += [*_item_quote_lines(quote), ""]
+    if item == "G_CR5129":
+        out += [cr5129_fig_line(), ""]
+    if item in SUITE_ITEMS:
+        pending = ems_section_state(_inputs_state(inputs)) == "PENDING"
+        outcome, qualifier = outcome_rows(item)[0 if pending else 1]
+        if not pending:
+            out += [f"{POINTER_PREFIX}{SUITE_ITEM_SECTIONS[item].removeprefix('## ')}.", ""]
+    else:
+        ((outcome, qualifier),) = outcome_rows(item)
+    out += [outcome_line(outcome, qualifier), ""]
+    out += [QUESTION_LABEL, "", g.QUESTIONS[item], ""]
+    out += [OPTIONS_LABEL, "", *option_lines(item)]
+    return "\n".join(out)
+
+
+def render_item_sections(inputs: dict[str, Any] | None = None) -> str:
+    """Every item section, in ASK_CALLS order, separated by one blank line."""
+    return "\n\n".join(render_item_section(item, inputs) for item in g.ITEM_IDS)
+
+
+def pick_items() -> tuple[str, ...]:
+    """The PICK items, in ASK_CALLS order."""
+    return tuple(item for item in g.ITEM_IDS if g.ITEM_KINDS[item] == g.PICK)
+
+
+def picks_display(packet_text: str) -> str:
+    """What the orchestrator shows the developer before the first call: the packet's
+    `## Section <ITEM>` blocks of the PICK items, verbatim, in ASK_CALLS order, joined by one
+    blank line. A section the text does not hold raises ValueError."""
+    return "\n\n".join(
+        packet_section(packet_text, SECTION_HEADING_PREFIX + item).rstrip("\n")
+        for item in pick_items()
+    )
+
+
+def _quote_problems(
+    name: str,
+    block: packet46.Block,
+    body: str,
+    root: Path,
+    table: dict[str, QuoteSource],
+) -> list[str]:
+    """Copy-adapted from v61_closing_packet._quote_problems: the earliest commit is read once per
+    (path, marker) through `_earliest`."""
+    if block.ident not in table:
+        return [f"{name}: not in the quote table"]
+    path, start, end = table[block.ident]
+    if block.path != path:
+        return [f"{name}: path {block.path} is not {path}"]
+    commit = _earliest(root, path, start)
+    problems: list[str] = []
+    if short(commit) != block.commit:
+        problems.append(f"{name}: commit {block.commit} is not the earliest holding its start")
+    at_commit = p61._decoded(blob_at(root, commit, path))
+    if str(packet46.start_line(at_commit, start)) != block.where:
+        problems.append(f"{name}: line {block.where} is not its start marker's line")
+    at_head = p61._decoded(blob_at(root, "HEAD", path))
+    for label, source in (("cited commit", at_commit), ("HEAD", at_head)):
+        if slice_quote(source, start, end) != body:
+            problems.append(f"{name}: body differs from its source at {label}")
+    return problems
+
+
+DERIVED_PROBLEM: Final[str] = "{name}: no derived kind is defined for the v6.2 packet"
+
+
+def block_problems(
+    text: str,
+    *,
+    repository_root: Path = REPO_ROOT,
+    quotes: dict[str, QuoteSource] | None = None,
+    blob_quotes: dict[str, str] | None = None,
+) -> list[str]:
+    """One problem per quote block whose body, commit or line differs from what code computes,
+    and one per derived block (none is defined for the v6.2 packet).
+
+    Copy-adapted from v61_closing_packet.block_problems, which reads v6.1's quote tables and
+    checks v6.1 gate-derived blocks."""
+    table = QUOTES if quotes is None else quotes
+    blob_table = BLOB_QUOTES if blob_quotes is None else blob_quotes
+    try:
+        blocks = find_quote_blocks(text)
+    except QuoteMarkerError as error:
+        return [str(error)]
+    problems: list[str] = []
+    for block in blocks:
+        name = f"{block.kind} {block.ident}"
+        if block.kind != "quote":
+            problems.append(DERIVED_PROBLEM.format(name=name))
+            continue
+        try:
+            body = packet46.unquote(block.lines)
+            if block.ident in blob_table:
+                found = p61._blob_quote_problems(name, block, body, repository_root, blob_table)
+            else:
+                found = _quote_problems(name, block, body, repository_root, table)
+            problems.extend(found)
+        except (QuoteMarkerError, OSError, KeyError, ValueError) as error:
+            problems.append(f"{name}: {error}")
+    return problems
+
+
+# The packet's own pinned lines (plan 55-05 Task 2 adds to them); blanked like the gate's forms.
+PACKET_PINNED_LINES: Final[frozenset[str]] = frozenset()
+
+COPY_ADAPTED.update(
+    {
+        "_quote_problems": "v6.1's reads the earliest commit per block, not once per marker",
+        "block_problems": "v6.1's reads v6.1's quote tables and checks v6.1 gate-derived blocks",
+        "render_item_section": "v6.1's reads v6.1's items, outcome rows and derived blocks",
+        "render_item_sections": "v6.1's calls v6.1's render_item_section",
+        "outcome_line": "v6.1's has no v6.2 outcome words",
+    }
+)

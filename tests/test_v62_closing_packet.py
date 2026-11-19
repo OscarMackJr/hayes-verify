@@ -1310,7 +1310,7 @@ def test_the_disclosures_are_present() -> None:
     assert disclosure_problems(no_w3) == [
         f"the disclosure quotes are {list(DISCLOSURE_QUOTE_IDS[:-1])}"
     ]
-    cut = text.replace(p.CEILING_DISCLOSURE, p.CEILING_DISCLOSURE[:60], 1)
+    cut = text.replace(p.CEILING_DISCLOSURE, p.CEILING_DISCLOSURE[:-1], 1)  # tokens kept
     assert disclosure_problems(cut) == [f"statement absent: {p.CEILING_DISCLOSURE[:40]!r}"]
     changed = text.replace(f"= {SC1_TOKEN} |", "= 690,725,726 |", 1)
     assert len(disclosure_problems(changed)) == 1

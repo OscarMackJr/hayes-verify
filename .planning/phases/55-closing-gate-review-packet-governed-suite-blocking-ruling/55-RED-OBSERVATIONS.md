@@ -389,3 +389,12 @@ FAILED tests/test_v62_closing_packet.py::test_the_committed_packet_passes_every_
 
 The whole file and `tests/test_v62_closing_gate.py` run after this commit, since every new test
 reads the packet at HEAD.
+
+After the packet commit `0c1d11be43`: `tests/test_v62_closing_gate.py` `23 passed in 15.84s`; the
+packet test file `1 failed, 23 passed in 94.05s (0:01:34)`. The failure was the new test's own
+planted leg, not the packet: `test_the_disclosures_are_present` cut the ceiling statement to its
+first sixty characters, which also removed the `--write-manifest` token, so the helper reported
+two problems where the leg expected one (`Left contains one more item: "token absent:
+'`--write-manifest`'"`). Fixed in the test alone: the leg now drops the statement's last
+character, so only the statement check reports. No module, packet or assertion of an earlier
+plan changed; the packet's render is unchanged.

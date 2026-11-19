@@ -15,6 +15,9 @@ Modes:
   --nodes --end <rev> <main-out> <long-out>  verifies every def at <rev>, writes the main and long run
                                              lists (LF), prints REFS <r> NODES <m> LONG <l>
   --dirty-reach --end <rev>                  prints the worktree disclosure lines at EV
+  --map --base <B> --end <rev>               writes 57-NYQUIST-MAP.md from render_map(base, EV); prints
+                                             WROTE <path>, or NOTHING WRITTEN (exit 1) when EV is absent
+                                             or a map is already committed at <rev>
   --base <B> --end <rev> [--pending-ok]      the default check: totals line, PENDING lines, PROBLEM lines,
                                              then PROBLEMS <n>
 
@@ -823,6 +826,170 @@ def run_dirty(loader, end: str) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- the map
+
+CLASS_NAME = {"MAPPED": "MAPS", "MEASURED": "MEASURED", "MIXED": "MIXED", "RESIDUAL": "RESIDUAL",
+              "GAP": "GAP"}
+DISCLOSED_LAST = (V62_PACKET, "tests/test_suite_shard_six_tools.py",
+                  "tests/test_run_service_store_gates.py", LONG_FILE)
+SHARD_TOOLS = "scripts/suite_shard_tools.py"
+
+
+def _base_text(ctx: Ctx, nn: str) -> list[str]:
+    data = ctx.loader.show(ctx.base, FILES[nn][0])
+    return data.decode("utf-8").split("\n") if data is not None else []
+
+
+def _first_cell(lines: list[str], line: int) -> str:
+    text = lines[line - 1] if line <= len(lines) else ""
+    cells = text.split("|")
+    return cells[1].strip() if text.startswith("|") and len(cells) > 1 else ""
+
+
+def _src_name(ctx: Ctx, passed_id: str) -> str:
+    return ctx.evid.src.get(passed_id, "?").rsplit("/", 1)[-1]
+
+
+def _ref_detail(ctx: Ctx, ref: str) -> str:
+    e = ctx.evid
+    if "::" in ref:
+        pid = next((x for x in sorted(e.passed) if x == ref or x.startswith(ref + "[")), None)
+        return f"{ref} PASSED ({_src_name(ctx, pid)})"
+    pid = next((x for x in sorted(e.passed) if x.startswith(ref + "::")), None)
+    return (f"{ref} file: {e.pcount.get(ref, 0)} passed, {e.fcount.get(ref, 0)} failed, "
+            f"{e.skips.get(ref, 0)} skipped, {e.xfails.get(ref, 0)} xfail ({_src_name(ctx, pid)})")
+
+
+def _leg_detail(ctx: Ctx, kind: str, lid: str) -> str:
+    if kind == "git":
+        return f"git leg {lid} holds at {ctx.ev[:10]}"
+    code, last = ctx.run_for(lid)
+    name = LEG_PATH[lid].rsplit("/", 1)[1]
+    return f"{name} {LEG_ARGS[lid]} exit {code} last {last} (57-RECORD-RUNS.txt)"
+
+
+def _diff_counts(loader, a: str, b: str, path: str) -> tuple[int, int]:
+    out = loader.diff_u0(a, b, path).decode("utf-8").split("\n")
+    return (sum(1 for x in out if x.startswith("+") and not x.startswith("+++")),
+            sum(1 for x in out if x.startswith("-") and not x.startswith("---")))
+
+
+def _frontmatter(text: str) -> str:
+    parts = text.split("\n---", 2)
+    block = parts[0] + ("\n---" + parts[1] if len(parts) > 1 else "")
+    found = []
+    for key in ("status", "nyquist_compliant", "wave_0_complete"):
+        m = re.search(rf"^{key}:.*$", block, re.MULTILINE)
+        found.append(m[0].strip() if m else f"{key}: (absent)")
+    return "; ".join(found)
+
+
+def render_map(loader, base: str, ev: str) -> str:
+    ctx = Ctx(loader, base, ev)
+    rows = RULES["V"](ctx)
+    ctx.rows = rows
+    cells = {nn: _base_text(ctx, nn) for nn in FILES}
+    hdr = ctx.evid.headers
+    runs = "; ".join(f"{path.rsplit('/', 1)[1]} run_commit {hdr.get(path, {}).get('run_commit', '?')} "
+                     f"date {hdr.get(path, {}).get('date', '?')}" for path in TRANSCRIPTS)
+    out = ["# Phase 57 -- Nyquist map of 53-VALIDATION.md and 55-VALIDATION.md (LNYQ-01, SC2)", "",
+           "Written by code (`57-NYQUIST-CHECK.py.txt --map`, plan 57-04); it rules on nothing. "
+           f"Base {base}; EV {ev} (the commit that added 57-RUN-NODES.txt). Transcripts: {runs}. "
+           "Reproduce with `./.venv/Scripts/python.exe "
+           f".planning/phases/57-nyquist-validation-of-phases-52-53-55/57-NYQUIST-CHECK.py.txt --base {base} "
+           f"--end {ev}`. Pinned blobs: 53-VALIDATION.md {FILES['53'][1]}; 55-VALIDATION.md "
+           f"{FILES['55'][1]}. Neither VALIDATION file is edited; each row's status lives here and in "
+           "57-CHECKPOINT-NYQ.md (D57-03, SC4, Q12). Classes: MAPS (every named test or leg passed at "
+           "EV), MEASURED (a record check read as measured, R57-01), MIXED (a mapped part and a "
+           "residual remainder), RESIDUAL (no repeatable check). The governed run at F is not "
+           "per-node evidence (D57-01).", "",
+           "## Totals", "", totals_line(rows), "", "## Rows", ""]
+    for r in rows:
+        first = _first_cell(cells[r["nn"]], r["line"])
+        head = f"- {r['nn']}-VALIDATION.md:{r['line']} {first} -- {CLASS_NAME[r['status']]} -- "
+        if r["status"] == "RESIDUAL":
+            detail = "see Gaps"
+        elif r["status"] == "GAP":
+            detail = r["reason"]
+        else:
+            parts = [_ref_detail(ctx, ref) for ref in r["nodes"] + r["files"]]
+            parts += [_leg_detail(ctx, kind, lid) for kind, lid in r["legs"]]
+            detail = "; ".join(parts)
+            if r["status"] == "MEASURED":
+                detail += "; " + r["reason"]
+            elif r["status"] == "MIXED":
+                detail += "; remainder residual (see Gaps)"
+            if r["key"] in REPAIRED_ROWS:
+                detail += f"; rests on {V62_PACKET} as repaired by {REPAIR[:10]} after R (55-POSTREC-RULING.md)"
+        out.append(head + detail)
+    gaps = [r for r in rows if r["status"] in ("MIXED", "RESIDUAL", "GAP")]
+    out += ["", f"## Gaps ({len(gaps)})", ""]
+    out += [f"- {r['nn']}-VALIDATION.md:{r['line']} -- {RESIDUAL[r['key']] if r['status'] != 'GAP' else r['reason']}"
+            for r in gaps]
+    out += ["", "## Measured (ruled, not re-ruled)", ""]
+    out += [f"- {r['nn']}-VALIDATION.md:{r['line']} -- {MEASURED[r['key']]}" for r in rows if r["cls"] == "M"]
+    for lid in CONTEXT_LEGS:
+        got = ctx.run_for(lid)
+        out.append(f"- context leg {lid}: {LEG_PATH[lid].rsplit('/', 1)[1]} {LEG_ARGS[lid]} exit "
+                   f"{got[0] if got else 'none'} last {got[1] if got else 'none'} (57-RECORD-RUNS.txt)")
+    out += ["", "## Disclosures", ""]
+    for path in DISCLOSED_LAST:
+        last = loader.last_change([path], ev)
+        out.append(f"- last change at EV of {path}: {last[:10] if last else 'none'}")
+    a1, r1 = _diff_counts(loader, P0_53, END53, SHARD_TOOLS)
+    a2, r2 = _diff_counts(loader, P0_53, ev, SHARD_TOOLS)
+    lines_at = []
+    for rev in (END53, ev):
+        raw = loader.show(rev, SHARD_TOOLS)
+        lines_at.append(str(raw.count(b"\n")) if raw is not None else "absent")
+    out.append(f"- 53-VALIDATION.md:45 behaviour clause (R57-04, not the command cell): {SHARD_TOOLS} "
+               f"changed +{a1} -{r1} lines from {P0_53[:10]} to {END53[:10]} and +{a2} -{r2} lines from "
+               f"{P0_53[:10]} to EV; its line count is {lines_at[0]} at {END53[:10]} and {lines_at[1]} at EV")
+    for nn in FILES:
+        data = loader.show(base, FILES[nn][0])
+        fm = _frontmatter(data.decode("utf-8")) if data is not None else "absent"
+        out.append(f"- {nn}-VALIDATION.md frontmatter as read at base, stated as read and not edited: {fm}")
+    out += dirty_reach_lines(loader, ev)
+    out += ["", "## Phase 52 and Phase 54", "",
+            "- Phase 52 Nyquist N/A record: 57-PHASE52-NA-RECORD.md (SC1)",
+            "- Phase 54 rests on P54_W4: 57-PHASE54-W4-RECORD.md (SC4, P54_W4)", ""]
+    return "\n".join(out)
+
+
+def rule_M(ctx: Ctx, pending_ok: bool = False) -> tuple[list[str], list[str]]:
+    data = ctx.loader.show(ctx.end, MAP_PATH)
+    if data is None:
+        if pending_ok:
+            return [], ["map absent"]
+        return [f"M1 map absent at {ctx.end[:10]}"], []
+    if data != render_map(ctx.loader, ctx.base, ctx.ev).encode("utf-8"):
+        return [f"M2 the map at {ctx.end[:10]} differs from render_map(base, EV)"], []
+    return [], []
+
+
+RULES["M"] = rule_M
+
+
+def run_map(loader, base: str, end: str) -> int:
+    ev = loader.added_by(RUN_NODES, end)
+    if ev is None:
+        print(f"PROBLEM E1 evidence: 57-RUN-NODES.txt is not committed at {end[:10]}")
+        print("NOTHING WRITTEN")
+        return 1
+    if loader.show(end, MAP_PATH) is not None:
+        print(f"PROBLEM a map is already committed at {end[:10]}")
+        print("NOTHING WRITTEN")
+        return 1
+    data = render_map(loader, base, ev).encode("utf-8")
+    if b"\r" in data:
+        print("PROBLEM the map holds a CR")
+        print("NOTHING WRITTEN")
+        return 1
+    (ROOT / MAP_PATH).write_bytes(data)
+    print(f"WROTE {MAP_PATH}")
+    return 0
+
+
 # ---------------------------------------------------------------- self-test world
 
 
@@ -929,8 +1096,8 @@ def has_code(res: dict, code: str) -> bool:
     return any(p.startswith(code + " ") for p in res["problems"])
 
 
-def check_world(loader, end: str = EV_LABEL, pending_ok: bool = True) -> dict:
-    return run_check(loader, BASE, end, pending_ok)
+def check_world(loader, end: str | None = None, pending_ok: bool = True) -> dict:
+    return run_check(loader, BASE, end or getattr(loader, "self_end", EV_LABEL), pending_ok)
 
 
 def _t(path: str) -> bytes:
@@ -1026,8 +1193,21 @@ def run_mutant(name: str, build, effect, code: str) -> bool:
     return True
 
 
+MAP_LABEL = _sha("map57")
+
+
+def map_world(change: bool = False):
+    """A world whose history ends with a committed map equal to render_map (or one character off)."""
+    text = render_map(world(), BASE, EV_LABEL).encode("utf-8")
+    if change:
+        text = text.replace(b"Phase 57", b"Phase 58", 1)
+    w = world(tail=[(MAP_LABEL, "docs(57-04): map", {MAP_PATH: text})])
+    w.self_end = MAP_LABEL
+    return w
+
+
 def baseline_world():
-    return world(), EV_LABEL
+    return map_world(), MAP_LABEL
 
 
 def baseline() -> bool:
@@ -1035,7 +1215,7 @@ def baseline() -> bool:
         w, end = baseline_world()
         res = check_world(w, end, pending_ok=False)
         lines = dirty_reach_lines(w, EV_LABEL)
-        ok = (res["totals"] == EXPECTED_TOTALS and res["problems"] == []
+        ok = (res["totals"] == EXPECTED_TOTALS and res["problems"] == [] and res["pending"] == []
               and lines[0].startswith("- worktree at run time: 1 modified tracked paths")
               and lines[-1].startswith("- rows resting on a dirty path"))
         if not ok:
@@ -1048,7 +1228,9 @@ def baseline() -> bool:
         return False
 
 
-EXTRA_CASES: list = []
+EXTRA_CASES: list = [
+    ("s12", lambda: map_world(change=True), lambda r: has_code(r, "M2"), "M"),
+]
 
 
 def self_test() -> int:
@@ -1090,6 +1272,8 @@ def main(argv: list[str]) -> int:
             return run_nodes(loader, opts["--end"], rest[0], rest[1])
         if flags == {"--dirty-reach"} and set(opts) == {"--end"} and not rest:
             return run_dirty(loader, opts["--end"])
+        if flags == {"--map"} and set(opts) == {"--base", "--end"} and not rest:
+            return run_map(loader, opts["--base"], opts["--end"])
         if set(opts) == {"--base", "--end"} and not rest and flags <= {"--pending-ok"}:
             res = run_check(loader, opts["--base"], opts["--end"], "--pending-ok" in flags)
             print("\n".join(output_lines(res)))
@@ -1099,7 +1283,7 @@ def main(argv: list[str]) -> int:
         print("PROBLEMS 1")
         return 1
     print("usage: --self-test | --nodes --end <rev> <main-out> <long-out> | --dirty-reach --end <rev> | "
-          "--base <B> --end <rev> [--pending-ok]")
+          "--map --base <B> --end <rev> | --base <B> --end <rev> [--pending-ok]")
     return 2
 
 

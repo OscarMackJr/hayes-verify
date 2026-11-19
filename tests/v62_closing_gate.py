@@ -70,7 +70,12 @@ IMPORTED_FROM_V61: Final[tuple[str, ...]] = (
 )
 
 # Each v6.1 function copied and adapted here, with the reason it is not imported.
-COPY_ADAPTED: Final[dict[str, str]] = {}
+COPY_ADAPTED: Final[dict[str, str]] = {
+    "item_question": "v6.1's reads g61.ITEM_TITLES, g61.COVERS and its Phase 51 packet name",
+    "no_action_problems": (
+        "v6.1's reads g61.INTENT_VALUES, which lacks KEPT and WITHDRAWN"
+    ),
+}
 
 # ---------------------------------------------------------------------------------------------
 # Paths
@@ -509,3 +514,150 @@ def inventory_problems(
         for ident in set(counts) - carried_set - set(FIXED_INVENTORY)
     ]
     return sorted(problems)
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-02 Task 2: the offered options, recorded values, option descriptions and questions, fixed
+# (KGATE-03, D55-05, R55-07). No question quotes a source, so no quote span is needed (R55-07).
+# ---------------------------------------------------------------------------------------------
+
+ACCEPT_LABEL: Final[str] = "Accept the outcome as recorded"
+FIX_LATER_LABEL: Final[str] = "Fix in a later milestone"
+RATIFY_LABEL: Final[str] = "Ratify"
+REOPEN_LABEL: Final[str] = "Reopen"
+KEEP_LABELS: Final[dict[str, str]] = {
+    item: f"Keep the v6.0 {item} selection" for item in _NEXT_ITEMS
+}
+WITHDRAW_LABELS: Final[dict[str, str]] = {
+    item: f"Withdraw the v6.0 {item} selection" for item in _NEXT_ITEMS
+}
+
+ACCEPTED_AS_RECORDED: Final[str] = "ACCEPTED_AS_RECORDED"
+FIX_LATER: Final[str] = "FIX_LATER"
+RATIFIED: Final[str] = "RATIFIED"
+REOPENED: Final[str] = "REOPENED"
+KEPT: Final[str] = "KEPT"
+WITHDRAWN: Final[str] = "WITHDRAWN"
+NOT_RULED: Final[str] = "NOT_RULED"
+INTENT_VALUES: Final[frozenset[str]] = frozenset(
+    {ACCEPTED_AS_RECORDED, FIX_LATER, RATIFIED, REOPENED, KEPT, WITHDRAWN, NOT_RULED}
+)
+
+
+def _options(item: str) -> tuple[str, ...]:
+    kind = ITEM_KINDS[item]
+    if kind == FINDING:
+        return (ACCEPT_LABEL, FIX_LATER_LABEL, NOT_RULING_NOW)
+    if kind == PICK:
+        return (RATIFY_LABEL, REOPEN_LABEL, NOT_RULING_NOW)
+    return (KEEP_LABELS[item], WITHDRAW_LABELS[item], NOT_RULING_NOW)
+
+
+OFFERED_OPTIONS: Final[dict[str, tuple[str, ...]]] = {item: _options(item) for item in ITEM_IDS}
+
+_KIND_VALUES: Final[dict[str, tuple[str, str, str]]] = {
+    FINDING: (ACCEPTED_AS_RECORDED, FIX_LATER, NOT_RULED),
+    PICK: (RATIFIED, REOPENED, NOT_RULED),
+    NEXT_PAIR: (KEPT, WITHDRAWN, NOT_RULED),
+}
+
+LABEL_TO_VALUE: Final[dict[str, dict[str, str]]] = {
+    item: dict(zip(OFFERED_OPTIONS[item], _KIND_VALUES[ITEM_KINDS[item]], strict=True))
+    for item in ITEM_IDS
+}
+
+
+def _descriptions(item: str) -> tuple[str, str, str]:
+    kind = ITEM_KINDS[item]
+    if kind == FINDING:
+        return (
+            f"{item}: the outcome the packet records is kept for the ids this question names.",
+            (
+                f"{item}: the ids this question names are recorded for a fix in a later "
+                "milestone; nothing is fixed in v6.2."
+            ),
+            f"{item}: the ids this question names stay NOT_RULED and open.",
+        )
+    if kind == PICK:
+        return (
+            f"{item}: the pick is recorded as ratified for the one id named.",
+            (
+                f"{item}: the pick is recorded as reopened for the one id named; nothing is "
+                "changed in v6.2."
+            ),
+            f"{item}: the one id named stays NOT_RULED and open.",
+        )
+    return (
+        f"{item}: the v6.0 selection is recorded as kept; nothing else is changed in v6.2.",
+        f"{item}: the v6.0 selection is recorded as withdrawn; nothing else is changed in v6.2.",
+        f"{item}: the one id named stays NOT_RULED and open.",
+    )
+
+
+OPTION_DESCRIPTIONS: Final[dict[str, dict[str, str]]] = {
+    item: dict(zip(OFFERED_OPTIONS[item], _descriptions(item), strict=True)) for item in ITEM_IDS
+}
+
+_OTHER_SENTENCE: Final[str] = (
+    "Text typed under Other is recorded verbatim and never mapped onto an option."
+)
+
+
+def item_question(item: str) -> str:
+    """The question of an item, built from its kind, its title and the ids it covers."""
+    kind = ITEM_KINDS[item]
+    if kind == FINDING:
+        return (
+            f"{ITEM_TITLES[item]}. Ids: {_id_list(COVERS[item])}. Source and recorded outcome: "
+            f"{PACKET_NAME}, section {item}. Which outcome is recorded for exactly these ids? "
+            f"An answer covers only the ids this question names. {_OTHER_SENTENCE}"
+        )
+    if kind == PICK:
+        return (
+            f"{ITEM_TITLES[item]}. Id: {_id_list(COVERS[item])}. The pick and its basis: "
+            f"{PACKET_NAME}, section {item}. Is this pick ratified or reopened? An answer covers "
+            f"only the one id named. {_OTHER_SENTENCE}"
+        )
+    return (
+        "The v6.0 closing gate recorded a selection for NEXT and a selection for NEXT_NONE, a "
+        "contradictory pair, and both stay NOT YET RULED; the record is quoted in "
+        f"{PACKET_NAME}, section {item}. Is the v6.0 {item} selection kept or withdrawn? "
+        f"Whichever is chosen, v6.2 changes nothing outside its records. {_OTHER_SENTENCE}"
+    )
+
+
+QUESTIONS: Final[dict[str, str]] = {item: item_question(item) for item in ITEM_IDS}
+
+
+def ask_payload(index: int) -> list[dict]:
+    """The four AskUserQuestion entries of call `index` (0-9), in ASK_CALLS order."""
+    return [
+        {
+            "header": ITEM_HEADERS[item],
+            "question": QUESTIONS[item],
+            "multiSelect": False,
+            "options": [
+                {"label": label, "description": OPTION_DESCRIPTIONS[item][label]}
+                for label in OFFERED_OPTIONS[item]
+            ],
+        }
+        for item in ASK_CALLS[index]
+    ]
+
+
+def no_action_problems(options, descriptions, values) -> list[str]:
+    """Pure: each label or description holding a RUN_ACTION_WORDS or MORE_RUN_ACTION_WORDS word
+    (g61.wider_action_hits, which applies nothing while g61.WIDER_ACTION_RULE_ARMED is False),
+    and each value outside this module's INTENT_VALUES."""
+    problems = [
+        f"label {label!r}: holds {word!r}" for label in options for word in wider_action_hits(label)
+    ]
+    problems += [
+        f"description {text!r}: holds {word!r}"
+        for text in descriptions
+        for word in wider_action_hits(text)
+    ]
+    problems += [
+        f"value {value!r}: not an intent value" for value in values if value not in INTENT_VALUES
+    ]
+    return problems

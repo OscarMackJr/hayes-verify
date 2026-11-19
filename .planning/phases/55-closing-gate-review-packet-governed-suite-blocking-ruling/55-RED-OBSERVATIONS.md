@@ -135,3 +135,42 @@ after the shard-3 path and the estimate row were added:
 ```
 
 Ruff on both new files: `All checks passed!`
+
+## 55-02 Task 2
+
+KGATE-03 / D55-05 / R55-07. Base: the Task 1 commit `baffc86737`.
+
+RED (the five tests appended and run against `tests/v62_closing_gate.py` with the Task 2 tables,
+labels, values and descriptions in place, `QUESTIONS` holding an empty string per item,
+`ask_payload` returning `[]` and `no_action_problems` still bound to v6.1's (not yet
+copy-adapted); each fails inside its own body, none is an ImportError or collection error; the
+five Task 1 tests pass):
+
+```
+>       assert payload_digest() == PINNED_TEXT_SHA256
+E       AssertionError: assert '4d417efac518...1af198cfb7a8a' == '000000000000...0000000000000'
+>           assert g.QUESTIONS[item] == g.item_question(item), item
+E           AssertionError: R55_01
+>       assert all(g.QUESTIONS[item] for item in g.ITEM_IDS)
+E       assert False
+>       assert g.no_action_problems([], [description], []) == [
+E       assert [] == ["description...ds 'request'"]
+>       assert [len(call) for call in payloads] == [4] * 10
+E       assert [0, 0, 0, 0, 0, 0, ...] == [4, 4, 4, 4, 4, 4, ...]
+5 failed, 5 passed in 14.15s
+```
+
+GREEN (QUESTIONS built by `item_question`, `ask_payload` and the copy-adapted
+`no_action_problems` implemented; `PINNED_TEXT_SHA256` computed once from the module and pasted
+as a literal):
+
+```
+PINNED_TEXT_SHA256 = 553a878f6c19808a5632c0d0dff4c1936253f738f55632b0c4fb69852ff2bc06
+10 passed in 12.06s
+```
+
+No title or text tripped a sweep: `(Recommended)`, PREFERENCE_RE, AGENT_CONCLUSION_PATTERN and
+`wider_action_hits` give no hit over the 40 headers, titles, questions, labels and descriptions.
+
+`tests/test_lint_line_length_regression.py`: `8 passed in 2.58s`. Floor probe:
+`shard-3 recorded 1151 floor 802 margin 349`. Ruff on both files: `All checks passed!`

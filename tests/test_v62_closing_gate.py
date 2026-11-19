@@ -13,11 +13,14 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import collections
+import hashlib
+import json
 import re
 import subprocess
 from typing import Final
 
 import pytest
+import v6_closing_gate as g46
 import v61_closing_gate as g61
 import v62_closing_gate as g
 
@@ -205,3 +208,157 @@ def test_the_v61_gate_names_are_imported_by_identity() -> None:
         assert hasattr(g61, name), name
         assert getattr(g, name) is not getattr(g61, name), name
         assert reason.strip(), name
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-02 Task 2: the questions, options, descriptions and ask payloads are pinned by digest,
+# neutral, within the tool's limits, name every id they cover and hold no run-action word with
+# no pinned exception (KGATE-03, D55-05, R55-07, S12).
+# ---------------------------------------------------------------------------------------------
+
+# sha256 of the canonical JSON (sorted keys, ASCII, no spaces) of the ten ask payloads.
+PINNED_TEXT_SHA256: Final[str] = (
+    "553a878f6c19808a5632c0d0dff4c1936253f738f55632b0c4fb69852ff2bc06"
+)
+
+EXPECTED_INTENT_VALUES: Final[frozenset[str]] = frozenset(
+    {"ACCEPTED_AS_RECORDED", "FIX_LATER", "RATIFIED", "REOPENED", "KEPT", "WITHDRAWN", "NOT_RULED"}
+)
+FINDING_OPTIONS: Final[tuple[str, ...]] = (
+    "Accept the outcome as recorded",
+    "Fix in a later milestone",
+    "Not ruling now",
+)
+PICK_OPTIONS: Final[tuple[str, ...]] = ("Ratify", "Reopen", "Not ruling now")
+NEXT_OPTIONS: Final[dict[str, tuple[str, ...]]] = {
+    "NEXT": ("Keep the v6.0 NEXT selection", "Withdraw the v6.0 NEXT selection", "Not ruling now"),
+    "NEXT_NONE": (
+        "Keep the v6.0 NEXT_NONE selection",
+        "Withdraw the v6.0 NEXT_NONE selection",
+        "Not ruling now",
+    ),
+}
+V60_NONE_NOW_LABEL: Final[str] = "None now -- close v6.0 only"
+
+
+def _payloads() -> list[list[dict]]:
+    return [g.ask_payload(index) for index in range(10)]
+
+
+def payload_digest() -> str:
+    blob = json.dumps(_payloads(), sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("ascii")).hexdigest()
+
+
+def _gate_texts() -> list[str]:
+    texts: list[str] = []
+    for item in g.ITEM_IDS:
+        texts += [g.ITEM_HEADERS[item], g.ITEM_TITLES[item], g.QUESTIONS[item]]
+        texts += list(g.OFFERED_OPTIONS[item])
+        texts += list(g.OPTION_DESCRIPTIONS[item].values())
+    return texts
+
+
+def _token(ident: str) -> re.Pattern[str]:
+    """`ident` as a whole token: no letter, digit, `_` or `-` on either side."""
+    return re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(ident) + r"(?![A-Za-z0-9_-])")
+
+
+def _unnamed(item: str, question: str) -> list[str]:
+    return [ident for ident in g.COVERS[item] if _token(ident).search(question) is None]
+
+
+def test_questions_are_pinned_neutral_and_within_tool_limits() -> None:
+    assert set(g.QUESTIONS) == set(g.OFFERED_OPTIONS) == set(g.ITEM_IDS)
+    assert set(g.OPTION_DESCRIPTIONS) == set(g.LABEL_TO_VALUE) == set(g.ITEM_IDS)
+    assert g.INTENT_VALUES == EXPECTED_INTENT_VALUES
+    for call in g.ASK_CALLS:
+        headers = [g.ITEM_HEADERS[item] for item in call]
+        assert len(set(headers)) == len(headers), call
+    for item in g.ITEM_IDS:
+        assert 0 < len(g.ITEM_HEADERS[item]) <= 12, item
+        labels = g.OFFERED_OPTIONS[item]
+        assert len(labels) == 3 and len(set(labels)) == 3, item
+        assert labels[-1] == g.NOT_RULING_NOW, item
+        assert tuple(g.OPTION_DESCRIPTIONS[item]) == labels, item
+        assert tuple(g.LABEL_TO_VALUE[item]) == labels, item
+        assert set(g.LABEL_TO_VALUE[item].values()) <= g.INTENT_VALUES, item
+        expected = {
+            g.FINDING: FINDING_OPTIONS,
+            g.PICK: PICK_OPTIONS,
+        }.get(g.ITEM_KINDS[item], NEXT_OPTIONS.get(item))
+        assert labels == expected, item
+    for text in _gate_texts():
+        assert "(Recommended)" not in text, text
+        assert g.PREFERENCE_RE.search(text) is None, text
+        assert g.AGENT_CONCLUSION_PATTERN.search(text) is None, text
+    assert payload_digest() == PINNED_TEXT_SHA256
+
+
+def test_each_question_names_every_id_it_covers() -> None:
+    for item in g.ITEM_IDS:
+        assert g.QUESTIONS[item] == g.item_question(item), item
+        assert _unnamed(item, g.QUESTIONS[item]) == [], item
+        assert f"section {item}" in g.QUESTIONS[item], item
+    # Planted control: a question with one id taken out reports exactly that id.
+    question = g.QUESTIONS["G_CR5129"].replace("CR5129R3-I4, ", "")
+    assert _unnamed("G_CR5129", question) == ["CR5129R3-I4"]
+
+
+def test_no_question_option_or_description_holds_an_action_word() -> None:
+    assert g61.WIDER_ACTION_RULE_ARMED is True
+    assert all(g.QUESTIONS[item] for item in g.ITEM_IDS)
+    labels = [label for item in g.ITEM_IDS for label in g.OFFERED_OPTIONS[item]]
+    texts = [g.QUESTIONS[item] for item in g.ITEM_IDS]
+    texts += [text for item in g.ITEM_IDS for text in g.OPTION_DESCRIPTIONS[item].values()]
+    texts += [g.ITEM_HEADERS[item] for item in g.ITEM_IDS]
+    texts += [g.ITEM_TITLES[item] for item in g.ITEM_IDS]
+    values = [value for item in g.ITEM_IDS for value in g.LABEL_TO_VALUE[item].values()]
+    assert g.no_action_problems(labels, texts, values) == []
+    # No pinned exception: every text is swept whole, with no allowed hit.
+    assert not hasattr(g, "QUESTION_ACTION_HITS")
+    assert [text for text in labels + texts if g.wider_action_hits(text)] == []
+
+
+def test_the_action_word_rule_is_load_bearing(monkeypatch) -> None:
+    label = "Start the suite now"
+    assert g.no_action_problems([label], [], []) == ["label 'Start the suite now': holds 'start'"]
+    description = "A draft request is kept."
+    assert g.no_action_problems([], [description], []) == [
+        "description 'A draft request is kept.': holds 'draft'",
+        "description 'A draft request is kept.': holds 'request'",
+    ]
+    assert g.no_action_problems([], [], ["KEPT", "MERGED"]) == [
+        "value 'MERGED': not an intent value"
+    ]
+    # Disarm leg, in memory only: the wider word list is not applied.
+    monkeypatch.setattr(g61, "WIDER_ACTION_RULE_ARMED", False)
+    assert g.no_action_problems([label], [description], []) == []
+    monkeypatch.undo()
+    assert g.no_action_problems([label], [], []) == ["label 'Start the suite now': holds 'start'"]
+
+
+def test_the_ask_payloads_are_ten_calls_of_four_pinned_questions() -> None:
+    payloads = _payloads()
+    assert [len(call) for call in payloads] == [4] * 10
+    for call, items in zip(payloads, g.ASK_CALLS, strict=True):
+        for entry, item in zip(call, items, strict=True):
+            assert set(entry) == {"header", "question", "multiSelect", "options"}, item
+            assert entry["header"] == g.ITEM_HEADERS[item], item
+            assert entry["question"] == g.QUESTIONS[item], item
+            assert entry["multiSelect"] is False, item
+            assert [option["label"] for option in entry["options"]] == list(
+                g.OFFERED_OPTIONS[item]
+            ), item
+            for option in entry["options"]:
+                assert set(option) == {"label", "description"}, item
+                assert option["description"] == g.OPTION_DESCRIPTIONS[item][option["label"]]
+    # R55-07: the NEXT pair offers keep / withdraw / Not ruling now and quotes no v6.0 label.
+    v60_labels = (*g46.OFFERED_OPTIONS["NEXT"], g46.NONE_NOW_LABEL)
+    assert len(g46.OFFERED_OPTIONS["NEXT"]) == 4 and g46.NONE_NOW_LABEL == V60_NONE_NOW_LABEL
+    for item in ("NEXT", "NEXT_NONE"):
+        assert g.ITEM_KINDS[item] == g.NEXT_PAIR
+        assert g.OFFERED_OPTIONS[item] == NEXT_OPTIONS[item]
+        assert tuple(g.LABEL_TO_VALUE[item].values()) == ("KEPT", "WITHDRAWN", "NOT_RULED")
+        assert f"Is the v6.0 {item} selection kept or withdrawn?" in g.QUESTIONS[item]
+    assert [text for text in _gate_texts() for label in v60_labels if label in text] == []

@@ -299,7 +299,7 @@ ruled at the start and only their sub-forks are asked at each phase (Q8); a rule
 only the codes, counts and assertions its option names, and any other change is a developer stop (Q7);
 each plan names the exact `src/`, `schemas/`, `tests/` and `scripts/` paths it may edit (Q6).
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
-`.planning/v6.2-MILESTONE-START-RULINGS.md` (Q1-Q21).
+`.planning/v6.2-MILESTONE-START-RULINGS.md` (Q1-Q23).
 
 - [x] **Phase 52: Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line** - The v6.2
   dispatch rule is recorded, the 27 v6.1 ids are back-filled into SUMMARY metadata by hand, Phase 50 is
@@ -2473,7 +2473,7 @@ text.
      checkbox is unticked (the `49-VALIDATION.md` :5 / :91 contradiction is resolved).
   4. The residual checkpoint's answers are recorded verbatim from the orchestrator's own
      `AskUserQuestion`, the record is committed, and a partial ruling closes only the residuals it names.
-**Plans**: 7 plans (54-01..54-07), 7 strictly sequential waves; 54-06 is the blocking residual checkpoint, orchestrator-run and not autonomous; rulings D54-01..05 in 54-CONTEXT.md, planning picks R54-01..10 in 54-RULINGS-PLAN.md
+**Plans**: 8 plans (54-01..54-08), 8 strictly sequential waves; 54-06 is the blocking residual checkpoint, orchestrator-run and not autonomous; rulings D54-01..05 in 54-CONTEXT.md, planning picks R54-01..10 in 54-RULINGS-PLAN.md
 - [x] 54-01-PLAN.md -- 47-VALIDATION.md, Phase 47 N/A as records-only (D54-04, SC2)
 - [x] 54-02-PLAN.md -- two gap tests with load-bearing companions: 49:51 store line pins, 51:61 Phase 51 record (D54-02)
 - [x] 54-03-PLAN.md -- 54-NYQUIST-CHECK.py.txt: row verdicts, map, rehearse, apply and cited modes, SELF-TEST 20/20

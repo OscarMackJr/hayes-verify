@@ -1,0 +1,334 @@
+# 56-ROADMAP-LINES -- line-neutral raw-byte edit of two stale ROADMAP.md lines (v6.2 carried item C9).
+#
+# Agent-written (plan 56-03 Task 1, LREC-01, start ruling Q11 "Line-neutral byte edit (Recommended)").
+# It rules on nothing.
+#
+# Usage: ./.venv/Scripts/python.exe <this file> --self-test | --apply | --check [--end <rev>]
+#
+# Standard library only. ROADMAP.md is CRLF with 2 bare CRs, so it is edited as bytes: each target line
+# is located by its whole content, its content replaced by a same-length text, and its own line ending
+# kept. --apply writes a temp file then os.replace, re-reads and restores the before-bytes on mismatch.
+# --check proves the one commit whose subject starts "docs(56-03):" is exactly that edit. --self-test
+# runs on the ROADMAP blob at the pinned commit and mutates bytes in memory only; it writes nothing.
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+ROADMAP_REL = ".planning/ROADMAP.md"
+ROADMAP = ROOT / ".planning" / "ROADMAP.md"
+TMP = ROOT / ".planning" / "ROADMAP.md.56-03.tmp"
+
+# Constants: encoded before any file is opened.
+OLD1 = "`.planning/v6.2-MILESTONE-START-RULINGS.md` (Q1-Q21).".encode("utf-8")
+NEW1 = "`.planning/v6.2-MILESTONE-START-RULINGS.md` (Q1-Q23).".encode("utf-8")
+OLD2 = (
+    "**Plans**: 7 plans (54-01..54-07), 7 strictly sequential waves; 54-06 is the blocking residual "
+    "checkpoint, orchestrator-run and not autonomous; rulings D54-01..05 in 54-CONTEXT.md, planning "
+    "picks R54-01..10 in 54-RULINGS-PLAN.md"
+).encode("utf-8")
+NEW2 = (
+    "**Plans**: 8 plans (54-01..54-08), 8 strictly sequential waves; 54-06 is the blocking residual "
+    "checkpoint, orchestrator-run and not autonomous; rulings D54-01..05 in 54-CONTEXT.md, planning "
+    "picks R54-01..10 in 54-RULINGS-PLAN.md"
+).encode("utf-8")
+SC3_MARK = "49-VALIDATION.md".encode("utf-8")
+C9_MARK = "Q1-Q21 citation), C8".encode("utf-8")
+H54 = "### Phase 54:".encode("utf-8")
+H55 = "### Phase 55:".encode("utf-8")
+PIN_COMMIT = "793082f5cc9feac5acaefe0c24fff66e3624fee1"
+SUBJECT_PREFIX = "docs(56-03):"
+
+assert len(OLD1) == len(NEW1) and len(OLD2) == len(NEW2)
+
+
+def git(args: list[str]) -> bytes:
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=env)
+    if proc.returncode != 0:
+        raise RuntimeError(
+            f"git {' '.join(args)} exited {proc.returncode}: "
+            f"{proc.stderr.decode('utf-8', 'replace').strip()}"
+        )
+    return proc.stdout
+
+
+def measure(data: bytes) -> dict:
+    bare_cr_at = [m.start() for m in re.finditer(rb"\r(?!\n)", data)]
+    lf = data.count(b"\n")
+    return {
+        "bytes": len(data),
+        "lf": lf,
+        "crlf": data.count(b"\r\n"),
+        "bare_cr": len(bare_cr_at),
+        "bare_cr_at": bare_cr_at,
+        "bare_lf": len(re.findall(rb"(?<!\r)\n", data)),
+        "lines": lf,
+    }
+
+
+def fmt_measure(m: dict) -> str:
+    return " ".join(f"{k}={m[k]}" for k in ("bytes", "lf", "crlf", "bare_cr", "bare_cr_at", "bare_lf", "lines"))
+
+
+def split(data: bytes) -> list[tuple[bytes, bytes]]:
+    pieces = data.split(b"\n")
+    parts: list[tuple[bytes, bytes]] = []
+    for n, piece in enumerate(pieces):
+        nl = b"\n" if n < len(pieces) - 1 else b""
+        if piece.endswith(b"\r"):
+            parts.append((piece[:-1], b"\r" + nl))
+        else:
+            parts.append((piece, nl))
+    assert b"".join(c + e for c, e in parts) == data
+    return parts
+
+
+def _only(indices: list[int], what: str) -> int:
+    if len(indices) != 1:
+        raise ValueError(f"{what}: expected exactly 1 match, found {len(indices)}")
+    return indices[0]
+
+
+def locate(parts: list[tuple[bytes, bytes]]) -> tuple[int, int, int, int]:
+    contents = [c for c, _ in parts]
+    i1 = _only([i for i, c in enumerate(contents) if c == OLD1], "OLD1 whole line")
+    i2 = _only([i for i, c in enumerate(contents) if c == OLD2], "OLD2 whole line")
+    h54 = _only([i for i, c in enumerate(contents) if c.startswith(H54)], "### Phase 54: heading")
+    h55 = _only([i for i, c in enumerate(contents) if c.startswith(H55)], "### Phase 55: heading")
+    if not h54 < i2 < h55:
+        raise ValueError(f"OLD2 at index {i2} is not inside the Phase 54 section ({h54}..{h55})")
+    isc3 = _only(
+        [i for i in range(h54 + 1, h55) if SC3_MARK in contents[i]],
+        "SC3 line (49-VALIDATION.md) in the Phase 54 section",
+    )
+    ic9 = _only([i for i, c in enumerate(contents) if C9_MARK in c], "C9 description line")
+    if ic9 == i1:
+        raise ValueError("the C9 description line is the OLD1 line")
+    return i1, i2, isc3, ic9
+
+
+def transform(data: bytes) -> bytes:
+    parts = split(data)
+    contents = [c for c, _ in parts]
+    for new, name in ((NEW1, "NEW1"), (NEW2, "NEW2")):
+        if contents.count(new) != 0:
+            raise ValueError(f"{name} already occurs as a whole line; the edit is not repeatable")
+    i1, i2, _isc3, _ic9 = locate(parts)
+    parts[i1] = (NEW1, parts[i1][1])
+    parts[i2] = (NEW2, parts[i2][1])
+    return b"".join(c + e for c, e in parts)
+
+
+def sc3_at_pin() -> bytes:
+    pin = git(["show", f"{PIN_COMMIT}:{ROADMAP_REL}"])
+    parts = split(pin)
+    return parts[locate(parts)[2]][0]
+
+
+def compare(parent: bytes, child: bytes, pin_sc3: bytes | None = None) -> list[str]:
+    problems: list[str] = []
+    try:
+        expected = transform(parent)
+    except ValueError as exc:
+        return [f"transform(parent) refused: {exc}"]
+    if child != expected:
+        problems.append("child bytes differ from transform(parent)")
+    mp, mc = measure(parent), measure(child)
+    for key in mp:
+        if mp[key] != mc[key]:
+            problems.append(f"measure {key}: parent {mp[key]} child {mc[key]}")
+    pp, pc = split(parent), split(child)
+    i1, i2, isc3, ic9 = locate(pp)
+    if len(pp) != len(pc):
+        problems.append(f"line count: parent {len(pp)} child {len(pc)}")
+    else:
+        differ = [i for i in range(len(pp)) if pp[i] != pc[i]]
+        if differ != sorted([i1, i2]):
+            problems.append(f"differing line indices {differ}, expected {sorted([i1, i2])}")
+        for i in (i1, i2):
+            if pp[i][1] != pc[i][1]:
+                problems.append(f"line {i + 1} ending changed: {pp[i][1]!r} -> {pc[i][1]!r}")
+        for i, name in ((isc3, "SC3"), (ic9, "C9")):
+            if pp[i][0] != pc[i][0]:
+                problems.append(f"{name} line {i + 1} content changed")
+    cc = [c for c, _ in pc]
+    for text, want, name in ((OLD1, 0, "OLD1"), (OLD2, 0, "OLD2"), (NEW1, 1, "NEW1"), (NEW2, 1, "NEW2")):
+        if cc.count(text) != want:
+            problems.append(f"{name} occurs {cc.count(text)} times as a whole line in child, expected {want}")
+    if pin_sc3 is None:
+        pin_sc3 = sc3_at_pin()
+    h54 = [i for i, c in enumerate(cc) if c.startswith(H54)]
+    h55 = [i for i, c in enumerate(cc) if c.startswith(H55)]
+    if len(h54) != 1 or len(h55) != 1:
+        problems.append("child: Phase 54 / Phase 55 headings not exactly once each")
+    else:
+        sc3 = [cc[i] for i in range(h54[0] + 1, h55[0]) if SC3_MARK in cc[i]]
+        if len(sc3) != 1:
+            problems.append(f"child: SC3 line found {len(sc3)} times in the Phase 54 section")
+        elif sc3[0] != pin_sc3:
+            problems.append(f"child: SC3 line differs from its bytes at {PIN_COMMIT[:10]}")
+    return problems
+
+
+def write_atomic(data: bytes) -> None:
+    with open(TMP, "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(TMP, ROADMAP)
+
+
+def cmd_apply() -> int:
+    old = ROADMAP.read_bytes()
+    head = git(["show", f"HEAD:{ROADMAP_REL}"])
+    if old != head:
+        print("REFUSED working ROADMAP.md differs from HEAD; nothing written")
+        return 2
+    try:
+        new = transform(old)
+    except ValueError as exc:
+        print(f"REFUSED transform: {exc}; nothing written")
+        return 1
+    problems = compare(old, new)
+    if problems:
+        for p in problems:
+            print(f"PROBLEM {p}")
+        print("REFUSED compare not empty; nothing written")
+        return 1
+    try:
+        write_atomic(new)
+        back = ROADMAP.read_bytes()
+        if back != new:
+            write_atomic(old)
+            print("RESTORED post-write read differed; before-bytes written back")
+            return 1
+    finally:
+        if TMP.exists():
+            TMP.unlink()
+    i1, i2, _isc3, _ic9 = locate(split(old))
+    print(f"BEFORE {fmt_measure(measure(old))}")
+    print(f"AFTER {fmt_measure(measure(new))}")
+    print(f"LINES {i1 + 1} {i2 + 1}")
+    print(f"OLD1 {OLD1.decode('utf-8')}")
+    print(f"NEW1 {NEW1.decode('utf-8')}")
+    print(f"OLD2 {OLD2.decode('utf-8')}")
+    print(f"NEW2 {NEW2.decode('utf-8')}")
+    print("APPLIED")
+    return 0
+
+
+def cmd_check(end: str) -> int:
+    problems: list[str] = []
+    log = git(["log", "--format=%H%x09%s", end, "--", ROADMAP_REL]).decode("utf-8")
+    edits = []
+    for line in log.splitlines():
+        sha, _, subject = line.partition("\t")
+        if subject.startswith(SUBJECT_PREFIX):
+            edits.append(sha)
+    if len(edits) != 1:
+        problems.append(f"{len(edits)} commits touching {ROADMAP_REL} have a subject starting {SUBJECT_PREFIX}")
+    else:
+        e = edits[0]
+        print(f"EDIT {e}")
+        parent = git(["show", f"{e}^:{ROADMAP_REL}"])
+        child = git(["show", f"{e}:{ROADMAP_REL}"])
+        problems.extend(compare(parent, child))
+    at_end = [c for c, _ in split(git(["show", f"{end}:{ROADMAP_REL}"]))]
+    for text, want, name in ((NEW1, 1, "NEW1"), (NEW2, 1, "NEW2"), (OLD1, 0, "OLD1"), (OLD2, 0, "OLD2")):
+        if at_end.count(text) != want:
+            problems.append(f"{name} occurs {at_end.count(text)} times as a whole line at {end}, expected {want}")
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+def cmd_self_test() -> int:
+    base = git(["show", f"{PIN_COMMIT}:{ROADMAP_REL}"])
+    pin_sc3 = sc3_at_pin()
+    good = transform(base)
+    baseline = compare(base, good, pin_sc3)
+    if baseline:
+        for p in baseline:
+            print(f"BASELINE PROBLEM {p}")
+        print("SELF-TEST 0/7")
+        return 1
+    gp = split(good)
+    i1, i2, isc3, ic9 = locate(split(base))
+
+    def rebuild(parts: list[tuple[bytes, bytes]]) -> bytes:
+        return b"".join(c + e for c, e in parts)
+
+    def expect_raise(data: bytes) -> str | None:
+        try:
+            transform(data)
+        except ValueError as exc:
+            return str(exc)
+        return None
+
+    def expect_report(child: bytes) -> str | None:
+        found = compare(base, child, pin_sc3)
+        return found[0] if found else None
+
+    cases = []
+    # s1: OLD1 line duplicated in the input -> transform raises
+    bp = split(base)
+    s1 = bp[: i1 + 1] + [bp[i1]] + bp[i1 + 1:]
+    cases.append(("s1", lambda: expect_raise(rebuild(s1))))
+    # s2: OLD2 absent from the input -> transform raises
+    s2 = list(bp)
+    s2[i2] = (b"**Plans**: removed", s2[i2][1])
+    cases.append(("s2", lambda: expect_raise(rebuild(s2))))
+    # s3: a child with one bare CR deleted -> compare reports
+    at = measure(good)["bare_cr_at"][0]
+    s3 = good[:at] + good[at + 1:]
+    cases.append(("s3", lambda: expect_report(s3)))
+    # s4: a child with the C9 line altered -> compare reports
+    s4 = list(gp)
+    s4[ic9] = (s4[ic9][0].replace(b"Q1-Q21", b"Q1-Q23"), s4[ic9][1])
+    cases.append(("s4", lambda: expect_report(rebuild(s4))))
+    # s5: a child with one extra CRLF line appended -> compare reports
+    s5 = good + b"extra line\r\n"
+    cases.append(("s5", lambda: expect_report(s5)))
+    # s6: a child where the NEW1 line ends in a bare LF (CR dropped) -> compare reports
+    s6 = list(gp)
+    s6[i1] = (s6[i1][0], b"\n")
+    cases.append(("s6", lambda: expect_report(rebuild(s6))))
+    # s7: a child whose SC3 line differs -> compare reports
+    s7 = list(gp)
+    s7[isc3] = (s7[isc3][0] + b" ", s7[isc3][1])
+    cases.append(("s7", lambda: expect_report(rebuild(s7))))
+
+    caught = 0
+    for name, fn in cases:
+        msg = fn()
+        if msg:
+            caught += 1
+            print(f"{name} caught: {msg}")
+        else:
+            print(f"{name} MISSED")
+    print(f"SELF-TEST {caught}/7")
+    return 0 if caught == 7 else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return cmd_self_test()
+    if argv == ["--apply"]:
+        return cmd_apply()
+    if argv and argv[0] == "--check":
+        if argv == ["--check"]:
+            return cmd_check("HEAD")
+        if len(argv) == 3 and argv[1] == "--end":
+            return cmd_check(argv[2])
+    print("usage: <this file> --self-test | --apply | --check [--end <rev>]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

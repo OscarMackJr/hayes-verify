@@ -2584,7 +2584,13 @@ records live outside `.planning/phases/52-*`..`55-*`.
   4. Phase 54 is recorded as resting on P54_W4 with that ruling cited and none of its rows re-mapped, and
      `git diff --quiet d37e54d481 HEAD -- .planning/phases/52-* .planning/phases/53-*
      .planning/phases/54-*` exits 0.
-**Plans**: TBD
+**Plans**: 6 plans (57-01..57-06), 6 strictly sequential waves; 57-03 (node runs, D57-01) and 57-06 (blocking residual checkpoint, D57-03) are orchestrator-run, not autonomous; decisions D57-01..03 in 57-CONTEXT.md
+- [ ] 57-01-PLAN.md -- Phase 52 N/A record and Phase 54 P54_W4 record; 57-NA-CHECK.py.txt (LNYQ-01, SC1, SC4)
+- [ ] 57-02-PLAN.md -- 57-NYQUIST-CHECK.py.txt: all 37 53/55 rows pinned as code, classes, --nodes, --map (LNYQ-01)
+- [ ] 57-03-PLAN.md -- orchestrator runs every mapped node at a v6.3 commit, transcripts committed (LNYQ-01, D57-01) -- not autonomous
+- [ ] 57-04-PLAN.md -- 57-NYQUIST-MAP.md written by code against the run evidence (LNYQ-01, SC2)
+- [ ] 57-05-PLAN.md -- 57-CHECKPOINT-NYQ-CHECK.py.txt and packet (16 questions), rehearsed over answered records (LNYQ-01)
+- [ ] 57-06-PLAN.md -- blocking residual checkpoint, the orchestrator's own AskUserQuestion, record committed alone (LNYQ-01, SC3) -- not autonomous
 
 ### Phase 58: Re-verification of Phases 52, 53 & 55 to -R2 Files
 **Goal**: Last, so it sees the final records, each of phases 52, 53 and 55 gets a fresh goal-backward
@@ -2672,7 +2678,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | Complete | 2026-11-18 |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 9/9 | Complete | 2026-11-19 |
 | 56. Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure | v6.3 | 4/4 | Complete | 2026-11-19 |
-| 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 0/TBD | Not started | - |
+| 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 0/6 | Planned | - |
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

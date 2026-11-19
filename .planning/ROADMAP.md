@@ -12,6 +12,7 @@
 - ✅ **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (shipped 2026-11-04)
 - ✅ **v6.1 — DEMO-4 Hardening** — Phases 47–51 (shipped 2026-11-16)
 - 🚧 **v6.2 — DEMO-4 Debt Closure** — Phases 52–55 (in progress)
+- 🚧 **v6.3 — DEMO-4 Record Closure** — Phases 56–58 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -311,6 +312,33 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 55: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
   v6.2 packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit,
   and a blocking checkpoint records the developer's own ruling on each item
+
+### 🚧 v6.3 — DEMO-4 Record Closure (Phases 56–58, in progress)
+
+**Milestone Goal:** On fixtures and records only, close the four items v6.2 carried forward and nothing
+else: C5 (the 55-07/08/09 SUMMARYs earning KGATE-02, KGATE-03 and KROUTE-01), C9 (the stale ROADMAP
+Phase 54 plan count and Q1-Q21 citation), C8 (Nyquist for phases 52, 53 and 55; 54 rests on P54_W4)
+and C7 (52, 53 and 55 re-verified to new `-R2` files), plus the Q13 full-sha disclosure. Nothing in this
+milestone runs live: CLAUDE.md § Scope governs unamended, there is no run request, CLAUDE.md is not
+edited, and every success criterion is checkable by fixture test, code inspection, or written record
+(Q2). Records-only: no edit under `src/`, `schemas/`, `tests/` or `scripts/`, each plan lists its
+`.planning/` paths, and any need for code is a developer stop (Q6); item forks are ruled at the start
+and only their sub-forks are asked at each phase (Q7). The phase shape is ruled (Q12): records first,
+then Nyquist, then re-verification last so it sees the final records; the milestone ends with
+verification, the audit and close rulings, with no gate packet and no governed-suite freeze (Q4).
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
+`.planning/v6.3-MILESTONE-START-RULINGS.md` (Q1-Q15).
+
+- [ ] **Phase 56: Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure** -
+  The v6.3 dispatch rule is recorded, the three missing Phase 55 SUMMARYs are hand-written, the two
+  stale ROADMAP lines are corrected line-neutrally, and the full-sha Phase 54 commands are disclosed,
+  with no code changed
+- [ ] **Phase 57: Nyquist Validation of Phases 52, 53 & 55** - Phase 52 is recorded N/A, each 53 and
+  55 VALIDATION row is mapped to an existing check, and each unsettled row is ruled at a developer
+  checkpoint
+- [ ] **Phase 58: Re-verification of Phases 52, 53 & 55 to -R2 Files** - Phases 52, 53 and 55 are
+  re-verified against the final records to new files, the originals unchanged and 52's item-2 tests
+  re-run
 
 ### 📋 Deferred — not yet planned
 
@@ -2497,6 +2525,86 @@ CLAUDE.md is not edited.
 - [x] 55-08-PLAN.md -- EMS Record 2; union-check/measure-record --expected v62; run record and packet re-render (KGATE-02) -- not autonomous
 - [x] 55-09-PLAN.md -- blocking closing gate: the developer rules each carried item by the orchestrator's own AskUserQuestion (KGATE-03) -- not autonomous
 
+### Phase 56: Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure
+**Goal**: Before Nyquist and re-verification, the records v6.3 rests on are true. The v6.3 dispatch rule
+is written down (Q6 "Records-only v6.3", Q7) and cited by every v6.3 dispatch prompt; the three missing
+Phase 55 SUMMARYs 55-07, 55-08 and 55-09 are hand-written by the orchestrator from the committed
+records, each naming the ids it earns, with KROUTE-01's earning SUMMARY a sub-fork asked in this phase's
+discussion (Q8); the ROADMAP Phase 54 plans line and the v6.2 rulings citation are corrected by a
+raw-byte, CRLF-preserving, line-neutral edit located by content (Q11); and the Phase 54 check commands
+are disclosed with the full base sha beside the audit's short-sha form, the v6.2 audit unedited (Q13).
+No `src/`, `schemas/`, `tests/` or `scripts/` file changes in this phase.
+**Depends on**: Nothing (first phase of v6.3; follows Phase 55)
+**Requirements**: LGOV-01, LMETA-01, LREC-01, LREC-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `.planning/v6.3-DISPATCH-RULE.md` states Q6 (no edit under `src/`, `schemas/`, `tests/` or
+     `scripts/`; each plan lists its `.planning/` paths; any need for code is a developer stop) and Q7;
+     every v6.3 PLAN.md can be inspected for its `.planning/` path list and a dispatch prompt citing the
+     rule; `git diff --quiet d37e54d481 HEAD -- src schemas tests scripts pyproject.toml .gitignore`
+     exits 0.
+  2. `55-07-SUMMARY.md`, `55-08-SUMMARY.md` and `55-09-SUMMARY.md` exist with `requirements-completed`
+     reading `[]`, `[KGATE-02]` and `[KGATE-03]` respectively, and KROUTE-01 added to exactly the one
+     SUMMARY the developer's verbatim sub-fork ruling names; `git diff --name-status d37e54d481 HEAD --
+     .planning/phases/55-*` lists only those three files, each as added, and no line of them starts
+     with the carry phrase.
+  3. In `.planning/ROADMAP.md` the Phase 54 plans line reads 8 plans and 8 strictly sequential waves and
+     the v6.2 rulings citation reads Q1-Q23, both located by content; a raw-byte count of the commit
+     that makes the edit shows the line count, the CRLF count and the 2 bare CRs unchanged, the Phase 54
+     SC3 line citing `49-VALIDATION.md` byte-identical, and the edit is disclosed in the phase record.
+  4. The Phase 56 record shows both Phase 54 check commands with the full base sha
+     `16d6df9c5de7176231a848b639c36ba9ccc0facc` printing `PROBLEMS 0` beside the short-sha form
+     `16d6df9c5d` printing `PROBLEMS 2`, with the reproduction, and `git diff --quiet 33eb2182dc HEAD --
+     .planning/v6.2-MILESTONE-AUDIT.md` exits 0.
+**Plans**: TBD
+
+### Phase 57: Nyquist Validation of Phases 52, 53 & 55
+**Goal**: After the Phase 56 records have landed, v6.2's own phases have a Nyquist record without any
+new test (Q10). Phase 52 is recorded N/A as records-only; each Phase 53 and Phase 55 VALIDATION row is
+mapped to an existing passing test node or a committed record check; Phase 54 rests on P54_W4 and is not
+re-mapped. Every row no existing check settles is put to the developer at a blocking residual
+checkpoint, one question per row. That checkpoint is never auto-approvable and is never satisfied by
+agent-authored text; until performed, the correct record is that it has not been performed. v6.3
+records live outside `.planning/phases/52-*`..`55-*`.
+**Depends on**: Phase 56
+**Requirements**: LNYQ-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A written record states Phase 52 is N/A for Nyquist as records-only, citing the commits that show no
+     `src/`, `schemas/` or `tests/` change in that phase.
+  2. A v6.3 map record names, for every row of `53-VALIDATION.md` and `55-VALIDATION.md`, either an
+     existing test node with its passing result at a recorded commit or a committed record check with
+     its command, or marks the row residual; no row is omitted, and `git diff --quiet d37e54d481 HEAD --
+     src schemas tests scripts` exits 0 (no new test).
+  3. Each residual row is put to the developer through the orchestrator's own `AskUserQuestion`, one
+     question per row; the answers are recorded verbatim, the record is committed, and a partial ruling
+     closes only the rows it names.
+  4. Phase 54 is recorded as resting on P54_W4 with that ruling cited and none of its rows re-mapped, and
+     `git diff --quiet d37e54d481 HEAD -- .planning/phases/52-* .planning/phases/53-*
+     .planning/phases/54-*` exits 0.
+**Plans**: TBD
+
+### Phase 58: Re-verification of Phases 52, 53 & 55 to -R2 Files
+**Goal**: Last, so it sees the final records, each of phases 52, 53 and 55 gets a fresh goal-backward
+round-2 re-verification in a new `-R2` file outside `.planning/phases/52-*`..`55-*`, with the original
+VERIFICATION files left byte-unchanged so the v6.2 packet's quotations hold (Q9). 52's item 2 is
+settled by actually re-running the v6.1 closing packet and gate tests at HEAD, and each already-ruled
+HEAD-red check is named with the ruling that settled it, never re-ruled by an agent.
+**Depends on**: Phase 57
+**Requirements**: LVER-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Three new `-R2` VERIFICATION files for phases 52, 53 and 55 exist outside
+     `.planning/phases/52-*`..`55-*`, each goal-backward and naming the last Phase 56 and Phase 57
+     commits it covers, and `git diff --quiet d37e54d481 HEAD --
+     .planning/phases/5[235]-*/5?-VERIFICATION.md` exits 0 (the three originals unchanged).
+  2. The 52 `-R2` file records the result of `./.venv/Scripts/python.exe -m pytest
+     tests/test_v61_closing_packet.py tests/test_v61_closing_gate.py` run at a named HEAD commit, with
+     the counts as measured and the exit code read from pytest itself, not from a pipe.
+  3. Each already-ruled HEAD-red check is named in its `-R2` file with the ruling that settled it
+     (52-RECORDS 2 by R52-03, 53-XF 7 by C4, 55-GATE 1 by the post-REC ruling); any other red check is
+     reported as a finding for the developer, not ruled.
+  4. `git diff --quiet d37e54d481 HEAD -- src schemas tests scripts CLAUDE.md` exits 0 at the end of the
+     phase.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -2559,6 +2667,9 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 8/8 | Complete | 2026-11-17 |
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | Complete | 2026-11-18 |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 9/9 | Complete | 2026-11-19 |
+| 56. Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure | v6.3 | 0/TBD | Not started | - |
+| 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 0/TBD | Not started | - |
+| 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

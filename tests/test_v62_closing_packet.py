@@ -1022,3 +1022,130 @@ def test_the_pick_display_is_the_packets_pick_sections_verbatim() -> None:
         assert (p.SECTION_HEADING_PREFIX + item in headings) == (item in picks), item
     # Planted: one pick section edited in the shown text no longer equals the packet's.
     assert p.picks_display(text.replace(g.QUESTIONS["R52_01"], "Edited.", 1)) != display
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-05 Task 2: the KCARRY guard with both controls in memory (KCARRY-01, start ruling Q17), and
+# the SC1 rule for the v6.1 modules (R55-02, R53-03). Every planted text is a synthetic test
+# input held in memory.
+# ---------------------------------------------------------------------------------------------
+
+CARRIED_ID_COUNT: Final[int] = 27
+PLANTED_RECORD: Final[dict[str, str]] = {"x.md": "**Carried to the packet:** R99-99"}
+V61_PACKET_LINES: Final[int] = 2309
+SC1_LINES: Final[tuple[int, ...]] = (690, 725)
+
+
+@functools.cache
+def _carry_texts() -> dict[str, str]:
+    return g.committed_carry_texts("HEAD")
+
+
+@functools.cache
+def _head_render() -> str:
+    """The packet rendered in memory over the records at HEAD (PENDING suite inputs)."""
+    inputs = {
+        "record_json": None,
+        "mismatch_text": None,
+        "ems_record": b"",
+        "run_record": None,
+        "carry_texts": _carry_texts(),
+    }
+    return p.render_packet(inputs)
+
+
+def _without(ident: str, text: str) -> str:
+    return re.sub(rf"(?<![A-Za-z0-9-]){re.escape(ident)}(?![A-Za-z0-9-])", "R00-XX", text)
+
+
+def test_every_carried_id_is_in_the_packet() -> None:
+    texts = _carry_texts()
+    text = _head_render()
+    carried = g.carried_ids(texts)
+    assert p.carry_problems(text, texts) == []
+    ids = sorted({ident for ident, _, _ in carried})
+    assert len(ids) == CARRIED_ID_COUNT and tuple(ids) == g.CARRY_PIN_IDS
+    # The rule is live: an empty text reports every carry line once.
+    assert len(p.carry_problems("", texts)) == len(carried)
+    # The carried-ids section: one FIG line per id, each reading its own record's blob.
+    section = p.packet_section(text, p.CARRIED_HEADING)
+    figs = [fig for fig in p.fig_lines(section) if fig.name.startswith("carried_")]
+    assert [fig.name for fig in figs] == [
+        "carried_" + ident.lower().replace("-", "_") for ident in dict.fromkeys(
+            ident for ident, _, _ in carried
+        )
+    ]
+    assert len(figs) == CARRIED_ID_COUNT and all(fig.value == "True" for fig in figs)
+    rows = {row[0]: row for row in p.carried_fig_rows(texts)}
+    at: dict[str, frozenset[str]] = {}
+    for ident, path, commit, _ in rows.values():
+        at.setdefault(commit, g.carried_at(commit))
+        assert ident in at[commit], ident
+        assert f"{path}@{p.short(p.blob_id(p.blob_at(p.REPO_ROOT, commit, path)))}" in section
+    assert not any(line.startswith(p.CARRY_PHRASE) for line in text.split("\n"))
+
+
+def test_the_carry_guard_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    texts = _carry_texts()
+    text = _head_render()
+    carried = g.carried_ids(texts)
+    once = sorted(i for i in {x for x, _, _ in carried} if [y for y, _, _ in carried].count(i) == 1)
+    ident = once[0]
+    ((_, path, line),) = [row for row in carried if row[0] == ident]
+    assert p.carry_problems(text, texts) == []
+    # Negative control 1: every occurrence of one carried id removed from the packet.
+    removed = _without(ident, text)
+    assert removed != text
+    assert p.carry_problems(removed, texts) == [
+        f"{ident}: carried at {path}:{line}, absent from the packet"
+    ]
+    # Negative control 2: a planted record line naming an id the packet does not hold.
+    planted = dict(texts, **PLANTED_RECORD)
+    assert p.carry_problems(text, planted) == [
+        "R99-99: carried at x.md:1, absent from the packet"
+    ]
+    # Disarmed in memory, both controls pass; restored, both report again.
+    monkeypatch.setattr(p, "CARRY_ARMED", False)
+    assert p.carry_problems(removed, texts) == []
+    assert p.carry_problems(text, planted) == []
+    monkeypatch.undo()
+    assert len(p.carry_problems(removed, texts)) == 1
+    assert len(p.carry_problems(text, planted)) == 1
+
+
+def test_the_v61_modules_differ_from_the_v62_opening_only_as_ruled() -> None:
+    """R55-02 (orchestrator pick, not a developer selection): tests/v61_closing_gate.py equals
+    its blob at the v6.2 opening commit 8e8c6c0773; tests/v61_closing_packet.py differs from its
+    blob there at exactly lines 690 (KWR-04) and 725 (R53-03, selected verbatim "Fix it too,
+    line-neutral (Recommended)"), both changed in a25cadc197, line count 2309. R55-04 discloses
+    the wording gap in the packet."""
+    opening_gate, head_gate, opening_packet, head_packet, commits = p.sc1_inputs()
+    assert p.sc1_problems(opening_gate, head_gate, opening_packet, head_packet, commits) == []
+    assert opening_gate == head_gate
+    assert head_packet.count(b"\n") == opening_packet.count(b"\n") == V61_PACKET_LINES
+    assert p.sc1_changed_lines(opening_packet, head_packet) == SC1_LINES == p.SC1_ALLOWED_LINES
+    assert len(commits) == 1 and commits[0].startswith(p.SC1_COMMIT)
+    # The rule is live: the opening packet read against itself has no changed line.
+    found = p.sc1_problems(opening_gate, head_gate, opening_packet, opening_packet, commits)
+    assert len(found) == 1, found
+
+
+def test_the_sc1_line_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    opening_gate, head_gate, opening_packet, head_packet, commits = p.sc1_inputs()
+    lines = head_packet.split(b"\n")
+    lines[99] = lines[99] + b" # planted"
+    variants = {
+        "a third changed line": (head_gate, b"\n".join(lines), commits),
+        "a changed gate blob": (head_gate + b"# planted\n", head_packet, commits),
+        "a changed line count": (head_gate, head_packet + b"# planted\n", commits),
+        "a second commit": (head_gate, head_packet, [*commits, "0" * 40]),
+    }
+    for name, (gate, packet, log) in variants.items():
+        found = p.sc1_problems(opening_gate, gate, opening_packet, packet, log)
+        assert len(found) == 1, (name, found)
+    monkeypatch.setattr(p, "SC1_ARMED", False)
+    for name, (gate, packet, log) in variants.items():
+        assert p.sc1_problems(opening_gate, gate, opening_packet, packet, log) == [], name
+    monkeypatch.undo()
+    for name, (gate, packet, log) in variants.items():
+        assert len(p.sc1_problems(opening_gate, gate, opening_packet, packet, log)) == 1, name

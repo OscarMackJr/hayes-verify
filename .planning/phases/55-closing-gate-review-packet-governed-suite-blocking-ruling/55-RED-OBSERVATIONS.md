@@ -335,3 +335,30 @@ longer or narrower marker in the same source, never by another source: the R52-0
 sections end through their own carry line (the next heading was added by a later commit), and each
 of NEXT and NEXT_NONE is quoted as its heading line alone (skeleton commit) plus its answered part
 from its question line (answer commit), as v6.1's `_gate46` quotes v6.0 gate items.
+
+## 55-05 Task 2
+
+KCARRY-01 / SC1 / SC3 / R55-02 / R55-04. Base: the Task 1 commit `833740fde5`.
+
+RED (in memory, `$SCRATCH/55-05-red-t2.py`, through `pytest.MonkeyPatch` on the imported module;
+nothing written to disk; no ImportError). Leg STUBBED replaces `carry_problems` and `sc1_problems`
+by stubs returning `[]`; the negative controls fail:
+
+```
+STUBBED FAIL test_every_carried_id_is_in_the_packet: AssertionError at line 1069: assert len(p.carry_problems("", texts)) == len(carried) --
+STUBBED FAIL test_the_carry_guard_is_load_bearing: AssertionError at line 1099: assert p.carry_problems(removed, texts) == [ --
+STUBBED FAIL test_the_v61_modules_differ_from_the_v62_opening_only_as_ruled: AssertionError at line 1130: assert len(found) == 1, found -- []
+STUBBED FAIL test_the_sc1_line_rule_is_load_bearing: AssertionError at line 1145: assert len(found) == 1, (name, found) -- ('a third changed line', [])
+STUBBED: 4 failed, 0 passed
+```
+
+The same script without the stubs: `REAL: 0 failed, 4 passed`. GREEN, the whole file:
+`20 passed in 67.36s (0:01:07)`.
+
+Measured in memory over the packet rendered from the records at HEAD: 27 carried ids, each with
+one FIG line whose command reads the commit its source cites (seven distinct commits, each
+carrying its id); the KCARRY guard `[]`; `sc1_problems` over the real blobs `[]`;
+`v61_packet_changed_lines = 690,725`; `gate_item_kinds = finding:14,next_pair:2,pick:24`; no
+line of the render starts with the carry phrase. The only sweep finding on the render before this
+commit is the number sweep reading the SC1 test node, which is defined at HEAD only once this
+commit lands.

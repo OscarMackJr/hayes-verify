@@ -1177,7 +1177,7 @@ def _item_quote_lines(quote: str, root: Path = REPO_ROOT) -> tuple[str, ...]:
     if quote in ITEM_BLOB_QUOTES:
         path = ITEM_BLOB_QUOTES[quote]
         return tuple(blob_quote_lines(quote, path, blob_at(root, "HEAD", path)))
-    path, start, end = ITEM_QUOTES[quote]
+    path, start, end = QUOTES[quote]  # 55-05 Task 2: the item and packet quotes
     commit = _earliest(root, path, start)
     source = p61._decoded(blob_at(root, commit, path))
     text = slice_quote(source, start, end)
@@ -1309,8 +1309,10 @@ def block_problems(
     return problems
 
 
-# The packet's own pinned lines (plan 55-05 Task 2 adds to them); blanked like the gate's forms.
-PACKET_PINNED_LINES: Final[frozenset[str]] = frozenset()
+# The packet's own pinned lines, blanked like the gate's forms (55-05 Task 2: the heading of the
+# Q11 figures section, which names the start ruling).
+CODE_HEADING: Final[str] = "## Figures from code (Q11)"
+PACKET_PINNED_LINES: Final[frozenset[str]] = frozenset({CODE_HEADING})
 
 COPY_ADAPTED.update(
     {
@@ -1319,5 +1321,423 @@ COPY_ADAPTED.update(
         "render_item_section": "v6.1's reads v6.1's items, outcome rows and derived blocks",
         "render_item_sections": "v6.1's calls v6.1's render_item_section",
         "outcome_line": "v6.1's has no v6.2 outcome words",
+    }
+)
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-05 Task 2: the KCARRY guard (KCARRY-01, start ruling Q17 "v6.2-only guard (Recommended)"),
+# the SC1 rule for the v6.1 modules (R55-02, R53-03), and the scope, code-figure, carried-id and
+# disclosure sections (R55-04, D55-02, D55-04, R55-03, D55-07). Nothing here holds a ruling.
+# ---------------------------------------------------------------------------------------------
+
+CARRY_ARMED: bool = True
+
+
+def _carried_token_re(ident: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<![A-Za-z0-9-]){re.escape(ident)}(?![A-Za-z0-9-])")
+
+
+def carry_problems(packet_text: str, texts: dict[str, str]) -> list[str]:
+    """Pure: one problem per (id, carry line) of `g.carried_ids(texts)` whose id does not occur
+    in `packet_text` as a whole token; `[]` when not armed. The guard sees only line-start carry
+    lines; it cannot see free prose (start ruling Q17)."""
+    if not CARRY_ARMED:
+        return []
+    return [
+        f"{ident}: carried at {path}:{line}, absent from the packet"
+        for ident, path, line in g.carried_ids(texts)
+        if _carried_token_re(ident).search(packet_text) is None
+    ]
+
+
+CARRIED_HEADING: Final[str] = "## Carried ids"
+CARRY_PHRASE: Final[str] = "**Carried to the packet:**"
+CARRIED_INTRO: Final[str] = (
+    "One FIG line per id named on a line-start carry line of a committed v6.2 record. Each "
+    "source names the record by the blob of its first commit holding that carry line, and each "
+    "command prints True when that commit carries the id."
+)
+CARRY_LIMIT_INTRO: Final[str] = (
+    "The guard reads line-start carry lines only. Its limit, quoted from the option the start "
+    "rulings record for the carry guard:"
+)
+CARRY_LIMIT_QUOTE: Final[str] = "CARRY-LIMIT"
+
+
+def carried_command(ident: str, commit: str) -> str:
+    return (
+        "./.venv/Scripts/python.exe -c \"import sys; sys.path.insert(0, 'tests'); import "
+        f"v62_closing_gate as g; print('{ident}' in g.carried_at('{short(commit)}'))\""
+    )
+
+
+def carried_fig_rows(
+    texts: dict[str, str], root: Path = REPO_ROOT
+) -> list[tuple[str, str, str, str]]:
+    """(id, path, commit, FIG line) for each carried id, first carry line in path order: the
+    commit is the earliest whose blob of the path holds that carry line."""
+    rows: list[tuple[str, str, str, str]] = []
+    seen: set[str] = set()
+    for ident, path, number in g.carried_ids(texts):
+        if ident in seen:
+            continue
+        seen.add(ident)
+        carry = g._lines(texts[path])[number - 1]
+        commit = _earliest(root, path, carry)
+        name = "carried_" + ident.lower().replace("-", "_")
+        source = _source(path, blob_at(root, commit, path))
+        line = f"FIG {name} = True | source: {source} | command: {carried_command(ident, commit)}"
+        rows.append((ident, path, commit, line))
+    return rows
+
+
+def render_carried_section(texts: dict[str, str], root: Path = REPO_ROOT) -> str:
+    lines = [CARRIED_HEADING, "", CARRIED_INTRO, ""]
+    lines += [row[3] for row in carried_fig_rows(texts, root)]
+    lines += ["", CARRY_LIMIT_INTRO, "", *_item_quote_lines(CARRY_LIMIT_QUOTE)]
+    return "\n".join(lines)
+
+
+# --- the SC1 rule (R55-02): the v6.1 modules against the v6.2 opening commit ------------------
+
+SC1_OPENING: Final[str] = "8e8c6c0773"
+SC1_ALLOWED_LINES: Final[tuple[int, ...]] = (690, 725)
+SC1_COMMIT: Final[str] = "a25cadc197"
+SC1_ARMED: bool = True
+V61_GATE_PATH: Final[str] = "tests/v61_closing_gate.py"
+V61_PACKET_PATH: Final[str] = "tests/v61_closing_packet.py"
+
+
+def sc1_changed_lines(opening: bytes, head: bytes) -> tuple[int, ...]:
+    """The 1-based numbers of the lines whose text differs, over the lines both blobs hold (a
+    line ends at LF; the empty text after a final LF is not a line)."""
+
+    def lines(data: bytes) -> list[bytes]:
+        found = data.split(b"\n")
+        return found[:-1] if data.endswith(b"\n") else found
+
+    pairs = zip(lines(opening), lines(head))
+    return tuple(number for number, (a, b) in enumerate(pairs, 1) if a != b)
+
+
+def sc1_problems(
+    opening_gate: bytes,
+    head_gate: bytes,
+    opening_packet: bytes,
+    head_packet: bytes,
+    packet_commits: list[str],
+) -> list[str]:
+    """Pure. R55-02: tests/v61_closing_gate.py equals its blob at the v6.2 opening commit, and
+    tests/v61_closing_packet.py differs from its blob there at exactly lines 690 (KWR-04, start
+    ruling Q12) and 725 (R53-03, selected verbatim "Fix it too, line-neutral (Recommended)"),
+    with the same line count, in exactly one commit, a25cadc197. One problem per broken leg;
+    `[]` when not armed."""
+    if not SC1_ARMED:
+        return []
+    problems: list[str] = []
+    if opening_gate != head_gate:
+        problems.append(f"{V61_GATE_PATH} differs from its blob at {SC1_OPENING}")
+    counts = (opening_packet.count(b"\n"), head_packet.count(b"\n"))
+    if counts[0] != counts[1]:
+        problems.append(f"{V61_PACKET_PATH} holds {counts[1]} lines, not {counts[0]}")
+    changed = sc1_changed_lines(opening_packet, head_packet)
+    if changed != SC1_ALLOWED_LINES:
+        problems.append(f"{V61_PACKET_PATH} changes lines {changed}, not {SC1_ALLOWED_LINES}")
+    if len(packet_commits) != 1 or not packet_commits[0].startswith(SC1_COMMIT):
+        problems.append(f"{V61_PACKET_PATH} is changed by {packet_commits}, not {SC1_COMMIT}")
+    return problems
+
+
+def sc1_inputs(
+    root: Path = REPO_ROOT,
+) -> tuple[bytes, bytes, bytes, bytes, list[str]]:
+    """The arguments of sc1_problems, read from git: both modules at the opening commit and at
+    HEAD, and the commits touching the v6.1 packet module after the opening commit."""
+    log = packet46._git_out(
+        root, "log", "--format=%H", f"{SC1_OPENING}..HEAD", "--", V61_PACKET_PATH
+    )
+    return (
+        blob_at(root, SC1_OPENING, V61_GATE_PATH),
+        blob_at(root, "HEAD", V61_GATE_PATH),
+        blob_at(root, SC1_OPENING, V61_PACKET_PATH),
+        blob_at(root, "HEAD", V61_PACKET_PATH),
+        log.decode("ascii").split(),
+    )
+
+
+# --- the packet quotes outside the item sections ----------------------------------------------
+
+CLAUDE_PATH: Final[str] = "CLAUDE.md"
+CLAUDE_SCOPE_QUOTE: Final[str] = "CLAUDE-SCOPE"
+_C55: Final[str] = f"{g.PHASE_RELATIVE_DIR}/55-CONTEXT.md"
+_NYQ: Final[str] = f"{P54}/54-CHECKPOINT-NYQ.md"
+NYQ_ROWS: Final[tuple[str, ...]] = (
+    "48:46 (call 1)",
+    "48:49 (call 1)",
+    "49:51 (call 1)",
+    "49:56 (call 1)",
+    "49:62 (call 2)",
+    "50:48 (call 2)",
+    "51:61 (call 2)",
+)
+
+
+def nyq_quote_id(row: str) -> str:
+    return "NYQ-" + re.sub(r"[^0-9]+", "-", row.split(" (")[0])
+
+
+PACKET_QUOTES: Final[dict[str, QuoteSource]] = {
+    CLAUDE_SCOPE_QUOTE: (CLAUDE_PATH, "No live run, live evidence acquisition", PARAGRAPH),
+    CARRY_LIMIT_QUOTE: (START_RULINGS_PATH, "- `v6.2-only guard (Recommended)`", ONE_LINE),
+    "DISC-R53-03": (f"{P53}/53-RULINGS-PLAN.md", "## R53-03 -- ", "## R53-04 -- "),
+    "DISC-PROCEDURE": (
+        ".planning/suite-runtime/SUITE-SHARD-PROCEDURE.md",
+        "appears in two runs; the failed set equals the thirteen ids",
+        ONE_LINE,
+    ),
+    "DISC-D55-02": (_C55, "- **D55-02:**", PARAGRAPH),
+    "DISC-D55-04": (_C55, "- **D55-04:**", "### Gate shape"),
+    "DISC-D55-07": (_C55, "- **D55-07:**", "### Already ruled, carried here"),
+    **{
+        nyq_quote_id(row): (
+            _NYQ,
+            f"## NYQ {row}",
+            None if row == NYQ_ROWS[-1] else f"## NYQ {NYQ_ROWS[index + 1]}",
+        )
+        for index, row in enumerate(NYQ_ROWS)
+    },
+    "DISC-R53-08": (f"{P53}/53-RULINGS-PLAN.md", "## R53-08 -- ", None),
+    "DISC-W3": (_V54, "- **W3.", ONE_LINE),
+}
+QUOTES.update(PACKET_QUOTES)
+
+
+def _blocks(*quotes: str) -> list[str]:
+    """The quote blocks named, each followed by one blank line."""
+    out: list[str] = []
+    for quote in quotes:
+        out += [*_item_quote_lines(quote), ""]
+    return out
+
+
+# --- section: Scope and CLAUDE.md as committed (SC5) -------------------------------------------
+
+SCOPE_HEADING: Final[str] = "## Scope and CLAUDE.md as committed"
+SC5_BASE: Final[str] = short(g.OPENING_COMMIT)
+SC5_COMMAND: Final[str] = f"git diff --quiet {SC5_BASE} HEAD -- {CLAUDE_PATH}"
+
+
+def sc5_exit(root: Path = REPO_ROOT) -> int:
+    """The exit code of SC5_COMMAND: committed trees only, never the working file."""
+    code, _ = packet46._run_git(str(root), "diff", "--quiet", SC5_BASE, "HEAD", "--", CLAUDE_PATH)
+    return code
+
+
+def render_scope_section(root: Path = REPO_ROOT) -> str:
+    """Copy-adapted from v61_closing_packet.render_scope_section: the v6.2 FIG name and wording;
+    the base commit is the same (the v6.1 opening commit, also the v6.2 base for CLAUDE.md)."""
+    _, start, end = PACKET_QUOTES[CLAUDE_SCOPE_QUOTE]
+    block = _item_quote_lines(CLAUDE_SCOPE_QUOTE, root)
+    if packet46.unquote(list(block)) != slice_quote(opening_claude_text(root), start, end):
+        raise QuoteMarkerError("the Scope quote differs from CLAUDE.md at the base commit")
+    claude_blob = short(blob_id(blob_at(root, "HEAD", CLAUDE_PATH)))
+    lines = [
+        SCOPE_HEADING,
+        "",
+        "CLAUDE.md section Scope, quoted from the committed copy and never from the working file:",
+        "",
+        *_blocks(CLAUDE_SCOPE_QUOTE),
+        (
+            "The renderer checks that the quote equals the same lines of CLAUDE.md as committed "
+            "at the v6.1 opening commit, which is also the base the v6.2 check of CLAUDE.md "
+            "reads, through `opening_claude_text`."
+        ),
+        "",
+        (
+            f"FIG sc5_claude_md_diff_exit = {sc5_exit(root)} | source: {CLAUDE_PATH}@"
+            f"{claude_blob} | command: {SC5_COMMAND}"
+        ),
+        "",
+        (
+            "No run is prepared or started in v6.2, and no run request is drafted (CLAUDE.md "
+            "section Scope)."
+        ),
+    ]
+    return "\n".join(lines)
+
+
+# --- section: the Q11 figures from code ------------------------------------------------------
+
+CODE_INTRO: Final[str] = (
+    "The seal finding codes and the exit codes, computed by code from the committed source; "
+    "each line names the command that reproduces its value."
+)
+
+
+def render_code_section(commit: str = "HEAD") -> str:
+    return "\n".join([CODE_HEADING, "", CODE_INTRO, "", *code_figure_lines(commit)])
+
+
+# --- section: Disclosures --------------------------------------------------------------------
+
+DISCLOSURES_HEADING: Final[str] = "## Disclosures"
+SC1_TEST: Final[str] = (
+    "tests/test_v62_closing_packet.py::test_the_v61_modules_differ_from_the_v62_opening_only_as_"
+    "ruled"
+)
+SC5_GATE_TEST: Final[str] = (
+    "tests/test_v62_closing_gate.py::test_the_gate_fails_unperformed_and_passes_only_on_a_"
+    "relayed_answer"
+)
+SC5_DISK_TEST: Final[str] = "test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it"
+SC1_COMMAND: Final[str] = f"git diff -U0 {SC1_OPENING} HEAD -- {V61_PACKET_PATH}"
+KINDS_COMMAND: Final[str] = (
+    "./.venv/Scripts/python.exe -c \"import sys; sys.path.insert(0, 'tests'); import "
+    "v62_closing_gate as g; import collections; c = collections.Counter(g.ITEM_KINDS[i] for i "
+    "in g.ITEM_IDS); print(','.join('%s:%d' % (k.lower().replace(' ', '_'), v) for k, v in "
+    'sorted(c.items())))"'
+)
+DISCLOSURES_INTRO: Final[str] = (
+    "Each disclosure below is an agent-recorded statement or a quote from its record. Nothing "
+    "is assessed."
+)
+SC1_STATEMENT: Final[str] = (
+    "The wording of the first ROADMAP success criterion against the v6.1 modules (R55-04): the "
+    "v6.1 packet module differs from its blob at the v6.2 opening commit at two lines, not only "
+    "at the comment line that criterion names. The second change is the one R53-03 names, "
+    f"quoted below. Both lines changed in commit {SC1_COMMIT}, and `{SC1_TEST}` measures the "
+    "difference."
+)
+EXPECTED_STATEMENT: Final[str] = (
+    "The shard procedure document reads that the failed set equals the thirteen ids of the "
+    "tool's expected set. The document is not edited. Under D55-02 the governed run of this "
+    "phase passes the expected-set option with its v6.2 value to union-check and measure-record, "
+    "so it compares against the nine ids of the v6.2 expected set. The procedure line and "
+    "D55-02, quoted:"
+)
+KEEP_AWAKE_STATEMENT: Final[str] = (
+    "Whether the keep-awake helper of D55-04 holds off Modern Standby on this machine is a "
+    "research assumption. It is checked only by the Kernel-Power reads of each shard, recorded "
+    "in the run-conditions section. D55-04, quoted:"
+)
+CEILING_DISCLOSURE: Final[str] = (
+    "Under R55-03 no automatic second pass is made, and measure-record is never given "
+    "`--write-manifest`. A shard at or over the ceiling, a failed-id difference, a standby event "
+    "and a difference between the two EMS records are each put to the developer as their own "
+    "item."
+)
+GATE_TEST_STATEMENT: Final[str] = (
+    "The criterion that a gate test fails while the checkpoint is unperformed is carried by the "
+    f"pure legs of `{SC5_GATE_TEST}` and by the committed gate check script of this phase, "
+    "which exits non-zero at READY and at REC. The on-disk test "
+    f"`{SC5_DISK_TEST}` accepts the skeleton, so the suite at F gains no tenth failed id."
+)
+D55_07_STATEMENT: Final[str] = (
+    "The composition the D55-07 question stated counts the two findings carried from Phase 52 "
+    "twice, as findings and among the carried picks, and counts the developer ruling R53-01 as a "
+    "pick, so its parts add up to more than the forty questions it offered. The selected option "
+    "stands as ruled and is not edited. The findings include R53-01 and the two findings carried "
+    "from Phase 52; the picks are the carried planning picks of Phase 52, Phase 53, Phase 54 and "
+    "Phase 55; the count of R55-01 is the one D55-07 confirmed. The composition, computed from "
+    "the gate module:"
+)
+NOT_ASKED_STATEMENT: Final[str] = (
+    "Quoted with their recorded outcome and not asked: the seven Phase 54 residual rows, each "
+    "answered at the Phase 54 checkpoint; R53-08, the v6.2 expected failed set; and the third "
+    "warning of the Phase 54 verification, a disclosure."
+)
+
+
+def item_kind_token() -> str:
+    """The value KINDS_COMMAND prints: each item kind, lowercased, with its count, sorted."""
+    counts: dict[str, int] = {}
+    for item in g.ITEM_IDS:
+        counts[g.ITEM_KINDS[item]] = counts.get(g.ITEM_KINDS[item], 0) + 1
+    return ",".join(
+        f"{kind.lower().replace(' ', '_')}:{count}" for kind, count in sorted(counts.items())
+    )
+
+
+def render_disclosures_section(root: Path = REPO_ROOT) -> str:
+    head_packet = blob_at(root, "HEAD", V61_PACKET_PATH)
+    changed = sc1_changed_lines(blob_at(root, SC1_OPENING, V61_PACKET_PATH), head_packet)
+    sc1_fig = (
+        f"FIG v61_packet_changed_lines = {','.join(map(str, changed))} | source: "
+        f"{_source(V61_PACKET_PATH, head_packet)} | command: {SC1_COMMAND}"
+    )
+    gate = blob_at(root, "HEAD", "tests/v62_closing_gate.py")
+    kinds_fig = (
+        f"FIG gate_item_kinds = {item_kind_token()} | source: "
+        f"{_source('tests/v62_closing_gate.py', gate)} | command: {KINDS_COMMAND}"
+    )
+    lines = [
+        DISCLOSURES_HEADING,
+        "",
+        DISCLOSURES_INTRO,
+        "",
+        SC1_STATEMENT,
+        "",
+        *_blocks("DISC-R53-03"),
+        sc1_fig,
+        "",
+        EXPECTED_STATEMENT,
+        "",
+        *_blocks("DISC-PROCEDURE", "DISC-D55-02"),
+        KEEP_AWAKE_STATEMENT,
+        "",
+        *_blocks("DISC-D55-04"),
+        CEILING_DISCLOSURE,
+        "",
+        GATE_TEST_STATEMENT,
+        "",
+        "D55-07, quoted from the phase context:",
+        "",
+        *_blocks("DISC-D55-07"),
+        D55_07_STATEMENT,
+        "",
+        kinds_fig,
+        "",
+        NOT_ASKED_STATEMENT,
+        "",
+        *_blocks(*(nyq_quote_id(row) for row in NYQ_ROWS), "DISC-R53-08", "DISC-W3"),
+    ]
+    return "\n".join(lines).rstrip("\n")
+
+
+# --- the packet ------------------------------------------------------------------------------
+
+PACKET_TITLE: Final[str] = "# Phase 55 -- v6.2 Closing Gate Review Packet"
+
+
+def render_packet(inputs: dict[str, Any], root: Path = REPO_ROOT) -> str:
+    """The whole packet, LF only, ending in one newline: pure over `inputs` (the measurement,
+    mismatch, EMS and run records, each None or b"" when absent, and `carry_texts`) and the
+    committed source blobs."""
+    record_json = inputs.get("record_json")
+    mismatch_text = inputs.get("mismatch_text")
+    state = suite_state(record_json, mismatch_text)
+    sections = [
+        f"{PACKET_TITLE}\n\n{PACKET_OPENING}",
+        render_scope_section(root),
+        render_code_section(),
+        render_carried_section(inputs["carry_texts"], root),
+        render_disclosures_section(root),
+        render_item_sections(inputs),
+        render_suite_section(state, record_json, mismatch_text),
+        render_ems_section(state, inputs.get("ems_record") or b""),
+        render_run_section(state, inputs.get("run_record")),
+    ]
+    text = "\n\n".join(section.rstrip("\n") for section in sections) + "\n"
+    if "\r" in text:
+        raise QuoteMarkerError("the rendered packet holds a carriage return")
+    return text
+
+
+COPY_ADAPTED.update(
+    {
+        "render_scope_section": "v6.1's names sc4_exit and v6.1 wording",
+        "render_disclosures_section": "v6.1's discloses the Phase 51 items",
+        "render_packet": "v6.1's reads the v6.1 sections and the working tree",
     }
 )

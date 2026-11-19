@@ -1639,3 +1639,119 @@ def open_after_ruling(text: str) -> frozenset[str]:
         if ruled_value(text, item) in OPEN_VALUES
         for ident in COVERS[item]
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-03 Task 2: the committed record read from git, the kept-rulings rule and the post-freeze
+# chain rule (KGATE-03, SC5, R55-06). New in v6.2. The governed suite runs at F before the
+# ruling, so nothing here requires the record to be ruled; every rule is pure over its inputs.
+# ---------------------------------------------------------------------------------------------
+
+CHECKPOINT_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/55-CHECKPOINT-CLOSING-GATE.md"
+MEASURE_RELATIVE_PATH: Final[str] = ".planning/suite-runtime/SUITE-MEASURE-PHASE-55.json"
+MISMATCH_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/55-SUITE-MISMATCH.md"
+RUN_RECORD_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/55-RUN-RECORD.md"
+EMS_RECORD_RELATIVE_PATH: Final[str] = f"{PHASE_RELATIVE_DIR}/55-EMS-RECORD.md"
+# The records commit REC holds the packet, the run record and exactly one of the two suite
+# records, and nothing outside this set.
+RECORDS_SET: Final[frozenset[str]] = frozenset(
+    {MEASURE_RELATIVE_PATH, MISMATCH_RELATIVE_PATH, RUN_RECORD_RELATIVE_PATH, PACKET_RELATIVE_PATH}
+)
+SUITE_RECORDS: Final[frozenset[str]] = frozenset({MEASURE_RELATIVE_PATH, MISMATCH_RELATIVE_PATH})
+# After R, a commit touching any of these (or the EMS record, or RECORDS_SET) is a problem.
+FROZEN_PREFIXES: Final[tuple[str, ...]] = ("src/", "schemas/", "scripts/", "tests/")
+
+
+def committed_checkpoint_text(commit: str = "HEAD") -> str:
+    """The checkpoint record as committed at `commit`: the `git show` bytes decoded UTF-8 (never
+    the working tree, never cp1252). A failed git read raises CarryScanError."""
+    return _git("show", f"{commit}:{CHECKPOINT_RELATIVE_PATH}").decode("utf-8")
+
+
+ChainRow = tuple[str, tuple[str, ...], frozenset[str]]
+CHAIN_ARMED: bool = True
+
+
+def _records_commit_problem(files: frozenset[str]) -> str | None:
+    """Why `files` is not a records commit's set, or None."""
+    if not files <= RECORDS_SET:
+        return f"holds {sorted(files - RECORDS_SET)}, outside the records set"
+    if PACKET_RELATIVE_PATH not in files or RUN_RECORD_RELATIVE_PATH not in files:
+        return "lacks the packet or the run record"
+    if len(files & SUITE_RECORDS) != 1:
+        return "holds not exactly one of the measurement and mismatch records"
+    return None
+
+
+def _after_r_problem(files: frozenset[str]) -> str | None:
+    """Why a commit after R may not touch `files`, or None."""
+    if CHECKPOINT_RELATIVE_PATH in files and files != {CHECKPOINT_RELATIVE_PATH}:
+        return f"touches the checkpoint with {sorted(files - {CHECKPOINT_RELATIVE_PATH})}"
+    frozen = sorted(
+        path
+        for path in files
+        if path.startswith(FROZEN_PREFIXES)
+        or path in RECORDS_SET
+        or path == EMS_RECORD_RELATIVE_PATH
+    )
+    if frozen:
+        return f"touches {frozen} after R"
+    return None
+
+
+def post_freeze_chain_problems(rows: list[ChainRow]) -> list[str]:
+    """Pure. `rows` are the commits after F, oldest first, as `(sha, parents, files)`. Accepted:
+    an optional first row whose files are exactly {EMS record} (E2); then REC, the first row that
+    touches RECORDS_SET, whose files hold the packet, the run record and exactly one of the
+    measurement and mismatch records, and nothing outside RECORDS_SET; then R, the first later
+    row that touches the checkpoint, whose files are exactly {checkpoint}; after R, a row that
+    touches the checkpoint touches only it, and no row touches `src/`, `schemas/`, `scripts/`,
+    `tests/`, the EMS record or RECORDS_SET. A merge row is a problem anywhere; any other row
+    before REC, or between REC and R, is a problem. A chain that ends before REC or before R is
+    not a problem (state-tolerant). At most one problem per row. `[]` when not armed."""
+    if not CHAIN_ARMED:
+        return []
+    problems: list[str] = []
+    stage = "before REC"
+    for index, (sha, parents, files) in enumerate(rows):
+        tag = sha[:10]
+        if len(parents) > 1:
+            problems.append(f"{tag}: a merge commit after F")
+            continue
+        if stage == "before REC":
+            if index == 0 and files == {EMS_RECORD_RELATIVE_PATH}:
+                continue
+            if files & RECORDS_SET:
+                stage = "before R"
+                why = _records_commit_problem(files)
+                if why is not None:
+                    problems.append(f"REC {tag}: {why}")
+                continue
+            problems.append(f"{tag}: a commit after F before the records commit")
+            continue
+        if stage == "before R":
+            if CHECKPOINT_RELATIVE_PATH in files:
+                stage = "after R"
+                if files != {CHECKPOINT_RELATIVE_PATH}:
+                    problems.append(f"R {tag}: touches {sorted(files)}, not the checkpoint alone")
+                continue
+            problems.append(f"{tag}: a commit between the records commit and R")
+            continue
+        why = _after_r_problem(files)
+        if why is not None:
+            problems.append(f"{tag}: {why}")
+    return problems
+
+
+def kept_rulings_problems(earlier: str, later: str) -> list[str]:
+    """Pure. One problem per item ruled in `earlier` (a ruling body that is not the sentinel)
+    whose ruling body in `later` is absent or not equal to it, character for character."""
+    before = _item_bodies(earlier)
+    after = _item_bodies(later)
+    return [
+        f"{item}: the ruling body in the earlier record is not kept in the later one"
+        for item in ITEM_IDS
+        if item in before
+        and before[item].strip() != NOT_YET_RULED
+        and after.get(item) != before[item]
+    ]

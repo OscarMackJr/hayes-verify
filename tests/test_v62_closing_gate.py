@@ -812,3 +812,174 @@ def test_every_rehearsed_form_passes_every_record_check() -> None:
     assert len(opened) == 78 and everything - opened == {"NEXT", "NEXT_NONE"}
     assert g.typed_answer_items(forms["typed"]) == ("R53_04",)
     assert [name for name in forms if g.typed_answer_items(forms[name])] == ["typed"]
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-03 Task 2: the committed record (state-tolerant), CLAUDE.md over committed trees (SC5) and
+# the post-freeze chain rule (R55-06). The record is read from git at HEAD, never the working
+# tree; every other form and chain below is a synthetic test input held in memory.
+# ---------------------------------------------------------------------------------------------
+
+OPENING_COMMIT_SHORT: Final[str] = "1e84ed5e89"
+CLAUDE_SHA256: Final[str] = "615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1"
+CLAUDE_BLOB_ID: Final[str] = "9626182ab33e670505f1718323b568e2c736b043"
+ROADMAP_PATH: Final[str] = ".planning/ROADMAP.md"
+
+
+def _on_disk_problems() -> list[str]:
+    """The committed-record check: the unruled skeleton exactly, or a ruled form with no record
+    problem whose agent-authored text is the skeleton's."""
+    text = g.committed_checkpoint_text()
+    if "\r" in text:
+        return ["record: carriage return present"]
+    skeleton = g.render_checkpoint_skeleton()
+    if text == skeleton:
+        return []
+    problems = list(g.record_problems(text))
+    if g.agent_authored_checkpoint_text(text) != g.agent_authored_checkpoint_text(skeleton):
+        problems.append("record: agent-authored text differs from the skeleton's")
+    if g.checkpoint_state(text) != "PERFORMED":
+        problems.append("record: neither the skeleton nor a ruled form")
+    return problems
+
+
+def test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it(monkeypatch) -> None:
+    assert g.CHECKPOINT_RELATIVE_PATH == g.CHECKPOINT_PATH.relative_to(g.REPO_ROOT).as_posix()
+    text = g.committed_checkpoint_text()
+    assert "\r" not in text
+    assert _on_disk_problems() == []
+    assert g.checkpoint_state(text) in {"NOT_PERFORMED", "PERFORMED"}
+    if g.checkpoint_state(text) == "NOT_PERFORMED":
+        assert text == g.render_checkpoint_skeleton()
+    # In memory: every rehearsed form, and a relayed form, substituted for the HEAD text passes.
+    skeleton = g.render_checkpoint_skeleton()
+    relayed = g.apply_answers(skeleton, g.rehearsal_answers("all-first"), asked_on=ASKED_ON)
+    forms = {name: g.rehearse(name) for name in g.REHEARSAL_FORMS}
+    forms["relayed"] = relayed
+    for name, form in forms.items():
+        monkeypatch.setattr(g, "committed_checkpoint_text", lambda commit="HEAD", form=form: form)
+        assert _on_disk_problems() == [], name
+    # Planted malformed forms fail: a Covers line changed in a ruled form, a heading removed
+    # from the skeleton, a CRLF skeleton and an empty text.
+    covers = g.covers_line("R55_01")
+    planted = {
+        "a Covers line changed": relayed.replace(covers, covers + ", R99-99", 1),
+        "a heading removed": skeleton.replace(g._heading_line("EMS55") + "\n", "", 1),
+        "CRLF line endings": skeleton.replace("\n", "\r\n"),
+        "an empty text": "",
+    }
+    for name, form in planted.items():
+        assert form != skeleton, name
+        monkeypatch.setattr(g, "committed_checkpoint_text", lambda commit="HEAD", form=form: form)
+        assert _on_disk_problems() != [], name
+    monkeypatch.undo()
+    assert _on_disk_problems() == []
+
+
+def _git_bytes(*args: str) -> bytes:
+    return subprocess.run(
+        ["git", "-C", str(g.REPO_ROOT), *args], capture_output=True, check=True
+    ).stdout
+
+
+def test_claude_md_is_unchanged_over_committed_trees() -> None:
+    assert g.claude_md_problems is g61.claude_md_problems
+    assert g61.OPENING_COMMIT.startswith(OPENING_COMMIT_SHORT)
+    assert g61.claude_md_problems(g61.OPENING_COMMIT, "HEAD") == []
+    head = _git_bytes("show", "HEAD:CLAUDE.md")
+    assert hashlib.sha256(head).hexdigest() == g.CLAUDE_COMMITTED_SHA256 == CLAUDE_SHA256
+    assert len(head) == g.CLAUDE_COMMITTED_BYTES == 9477
+    for commit in (OPENING_COMMIT_SHORT, "HEAD"):
+        blob = _git_bytes("rev-parse", f"{commit}:CLAUDE.md").decode("ascii").strip()
+        assert blob == CLAUDE_BLOB_ID, commit
+    # The SC5 command itself: it compares two commits, never the working tree.
+    done = subprocess.run(
+        ["git", "-C", str(g.REPO_ROOT), "diff", "--quiet", OPENING_COMMIT_SHORT, "HEAD", "--"]
+        + ["CLAUDE.md"],
+        capture_output=True,
+        check=False,
+    )
+    assert done.returncode == 0
+
+
+def test_the_claude_md_pin_is_load_bearing(monkeypatch) -> None:
+    opening = g61.OPENING_COMMIT
+    assert g61.claude_md_problems(opening, "HEAD") == []
+    monkeypatch.setattr(g61, "CLAUDE_COMMITTED_BYTES", 9476)
+    assert g61.claude_md_problems(opening, "HEAD") == [
+        f"CLAUDE.md: 9477 bytes at {opening}, pinned 9476",
+        "CLAUDE.md: 9477 bytes at HEAD, pinned 9476",
+    ]
+    monkeypatch.undo()
+    monkeypatch.setattr(g61, "CLAUDE_COMMITTED_SHA256", "0" * 64)
+    assert g61.claude_md_problems(opening, "HEAD") == [
+        f"CLAUDE.md: the sha256 at {opening} is not the pinned digest",
+        "CLAUDE.md: the sha256 at HEAD is not the pinned digest",
+    ]
+    monkeypatch.undo()
+    assert g61.CLAUDE_COMMITTED_BYTES == 9477
+    assert g61.claude_md_problems(opening, "HEAD") == []
+
+
+def _row(sha: str, files: set[str], parents: tuple[str, ...] = ("0" * 40,)):
+    return (sha * 20, parents, frozenset(files))
+
+
+def test_the_post_freeze_chain_rule_is_load_bearing(monkeypatch) -> None:
+    assert g.RECORDS_SET == {
+        ".planning/suite-runtime/SUITE-MEASURE-PHASE-55.json",
+        f"{g.PHASE_RELATIVE_DIR}/55-SUITE-MISMATCH.md",
+        f"{g.PHASE_RELATIVE_DIR}/55-RUN-RECORD.md",
+        f"{g.PHASE_RELATIVE_DIR}/55-REVIEW-PACKET.md",
+    }
+    assert g.EMS_RECORD_RELATIVE_PATH == f"{g.PHASE_RELATIVE_DIR}/55-EMS-RECORD.md"
+    checkpoint, ems = g.CHECKPOINT_RELATIVE_PATH, g.EMS_RECORD_RELATIVE_PATH
+    packet, run = g.PACKET_RELATIVE_PATH, g.RUN_RECORD_RELATIVE_PATH
+    measure, mismatch = g.MEASURE_RELATIVE_PATH, g.MISMATCH_RELATIVE_PATH
+    e2 = _row("b2", {ems})
+    rec = _row("c3", {packet, run, measure})
+    ruling = _row("d4", {checkpoint})
+    later = _row("e5", {checkpoint})
+    tracking = _row("f6", {ROADMAP_PATH})
+    clean = {
+        "no commit after F": [],
+        "E2 alone": [e2],
+        "E2, REC": [e2, rec],
+        "REC, R": [rec, ruling],
+        "E2, REC, R": [e2, rec, ruling],
+        "E2, REC, R, R2": [e2, rec, ruling, later],
+        "a tracking row after R": [e2, rec, ruling, tracking],
+        "REC on the mismatch path": [_row("c3", {packet, run, mismatch}), ruling],
+    }
+    defects = {
+        "a row between REC and R": [e2, rec, tracking, ruling],
+        "an R touching two files": [e2, rec, _row("d4", {checkpoint, ROADMAP_PATH})],
+        "a REC lacking the run record": [e2, _row("c3", {packet, measure}), ruling],
+        "a REC holding both suite records": [e2, _row("c3", {packet, run, measure, mismatch})],
+        "a merge row": [e2, rec, ruling, _row("a7", {ROADMAP_PATH}, ("1" * 40, "2" * 40))],
+        "a row after R touching tests/": [e2, rec, ruling, _row("a8", {"tests/x.py"})],
+        "a tracking row before REC": [e2, tracking, rec, ruling],
+        "a second EMS row": [e2, e2, rec, ruling],
+    }
+    for name, rows in clean.items():
+        assert g.post_freeze_chain_problems(rows) == [], name
+    for name, rows in defects.items():
+        assert len(g.post_freeze_chain_problems(rows)) == 1, name
+    # Disarm leg, in memory only: with CHAIN_ARMED False every defect reads [].
+    monkeypatch.setattr(g, "CHAIN_ARMED", False)
+    for name, rows in defects.items():
+        assert g.post_freeze_chain_problems(rows) == [], name
+    monkeypatch.undo()
+    assert len(g.post_freeze_chain_problems(defects["a merge row"])) == 1
+    # Kept rulings: a later record keeps every earlier ruling body exactly.
+    skeleton = g.render_checkpoint_skeleton()
+    first = g.rehearse("all-first")
+    assert g.kept_rulings_problems(first, first) == []
+    assert g.kept_rulings_problems(skeleton, first) == []
+    assert g.kept_rulings_problems(g.rehearse("partial"), first) == []
+    selected = OPTION_LABEL + f'"{g.OFFERED_OPTIONS["R55_01"][0]}"'
+    changed = _one_replaced(first, selected, OPTION_LABEL + f'"{g.OFFERED_OPTIONS["R55_01"][1]}"')
+    assert g.kept_rulings_problems(first, changed) == [
+        "R55_01: the ruling body in the earlier record is not kept in the later one"
+    ]
+    assert len(g.kept_rulings_problems(first, skeleton)) == 40

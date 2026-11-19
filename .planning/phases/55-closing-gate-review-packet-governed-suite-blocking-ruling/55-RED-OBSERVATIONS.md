@@ -208,3 +208,31 @@ Pre-registered rehearsal figures (D55-07 / W3), reproduced in memory before any 
 
 GREEN: `tests/test_v62_closing_gate.py` whole file, `19 passed in 15.20s`. Ruff on both files:
 `All checks passed!`
+
+## 55-03 Task 2
+
+KGATE-03 / SC5 / R55-06. Base: the Task 1 commit `1de38fe5f6`.
+
+RED (in memory, `$SCRATCH/55-03-red-t2.py`, through `pytest.MonkeyPatch` on the imported modules;
+nothing written to disk; no ImportError). Leg STUBBED replaces `post_freeze_chain_problems` and
+`kept_rulings_problems` by stubs returning `[]` and `committed_checkpoint_text` by one returning
+an empty string; leg CLAUDE-PIN-STUB moves `g61.CLAUDE_COMMITTED_SHA256` to 64 zeros, in memory
+(the two CLAUDE.md tests read `g61.claude_md_problems`, which no v6.2 stub reaches):
+
+```
+STUBBED FAIL test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it: AssertionError at line 850: assert _on_disk_problems() == []
+STUBBED FAIL test_the_post_freeze_chain_rule_is_load_bearing: AssertionError at line 967: assert len(g.post_freeze_chain_problems(rows)) == 1, name -- a row between REC and R
+CLAUDE-PIN-STUB FAIL test_claude_md_is_unchanged_over_committed_trees: AssertionError at line 888: assert g61.claude_md_problems(g61.OPENING_COMMIT, "HEAD") == []
+CLAUDE-PIN-STUB FAIL test_the_claude_md_pin_is_load_bearing: AssertionError at line 907: assert g61.claude_md_problems(opening, "HEAD") == []
+```
+
+Before the skeleton commit the on-disk test cannot read HEAD (`CarryScanError ... git show exited
+128`, the record is not yet committed); that is not recorded as RED. Its pre-commit rehearsal,
+with the reader patched in memory to the written file's bytes, passed.
+
+Skeleton: written by `write_skeleton()` only; 14103 bytes, equal to
+`render_checkpoint_skeleton().encode("utf-8")`, sha256
+`8fab1661e6a65d72ba374717418103495b738fecbbac1e6774090d24991e54c1`; LF only; non-ASCII
+characters only U+2014 (the 40 item headings) and U+00A7 (the `Presented in` lines, `SECTION`
+bound from v6.1 by identity, as the v6.1 record has it); no line starts with the carry phrase;
+`checkpoint_state` NOT_PERFORMED; `gate_problems` 40 lines.

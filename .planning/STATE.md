@@ -7,16 +7,17 @@ stopped_at: v6.3 OPENED 2026-11-19 (/gsd-new-milestone; Q1 answered in plain tex
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-19
-last_activity_desc: v6.3 roadmap approved (Q16): phases 56-58, 6 requirements, plans TBD; next /gsd-discuss-phase 56.
+last_activity_desc: v6.3 roadmap approved (Q16); Phase 56 context D56-01 (793082f5cc) and planned -- 4 plans (plan-checker round 2, blocker and warnings fixed), R56-01 developer selection 'Record as measured (Recommended)'; next /gsd-execute-phase 56.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
+  total_plans: 4
   completed_plans: 0
   percent: 0
 # v6.3 opened 2026-11-19: progress derived by hand -- phases 56-58 ruled at Q12 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-19: v6.3 roadmap created, phases 56-58 (3), plans TBD -> total_phases 3, plans 0/0, percent 0; roadmap approved by the developer at Q16.
+# 2026-11-19: Phase 56 planned, 4 plans (56-01..04) -> plans 0/4; percent unchanged (phases).
 # The v6.2 derivation below is history (shipped 4/4, 28/28).
 # v6.2 opened 2026-11-17: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-17: v6.2 roadmap approved (Q22), phases 52-55 (4), plans TBD -> total_phases 4, plans 0/0, percent 0.

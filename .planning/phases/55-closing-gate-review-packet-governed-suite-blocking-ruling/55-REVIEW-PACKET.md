@@ -1141,7 +1141,9 @@ The v6.0 closing gate recorded a selection for NEXT and a selection for NEXT_NON
 
 **Covers ids:** RUN55-FAILED-IDS
 
-**Outcome (agent-prepared reading):** not yet measured -- pending, measured after F
+The measured figures are in the section Governed suite at F.
+
+**Outcome (agent-prepared reading):** recorded -- recorded as measured at F
 
 **Question as it will be asked:**
 
@@ -1159,7 +1161,9 @@ The failed ids of the governed six-shard suite at F, compared with the nine expe
 
 **Covers ids:** RUN55-CEILING
 
-**Outcome (agent-prepared reading):** not yet measured -- pending, measured after F
+The measured figures are in the section Governed suite at F.
+
+**Outcome (agent-prepared reading):** recorded -- recorded as measured at F
 
 **Question as it will be asked:**
 
@@ -1177,7 +1181,9 @@ The seconds of each governed shard at F, against the 3600-second ceiling. Ids: R
 
 **Covers ids:** RUN55-STANDBY
 
-**Outcome (agent-prepared reading):** not yet measured -- pending, measured after F
+The measured figures are in the section Run conditions at F.
+
+**Outcome (agent-prepared reading):** recorded -- recorded as measured at F
 
 **Question as it will be asked:**
 
@@ -1195,7 +1201,9 @@ The Kernel-Power 506 and 507 standby events read for each governed shard, with t
 
 **Covers ids:** EMS55-BRACKET
 
-**Outcome (agent-prepared reading):** not yet measured -- pending, measured after F
+The measured figures are in the section EMS records before and after the suite.
+
+**Outcome (agent-prepared reading):** recorded -- recorded as measured at F
 
 **Question as it will be asked:**
 
@@ -1710,12 +1718,170 @@ Planning pick R55-06: the freeze commit F. Id: R55-06. The pick and its basis: 5
 
 ## Governed suite at F
 
-Not yet measured: the governed six-shard suite is measured at F after this packet is frozen (R55-06).
+Measured at F. Each figure below is read from the committed measurement record, and each names the command that wrote that record.
+
+FIG suite_run_commit = 1d72f59bc3df708494286bfb4a204f90714f120b | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_collected_total = 8989 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_count = 9 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_01 = tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_02 = tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_03 = tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_04 = tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_05 = tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_06 = tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_07 = tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_08 = tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_failed_id_09 = tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_1_collected = 57 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_1_passed = 57 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_1_failed = 0 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_1_skipped = 0 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_1_seconds = 500.56 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_2_collected = 1534 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_2_passed = 1532 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_2_failed = 2 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_2_skipped = 0 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_2_seconds = 1495.48 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_3_collected = 1239 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_3_passed = 1235 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_3_failed = 4 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_3_skipped = 0 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_3_seconds = 3487.39 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_4_collected = 1498 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_4_passed = 1498 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_4_failed = 0 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_4_skipped = 0 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_4_seconds = 2867.06 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_5_collected = 1305 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_5_passed = 1304 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_5_failed = 1 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_5_skipped = 0 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_5_seconds = 2455.95 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_6_collected = 3356 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_6_passed = 3353 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_6_failed = 2 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_6_skipped = 1 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG shard_6_seconds = 4121.48 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_ceiling_seconds = 3600 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+FIG suite_shards_at_or_over_ceiling = shard-6 | source: .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json@b726a946cd | command: ./.venv/Scripts/python.exe scripts/suite_shard_tools.py measure-record --expected v62 --manifest $SP/manifest-pass-1.json --whole $SP/pass-1/collect-whole.txt --run $SP/pass-1/shard-1.txt --run $SP/pass-1/shard-2.txt --run $SP/pass-1/shard-3.txt --run $SP/pass-1/shard-4.txt --run $SP/pass-1/shard-5.txt --run $SP/pass-1/shard-6.txt --run-commit 1d72f59bc3df708494286bfb4a204f90714f120b --run-order shard-1,shard-2,shard-3,shard-4,shard-5,shard-6 --measured-on 2026-11-18 --pass-number 1 --phase 55 --write-record .planning/suite-runtime/SUITE-MEASURE-PHASE-55.json
+
+Each shard's seconds is carried exactly as measured. A shard at or over the ceiling is put to the developer as item RUN_CEILING; nothing is adjusted (R55-03).
 
 ## EMS records before and after the suite
 
-Not yet compared: the two EMS records are compared once the governed suite is measured (D55-06).
+Computed by the committed EMS check over the committed record file; each figure names that check.
+
+FIG ems_record_1_state = TAKEN | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-RECORD.md@dbb7937c30 | command: ./.venv/Scripts/python.exe .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-CHECK.py.txt
+FIG ems_record_2_state = TAKEN | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-RECORD.md@dbb7937c30 | command: ./.venv/Scripts/python.exe .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-CHECK.py.txt
+FIG ems_verdict = RECORDS_DIFFER | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-RECORD.md@dbb7937c30 | command: ./.venv/Scripts/python.exe .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-CHECK.py.txt
+FIG ems_differs_head = 'b8a5a9a518187a09287ce959105ce03d8bad8b5d'->'4782e4adab3d71cf56538f8446bdeaceb5fe7f07' | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-RECORD.md@dbb7937c30 | command: ./.venv/Scripts/python.exe .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-EMS-CHECK.py.txt
+
+The two records differ; this packet discloses it, and item EMS55 puts it to the developer (D55-06).
 
 ## Run conditions at F
 
-Not yet recorded: the keep-awake helper and the Kernel-Power 506/507 reads are recorded with the suite (D55-04).
+Read from the committed run record; each figure names the command that prints it, and the record is quoted whole below.
+
+FIG standby_events_total = 0 | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md@c4158e50f0 | command: ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v62_closing_packet as p; p.print_run_figures()"
+FIG shard_1_standby_events = 0 | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md@c4158e50f0 | command: ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v62_closing_packet as p; p.print_run_figures()"
+FIG shard_2_standby_events = 0 | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md@c4158e50f0 | command: ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v62_closing_packet as p; p.print_run_figures()"
+FIG shard_3_standby_events = 0 | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md@c4158e50f0 | command: ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v62_closing_packet as p; p.print_run_figures()"
+FIG shard_4_standby_events = 0 | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md@c4158e50f0 | command: ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v62_closing_packet as p; p.print_run_figures()"
+FIG shard_5_standby_events = 0 | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md@c4158e50f0 | command: ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v62_closing_packet as p; p.print_run_figures()"
+FIG shard_6_standby_events = 0 | source: .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md@c4158e50f0 | command: ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0, 'tests'); import v62_closing_packet as p; p.print_run_figures()"
+
+**Quoted verbatim from .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-RUN-RECORD.md at c4158e50f0 line 1 (quote RUN-RECORD):**
+> # Phase 55 -- Governed run conditions (D55-04)
+>
+> Status: written by the orchestrator from the saved pass-1 files outside the repository by a scratch script; nothing is retyped, and this record rules on nothing. The six shards ran serially at F, each launched by the orchestrator in PowerShell (Git Bash crashed at start-up throughout) as `./.venv/Scripts/python.exe -m pytest -q -rA --no-fold-skipped --durations=0 --junitxml=<SP>/shard-N.xml -p tests.aa4_suite_netblock <FILES>`, with HEAD, the venv process count and the porcelain count checked before each launch. The repository snapshots before and after the run were taken in PowerShell (`git status --porcelain -uall` and the sha256 of `git diff` written to a file) and are equal.
+>
+> **Run commit F:** 1d72f59bc3df708494286bfb4a204f90714f120b
+>
+> ## Keep-awake helper
+>
+> Command: Start-Process -FilePath powershell.exe -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',"$p55\keepawake.ps1",'-Hours','8' -WorkingDirectory $p55 -RedirectStandardOutput "$SP\keepawake.txt" -RedirectStandardError "$SP\keepawake.err" -WindowStyle Hidden -PassThru
+>
+> ```
+> PID 215156 start 2026-11-18T22:07:34 deadline 2026-11-19T06:07:34
+> ```
+>
+> Stopped: 2026-11-19T02:22:47
+>
+> ## shard-1
+>
+> - Started: 2026-11-18T22:10:35
+> - Ended: 2026-11-18T22:18:56
+> - Summary line: `57 passed in 500.56s (0:08:20)`
+> - Kernel-Power 506/507 events: 0
+>
+> Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <p55>\standby-read.ps1 -Start 2026-11-18T22:10:35 -End 2026-11-18T22:18:56
+>
+> ```
+> EVENTS 0
+> ```
+>
+> ## shard-2
+>
+> - Started: 2026-11-18T22:19:16
+> - Ended: 2026-11-18T22:44:12
+> - Summary line: `2 failed, 1532 passed in 1495.48s (0:24:55)`
+> - Kernel-Power 506/507 events: 0
+>
+> Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <p55>\standby-read.ps1 -Start 2026-11-18T22:19:16 -End 2026-11-18T22:44:12
+>
+> ```
+> EVENTS 0
+> ```
+>
+> ## shard-3
+>
+> - Started: 2026-11-18T22:44:52
+> - Ended: 2026-11-18T23:43:00
+> - Summary line: `4 failed, 1235 passed in 3487.39s (0:58:07)`
+> - Kernel-Power 506/507 events: 0
+>
+> Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <p55>\standby-read.ps1 -Start 2026-11-18T22:44:52 -End 2026-11-18T23:43:00
+>
+> ```
+> EVENTS 0
+> ```
+>
+> ## shard-4
+>
+> - Started: 2026-11-18T23:43:43
+> - Ended: 2026-11-19T00:31:31
+> - Summary line: `1498 passed in 2867.06s (0:47:47)`
+> - Kernel-Power 506/507 events: 0
+>
+> Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <p55>\standby-read.ps1 -Start 2026-11-18T23:43:43 -End 2026-11-19T00:31:31
+>
+> ```
+> EVENTS 0
+> ```
+>
+> ## shard-5
+>
+> - Started: 2026-11-19T00:32:09
+> - Ended: 2026-11-19T01:13:06
+> - Summary line: `1 failed, 1304 passed in 2455.95s (0:40:55)`
+> - Kernel-Power 506/507 events: 0
+>
+> Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <p55>\standby-read.ps1 -Start 2026-11-19T00:32:09 -End 2026-11-19T01:13:06
+>
+> ```
+> EVENTS 0
+> ```
+>
+> ## shard-6
+>
+> - Started: 2026-11-19T01:13:18
+> - Ended: 2026-11-19T02:22:00
+> - Summary line: `2 failed, 3353 passed, 1 skipped in 4121.48s (1:08:41)`
+> - Kernel-Power 506/507 events: 0
+>
+> Command: powershell.exe -NoProfile -ExecutionPolicy Bypass -File <p55>\standby-read.ps1 -Start 2026-11-19T01:13:18 -End 2026-11-19T02:22:00
+>
+> ```
+> EVENTS 0
+> ```
+**End of quote RUN-RECORD.**

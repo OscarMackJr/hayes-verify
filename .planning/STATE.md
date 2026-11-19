@@ -2,12 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v6.2
 milestone_name: DEMO-4 Debt Closure
-status: planning
-stopped_at: v6.2 OPENED 2026-11-17 (/gsd-new-milestone; Q1 answered in plain text and Q2-Q5 asked at the orchestrator's own AskUserQuestion 2026-11-16, Q6-Q20 on 2026-11-17, the answers verbatim in .planning/v6.2-MILESTONE-START-RULINGS.md, committed at 8e8c6c0773, 0a30aa7bbe and 0f44a69211, and not restated here); next - requirements for the developer's approval, then the roadmap for the developer's approval; phases 52-55. v6.1 shipped 2026-11-16 at 13529b2646 (local tag v6.1). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
+status: milestone_complete
+stopped_at: v6.2 SHIPPED 2026-11-19 -- closed by hand on the developer's instruction 'close the v6.2 milestone' and rulings C1-C10 (.planning/v6.2-CLOSE-RULINGS.md, 1451034f34 and d1d56936fe; the selections are in that record and are not restated here); the close rests on .planning/v6.2-MILESTONE-AUDIT.md (33eb2182dc, tech_debt, no gaps, not edited); archive .planning/milestones/v6.2-ROADMAP.md + v6.2-REQUIREMENTS.md; ROADMAP.md and REQUIREMENTS.md kept in place and not edited; milestone.complete never run, no phase directory moved; local annotated tag v6.2, never pushed. Debt carried, not fixed, as the archive's Known Gaps at Close lists it; the gate check reads PROBLEMS 1 at HEAD and is judged at R 1ec1ad6674. Next milestone undecided; nothing authorizes a run. Still uncommitted and not this close's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-19
-last_activity_desc: Phase 55 Complete -- 55-VERIFICATION.md human_needed (4abea0e122), 5/5 SC and requirements hold; the one item (post-REC repair coverage) ruled by the developer 'Covered; close Phase 55' (054ed51448); gate R 1ec1ad6674 PROBLEMS 0 judged at R, PROBLEMS 1 at HEAD from the ruled repair 7475a20f81 (disclosed); all four v6.2 phases complete; next - the v6.2 milestone close, by hand, with the developer's close rulings.
+last_activity_desc: v6.2 DEMO-4 Debt Closure shipped (2026-11-19) -- closed by hand, local tag v6.2; no milestone open.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 4
@@ -29,6 +29,7 @@ progress:
 # 2026-11-18: Phase 55 planned, 9 plans (55-01..09) -> plans 19/28; percent unchanged (phases).
 # 2026-11-19: 55-01..09 executed (55-07/08 orchestrator-run, 55-09 the developer's gate R 1ec1ad6674), SUMMARYs 55-01..06 5be4771f42 (55-07/08/09 none by S16) -> ROADMAP 9/9 In Progress, plans 28/28; KGATE-01/02/03, KCARRY-01, KROUTE-01 ticked by hand; phase not yet verified, percent unchanged (phases).
 # 2026-11-19: Phase 55 Complete (9/9, ROADMAP Progress row; 55-VERIFICATION.md human_needed, item ruled 'Covered; close Phase 55' 054ed51448) -> completed_phases 4 of 4, plans 28/28, percent 4/4 = 100.
+# 2026-11-19: v6.2 SHIPPED -- closed by hand (C1-C10; 1451034f34, d1d56936fe) -> status milestone_complete; phases 4/4, plans 28/28, percent 100 unchanged.
 # The v6.1 derivation below is history (shipped 5/5, 80/80).
 # v6.1 opened 2026-11-04: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-04: v6.1 roadmap approved, phases 47-51 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.

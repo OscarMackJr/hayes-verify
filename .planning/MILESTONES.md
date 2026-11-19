@@ -1,5 +1,52 @@
 # Milestones
 
+## v6.2 DEMO-4 Debt Closure (Shipped: 2026-11-19)
+
+**Phases completed:** 4 phases (52-55), 28 plans
+**Requirements:** 14/14 ticked (KGOV, KMETA, KWR, KREC, KXF, KNYQ, KGATE, KCARRY, KROUTE)
+**Timeline:** 2026-11-16 → 2026-11-19, 107 commits from `v6.1` to d1d56936fe (the close commit not counted; the first three are the start-rulings records 8e8c6c0773, 0a30aa7bbe and 0f44a69211, made before the opening commit ea65e6bdab); close commit: see tag v6.2 (local, annotated, not pushed)
+**Audit:** `v6.2-MILESTONE-AUDIT.md` (33eb2182dc) — status `tech_debt`, no gaps; phases 4/4 (VERIFICATION passed 54, 7/7; 52, 53 and 55 `human_needed`, every item later settled, none re-verified); requirements 14/14 `[x]` and Complete (strict 3-source matrix 11/14, 3 partial on SUMMARY metadata only); integration 17/17; flows 5/5; Nyquist for 52-55 0 compliant, 3 partial, 1 missing; seven items needing a ruling, ruled as C4-C10. The close rests on it (C2 "Audit first"); it is not edited or moved
+
+**Delivered:** on fixtures only, the v6.1 carried debt and nothing else (start ruling Q1 "carried debt
+only, v6.2", plus the three Q19 extras): the v6.2 dispatch rule, the 27-id SUMMARY metadata back-fill,
+the Phase 50 round-3 re-verification and the Phase 48 plans line closed by record (Q23); `compare`
+defaulting to `V61_EXPECTED_FAILED_IDS` (WR1), both seal checks proven load-bearing with no `src/` edit
+(WR2), and the stale v6.1 packet comments fixed line-neutrally (WR4); the 13 expected failing ids
+settled to nine (#8-#11 fixed; the developer's R53-08 "Confirm the nine", `V62_EXPECTED_FAILED_IDS`);
+Nyquist validation of 48-51 (true/true, 7 ruled residuals; 47 N/A); and the closing gate, with FIG
+lines for the 14th seal code and exit 36 (WR3), the KCARRY guard, the CR5129* group and T-50-98 as gate
+items, and the governed six-shard suite at F 1d72f59bc3 (9 failed, 8979 passed, 1 skipped of 8989; the
+9 expected exactly; shard-6 4121.48 s over the 3600 s ceiling, 0 standby events). No `src/` or
+`schemas/` file changed. No run was prepared or started and no run request was made. CLAUDE.md § Scope
+is unamended, and CLAUDE.md is byte-unchanged in HEAD since the v6.1 opening commit (`git diff --quiet
+1e84ed5e89 HEAD -- CLAUDE.md` exits 0); the developer's uncommitted CLAUDE.md swap and draft re-pin
+stay uncommitted.
+
+**Closing gate:** performed by the developer (R 1ec1ad6674, 2026-11-19): 40 items in 10 calls; the 14
+outcome items each "Accept the outcome as recorded"; the 24 planning picks each "Ratify"; NEXT "Keep the
+v6.0 NEXT selection" and NEXT_NONE "Keep the v6.0 NEXT_NONE selection"; gate check CLOSED 80, PROBLEMS 0
+judged with `--end 1ec1ad6674` (PROBLEMS 1 at HEAD from the ruled post-REC repair 7475a20f81,
+`55-POSTREC-RULING.md`). Close rulings (1451034f34, d1d56936fe): C1 "close the v6.2 milestone"; C2
+"Audit first"; C3 "Local annotated v6.2 tag"; C4 XF-HEAD "Judged at its phase end"; C5 META-55 "Close,
+carry it"; C6 DISPATCH-READING "Ratify the reading"; C7 VER-STATUS "Close, carry it"; C8 NYQ-V62
+"Close, carry it"; C9 ROADMAP-54-PLANS "Close, carry it"; C10 P54-W3 "Accept as recorded".
+
+**Known gaps at close:** carried by rulings C5, C7, C8 and C9, not fixed. META-55 (KROUTE-01, KGATE-02
+and KGATE-03 in no SUMMARY `requirements-completed`; 55-07/08/09 have no SUMMARY under S16); VER-STATUS
+(`52-`, `53-` and `55-VERIFICATION.md` still `human_needed`, not re-verified; 52's item 2 has only later
+test evidence); NYQ-V62 (52 missing, 53-55 partial, draft); ROADMAP-54-PLANS (`ROADMAP.md:2448` "7
+plans" over 8 listed, `:301` "(Q1-Q21)"; ROADMAP.md not edited). Also listed by the audit and already
+ruled: stale per-shard counts in `tests/suite_shards.json` (R55-03), 13 drifted back-fill citations
+(R52-02), Phase 54 W1/W2/W4. Standing, each ruled: the gate check reads PROBLEMS 1 at HEAD and is judged
+at R; W52-01, V50R3-01 and `53-XF-CHECK` (C4) are judged at their phase commits; the #11 timeout
+headroom is accepted; the EMS records differing in Phases 53 and 55 are accepted. Disclosed at the
+close: C6 ratifies the dispatch rule's "Carried from v6.1 by re-adoption" agent reading for v6.2 only;
+C10 accepts Phase 54 warning W3 as the packet records it. The 9 expected failing ids fail in every
+governed suite. NEXT and NEXT_NONE keep the v6.0 selections; the next milestone is undecided. The full
+list is in the audit and the archive.
+
+**Archive:** `milestones/v6.2-ROADMAP.md`, `milestones/v6.2-REQUIREMENTS.md`; close rulings `v6.2-CLOSE-RULINGS.md`; audit `v6.2-MILESTONE-AUDIT.md`. Next milestone: undecided.
+
 ## v6.1 DEMO-4 Hardening (Shipped: 2026-11-16)
 
 **Phases completed:** 5 phases (47-51), 80 plans

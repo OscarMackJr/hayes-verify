@@ -19,7 +19,25 @@ git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optio
 
 ## Record 1
 
-Not performed.
+- Date: 2026-11-18
+- This repository's HEAD when the record was taken: `92996e7f34932e4a5d73e2f72b659e26263e92f2`
+- Source: the developer's own PowerShell terminal, pasted into the main session. One `!` attempt first failed with
+  a Git Bash start-up crash (`add_item ... errno 1`) and printed nothing; nothing from it is recorded. The line
+  count comes from `Measure-Object -Line` instead of `wc -l`.
+
+Command, exactly as the developer ran it:
+
+```
+git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse --abbrev-ref HEAD; (git --no-optional-locks -C 'C:\temp\standars\ems' status --porcelain | Measure-Object -Line).Lines
+```
+
+Printed lines, exactly as printed:
+
+```
+b8a5a9a518187a09287ce959105ce03d8bad8b5d
+feature/ems-aa3-archive-applicability-authority
+143
+```
 
 ## Record 2
 

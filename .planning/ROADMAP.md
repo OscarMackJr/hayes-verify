@@ -308,7 +308,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
   fixed line-neutrally, and each of the 13 expected failing ids is diagnosed or re-ruled
 - [x] **Phase 54: Nyquist Validation of Phases 48-51** - Phases 48-51 are Nyquist-validated after the
   code has landed, Phase 47 is recorded N/A, and each residual is ruled at a developer checkpoint
-- [ ] **Phase 55: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
+- [x] **Phase 55: Closing Gate -- Review Packet, Governed Suite & Blocking Ruling** - An agent-prepared
   v6.2 packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit,
   and a blocking checkpoint records the developer's own ruling on each item
 
@@ -2558,7 +2558,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 52. Records -- Dispatch Rule, Metadata, Phase 50 Round 3 & Phase 48 Line | v6.2 | 3/3 | Complete | 2026-11-17 |
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 8/8 | Complete | 2026-11-17 |
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | Complete | 2026-11-18 |
-| 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 9/9 | In Progress | - |
+| 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 9/9 | Complete | 2026-11-19 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

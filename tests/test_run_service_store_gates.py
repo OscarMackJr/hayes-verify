@@ -3940,3 +3940,62 @@ def test_the_cited_store_line_check_is_load_bearing(monkeypatch: pytest.MonkeyPa
         test_the_49_02_commit_kept_the_three_cited_store_lines()
     monkeypatch.undo()
     test_the_49_02_commit_kept_the_three_cited_store_lines()
+
+
+def test_a_store_side_global_or_nonlocal_namespace_binding_is_reported_bound_more_than_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-50-98 (D55-01, KROUTE-01): rule (c) fails closed on a store-side declared binding.
+
+    A namespace call assigned to a name under a `global` or `nonlocal` declaration in the same
+    scope (in a function, in a nested function, or at module level) is reported "namespace name
+    bound more than once", because the declaration counts as a binding. The same shape without
+    the declaration passes. This pins the store side of rule (c) that 50-13 left as an agent
+    reading; the existing c1_global / c1_nonlocal plants cover only the load side. No src file
+    changes. Disarming NAMESPACE_BINDING_RULE_ARMED in memory makes every variant pass, and
+    after undo the function variant is reported again.
+    """
+    bound_twice = ["namespace name bound more than once: namespace"]
+    function_variant = (
+        "def g():\n"
+        "    global namespace\n"
+        "    namespace = globals()\n"
+        '    return namespace["x"]\n'
+    )
+    nested_variant = (
+        "def f():\n"
+        "    namespace = None\n"
+        "    def g():\n"
+        "        nonlocal namespace\n"
+        "        namespace = globals()\n"
+        '        return namespace["x"]\n'
+        "    return g\n"
+    )
+    module_variant = (
+        "global namespace\n"
+        "namespace = globals()\n"
+        'value = namespace["x"]\n'
+    )
+    control = (
+        "def g():\n"
+        "    namespace = globals()\n"
+        '    return namespace["x"]\n'
+    )
+
+    def problems(text: str) -> list[str]:
+        tree = ast.parse(text)
+        return namespace_binding_problems(tree, _parents(tree))
+
+    variants = (
+        ("function", function_variant),
+        ("nested", nested_variant),
+        ("module", module_variant),
+    )
+    for label, text in variants:
+        assert problems(text) == bound_twice, f"{label} variant not reported bound twice"
+    assert problems(control) == [], "control"
+    monkeypatch.setitem(globals(), "NAMESPACE_BINDING_RULE_ARMED", False)
+    for label, text in variants:
+        assert problems(text) == [], f"{label} variant reported while disarmed"
+    monkeypatch.undo()
+    assert problems(function_variant) == bound_twice, "after undo"

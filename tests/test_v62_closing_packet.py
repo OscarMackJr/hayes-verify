@@ -1022,6 +1022,11 @@ def test_the_pick_display_is_the_packets_pick_sections_verbatim() -> None:
         assert (p.SECTION_HEADING_PREFIX + item in headings) == (item in picks), item
     # Planted: one pick section edited in the shown text no longer equals the packet's.
     assert p.picks_display(text.replace(g.QUESTIONS["R52_01"], "Edited.", 1)) != display
+    # 55-05 Task 3: the committed packet's pick sections, verbatim, in call order.
+    committed = p.committed_packet_text()
+    assert committed.startswith(p.PACKET_TITLE + "\n")
+    assert p.picks_display(committed) == display
+    assert display == "\n\n".join(_section_of(committed, item) for item in picks)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1060,7 +1065,7 @@ def _without(ident: str, text: str) -> str:
 
 def test_every_carried_id_is_in_the_packet() -> None:
     texts = _carry_texts()
-    text = _head_render()
+    text = p.committed_packet_text()  # 55-05 Task 3: the committed packet at HEAD
     carried = g.carried_ids(texts)
     assert p.carry_problems(text, texts) == []
     ids = sorted({ident for ident, _, _ in carried})
@@ -1149,3 +1154,222 @@ def test_the_sc1_line_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.undo()
     for name, (gate, packet, log) in variants.items():
         assert len(p.sc1_problems(opening_gate, gate, opening_packet, packet, log)) == 1, name
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-05 Task 3: the committed packet, bound byte for byte to its renderer over the committed
+# inputs, opened as agent-prepared, its disclosures present, and clean under every sweep and the
+# three section judges (KGATE-01, SC1). Every read is of git at HEAD.
+# ---------------------------------------------------------------------------------------------
+
+DISCLOSURE_QUOTE_IDS: Final[tuple[str, ...]] = (
+    "DISC-R53-03",
+    "DISC-PROCEDURE",
+    "DISC-D55-02",
+    "DISC-D55-04",
+    "DISC-D55-07",
+    *(p.nyq_quote_id(row) for row in p.NYQ_ROWS),
+    "DISC-R53-08",
+    "DISC-W3",
+)
+DISCLOSURE_TOKENS: Final[tuple[str, ...]] = (
+    "R55-04",
+    "R53-03",
+    "a25cadc197",
+    "D55-02",
+    "D55-04",
+    "R55-03",
+    "no automatic second pass",
+    "`--write-manifest`",
+    (
+        "`tests/test_v62_closing_packet.py::test_the_v61_modules_differ_from_the_v62_opening_"
+        "only_as_ruled`"
+    ),
+    (
+        "`tests/test_v62_closing_gate.py::test_the_gate_fails_unperformed_and_passes_only_on_a_"
+        "relayed_answer`"
+    ),
+    "`test_checkpoint_record_is_the_skeleton_or_a_ruled_form_of_it`",
+    "is not edited",
+)
+D55_07_SELECTION: Final[str] = '"40, one per item, as ruled (Recommended)"'
+KINDS_TOKEN: Final[str] = "finding:14,next_pair:2,pick:24"
+SC1_TOKEN: Final[str] = "690,725"
+PENDING_SECTIONS: Final[dict[str, str]] = {
+    p.SUITE_HEADING: p.PENDING_LINE,
+    p.EMS_HEADING: p.EMS_PENDING_LINE,
+    p.RUN_HEADING: p.RUN_PENDING_LINE,
+}
+JUDGES: Final[tuple[tuple[str, str, str], ...]] = (
+    ("SUITE_FIGURES_ARMED", "suite", p.PENDING_LINE),
+    ("EMS_FIGURES_ARMED", "ems", p.EMS_PENDING_LINE),
+    ("RUN_FIGURES_ARMED", "run", p.RUN_PENDING_LINE),
+)
+
+
+def _part(text: str, heading: str) -> str:
+    """The section under `heading`, to the next heading of its level or higher; "" when the
+    heading is not there exactly once."""
+    if text.split("\n").count(heading) != 1:
+        return ""
+    return p.packet_section(text, heading).rstrip("\n")
+
+
+def opening_problems(text: str) -> list[str]:
+    lines = text.split("\n")
+    problems: list[str] = []
+    if lines[:3] != [p.PACKET_TITLE, "", p.PACKET_OPENING]:
+        problems.append("the packet does not open with its title and the agent-prepared opening")
+    if [line for line in lines if line.startswith("# ")] != [p.PACKET_TITLE]:
+        problems.append("the packet holds another top-level heading")
+    if tuple(line for line in lines if line.startswith("## ")) != p.PACKET_HEADINGS:
+        problems.append("the section headings are not PACKET_HEADINGS in order")
+    return problems
+
+
+def test_the_packet_opens_as_agent_prepared() -> None:
+    text = p.committed_packet_text()
+    assert opening_problems(text) == []
+    assert p.PACKET_OPENING.startswith("Prepared by an agent. It rules on nothing.")
+    assert len(p.PACKET_HEADINGS) == len(set(p.PACKET_HEADINGS)) == 7 + len(g.ITEM_IDS)
+    assert p.PACKET_TITLE == "# Phase 55 -- v6.2 Closing Gate Review Packet"
+    # Planted: the opening cut to its first sentence, a section heading dropped, a second title.
+    cut = text.replace(p.PACKET_OPENING, "Prepared by an agent.", 1)
+    assert opening_problems(cut) == [
+        "the packet does not open with its title and the agent-prepared opening"
+    ]
+    dropped = text.replace("\n" + p.CODE_HEADING + "\n", "\n\n", 1)
+    assert opening_problems(dropped) == ["the section headings are not PACKET_HEADINGS in order"]
+    titled = text.replace("\n" + p.DISCLOSURES_HEADING + "\n", "\n# Ruled\n\n"
+                          + p.DISCLOSURES_HEADING + "\n", 1)
+    assert opening_problems(titled) == ["the packet holds another top-level heading"]
+
+
+def disclosure_problems(text: str) -> list[str]:
+    """Each quote, statement and token of the Disclosures section that is missing, and a
+    carried-ids section without one FIG line per carried id."""
+    section = _part(text, p.DISCLOSURES_HEADING)
+    problems: list[str] = []
+    try:
+        quoted = [block.ident for block in p.find_quote_blocks(section)]
+    except p.QuoteMarkerError as error:
+        quoted = [str(error)]
+    if quoted != list(DISCLOSURE_QUOTE_IDS):
+        problems.append(f"the disclosure quotes are {quoted}")
+    statements = (
+        p.SC1_STATEMENT,
+        p.EXPECTED_STATEMENT,
+        p.KEEP_AWAKE_STATEMENT,
+        p.CEILING_DISCLOSURE,
+        p.GATE_TEST_STATEMENT,
+        p.D55_07_STATEMENT,
+        p.NOT_ASKED_STATEMENT,
+    )
+    lines = section.split("\n")
+    problems += [f"statement absent: {s[:40]!r}" for s in statements if lines.count(s) != 1]
+    problems += [f"token absent: {token!r}" for token in DISCLOSURE_TOKENS if token not in section]
+    figs = {fig.name: fig.value for fig in p.fig_lines(section)}
+    if figs != {"v61_packet_changed_lines": SC1_TOKEN, "gate_item_kinds": KINDS_TOKEN}:
+        problems.append(f"the disclosure figures are {figs}")
+    carried = [line for line in _part(text, p.CARRIED_HEADING).split("\n")
+               if line.startswith("FIG carried_")]
+    if len(carried) != CARRIED_ID_COUNT:
+        problems.append(f"the carried-ids section holds {len(carried)} FIG lines")
+    return problems
+
+
+def test_the_disclosures_are_present() -> None:
+    text = p.committed_packet_text()
+    assert disclosure_problems(text) == []
+    section = _part(text, p.DISCLOSURES_HEADING)
+    blocks = {block.ident: packet46.unquote(block.lines) for block in p.find_quote_blocks(section)}
+    assert D55_07_SELECTION in blocks["DISC-D55-07"]
+    assert "--expected v62" in blocks["DISC-D55-02"]
+    assert blocks["DISC-PROCEDURE"].startswith("appears in two runs; the failed set equals")
+    assert "it cannot see free prose" in _part(text, p.CARRIED_HEADING)
+    # Each disclosure figure's command, run as written, prints its value.
+    figs = {fig.name: fig for fig in p.fig_lines(section)}
+    sc1 = figs["v61_packet_changed_lines"]
+    assert sc1.command == "git diff -U0 8e8c6c0773 HEAD -- tests/v61_closing_packet.py"
+    hunks = _git_text(*sc1.command.split()[1:])
+    starts = [line.split(" ")[1].split(",")[0].lstrip("-") for line in hunks.split("\n")
+              if line.startswith("@@ ")]
+    assert ",".join(starts) == sc1.value
+    kinds = figs["gate_item_kinds"]
+    assert kinds.command.startswith(PYTHON_C_PREFIX) and kinds.command.endswith('"')
+    interpreter = p.REPO_ROOT / ".venv" / "Scripts" / "python.exe"
+    done = subprocess.run(
+        [str(interpreter), "-c", kinds.command[len(PYTHON_C_PREFIX):-1]],
+        cwd=p.REPO_ROOT, capture_output=True, check=True,
+    )
+    assert done.stdout.decode("utf-8").strip() == kinds.value == p.item_kind_token()
+    # Planted: one quote dropped, one statement cut, one figure changed.
+    lines = text.split("\n")
+    begin = next(n for n, x in enumerate(lines) if "(quote DISC-W3):**" in x)
+    no_w3 = "\n".join(lines[:begin] + lines[lines.index("**End of quote DISC-W3.**") + 1:])
+    assert disclosure_problems(no_w3) == [
+        f"the disclosure quotes are {list(DISCLOSURE_QUOTE_IDS[:-1])}"
+    ]
+    cut = text.replace(p.CEILING_DISCLOSURE, p.CEILING_DISCLOSURE[:60], 1)
+    assert disclosure_problems(cut) == [f"statement absent: {p.CEILING_DISCLOSURE[:40]!r}"]
+    changed = text.replace(f"= {SC1_TOKEN} |", "= 690,725,726 |", 1)
+    assert len(disclosure_problems(changed)) == 1
+
+
+def test_the_committed_packet_is_the_render_of_the_committed_inputs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    text = p.committed_packet_text()
+    assert text.startswith(p.PACKET_TITLE + "\n")
+    data = p.blob_at(p.REPO_ROOT, "HEAD", g.PACKET_RELATIVE_PATH)
+    rendered = p.render_packet(p.head_inputs())
+    assert data == rendered.encode("utf-8") == text.encode("utf-8")
+    assert b"\r" not in data
+    assert data.endswith(b"\n") and not data.endswith(b"\n\n")
+    assert packet46.packet_problems(text, rendered) == []
+    # The carry texts are read at the last commit touching the packet.
+    assert p.packet_commit() == _git_text("log", "-1", "--format=%H", "--", g.PACKET_RELATIVE_PATH)
+    # Planted: one byte of a copy changed.
+    index = rendered.index("It rules on nothing.")
+    planted = rendered[:index] + "i" + rendered[index + 1:]
+    assert len(planted) == len(rendered) and planted != rendered
+    assert packet46.packet_problems(planted, rendered) == [
+        f"line 3: {planted.split(chr(10))[2]!r} != {p.PACKET_OPENING!r}"
+    ]
+    # No commit touching the packet: head_inputs raises its named error.
+    monkeypatch.setattr(p, "PACKET_RELATIVE_PATH", f"{g.PHASE_RELATIVE_DIR}/no-such-packet.md")
+    with pytest.raises(p.PacketNotCommittedError):
+        p.head_inputs()
+    monkeypatch.undo()
+
+
+def test_the_committed_packet_passes_every_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = p.committed_packet_text()
+    inputs = p.head_inputs_without_carry()
+    assert p.packet_problems(text, inputs=inputs) == []
+    assert text.startswith(p.PACKET_TITLE + "\n")
+    # The suite-dependent item sections and the three state-keyed sections are pending.
+    assert p.suite_state(inputs["record_json"], inputs["mismatch_text"]) == "PENDING"
+    for item in SUITE_ITEM_IDS:
+        assert section_problems(item, _section_of(text, item)) == [], item
+    for heading, line in PENDING_SECTIONS.items():
+        assert _part(text, heading) == f"{heading}\n\n{line}", heading
+    # The section judges sit outside SWEEP_FLAGS, each load-bearing in memory.
+    assert not set(p.SECTION_JUDGE_FLAGS) & set(p.SWEEP_FLAGS)
+    assert tuple(flag for flag, _, _ in JUDGES) == p.SECTION_JUDGE_FLAGS
+    for flag, name, line in JUDGES:
+        tampered = text.replace(line, line + " Edited.", 1)
+        assert tampered != text, flag
+
+        def judged(found: list[str], prefix: str = name) -> list[str]:
+            return [problem for problem in found if problem.startswith(f"{prefix}: ")]
+
+        assert len(judged(p.packet_problems(tampered, inputs=inputs))) == 1, flag
+        assert judged(p.packet_problems(tampered)) == [], flag  # no inputs, no judge
+        monkeypatch.setattr(p, flag, False)
+        assert judged(p.packet_problems(tampered, inputs=inputs)) == [], flag
+        monkeypatch.undo()
+    # The packet's own pinned line is an exact form: armed it is blanked; emptied, it is read.
+    assert p.PACKET_PINNED_LINES == frozenset({p.CODE_HEADING})
+    assert p.number_problems(p.CODE_HEADING, EMPTY_REFERENCES) == []
+    assert p.number_problems(p.CODE_HEADING + " Again.", EMPTY_REFERENCES) != []

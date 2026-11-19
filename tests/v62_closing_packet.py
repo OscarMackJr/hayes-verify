@@ -396,10 +396,13 @@ def packet_problems(
     known: packet46.References | None = None,
     claude_text: str | None = None,
     commit: str = "HEAD",
+    inputs: dict[str, Any] | None = None,
 ) -> list[str]:
     """Every problem of every armed sweep, each prefixed with its sweep's name. The wording
     sweeps read `scannable_text(text)`, so quote and derived block bodies are excluded. The
-    blocks sweep runs the v6.1 block checker over this module's quote tables."""
+    blocks sweep runs this module's block checker over its quote tables. 55-05 Task 3: given
+    the committed record `inputs`, the suite, EMS and run-section judges run too, each behind its
+    own flag (SECTION_JUDGE_FLAGS, outside SWEEP_FLAGS)."""
     root = repository_root
     scannable = scannable_text(text)
     problems: list[str] = []
@@ -429,6 +432,16 @@ def packet_problems(
         add("bare-word", bare_word_problems(scannable))
     if CODE_FIGURES_ARMED:
         add("code", code_figure_problems(text, commit))
+    if inputs is not None:  # 55-05 Task 3: the state-keyed section judges
+        record_json = inputs.get("record_json")
+        mismatch_text = inputs.get("mismatch_text")
+        add("suite", suite_figure_problems(text, record_json, mismatch_text))
+        if EMS_FIGURES_ARMED:
+            ems_record = inputs.get("ems_record") or b""
+            add("ems", ems_figure_problems(text, record_json, mismatch_text, ems_record))
+        if RUN_FIGURES_ARMED:
+            run_record = inputs.get("run_record")
+            add("run", run_figure_problems(text, record_json, mismatch_text, run_record))
     return problems
 
 
@@ -1741,3 +1754,79 @@ COPY_ADAPTED.update(
         "render_packet": "v6.1's reads the v6.1 sections and the working tree",
     }
 )
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-05 Task 3: the committed inputs, the committed packet, and the section judges' flags
+# (KGATE-01, SC1). The packet is written only by render_packet (plan 55-05 Task 3 and plan
+# 55-08 build the carry texts with committed_carry_texts("HEAD") before their commit, WR2-2);
+# every reader here reads git, never the working tree.
+# ---------------------------------------------------------------------------------------------
+
+EMS_FIGURES_ARMED: bool = True
+RUN_FIGURES_ARMED: bool = True
+# The section judges packet_problems runs when given the inputs; kept out of SWEEP_FLAGS.
+SECTION_JUDGE_FLAGS: Final[tuple[str, ...]] = (
+    "SUITE_FIGURES_ARMED",
+    "EMS_FIGURES_ARMED",
+    "RUN_FIGURES_ARMED",
+)
+PACKET_HEADINGS: Final[tuple[str, ...]] = (
+    SCOPE_HEADING,
+    CODE_HEADING,
+    CARRIED_HEADING,
+    DISCLOSURES_HEADING,
+    *(SECTION_HEADING_PREFIX + item for item in g.ITEM_IDS),
+    SUITE_HEADING,
+    EMS_HEADING,
+    RUN_HEADING,
+)
+
+
+class PacketNotCommittedError(LookupError):
+    """No commit touches the packet, so head_inputs has no commit to read the carry texts at."""
+
+
+def _committed(root: Path, commit: str, path: str) -> bytes | None:
+    """The blob of `path` at `commit`, or None when the commit does not hold it."""
+    code, _ = packet46._run_git(str(root), "cat-file", "-e", f"{commit}:{path}")
+    return blob_at(root, commit, path) if code == 0 else None
+
+
+def head_inputs_without_carry(root: Path = REPO_ROOT) -> dict[str, Any]:
+    """The four record inputs of render_packet, read at HEAD: the measurement and mismatch
+    records (text, None when absent), the EMS record (bytes, b"" when absent) and the run record
+    (bytes, None when absent)."""
+    measure = _committed(root, "HEAD", g.MEASURE_RELATIVE_PATH)
+    mismatch = _committed(root, "HEAD", g.MISMATCH_RELATIVE_PATH)
+    ems = _committed(root, "HEAD", g.EMS_RECORD_RELATIVE_PATH)
+    return {
+        "record_json": None if measure is None else p61._decoded(measure),
+        "mismatch_text": None if mismatch is None else p61._decoded(mismatch),
+        "ems_record": b"" if ems is None else ems,
+        "run_record": _committed(root, "HEAD", g.RUN_RECORD_RELATIVE_PATH),
+    }
+
+
+def packet_commit(root: Path = REPO_ROOT) -> str:
+    """The last commit reachable from HEAD touching the packet; PacketNotCommittedError when
+    none does."""
+    out = packet46._git_out(root, "log", "-1", "--format=%H", "HEAD", "--", PACKET_RELATIVE_PATH)
+    commit = out.decode("ascii").strip()
+    if not commit:
+        raise PacketNotCommittedError(f"no commit touches {PACKET_RELATIVE_PATH}")
+    return commit
+
+
+def head_inputs(root: Path = REPO_ROOT) -> dict[str, Any]:
+    """head_inputs_without_carry, plus the carry texts as committed at the last commit touching
+    the packet: the texts the packet was rendered from when it was written."""
+    return dict(head_inputs_without_carry(root), carry_texts=g.committed_carry_texts(
+        packet_commit(root)
+    ))
+
+
+def committed_packet_text(commit: str = "HEAD", root: Path = REPO_ROOT) -> str:
+    """The packet as committed at `commit`, decoded UTF-8; "" when the commit does not hold it."""
+    data = _committed(root, commit, PACKET_RELATIVE_PATH)
+    return "" if data is None else data.decode("utf-8")

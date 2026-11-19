@@ -362,3 +362,30 @@ carrying its id); the KCARRY guard `[]`; `sc1_problems` over the real blobs `[]`
 line of the render starts with the carry phrase. The only sweep finding on the render before this
 commit is the number sweep reading the SC1 test node, which is defined at HEAD only once this
 commit lands.
+
+## 55-05 Task 3
+
+KGATE-01 / SC1. Base: the Task 2 commit `36bb33eac6`.
+
+Packet written by `$SCRATCH/55-05-write-packet.py` (Write tool) from `render_packet` only, the
+inputs built as `dict(head_inputs_without_carry(), carry_texts=committed_carry_texts("HEAD"))`
+(WR2-2), encoded first, then a temp file, then replaced: `WRITTEN True 121674 bytes 1721 lines`,
+`CR False`, `CARRY-LINE-STARTS 0`, `PACKET-PROBLEMS 0` (every sweep and the suite, EMS and run
+judges), `CARRY []`, `SECTIONS 40`.
+
+RED: the whole test file run before the packet is in HEAD (`committed_packet_text` returns empty
+text; nothing stubbed); each failure is the test's own AssertionError on the empty committed
+text, none an ImportError or the `head_inputs()` no-packet-commit error:
+
+```
+FAILED tests/test_v62_closing_packet.py::test_the_pick_display_is_the_packets_pick_sections_verbatim (line 1027: assert committed.startswith(p.PACKET_TITLE + "\n"), AssertionError)
+FAILED tests/test_v62_closing_packet.py::test_every_carried_id_is_in_the_packet (line 1070: assert p.carry_problems(text, texts) == [], AssertionError, 27 more items)
+FAILED tests/test_v62_closing_packet.py::test_the_packet_opens_as_agent_prepared (line 1232: assert opening_problems(text) == [], AssertionError)
+FAILED tests/test_v62_closing_packet.py::test_the_disclosures_are_present (line 1283: assert disclosure_problems(text) == [], AssertionError, 22 more items)
+FAILED tests/test_v62_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs (line 1323: assert text.startswith(p.PACKET_TITLE + "\n"), AssertionError)
+FAILED tests/test_v62_closing_packet.py::test_the_committed_packet_passes_every_sweep (line 1349: assert p.packet_problems(text, inputs=inputs) == [], AssertionError)
+6 failed, 18 passed in 23.92s
+```
+
+The whole file and `tests/test_v62_closing_gate.py` run after this commit, since every new test
+reads the packet at HEAD.

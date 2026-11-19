@@ -117,7 +117,8 @@
         "tests/test_suite_shard_completeness.py",
         "tests/test_suite_shard_partition.py",
         "tests/test_v61_closing_packet.py",
-        "tests/test_v62_closing_gate.py"
+        "tests/test_v62_closing_gate.py",
+        "tests/test_v62_closing_packet.py"
       ],
       "collected": 1151,
       "seconds": 3074.73

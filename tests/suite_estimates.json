@@ -253,6 +253,11 @@
       "summary_line": "5 passed in 11.98s"
     },
     {
+      "path": "tests/test_v62_closing_packet.py",
+      "seconds": 5.12,
+      "summary_line": "6 passed in 5.12s"
+    },
+    {
       "path": "tests/test_v6_closing_gate.py",
       "seconds": 72.36,
       "summary_line": "63 passed in 72.36s"

@@ -236,3 +236,38 @@ Skeleton: written by `write_skeleton()` only; 14103 bytes, equal to
 characters only U+2014 (the 40 item headings) and U+00A7 (the `Presented in` lines, `SECTION`
 bound from v6.1 by identity, as the v6.1 record has it); no line starts with the carry phrase;
 `checkpoint_state` NOT_PERFORMED; `gate_problems` 40 lines.
+
+## 55-04 Task 1
+
+KGATE-01 / Q11. Base: PLAN_BASE `82c4f7ca352897625d25f19dd7cb256c574df113`; N0 268.
+
+Pre-registered figures reproduced before any code was written: blobs
+`575c90f0439f03c3107548ac50ff247b6ec79aa9` (`run_service_terminal.py`) and
+`25030a9006435b6fc89a2a2de419ba467c04bc07` (`run_service_entry.py`); the four commands print
+`14`, `True`, `0,30,31,32,33,34,35,36`, `8`; `hayes_verify.__file__` is this repository's `src`;
+last src commit `f63bf1d4c4`.
+
+RED (in memory, `$SCRATCH/55-04-red-t1.py`, through `pytest.MonkeyPatch` on the imported module;
+nothing written to disk; no ImportError). Leg STUBBED replaces `code_figure_lines` by a stub
+returning `[]`, `code_figure_problems`, `number_problems` and `packet_problems` by stubs returning
+`[]`, and `COPY_ADAPTED` by an empty table; leg CHECK-STUB replaces `code_figure_problems` alone:
+
+```
+STUBBED FAIL test_the_packet_primitives_are_imported_not_copied: AssertionError at line 178: assert name in p.COPY_ADAPTED, name -- number_problems
+STUBBED FAIL test_the_seal_and_exit_figures_equal_the_code_two_ways: AssertionError at line 219: assert len(lines) == 4 --
+STUBBED FAIL test_the_code_figure_check_is_load_bearing: AssertionError at line 158: assert len(lines) == 4 and lines[0].startswith("FIG seal_finding_code_count = 14 |") --
+STUBBED FAIL test_a_figure_without_a_command_is_a_problem: AssertionError at line 303: assert "fig: line 1: FIG line without a command" in _problems(_with_code(NO_COMMAND_FIG)) --
+STUBBED FAIL test_a_number_outside_a_fig_line_is_a_problem: AssertionError at line 310: assert _problems(_with_code(opening + "\n\n" + PROSE_NUMBER)) == [ --
+STUBBED FAIL test_each_packet_sweep_is_load_bearing: AssertionError at line 348: assert _problems(text) == expected, flag -- FIG_ARMED
+STUBBED: 6 failed, 0 passed
+CHECK-STUB FAIL test_the_code_figure_check_is_load_bearing: AssertionError at line 271: assert len(found) == 1 and "seal_finding_code_count" in found[0], found -- []
+CHECK-STUB FAIL test_each_packet_sweep_is_load_bearing: AssertionError at line 348: assert _problems(text) == expected, flag -- CODE_FIGURES_ARMED
+CHECK-STUB: 2 failed, 4 passed
+```
+
+The same script without stubs: `REAL: 0 failed, 6 passed`.
+
+GREEN: `tests/test_v62_closing_packet.py` whole file, `6 passed in 5.12s` (the estimate row's
+summary line). Ruff on both files: `All checks passed!`. Manifest and estimate:
+`tests/test_suite_shard_partition.py` with the six_tools estimates node `12 passed in 1.51s`;
+`tests/test_aa4_suite_offline.py` with `tests/test_aa4_suite_lint.py` `40 passed in 1.03s`.

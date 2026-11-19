@@ -1,0 +1,341 @@
+# 57-NA-CHECK -- check of the Phase 52 Nyquist N/A record (SC1) and the Phase 54 P54_W4 record (SC4).
+#
+# Agent-written (plan 57-01 Task 1, LNYQ-01, SC1, SC4). It rules on nothing and writes nothing; the
+# self-test mutates data in memory only.
+# Run: ./.venv/Scripts/python.exe <this file> --end <rev> [--records-from-worktree] | --self-test
+# Standard library only. Reads git blobs at <rev> (default HEAD) and, with --records-from-worktree,
+# the two records from the working tree as bytes.
+# Rules: A1-A4 (Phase 52 range and N/A record), B1-B2 (P54_W4 source and record),
+#        C1 (SC4 no-edit diff), C2 (scope diff), E1 (record encoding).
+from __future__ import annotations
+
+import copy
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH57 = ".planning/phases/57-nyquist-validation-of-phases-52-53-55"
+NA_RECORD = PH57 + "/57-PHASE52-NA-RECORD.md"
+W4_RECORD = PH57 + "/57-PHASE54-W4-RECORD.md"
+BASE52 = "bffd09d275119bfbad71eee4a700ba918f02a707"
+END52 = "994578fbfe40ddd9c9d671077957f51be61c4ecd"
+FIRST52 = "e0edb2a06ed0f575f73dfc7d3f75c87997b91c67"
+SHORTS52 = [
+    "e0edb2a06e", "7ba1a204e7", "3c698a02d1", "aa945a34b4", "7ba5b2f65c", "6f573646a6",
+    "aa53b1c308", "24afe7b0fe", "8eddc654d6", "3138046c41", "c624aff23a", "994578fbfe",
+]
+MILESTONE_BASE = "d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae"
+R = "1ec1ad6674b480b809dfdd399220f538177fa100"
+DIR52 = ".planning/phases/52-records-dispatch-rule-metadata-phase-50-round-3-phase-48-line"
+DIR53 = ".planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures"
+DIR54 = ".planning/phases/54-nyquist-validation-of-phases-48-51"
+DIR55 = ".planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling"
+DIRS_52_54 = [DIR52, DIR53, DIR54]
+GATE_REC = DIR55 + "/55-CHECKPOINT-CLOSING-GATE.md"
+EXPECTED55 = [
+    "A\t" + DIR55 + "/55-07-SUMMARY.md",
+    "A\t" + DIR55 + "/55-08-SUMMARY.md",
+    "A\t" + DIR55 + "/55-09-SUMMARY.md",
+]
+SCOPE_PATHS = ["src", "schemas", "tests", "scripts", "pyproject.toml", ".gitignore", "CLAUDE.md"]
+CMD_DIFF52 = (
+    "git diff --quiet bffd09d275119bfbad71eee4a700ba918f02a707 "
+    "994578fbfe40ddd9c9d671077957f51be61c4ecd -- src schemas tests"
+)
+CMD_LOG52 = (
+    "git log --format=%h bffd09d275119bfbad71eee4a700ba918f02a707"
+    "..994578fbfe40ddd9c9d671077957f51be61c4ecd -- src schemas tests"
+)
+CMD_SC4 = (
+    "git diff --quiet d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae HEAD -- "
+    ".planning/phases/52-* .planning/phases/53-* .planning/phases/54-*"
+)
+OPT_LINE = '**Option selected (verbatim):** "Accept the outcome as recorded"'
+RATIFY_LINE = '**Option selected (verbatim):** "Ratify"'
+PINNED = {  # 1-based line -> (mode, text)
+    289: ("start", "## P54_W4 "),
+    293: ("eq", "**Covers ids:** 54-W4"),
+    301: ("eq", OPT_LINE),
+    303: ("start", "**Provenance:** Asked by the orchestrator's own AskUserQuestion"),
+    433: ("start", "## R54_01 "),
+    445: ("eq", RATIFY_LINE),
+    449: ("start", "## R54_02 "),
+    461: ("eq", RATIFY_LINE),
+}
+
+
+def _env() -> dict:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(args: list) -> tuple:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout
+
+
+def git_ok(args: list, lp: list) -> bytes:
+    code, out = git(args)
+    if code != 0:
+        lp.append("L git " + " ".join(args) + " exited " + str(code))
+        return b""
+    return out
+
+
+def load(end: str, worktree: bool) -> dict:
+    lp: list = []
+    end_full = git_ok(["rev-parse", end], lp).decode("utf-8").strip() or end
+    t: dict = {"lp": lp, "end": end_full}
+    rng = BASE52 + ".." + END52
+    log = git_ok(["log", "--reverse", "--format=%h", "--abbrev=10", rng], lp)
+    t["shorts"] = log.decode("utf-8").split()
+    t["diff52_code"] = git(["diff", "--quiet", BASE52, END52, "--", *SCOPE_PATHS])[0]
+    t["log52"] = git_ok(["log", "--format=%h", rng, "--", "src", "schemas", "tests"], lp).decode("utf-8")
+    t["parent_first"] = git_ok(["rev-parse", FIRST52 + "~1"], lp).decode("utf-8").strip()
+    t["validation_ls"] = git_ok(
+        ["ls-tree", "--name-only", end_full, "--", DIR52 + "/52-VALIDATION.md"], lp
+    ).decode("utf-8")
+    t["gate_R"] = git_ok(["show", R + ":" + GATE_REC], lp)
+    t["gate_end"] = git_ok(["show", end_full + ":" + GATE_REC], lp)
+    t["sc4_code"] = git(["diff", "--quiet", MILESTONE_BASE, end_full, "--", *DIRS_52_54])[0]
+    ns = git_ok(["diff", "--name-status", MILESTONE_BASE, end_full, "--", DIR55], lp)
+    t["dir55"] = ns.decode("utf-8").splitlines()
+    t["sc2_code"] = git(["diff", "--quiet", MILESTONE_BASE, end_full, "--", *SCOPE_PATHS])[0]
+    for key, rel in (("na", NA_RECORD), ("w4", W4_RECORD)):
+        if worktree:
+            p = ROOT / rel
+            t[key] = p.read_bytes() if p.is_file() else None
+        else:
+            code, out = git(["show", end_full + ":" + rel])
+            t[key] = out if code == 0 else None
+    return t
+
+
+def _lines(blob: bytes) -> list:
+    return blob.decode("utf-8").split("\n")
+
+
+def rule_a1(t: dict) -> list:
+    if t["shorts"] != SHORTS52:
+        return ["A1 short log differs from the 12 pinned hashes: " + " ".join(t["shorts"])]
+    return []
+
+
+def rule_a2(t: dict) -> list:
+    out = []
+    if t["diff52_code"] != 0:
+        out.append("A2 52 range diff over src/schemas/tests/scripts/... exit " + str(t["diff52_code"]))
+    if t["log52"].strip():
+        out.append("A2 52 range log over src schemas tests is not empty")
+    return out
+
+
+def rule_a3(t: dict) -> list:
+    out = []
+    if t["parent_first"] != BASE52:
+        out.append("A3 parent of FIRST52 is " + t["parent_first"] + ", not BASE52")
+    if t["validation_ls"].strip():
+        out.append("A3 a 52-VALIDATION.md exists in the 52 directory")
+    return out
+
+
+def rule_a4(t: dict) -> list:
+    if t["na"] is None:
+        return ["A4 57-PHASE52-NA-RECORD.md absent at " + t["end"][:10]]
+    text = t["na"].decode("utf-8", "replace")
+    needles = [BASE52, END52, *SHORTS52, CMD_DIFF52, CMD_LOG52, "nyquist_applicable: false",
+               "records_only: true", "R52-03", "Map rows, residuals to you (Recommended)",
+               "57-nyquist-validation-of-phases-52-53-55"]
+    return ["A4 NA record lacks: " + n for n in needles if n not in text]
+
+
+def rule_b1(t: dict) -> list:
+    out = []
+    if t["gate_end"] != t["gate_R"]:
+        out.append("B1 gate record at end differs from the blob at R")
+    lines = _lines(t["gate_R"])
+    for n, (mode, text) in sorted(PINNED.items()):
+        line = lines[n - 1] if n - 1 < len(lines) else ""
+        ok = line == text if mode == "eq" else line.startswith(text)
+        if not ok:
+            out.append("B1 gate line " + str(n) + " at R does not read as pinned")
+    return out
+
+
+def rule_b2(t: dict) -> list:
+    if t["w4"] is None:
+        return ["B2 57-PHASE54-W4-RECORD.md absent at " + t["end"][:10]]
+    text = t["w4"].decode("utf-8", "replace")
+    have = set(text.split("\n"))
+    out = []
+    for i, line in enumerate(_lines(t["gate_R"])[288:303], start=289):
+        if line.strip() and ("    " + line) not in have:
+            out.append("B2 W4 record lacks the quoted line " + str(i))
+    needles = ["55-CHECKPOINT-CLOSING-GATE.md:289-303", R, ":433-447", ":449-463",
+               "No row of 54-VALIDATION.md is re-mapped", "P54_W4", CMD_SC4]
+    out += ["B2 W4 record lacks: " + n for n in needles if n not in text]
+    return out
+
+
+def rule_c1(t: dict) -> list:
+    out = []
+    if t["sc4_code"] != 0:
+        out.append("C1 SC4 diff over phases 52-54 exit " + str(t["sc4_code"]))
+    if t["dir55"] != EXPECTED55:
+        out.append("C1 Phase 55 name-status differs from the three expected A lines")
+    return out
+
+
+def rule_c2(t: dict) -> list:
+    if t["sc2_code"] != 0:
+        return ["C2 scope diff exit " + str(t["sc2_code"])]
+    return []
+
+
+def rule_e1(t: dict) -> list:
+    out = []
+    for name, blob in (("NA", t["na"]), ("W4", t["w4"])):
+        if blob is None:
+            continue
+        if b"\r" in blob:
+            out.append("E1 " + name + " record holds a CR byte")
+        try:
+            blob.decode("utf-8")
+        except UnicodeDecodeError:
+            out.append("E1 " + name + " record is not UTF-8")
+    return out
+
+
+RULES = {
+    "A1": rule_a1, "A2": rule_a2, "A3": rule_a3, "A4": rule_a4, "B1": rule_b1,
+    "B2": rule_b2, "C1": rule_c1, "C2": rule_c2, "E1": rule_e1,
+}
+
+
+def check(t: dict) -> list:
+    problems = list(t["lp"])
+    for fn in RULES.values():
+        problems += fn(t)
+    return problems
+
+
+def fixture_records(t: dict) -> tuple:
+    na = "\n".join(
+        ["nyquist_applicable: false", "records_only: true", BASE52, END52, *SHORTS52,
+         CMD_DIFF52, CMD_LOG52, "R52-03", "Map rows, residuals to you (Recommended)",
+         "57-nyquist-validation-of-phases-52-53-55", ""]
+    ).encode("utf-8")
+    w4 = ["55-CHECKPOINT-CLOSING-GATE.md:289-303", R, ":433-447", ":449-463",
+          "No row of 54-VALIDATION.md is re-mapped", "P54_W4", CMD_SC4]
+    for line in _lines(t["gate_R"])[288:303]:
+        if line.strip():
+            w4.append("    " + line)
+    return na, "\n".join(w4 + [""]).encode("utf-8")
+
+
+def _m1(t):
+    t["shorts"] = t["shorts"][:-1]
+
+
+def _m2(t):
+    t["diff52_code"] = 1
+
+
+def _m3(t):
+    t["parent_first"] = "0" * 40
+
+
+def _m4(t):
+    t["na"] = t["na"].replace(b"c624aff23a", b"")
+
+
+def _m5(t):
+    ls = t["gate_end"].split(b"\n")
+    ls[300] = b'**Option selected (verbatim):** "Fix in a later milestone"'
+    t["gate_end"] = b"\n".join(ls)
+
+
+def _m6(t):
+    quoted = ("    " + OPT_LINE).encode("utf-8")
+    t["w4"] = b"\n".join(x for x in t["w4"].split(b"\n") if x != quoted)
+
+
+def _m7(t):
+    t["dir55"] = t["dir55"] + ["M\t" + DIR55 + "/55-VALIDATION.md"]
+
+
+def _m8(t):
+    t["sc2_code"] = 1
+
+
+def _m9(t):
+    t["na"] = t["na"] + b"\r"
+
+
+MUTANTS = [("m1", "A1", _m1), ("m2", "A2", _m2), ("m3", "A3", _m3), ("m4", "A4", _m4),
+           ("m5", "B1", _m5), ("m6", "B2", _m6), ("m7", "C1", _m7), ("m8", "C2", _m8),
+           ("m9", "E1", _m9)]
+
+
+def _has(problems: list, code: str) -> bool:
+    return any(p.startswith(code + " ") for p in problems)
+
+
+def self_test() -> int:
+    passed = 0
+    try:
+        base = load("HEAD", False)
+        base["na"], base["w4"] = fixture_records(base)
+        probs = check(base)
+        if probs:
+            print("c0 FAIL " + "; ".join(probs))
+        else:
+            print("c0 baseline ok")
+            passed += 1
+    except Exception as exc:  # an exception is a FAIL, never RED
+        print("c0 FAIL exception " + repr(exc))
+        return 1
+    for name, code, mutate in MUTANTS:
+        saved = RULES[code]
+        leg = "armed"
+        try:
+            t = copy.deepcopy(base)
+            mutate(t)
+            if not _has(check(t), code):
+                raise AssertionError("armed leg missed")
+            leg = "disarmed"
+            RULES[code] = lambda _t: []
+            if _has(check(t), code):
+                raise AssertionError("disarmed leg still caught")
+            leg = "restored"
+            RULES[code] = saved
+            if RULES[code] is not saved:
+                raise AssertionError("restore identity")
+            if not _has(check(t), code):
+                raise AssertionError("restored leg missed")
+            print(name + " armed caught disarmed missed restored caught")
+            passed += 1
+        except Exception as exc:
+            print(name + " FAIL " + leg + " " + repr(exc))
+        finally:
+            RULES[code] = saved
+    print("SELF-TEST " + str(passed) + "/10")
+    return 0 if passed == 10 else 1
+
+
+def main(argv: list) -> int:
+    if "--self-test" in argv:
+        return self_test()
+    end = "HEAD"
+    if "--end" in argv:
+        end = argv[argv.index("--end") + 1]
+    problems = check(load(end, "--records-from-worktree" in argv))
+    for p in problems:
+        print("PROBLEM " + p)
+    print("PROBLEMS " + str(len(problems)))
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

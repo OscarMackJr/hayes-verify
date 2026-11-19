@@ -362,3 +362,453 @@ def test_the_ask_payloads_are_ten_calls_of_four_pinned_questions() -> None:
         assert tuple(g.LABEL_TO_VALUE[item].values()) == ("KEPT", "WITHDRAWN", "NOT_RULED")
         assert f"Is the v6.0 {item} selection kept or withdrawn?" in g.QUESTIONS[item]
     assert [text for text in _gate_texts() for label in v60_labels if label in text] == []
+
+
+# ---------------------------------------------------------------------------------------------
+# 55-03 Task 1: the checkpoint record grammar, the gate predicate and the rehearsal over answered
+# forms (KGATE-03, SC5, D55-05). Every answer below is a synthetic test input applied in memory to
+# the skeleton; no test here reads or writes the record on disk.
+# ---------------------------------------------------------------------------------------------
+
+ASKED_ON: Final[str] = "2026-11-18"
+TEST_INPUT: Final[str] = "TEST INPUT -- not a developer statement"
+OPTION_LABEL: Final[str] = "**Option selected (verbatim):** "
+NOTES_LABEL: Final[str] = "**Free-text notes (verbatim):** "
+PROVENANCE_LINE: Final[str] = (
+    "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on "
+    f"{ASKED_ON}; not relayed through any subagent."
+)
+RULING_HEADING: Final[str] = "### Developer Ruling"
+AGENT_PROVENANCE: Final[str] = "**Provenance:** Recorded by an agent, not by AskUserQuestion."
+SKELETON_TITLE: Final[str] = "# Phase 55 -- KGATE-03 Closing Gate Checkpoint Record"
+OUT_OF_WINDOW_DATES: Final[tuple[str, ...]] = ("1900-01-01", "2026-11-17", "2099-12-31")
+EXPECTED_FORMS: Final[tuple[str, ...]] = (
+    "all-first",
+    "all-second",
+    "all-not-ruling",
+    "partial",
+    "typed",
+)
+COMPLETE_FORMS: Final[tuple[str, ...]] = ("all-first", "all-second", "all-not-ruling")
+SYNTHETIC_DATE: Final[str] = "2026-01-01"
+REHEARSAL_PROVENANCE: Final[str] = PROVENANCE_LINE.replace(ASKED_ON, SYNTHETIC_DATE)
+# D55-07 / W3 pre-registered rehearsal figures, in EXPECTED_FORMS order.
+EXPECTED_REHEARSAL_GATE_COUNTS: Final[tuple[int, ...]] = (0, 0, 0, 32, 28)
+EXPECTED_CLOSED_COUNTS: Final[tuple[int, ...]] = (80, 80, 0, 8, 11)
+
+
+def _skeleton() -> str:
+    return g.render_checkpoint_skeleton()
+
+
+def _hand_ruled(text: str, item: str, body: list[str]) -> str:
+    """`text` with `item`'s sentinel line replaced by `body`, built by hand in memory."""
+    lines = text.split("\n")
+    start = lines.index(g._heading_line(item))
+    sentinel = next(i for i in range(start, len(lines)) if lines[i] == g.NOT_YET_RULED)
+    return "\n".join(lines[:sentinel] + body + lines[sentinel + 1 :])
+
+
+def _ruling_lines(label: str, provenance: str = PROVENANCE_LINE) -> list[str]:
+    return [OPTION_LABEL + f'"{label}"', NOTES_LABEL + "none", provenance]
+
+
+def _insert_in_header(text: str, extra: list[str]) -> str:
+    lines = text.split("\n")
+    return "\n".join(lines[:1] + extra + lines[1:])
+
+
+def _applied(item: str, label: str, typed: str | None = None, **keywords) -> str:
+    return g.apply_answers(_skeleton(), {item: (label, typed)}, asked_on=ASKED_ON, **keywords)
+
+
+def _refused(answers: dict, text: str | None = None, asked_on: str = ASKED_ON, **keywords) -> None:
+    base = _skeleton() if text is None else text
+    snapshot = base.encode("utf-8")
+    with pytest.raises(g.AnswerRefusedError):
+        g.apply_answers(base, answers, asked_on=asked_on, **keywords)
+    assert base.encode("utf-8") == snapshot
+
+
+def _without_line(text: str, item: str, prefix: str) -> str:
+    """`text` with the first line of `item`'s block that starts with `prefix` removed."""
+    lines = text.split("\n")
+    start = lines.index(g._heading_line(item))
+    at = next(i for i in range(start, len(lines)) if lines[i].startswith(prefix))
+    return "\n".join(lines[:at] + lines[at + 1 :])
+
+
+def _covered(items) -> frozenset[str]:
+    return frozenset(ident for item in items for ident in g.COVERS[item])
+
+
+def _one_replaced(text: str, old: str, new: str) -> str:
+    assert old in text
+    return text.replace(old, new, 1)
+
+
+def test_the_skeleton_header_carries_every_pinned_statement() -> None:
+    skeleton = _skeleton()
+    header = g.checkpoint_header(skeleton)
+    assert header.split("\n")[0] == SKELETON_TITLE
+    assert g.HEADER_STATEMENTS is g61.HEADER_STATEMENTS and len(set(g.HEADER_STATEMENTS)) == 7
+    for statement in g.HEADER_STATEMENTS:
+        assert header.count(statement) == 1, statement
+        assert skeleton.count(statement) == 1, statement
+    what = next(line for line in header.split("\n") if line.startswith("**What this record is"))
+    assert what.startswith("**What this record is (KGATE-03).**")
+    assert "the v6.2 closing gate" in what and "40 items" in what and "10 fixed calls" in what
+    assert ", ".join(g.ITEM_IDS) in what
+    assert g.PACKET_RELATIVE_PATH in header
+    # The grammar names bound from v6.1 are bound by identity; none is also copy-adapted.
+    for name in g.GRAMMAR_IMPORTED_FROM_V61:
+        assert getattr(g, name) is getattr(g61, name), name
+    assert set(g.GRAMMAR_IMPORTED_FROM_V61).isdisjoint(g.COPY_ADAPTED)
+    assert g.SECTION is g61.SECTION == chr(0xA7)
+    authored = g.agent_authored_checkpoint_text(skeleton)
+    assert header in authored
+    assert g.NOT_YET_RULED not in authored.split("\n")
+    assert RULING_HEADING not in authored.split("\n")
+    assert "(Recommended)" not in skeleton
+    assert g.PREFERENCE_RE.search(authored) is None
+    assert g.AGENT_CONCLUSION_PATTERN.search(authored) is None
+    # LF only; ASCII apart from the em dash of each heading and the section sign of each
+    # Presented in line; no line starts with the carry phrase (KCARRY-01).
+    assert "\r" not in skeleton
+    assert {char for char in skeleton if ord(char) > 127} == {g.EM_DASH, g.SECTION}
+    assert not any(line.startswith(CARRY_LINE) for line in skeleton.split("\n"))
+    # Each item's block, in order: heading, Presented in, Covers ids, question, options, ruling.
+    lines = skeleton.split("\n")
+    for item in g.ITEM_IDS:
+        start = lines.index(g._heading_line(item))
+        assert lines[start : start + 13] == [
+            "## " + item + " " + chr(0x2014) + " " + g.ITEM_TITLES[item],
+            "",
+            "**Presented in:** 55-REVIEW-PACKET.md " + chr(0xA7) + " " + item,
+            "",
+            "**Covers ids:** " + g._id_list(g.COVERS[item]),
+            "",
+            "**Question as asked:** NOT YET ASKED",
+            "",
+            "**Options offered, in order:** NOT YET ASKED",
+            "",
+            RULING_HEADING,
+            "",
+            g.NOT_YET_RULED,
+        ], item
+        assert g.covers_line(item) in authored.split("\n"), item
+    # Planted control: an agent conclusion added to the header is caught.
+    marker = g.HEADER_STATEMENTS[4]
+    planted = skeleton.replace(marker, "This should be read. " + marker)
+    assert planted != skeleton
+    assert g.AGENT_CONCLUSION_PATTERN.search(g.agent_authored_checkpoint_text(planted))
+    assert "record: header differs from the skeleton's header" in g.record_problems(planted)
+
+
+def test_checkpoint_state_is_not_performed_until_a_ruling_exists() -> None:
+    skeleton = _skeleton()
+    assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
+    assert g.record_problems(skeleton) == []
+    assert g.asked_item_problems(skeleton) == []
+    assert skeleton.count(RULING_HEADING) == len(g.ITEM_IDS) == 40
+    assert all(value is None for value in g.ruled_selection(skeleton).values())
+    assert all(g.asked_question(skeleton, item) is None for item in g.ITEM_IDS)
+    assert g.closed_ids(skeleton) == frozenset() and g.open_after_ruling(skeleton) == frozenset()
+    # Empty, truncated and duplicated-heading texts are MALFORMED, never NOT_PERFORMED.
+    heading = g._heading_line("R55_06")
+    for broken in ("", skeleton[: skeleton.index(heading)], skeleton + heading + "\n"):
+        assert g.checkpoint_state(broken) == g.MALFORMED
+        assert g.MALFORMED_PROBLEM in g.record_problems(broken)
+    ruled = _hand_ruled(skeleton, "T_50_98", _ruling_lines(g.NOT_RULING_NOW))
+    assert g.checkpoint_state(ruled) == "PERFORMED"
+    assert g.ruled_selection(ruled)["T_50_98"] == g.NOT_RULING_NOW
+    in_header = _insert_in_header(skeleton, [OPTION_LABEL + '"Ratify"'])
+    assert g.checkpoint_state(in_header) == "PERFORMED"
+    assert "record: ruling line outside every item's ruling body" in g.record_problems(in_header)
+    mention = _insert_in_header(skeleton, ["See " + OPTION_LABEL + "for the grammar."])
+    assert g.checkpoint_state(mention) == "NOT_PERFORMED"
+    # A ruled form reads PERFORMED and passes; agent text, no provenance or a bad date fail.
+    answered = _applied("V50R3_01", g.ACCEPT_LABEL)
+    assert g.checkpoint_state(answered) == "PERFORMED"
+    assert g.record_problems(answered) == []
+    agent_text = answered.replace(PROVENANCE_LINE, AGENT_PROVENANCE, 1)
+    no_provenance = answered.replace("\n" + PROVENANCE_LINE, "", 1)
+    bad_date = answered.replace(f"on {ASKED_ON};", "on 2026-02-31;", 1)
+    in_body = answered.replace(PROVENANCE_LINE, PROVENANCE_LINE + "\nThe item is closed.", 1)
+    for label, form in {
+        "provenance replaced by agent text": agent_text,
+        "provenance removed": no_provenance,
+        "a date that is no calendar day": bad_date,
+        "an agent line inside the ruling body": in_body,
+    }.items():
+        assert form != answered, label
+        assert g.checkpoint_state(form) == "PERFORMED", label
+        assert g.record_problems(form) != [], label
+    sentence = g.PROVENANCE_SENTENCE_PROBLEM.format(item="V50R3_01")
+    assert sentence in g.record_problems(agent_text)
+    assert sentence in g.record_problems(bad_date)
+
+
+def test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer() -> None:
+    skeleton = _skeleton()
+    assert g.REHEARSAL_FORMS == EXPECTED_FORMS
+    assert g.SYNTHETIC_PROVENANCE_DATE == SYNTHETIC_DATE
+    assert g.PHASE_OPENING_DATE == "2026-11-18"
+    unasked = [f"{item}: not asked" for item in g.ITEM_IDS]
+    assert len(unasked) == 40 and unasked[0] == "R55_01: not asked"
+    assert g.gate_problems(skeleton) == unasked
+    assert g.gate_problems(skeleton, rehearsal=True) == unasked
+    # Each rehearsed form read for real: one `provenance not relayed` per answered item, after
+    # the `not asked` lines, then the rehearsal tag for the typed form.
+    for name in EXPECTED_FORMS:
+        form = g.rehearse(name)
+        answered = [item for item in g.ITEM_IDS if item in g.rehearsal_answers(name)]
+        expected = [f"{item}: not asked" for item in g.ITEM_IDS if item not in answered]
+        expected += [f"{item}: provenance not relayed" for item in answered]
+        if name == "typed":
+            expected.append(g.REHEARSAL_TEXT_PROBLEM)
+        assert g.gate_problems(form) == expected, name
+    for name in COMPLETE_FORMS:
+        assert g.gate_problems(g.rehearse(name), rehearsal=True) == [], name
+    # The same answers relayed with a date in the ruling window pass the real reading only.
+    relayed = g.apply_answers(skeleton, g.rehearsal_answers("all-first"), asked_on=ASKED_ON)
+    assert g.gate_problems(relayed) == []
+    assert g.rehearsal_problems(relayed) == []
+    assert g.gate_problems(relayed, rehearsal=True) == [
+        f"{item}: provenance not relayed" for item in g.ITEM_IDS
+    ]
+    assert g.rehearsal_problems(g.rehearse("all-first")) == [
+        g.REHEARSAL_DATE_PROBLEM.format(item=item) for item in g.ITEM_IDS
+    ]
+    # The rehearsal date is refused outside the rehearsal; the rehearsal tag in a relayed record
+    # is refused by the real reading.
+    _refused(g.rehearsal_answers("all-first"), asked_on=SYNTHETIC_DATE)
+    tagged = dict(g.rehearsal_answers("all-first"))
+    tagged["R53_04"] = (g.OTHER_LABEL, g.rehearsal_typed_text("R53_04"))
+    assert g.gate_problems(g.apply_answers(skeleton, tagged, asked_on=ASKED_ON)) == [
+        g.REHEARSAL_TEXT_PROBLEM
+    ]
+    # A relayed date outside the window (the day before the phase opened) is not relayed.
+    early = _one_replaced(relayed, f"on {ASKED_ON};", "on 2026-11-17;")
+    assert g.gate_problems(early) == [f"{g.ITEM_IDS[0]}: provenance not relayed"]
+    assert g.rehearsal_problems(early) == [g.DATE_WINDOW_PROBLEM.format(item=g.ITEM_IDS[0])]
+    answered = g.rehearse("all-first")
+    assert answered.count(REHEARSAL_PROVENANCE) == 40
+    removed = _one_replaced(answered, "\n" + REHEARSAL_PROVENANCE, "")
+    replaced = _one_replaced(answered, REHEARSAL_PROVENANCE, AGENT_PROVENANCE)
+    in_body = _one_replaced(
+        answered, REHEARSAL_PROVENANCE, REHEARSAL_PROVENANCE + "\nThis answer is accepted."
+    )
+    bad_date = _one_replaced(answered, f"on {SYNTHETIC_DATE};", "on 2026-02-31;")
+    for label, form in {
+        "a provenance line removed": removed,
+        "a provenance line replaced by agent text": replaced,
+        "an extra line inside a ruling body": in_body,
+        "a provenance date that is no calendar day": bad_date,
+    }.items():
+        assert form != answered, label
+        assert g.gate_problems(form, rehearsal=True) != [], label
+        assert g.gate_problems(form) != [], label
+    first = g.ITEM_IDS[0]
+    for form in (removed, replaced, bad_date):
+        assert f"{first}: provenance not relayed" in g.gate_problems(form, rehearsal=True)
+
+
+def test_a_partial_ruling_closes_only_the_ids_it_names() -> None:
+    skeleton = _skeleton()
+    partial = g.rehearse("partial")
+    answered = [item for call in g.ASK_CALLS[:2] for item in call]
+    others = [item for item in g.ITEM_IDS if item not in answered]
+    assert len(answered) == 8 and len(others) == 32
+    assert g.closed_ids(partial) == _covered(answered)
+    assert len(g.closed_ids(partial)) == 8
+    assert g.closed_ids(partial) & _covered(others) == frozenset()
+    assert g.record_problems(partial) == []
+    assert g.gate_problems(partial, rehearsal=True) == [f"{item}: not asked" for item in others]
+    expected = g._blocks_of(skeleton)
+    found = g._blocks_of(partial)
+    for item in others:
+        assert g.asked_question(partial, item) is None, item
+        assert g.ruled_selection(partial)[item] is None, item
+        assert g.selection_kind(partial, item) == "NOT_ASKED", item
+        assert found[item] == expected[item], item
+        assert "**Question as asked:** NOT YET ASKED" in found[item], item
+        assert g.NOT_YET_RULED in found[item], item
+    for item in answered:
+        assert g.ruled_value(partial, item) == g.LABEL_TO_VALUE[item][g.OFFERED_OPTIONS[item][0]]
+    # The typed form stops after call 3: it closes the ids of calls 1-3 but R53-04.
+    typed = g.rehearse("typed")
+    through_three = [item for call in g.ASK_CALLS[:3] for item in call]
+    assert g.closed_ids(typed) == _covered(through_three) - {"R53-04"}
+    assert len(g.closed_ids(typed)) == 11
+    assert g.gate_problems(typed, rehearsal=True) == [
+        f"{item}: not asked" for item in g.ITEM_IDS if item not in through_three
+    ]
+
+
+def test_not_ruling_now_closes_nothing() -> None:
+    form = g.rehearse("all-not-ruling")
+    assert g.closed_ids(form) == frozenset()
+    assert g.open_after_ruling(form) == frozenset()
+    assert g.gate_problems(form, rehearsal=True) == []
+    assert g.record_problems(form) == []
+    for item in g.ITEM_IDS:
+        assert g.selection_kind(form, item) == "NOT_RULING_NOW", item
+        assert g.ruled_value(form, item) == "NOT_RULED", item
+    assert "NOT_RULED" not in g.CLOSING_VALUES
+    assert g.FREE_TEXT_RECORDED not in g.CLOSING_VALUES
+    # One item answered Not ruling now among first labels: exactly its ids stay open.
+    answers = g.rehearsal_answers("all-first")
+    answers["G_CR5129"] = (g.NOT_RULING_NOW, None)
+    mixed = g.apply_answers(_skeleton(), answers, asked_on=ASKED_ON)
+    assert g.record_problems(mixed) == [] and g.gate_problems(mixed) == []
+    everything = _covered(g.ITEM_IDS)
+    assert g.closed_ids(mixed) == everything - _covered(["G_CR5129"])
+    assert everything - g.closed_ids(mixed) == frozenset(g.COVERS["G_CR5129"])
+    assert len(everything - g.closed_ids(mixed)) == 41
+
+
+def test_a_typed_answer_is_recorded_verbatim_and_closes_nothing() -> None:
+    assert g.NOTES_ENCODING == "BACKSLASH_ESCAPED_V1"
+    assert g.TYPED_ITEMS == ("R53_04",)
+    assert g.typed_answer_items is g.free_text_items
+    typed_form = g.rehearse("typed")
+    typed = g.rehearsal_typed_text("R53_04")
+    assert '"' in typed and chr(92) in typed and chr(0xE9) in typed
+    assert g.decoded_notes(typed_form, "R53_04") == typed
+    escaped = g.free_text_notes(typed_form, "R53_04")
+    assert escaped is not None and chr(92) + '"' in escaped and chr(92) * 2 in escaped
+    assert g.ruled_selection(typed_form)["R53_04"] == g.OTHER_LABEL
+    assert g.selection_kind(typed_form, "R53_04") == "OTHER_FREE_TEXT"
+    assert g.ruled_value(typed_form, "R53_04") == g.FREE_TEXT_RECORDED == "FREE_TEXT_RECORDED"
+    assert g.typed_answer_items(typed_form) == ("R53_04",)
+    assert "R53-04" not in g.closed_ids(typed_form)
+    # One item of each kind: a typed answer round-trips exactly and closes nothing, and typed
+    # text equal to an offered label is still typed text, never that option.
+    line = (
+        " " + TEST_INPUT + ' with a "double quote", a ' + chr(92) + " backslash, a new line"
+        + chr(10) + "a tab" + chr(9) + "a letter " + chr(0xE9) + " and a trailing space "
+    )
+    for item in ("V50R3_01", "R53_04", "NEXT"):
+        applied = _applied(item, g.OTHER_LABEL, line)
+        assert g.decoded_notes(applied, item) == line, item
+        assert "\r" not in applied, item
+        assert g.record_problems(applied) == [], item
+        assert g.gate_problems(applied)[-1] == g.REHEARSAL_TEXT_PROBLEM, item
+        assert g.ruled_value(applied, item) == g.FREE_TEXT_RECORDED, item
+        assert g.closed_ids(applied) == frozenset(), item
+        assert g.typed_answer_items(applied) == (item,), item
+        for label in g.OFFERED_OPTIONS[item]:
+            same = _applied(item, g.OTHER_LABEL, label)
+            assert g.ruled_value(same, item) == g.FREE_TEXT_RECORDED, (item, label)
+            assert g.closed_ids(same) == frozenset(), (item, label)
+
+
+def test_apply_answers_refuses_what_it_cannot_store() -> None:
+    skeleton = _skeleton()
+    ruled = _applied("P54_W1", g.ACCEPT_LABEL)
+    assert g.checkpoint_state(ruled) == "PERFORMED"
+    no_question = _without_line(skeleton, "R54_01", "**Question as asked:**")
+    no_options = _without_line(skeleton, "R54_01", "**Options offered, in order:**")
+    cases = {
+        "unknown item": ({"NOPE": (g.NOT_RULING_NOW, None)}, skeleton, ASKED_ON),
+        "a v6.1 item": ({"CR49": (g.NOT_RULING_NOW, None)}, skeleton, ASKED_ON),
+        "a tuple of labels": ({"P54_W1": ((g.ACCEPT_LABEL,), None)}, skeleton, ASKED_ON),
+        "no label": ({"P54_W1": (None, None)}, skeleton, ASKED_ON),
+        "a label not offered": ({"P54_W1": ("Maybe", None)}, skeleton, ASKED_ON),
+        "a label of another item kind": ({"P54_W1": ("Ratify", None)}, skeleton, ASKED_ON),
+        "text beside an offered label": (
+            {"P54_W1": (g.ACCEPT_LABEL, TEST_INPUT)},
+            skeleton,
+            ASKED_ON,
+        ),
+        "Other without text": ({"P54_W1": (g.OTHER_LABEL, None)}, skeleton, ASKED_ON),
+        "Other with whitespace text": ({"P54_W1": (g.OTHER_LABEL, " \t ")}, skeleton, ASKED_ON),
+        "an already-ruled item": ({"P54_W1": (g.FIX_LATER_LABEL, None)}, ruled, ASKED_ON),
+        "a missing question line": ({"R54_01": ("Ratify", None)}, no_question, ASKED_ON),
+        "a missing options line": ({"R54_01": ("Ratify", None)}, no_options, ASKED_ON),
+        "a short date": ({"P54_W1": (g.NOT_RULING_NOW, None)}, skeleton, "2026-1-1"),
+        "not a date": ({"P54_W1": (g.NOT_RULING_NOW, None)}, skeleton, "not-a-date"),
+        "no such day": ({"P54_W1": (g.NOT_RULING_NOW, None)}, skeleton, "2026-02-31"),
+        "the rehearsal date": ({"P54_W1": (g.NOT_RULING_NOW, None)}, skeleton, SYNTHETIC_DATE),
+        "one bad item voids the set": (
+            {"P54_W1": (g.NOT_RULING_NOW, None), "R54_02": ("Maybe", None)},
+            skeleton,
+            ASKED_ON,
+        ),
+    }
+    for label, (answers, text, date) in cases.items():
+        _refused(answers, text, date)
+        assert label
+    for date in OUT_OF_WINDOW_DATES:
+        _refused({"P54_W1": (g.NOT_RULING_NOW, None)}, asked_on=date)
+    # The rehearsal date is accepted only by the rehearsal's own call.
+    assert g.apply_answers(
+        skeleton, {"P54_W1": (g.NOT_RULING_NOW, None)}, asked_on=SYNTHETIC_DATE, rehearsal=True
+    )
+    escape = TEST_INPUT + chr(0x1B)
+    with pytest.raises(g.AnswerRefusedError) as caught:
+        g.apply_answers(skeleton, {"R54_02": (g.OTHER_LABEL, escape)}, asked_on=ASKED_ON)
+    assert isinstance(caught.value.__cause__, g.NotesNotRepresentableError)
+    flagged = frozenset({"R54_02"})
+    recorded = g.apply_answers(
+        skeleton, {"R54_02": (g.OTHER_LABEL, escape)}, asked_on=ASKED_ON, not_representable=flagged
+    )
+    assert NOTES_LABEL + "NOT REPRESENTABLE" in recorded
+    assert g.selection_kind(recorded, "R54_02") == "OTHER_NOT_REPRESENTABLE"
+    assert g.ruled_value(recorded, "R54_02") == g.NOT_RULED
+    assert g.closed_ids(recorded) == frozenset()
+    assert g.record_problems(recorded) == []
+    _refused({"R54_02": (g.OTHER_LABEL, TEST_INPUT)}, not_representable=flagged)
+    _refused({"R54_02": ("Ratify", None)}, not_representable=flagged)
+    _refused({"P54_W1": (g.NOT_RULING_NOW, None)}, not_representable=flagged)
+    assert g.checkpoint_state(skeleton) == "NOT_PERFORMED"
+
+
+def test_a_ruled_item_is_never_overwritten_is_load_bearing(monkeypatch) -> None:
+    ruled = _applied("G_CR5129", g.ACCEPT_LABEL)
+    answers = {"G_CR5129": (g.FIX_LATER_LABEL, None)}
+    _refused(answers, ruled)
+    # Disarm leg, in memory only: the never-overwrite check lets an overwrite through.
+    monkeypatch.setattr(g, "_is_unruled", lambda body: True)
+    overwritten = g.apply_answers(ruled, answers, asked_on=ASKED_ON)
+    assert overwritten != ruled
+    assert g.ruled_selection(overwritten)["G_CR5129"] == g.FIX_LATER_LABEL
+    monkeypatch.undo()
+    _refused(answers, ruled)
+    assert g.ruled_selection(ruled)["G_CR5129"] == g.ACCEPT_LABEL
+
+
+def test_every_rehearsed_form_passes_every_record_check() -> None:
+    skeleton = _skeleton()
+    everything = _covered(g.ITEM_IDS)
+    assert len(everything) == 80
+    forms = {name: g.rehearse(name) for name in EXPECTED_FORMS}
+    for name, form in forms.items():
+        answers = g.rehearsal_answers(name)
+        assert form != skeleton, name
+        assert g.record_problems(form) == [], name
+        assert g.checkpoint_header(form) == g.checkpoint_header(skeleton), name
+        assert g.agent_authored_checkpoint_text(form) == g.agent_authored_checkpoint_text(
+            skeleton
+        ), name
+        assert g.checkpoint_state(form) == "PERFORMED", name
+        assert "\r" not in form, name
+        for item, (label, typed) in answers.items():
+            assert g.ruled_selection(form)[item] == label, (name, item)
+            assert g.asked_question(form, item) == g.QUESTIONS[item], (name, item)
+            assert g.offered_labels(form, item) == g.OFFERED_OPTIONS[item], (name, item)
+            if typed is not None:
+                assert g.decoded_notes(form, item) == typed, (name, item)
+        assert g.rehearsal_problems(form)[0] == g.REHEARSAL_DATE_PROBLEM.format(
+            item=g.ITEM_IDS[0]
+        ), name
+    gate_counts = tuple(len(g.gate_problems(forms[name], rehearsal=True)) for name in forms)
+    assert gate_counts == EXPECTED_REHEARSAL_GATE_COUNTS
+    assert tuple(len(g.closed_ids(forms[name])) for name in forms) == EXPECTED_CLOSED_COUNTS
+    assert g.closed_ids(forms["all-first"]) == everything == g.closed_ids(forms["all-second"])
+    assert g.open_after_ruling(forms["all-first"]) == frozenset()
+    opened = g.open_after_ruling(forms["all-second"])
+    assert len(opened) == 78 and everything - opened == {"NEXT", "NEXT_NONE"}
+    assert g.typed_answer_items(forms["typed"]) == ("R53_04",)
+    assert [name for name in forms if g.typed_answer_items(forms[name])] == ["typed"]

@@ -174,3 +174,37 @@ No title or text tripped a sweep: `(Recommended)`, PREFERENCE_RE, AGENT_CONCLUSI
 
 `tests/test_lint_line_length_regression.py`: `8 passed in 2.58s`. Floor probe:
 `shard-3 recorded 1151 floor 802 margin 349`. Ruff on both files: `All checks passed!`
+
+## 55-03 Task 1
+
+KGATE-03 / SC5 / D55-05. Base: PLAN_BASE `a9e3ae3874`; N0 268.
+
+RED (in memory, `$SCRATCH/55-03-red-t1.py`: the nine new tests run with `gate_problems` replaced
+by a stub returning `[]` and `apply_answers` by a stub returning its input, through
+`pytest.MonkeyPatch` on the imported module; nothing written to disk; no ImportError). The header
+test uses neither stub, so its own RED replaces `_skeleton_header` in memory with v6.1's:
+
+```
+FAIL test_checkpoint_state_is_not_performed_until_a_ruling_exists: AssertionError at line 532: assert g.checkpoint_state(answered) == "PERFORMED"
+FAIL test_the_gate_fails_unperformed_and_passes_only_on_a_relayed_answer: AssertionError at line 559: assert g.gate_problems(skeleton) == unasked
+FAIL test_a_partial_ruling_closes_only_the_ids_it_names: AssertionError at line 623: assert g.closed_ids(partial) == _covered(answered)
+FAIL test_not_ruling_now_closes_nothing: AssertionError at line 656: assert g.selection_kind(form, item) == "NOT_RULING_NOW", item -- R55_01
+FAIL test_a_typed_answer_is_recorded_verbatim_and_closes_nothing: AssertionError at line 678: assert g.decoded_notes(typed_form, "R53_04") == typed
+FAIL test_apply_answers_refuses_what_it_cannot_store: AssertionError at line 710: assert g.checkpoint_state(ruled) == "PERFORMED"
+FAIL test_a_ruled_item_is_never_overwritten_is_load_bearing: Failed at line 177: raise Failed(msg=reason, pytrace=pytrace) -- DID NOT RAISE <class 'v61_closing_gate.AnswerRefusedError'>
+FAIL test_every_rehearsed_form_passes_every_record_check: AssertionError at line 789: assert form != skeleton, name -- all-first
+STUBBED: 8 failed, 1 passed
+HEADER-STUB FAIL test_the_skeleton_header_carries_every_pinned_statement: AssertionError at line 453: assert header.split("\n")[0] == SKELETON_TITLE
+```
+
+The same script without stubs: `REAL: 0 failed, 9 passed`.
+
+Pre-registered rehearsal figures (D55-07 / W3), reproduced in memory before any test was run:
+
+```
+40 R55_01: not asked NOT_PERFORMED
+[0, 0, 0, 32, 28] [80, 80, 0, 8, 11] 78 ['R53_04'] True
+```
+
+GREEN: `tests/test_v62_closing_gate.py` whole file, `19 passed in 15.20s`. Ruff on both files:
+`All checks passed!`

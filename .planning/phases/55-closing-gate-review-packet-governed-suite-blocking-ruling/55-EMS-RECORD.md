@@ -41,4 +41,21 @@ feature/ems-aa3-archive-applicability-authority
 
 ## Record 2
 
-Not performed.
+- Date: 2026-11-19
+- This repository's HEAD when the record was taken: `1d72f59bc3df708494286bfb4a204f90714f120b`
+- Source: the developer's own PowerShell terminal, pasted into the main session after shard 6 ended. The line
+  count comes from `Measure-Object -Line` instead of `wc -l`.
+
+Command, exactly as the developer ran it:
+
+```
+git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse HEAD; git --no-optional-locks -C 'C:\temp\standars\ems' rev-parse --abbrev-ref HEAD; (git --no-optional-locks -C 'C:\temp\standars\ems' status --porcelain | Measure-Object -Line).Lines
+```
+
+Printed lines, exactly as printed:
+
+```
+4782e4adab3d71cf56538f8446bdeaceb5fe7f07
+feature/ems-aa3-archive-applicability-authority
+143
+```

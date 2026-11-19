@@ -1,0 +1,1313 @@
+#!/usr/bin/env python3
+"""Plan 57-05 (LNYQ-01, ROADMAP Phase 57 SC3, D57-02, D57-03): the Nyquist residual checkpoint's packet
+writer and check, payload writer, record renderer and check, and rehearsal over answered records.
+
+Standard library only. Written by an agent; it rules on nothing and supplies no answer. The record is
+rendered only from the answers file the orchestrator copies from its own AskUserQuestion result; a typed
+answer is recorded verbatim, closes nothing, and is reported as a developer STOP.
+
+It loads 57-NYQUIST-CHECK.py.txt with runpy.run_path(..., run_name="p57_nyquist") and reuses its loaders,
+FILES, GAP_KEYS, RESIDUAL, the two option constants and table_rows. Every committed input is read as bytes
+from `git show <rev>:<path>` and decoded as UTF-8, with every GIT_* variable dropped from the
+environment; a non-zero git exit is a PROBLEM. Where each input is read: the two VALIDATION files at
+--base; the map at the commit that added it; the packet at the commit that added it; 57-RESEARCH.md at
+RESEARCH_COMMIT; the record at --end.
+
+Modes:
+  --self-test                                    cases c1..c15 in memory, each with an in-memory
+                                                 disarm/restore; prints SELF-TEST k/15
+  --write-packet --base <B> --end <rev>          writes 57-CHECKPOINT-NYQ-PACKET.md
+  --packet --base <B> --end <rev>                checks the packet; PROBLEM lines, then PROBLEMS <n>
+  --payloads --end <rev> <outdir>                writes 57-06-call1.json .. 57-06-call4.json from the
+                                                 packet committed at <rev>; prints PAYLOADS 4 4 4 4
+  --rehearse --base <B> --end <rev>              forms A-E over answered records, in memory only;
+                                                 REHEARSE lines, then REHEARSE k/5
+  --render <answers.json> <out.md> --end <rev>   writes the record from the orchestrator's answers file,
+                                                 checks it in memory, prints WROTE <path>; refuses
+                                                 (NOTHING WRITTEN, exit 1) a bad answers file or when the
+                                                 record is already committed at --end
+  --base <B> --end <rev>                         the default check: OUTCOME and STOP lines, PROBLEM lines,
+                                                 then PROBLEMS <n>; exits 0 only at 0
+Only --write-packet, --payloads and --render write anything. A STOP line is not a PROBLEM.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import runpy
+import sys
+import textwrap
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+NYQ = runpy.run_path(str(HERE / "57-NYQUIST-CHECK.py.txt"), run_name="p57_nyquist")
+
+GitLoader = NYQ["GitLoader"]
+DictLoader = NYQ["DictLoader"]
+GitFailure = NYQ["GitFailure"]
+table_rows = NYQ["table_rows"]
+blob_id = NYQ["blob_id"]
+FILES = NYQ["FILES"]
+GAP_KEYS = NYQ["GAP_KEYS"]
+RESIDUAL = NYQ["RESIDUAL"]
+OPTION_ACCEPT = NYQ["OPTION_ACCEPT"]
+OPTION_CARRY = NYQ["OPTION_CARRY"]
+ROOT = NYQ["ROOT"]
+PH = NYQ["PH"]
+MAP_PATH = NYQ["MAP_PATH"]
+BASE = NYQ["BASE"]
+
+PACKET_PATH = PH + "/57-CHECKPOINT-NYQ-PACKET.md"
+RECORD_PATH = PH + "/57-CHECKPOINT-NYQ.md"
+PACKET_NAME = "57-CHECKPOINT-NYQ-PACKET.md"
+RECORD_NAME = "57-CHECKPOINT-NYQ.md"
+RESEARCH_COMMIT = "2d06eb1d6e4d36f956cb9ea37dfb7ee9682a3375"
+RESEARCH_PATH = PH + "/57-RESEARCH.md"
+PICKS_SRC_HEAD = '### Agent picks to put in the packet\'s "Planning picks" section (agent picks, not rulings)'
+
+# D57-03: sixteen questions, map order, at most four per call.
+CALLS = {
+    1: ("53:48", "53:50", "53:51", "53:52"),
+    2: ("53:54", "53:55", "53:80", "55:66"),
+    3: ("55:67", "55:68", "55:69", "55:70"),
+    4: ("55:72", "55:93", "55:94", "55:95"),
+}
+MAX_PER_CALL = 4
+MIXED_KEYS = ("55:66", "55:70", "55:72")
+PICK_IDS = ("R57-01", "R57-02", "R57-03", "R57-04")
+ASSUMPTION_IDS = ("A3", "A4", "A5", "A6", "A7")
+SCOPE = (" Only the remainder named in that reason is asked; the parts it names as settled are mapped and "
+         "are not asked.")
+
+TITLE = "# Phase 57 -- the Nyquist residual question packet (LNYQ-01, SC3, D57-02, D57-03)"
+PICKS_HEAD = "## Planning picks (agent picks, not rulings)"
+PICKS_END = ("The orchestrator shows this section to the developer before the first call; these are agent "
+             "picks and agent readings, not rulings.")
+PACKET_STATUS = (
+    "This packet was prepared by an agent, by code (plan 57-05 Task 2, "
+    "`57-CHECKPOINT-NYQ-CHECK.py.txt --write-packet`). It rules on nothing and records no answer. "
+    "Checkpoint status at this commit: NOT PERFORMED. The orchestrator asks its questions at plan 57-06 "
+    "with its own `AskUserQuestion`, pasted unchanged. No option is labelled as the recommended one, and "
+    "the packet makes no recommendation. \"Keep going unattended\" rules none of these questions, and "
+    "`workflow.auto_advance` does not apply. A ruling covers only the row its question names. The record "
+    "is written only by `57-CHECKPOINT-NYQ-CHECK.py.txt --render`. A typed \"Other\" answer is recorded "
+    "verbatim, closes nothing, is not re-asked, and is a developer stop: the orchestrator returns to the "
+    "developer. Neither 53-VALIDATION.md nor 55-VALIDATION.md is edited by any answer (D57-03)."
+)
+PREFIXES = (
+    "- Header: ", "- Row: ", "- Question: ",
+    "- Option 1 (accept) label: ", "- Option 1 (accept) description: ",
+    "- Option 2 (carry) label: ", "- Option 2 (carry) description: ",
+)
+
+RECORD_TITLE = "# Phase 57 -- the Nyquist residual checkpoint record (LNYQ-01, SC3, D57-03)"
+RECORD_PARA = (
+    "Rendered by `57-CHECKPOINT-NYQ-CHECK.py.txt --render` from the orchestrator's own AskUserQuestion "
+    "result, copied into an answers file. The questions and options are the packet's "
+    "(`57-CHECKPOINT-NYQ-PACKET.md`), byte for byte. Each answer is given as a JSON string literal of the "
+    "returned text. A typed answer closes nothing and is a developer stop. An unasked question reads "
+    "`Not ruled.`. A partial ruling closes only the rows it answers. No VALIDATION file is edited."
+)
+ROWSTATUS_HEAD = "## Row status (derived by code from the answers above; it adds no answer)"
+PROVENANCE = ("**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on {}; "
+              "not relayed through any subagent.")
+STATUSES = ("PERFORMED", "PERFORMED (partial)", "NOT PERFORMED")
+NOT_RULED = "Not ruled."
+SELECTED = "Option selected (verbatim): "
+NOTES = "Free-text notes (verbatim): "
+DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+SECTION_FIELDS = ("- Header: ", "- Row: ", "- Call: ", "- Asked on: ", "- Question as asked: ",
+                  "Options offered, in order:") + PREFIXES[3:] + (SELECTED, NOTES)
+TYPED_STATUS = "typed answer recorded verbatim; closes nothing (developer stop)"
+
+
+def wrap(text: str) -> list[str]:
+    return textwrap.fill(text, width=110, break_long_words=False, break_on_hyphens=False).split("\n")
+
+
+# ---------------------------------------------------------------- inputs and expected content
+
+
+def gap_entries(map_text: str) -> list[tuple[str, int, str]]:
+    """[(key, map line number, reason)] from the map's `## Gaps`, in map order."""
+    out, inside = [], False
+    for number, line in enumerate(map_text.split("\n"), 1):
+        if line.startswith("## "):
+            inside = line.startswith("## Gaps")
+            continue
+        m = re.match(r"- (\d\d)-VALIDATION\.md:(\d+) -- (.*)$", line) if inside else None
+        if m:
+            out.append((f"{m[1]}:{m[2]}", number, m[3]))
+    return out
+
+
+def mixed_keys(map_text: str) -> list[str]:
+    """Keys whose `## Rows` line is classed MIXED in the map."""
+    out, inside = [], False
+    for line in map_text.split("\n"):
+        if line.startswith("## "):
+            inside = line.strip() == "## Rows"
+            continue
+        m = re.match(r"- (\d\d)-VALIDATION\.md:(\d+) .* -- MIXED -- ", line) if inside else None
+        if m:
+            out.append(f"{m[1]}:{m[2]}")
+    return out
+
+
+def research_picks(text: str) -> tuple[dict[str, str], dict[str, str], list[str]]:
+    """R57-01..04 picks (first line plus stripped continuation lines, one space) and A3..A7 rows."""
+    problems: list[str] = []
+    lines = text.split("\n")
+    picks: dict[str, str] = {}
+    if PICKS_SRC_HEAD not in lines:
+        problems.append("57-RESEARCH.md at RESEARCH_COMMIT lacks the agent-picks heading")
+    else:
+        j = lines.index(PICKS_SRC_HEAD) + 1
+        while j < len(lines) and not lines[j].startswith("#"):
+            m = re.match(r"- \*\*(R57-\d\d)\*\*", lines[j])
+            if m:
+                parts = [lines[j]]
+                k = j + 1
+                while k < len(lines) and lines[k].startswith(" ") and lines[k].strip():
+                    parts.append(lines[k].strip())
+                    k += 1
+                picks[m[1]] = " ".join(parts)
+                j = k
+                continue
+            j += 1
+    assumptions: dict[str, str] = {}
+    inside = False
+    for line in lines:
+        if line.startswith("## "):
+            inside = line.strip() == "## Assumptions Log"
+            continue
+        m = re.match(r"\| (A\d+) \|", line) if inside else None
+        if m and m[1] in ASSUMPTION_IDS:
+            assumptions[m[1]] = line
+    if tuple(sorted(picks)) != PICK_IDS:
+        problems.append(f"research picks are {sorted(picks)}, pinned {list(PICK_IDS)}")
+    if tuple(sorted(assumptions)) != ASSUMPTION_IDS:
+        problems.append(f"research assumptions are {sorted(assumptions)}, pinned {list(ASSUMPTION_IDS)}")
+    return picks, assumptions, problems
+
+
+def row_cells(text: str, nn: str, line: int) -> dict | None:
+    """The row's cells by header: first cell, and the Automated Command or Behavior / Why Manual cells."""
+    lines = text.split("\n")
+    if line < 1 or line > len(lines):
+        return None
+    row = lines[line - 1]
+    if "\\|" in row or not row.startswith("|"):
+        return None
+    manual = line in FILES[nn][5]
+    hdr = None
+    for i in range(line - 2, -1, -1):
+        if not lines[i].startswith("|"):
+            break
+        cells = [c.strip() for c in lines[i].split("|")[1:-1]]
+        if manual and "Behavior" in cells and "Why Manual" in cells:
+            hdr = cells
+            break
+        if not manual and "Automated Command" in cells and cells and cells[-1] == "Status":
+            hdr = cells
+            break
+    cells = [c.strip() for c in row.split("|")[1:-1]]
+    if hdr is None or len(cells) != len(hdr):
+        return None
+    if manual:
+        behavior, why = cells[hdr.index("Behavior")], cells[hdr.index("Why Manual")]
+        cell = f"whose Behavior cell reads \"{behavior}\" and whose Why Manual cell reads \"{why}\""
+    else:
+        cell = f"whose Automated Command cell reads \"{cells[hdr.index('Automated Command')]}\""
+    return {"first": cells[0], "cell": cell, "manual": manual}
+
+
+def question_text(key: str, c: dict) -> str:
+    nn, line = key.split(":")
+    return (
+        f"Accept as a ruled residual, or carry open to the v6.3 milestone audit: row {nn}-VALIDATION.md:{line} "
+        f"({c['first']}), {c['cell']}. The committed map lists it as residual (57-NYQUIST-MAP.md:{c['m']}, "
+        f"written by code at {c['map10']}; it rules on nothing): {c['reason']}.{c['scope']} The class basis "
+        f"named in that reason is D57-02 as ruled, or an agent pick or agent reading (R57-NN, research A-NN) "
+        f"quoted in the Planning picks section, not a ruling on this row. If accepted, the row reads "
+        f"\"residual, ruled (57-CHECKPOINT-NYQ.md NYQ {key})\" in the v6.3 record; if carried, it stays open "
+        f"and is listed for the Phase 58 re-verification and the v6.3 milestone audit. Neither answer edits "
+        f"{nn}-VALIDATION.md. Accept this row as a developer-ruled residual, or carry it open?"
+    )
+
+
+def option_texts(key: str) -> tuple[str, str]:
+    nn, line = key.split(":")
+    accept = (f"Row {nn}-VALIDATION.md:{line} is recorded in 57-CHECKPOINT-NYQ.md as a developer-ruled "
+              f"residual citing this answer (\"residual, ruled\"). {nn}-VALIDATION.md is not edited; no test "
+              f"or code changes.")
+    carry = (f"Row {nn}-VALIDATION.md:{line} is not accepted; it stays open in 57-CHECKPOINT-NYQ.md and is "
+             f"listed for the Phase 58 re-verification and the v6.3 milestone audit. {nn}-VALIDATION.md is "
+             f"not edited.")
+    return accept, carry
+
+
+def expected(loader, base: str, end: str) -> dict:
+    """Everything the packet must say, from --base (VALIDATION), the map's adding commit and the research."""
+    problems: list[str] = []
+    texts: dict[str, str] = {}
+    for nn, spec in FILES.items():
+        data = loader.show(base, spec[0])
+        if data is None:
+            problems.append(f"{nn}: {spec[0]} is absent at --base")
+            texts[nn] = ""
+            continue
+        if blob_id(data) != spec[1]:
+            problems.append(f"{nn}: blob {blob_id(data)} at --base, pinned {spec[1]}")
+        if b"\r" in data:
+            problems.append(f"{nn}: the VALIDATION file at --base holds a CR")
+        texts[nn] = data.decode("utf-8")
+    research = loader.show(RESEARCH_COMMIT, RESEARCH_PATH)
+    if research is None:
+        problems.append("57-RESEARCH.md is absent at RESEARCH_COMMIT")
+    picks, assumptions, pp = research_picks(research.decode("utf-8") if research is not None else "")
+    problems += pp
+    map_c = loader.added_by(MAP_PATH, end)
+    map_text = ""
+    if map_c is None:
+        problems.append(f"57-NYQUIST-MAP.md absent at {end[:10]}")
+    else:
+        map_text = (loader.show(map_c, MAP_PATH) or b"").decode("utf-8")
+    entries = gap_entries(map_text)
+    keys = [k for k, _, _ in entries]
+    if keys != list(GAP_KEYS):
+        problems.append(f"the map's gaps are {keys}, pinned {list(GAP_KEYS)}")
+    chunks = {i // MAX_PER_CALL + 1: tuple(keys[i:i + MAX_PER_CALL]) for i in range(0, len(keys), MAX_PER_CALL)}
+    if chunks != CALLS:
+        problems.append(f"the calls by map order are {chunks}, pinned {CALLS}")
+    if tuple(mixed_keys(map_text)) != MIXED_KEYS:
+        problems.append(f"the map's MIXED rows are {mixed_keys(map_text)}, pinned {list(MIXED_KEYS)}")
+    questions = []
+    for key, m, reason in entries:
+        if key not in RESIDUAL:
+            problems.append(f"{key}: no pinned residual reason")
+            continue
+        nn, line = key.split(":")
+        if reason != RESIDUAL[key]:
+            problems.append(f"the map's gap line for {key} differs from the pinned reason")
+        cells = row_cells(texts.get(nn, ""), nn, int(line))
+        if cells is None:
+            problems.append(f"{key}: the row at --base cannot be read by header")
+            cells = {"first": "", "cell": ""}
+        comp = {"first": cells["first"], "cell": cells["cell"], "m": m, "map10": (map_c or "")[:10],
+                "reason": reason, "scope": SCOPE if key in MIXED_KEYS else ""}
+        accept, carry = option_texts(key)
+        call = next((c for c, ks in CALLS.items() if key in ks), None)
+        questions.append({"key": key, "header": f"NYQ {key}", "row": f"{nn}-VALIDATION.md:{line}",
+                          "call": call, "question": question_text(key, comp), "comp": comp,
+                          "options": (("accept", OPTION_ACCEPT, accept), ("carry", OPTION_CARRY, carry))})
+    return {"problems": problems, "picks": picks, "assumptions": assumptions, "questions": questions,
+            "map_text": map_text, "map_commit": map_c, "texts": texts}
+
+
+# ---------------------------------------------------------------- packet
+
+
+def option_lines(q: dict) -> list[str]:
+    out = []
+    for n, (kind, label, desc) in enumerate(q["options"], 1):
+        out.append(f"- Option {n} ({kind}) label: {label}")
+        out.append(f"- Option {n} ({kind}) description: {desc}")
+    return out
+
+
+def render_packet(exp: dict) -> str:
+    lines = [TITLE, ""] + wrap(PACKET_STATUS) + ["", PICKS_HEAD, ""]
+    lines += [exp["picks"][pid] for pid in PICK_IDS] + [""]
+    lines += [exp["assumptions"][aid] for aid in ASSUMPTION_IDS] + ["", PICKS_END, ""]
+    for call in sorted(CALLS):
+        lines += [f"## Call {call}", ""]
+        for q in exp["questions"]:
+            if q["call"] != call:
+                continue
+            lines += [f"### {q['header']}", "", f"- Header: {q['header']}", f"- Row: {q['row']}",
+                      f"- Question: {q['question']}"] + option_lines(q) + [""]
+    return "\n".join(lines)
+
+
+def parse_packet(text: str) -> dict:
+    lines = text.split("\n")
+    pk = {"title": lines[0], "picks": [], "assumptions": [], "picks_end": False, "calls": {}, "blocks": {},
+          "stray": []}
+    section = None
+    block = None
+    for line in lines[1:]:
+        if line.startswith("## "):
+            block = None
+            m = re.fullmatch(r"## Call (\d+)", line)
+            if m:
+                section = int(m[1])
+                if section in pk["calls"]:
+                    pk["stray"].append(line)
+                pk["calls"].setdefault(section, [])
+            elif line == PICKS_HEAD:
+                section = "picks"
+            else:
+                section = "other"
+                pk["stray"].append(line)
+            continue
+        if section == "picks":
+            if line.startswith("- **R57-"):
+                pk["picks"].append(line)
+            elif line.startswith("| A"):
+                pk["assumptions"].append(line)
+            elif line == PICKS_END:
+                pk["picks_end"] = True
+            elif line.strip():
+                pk["stray"].append(line)
+            continue
+        if not isinstance(section, int):
+            continue
+        if line.startswith("### "):
+            m = re.fullmatch(r"### (NYQ \d\d:\d+)", line)
+            block = None
+            if not m or m[1] in pk["blocks"]:
+                pk["stray"].append(line)
+                continue
+            block = {"fields": [], "bad": False}
+            pk["blocks"][m[1]] = block
+            pk["calls"][section].append(m[1])
+            continue
+        if not line.strip():
+            continue
+        if block is None:
+            pk["stray"].append(line)
+            continue
+        idx = len(block["fields"])
+        if idx < len(PREFIXES) and line.startswith(PREFIXES[idx]):
+            block["fields"].append((PREFIXES[idx], line[len(PREFIXES[idx]):]))
+        else:
+            block["bad"] = True
+            pk["stray"].append(line)
+    return pk
+
+
+def picks_rule(pk: dict, exp: dict) -> list[str]:
+    """The Planning picks lines against 57-RESEARCH.md at RESEARCH_COMMIT."""
+    problems: list[str] = []
+    got: dict[str, list[str]] = {}
+    for line in pk["picks"]:
+        m = re.match(r"- \*\*(R57-\d\d)\*\* ", line)
+        got.setdefault(m[1] if m else line, []).append(line)
+    for pid in PICK_IDS:
+        if pid not in got:
+            problems.append(f"Planning picks: pick {pid} is missing")
+        elif got[pid] != [exp["picks"].get(pid)]:
+            problems.append(f"Planning picks: the line for {pid} differs from 57-RESEARCH.md at RESEARCH_COMMIT")
+    if sorted(set(got) - set(PICK_IDS)):
+        problems.append(f"Planning picks: lines for ids not in the packet's set: {sorted(set(got) - set(PICK_IDS))}")
+    agot: dict[str, list[str]] = {}
+    for line in pk["assumptions"]:
+        m = re.match(r"\| (A\d+) \|", line)
+        agot.setdefault(m[1] if m else line, []).append(line)
+    for aid in ASSUMPTION_IDS:
+        if aid not in agot:
+            problems.append(f"Planning picks: assumption {aid} is missing")
+        elif agot[aid] != [exp["assumptions"].get(aid)]:
+            problems.append(f"Planning picks: the row for {aid} differs from 57-RESEARCH.md at RESEARCH_COMMIT")
+    if sorted(set(agot) - set(ASSUMPTION_IDS)):
+        problems.append(f"Planning picks: rows for assumptions not in the packet's set: "
+                        f"{sorted(set(agot) - set(ASSUMPTION_IDS))}")
+    if not pk["picks_end"]:
+        problems.append("Planning picks: the closing sentence is missing")
+    return problems
+
+
+def call_shape_rule(pk: dict) -> list[str]:
+    """Four calls of four, in the pinned key order; the key set equals GAP_KEYS."""
+    problems: list[str] = []
+    want_calls = {c: [f"NYQ {k}" for k in ks] for c, ks in CALLS.items()}
+    if pk["calls"] != want_calls:
+        problems.append(f"the packet's calls are {pk['calls']}, pinned {want_calls}")
+    for call, headers in pk["calls"].items():
+        if len(headers) > MAX_PER_CALL:
+            problems.append(f"call {call} holds {len(headers)} questions, more than four")
+    keys = [h[len("NYQ "):] for hs in pk["calls"].values() for h in hs]
+    if sorted(keys) != sorted(GAP_KEYS):
+        problems.append("the packet's key set differs from the map check's GAP_KEYS")
+    return problems
+
+
+def label_rule(h: str, l1: str, l2: str, question: str, d1: str, d2: str) -> list[str]:
+    problems: list[str] = []
+    for n, label in ((1, l1), (2, l2)):
+        if "recommend" in label.lower():
+            problems.append(f"{h}: option {n} label holds a recommendation")
+    if (l1, l2) != (OPTION_ACCEPT, OPTION_CARRY):
+        problems.append(f"{h}: the option labels differ from the two pinned labels")
+    if any("recommend" in x.lower() for x in (question, d1, d2)):
+        problems.append(f"{h}: the question or a description holds a recommendation")
+    return problems
+
+
+def packet_text_problems(text: str, exp: dict) -> list[str]:
+    """The packet's shape, labels, quoted cells, gap lines, map lines, reasons and Planning picks lines."""
+    problems: list[str] = []
+    if "\r" in text:
+        problems.append("the packet holds a CR")
+    if "(Recommended)" in text:
+        problems.append("the packet holds (Recommended)")
+    pk = parse_packet(text)
+    if pk["title"] != TITLE:
+        problems.append("the title differs")
+    if pk["stray"]:
+        problems.append(f"unexpected packet lines: {pk['stray'][:3]}")
+    problems += picks_rule(pk, exp)
+    problems += call_shape_rule(pk)
+    for q in exp["questions"]:
+        h = q["header"]
+        blk = pk["blocks"].get(h)
+        if blk is None:
+            problems.append(f"{h}: no question block")
+            continue
+        if blk["bad"] or [p for p, _ in blk["fields"]] != list(PREFIXES):
+            problems.append(f"{h}: the block's lines are not the seven pinned fields in order")
+            continue
+        header, row, question, l1, d1, l2, d2 = [v for _, v in blk["fields"]]
+        if header != h:
+            problems.append(f"{h}: the Header line reads {header!r}")
+        if row != q["row"]:
+            problems.append(f"{h}: the Row line reads {row!r}, expected {q['row']!r}")
+        problems += label_rule(h, l1, l2, question, d1, d2)
+        if (d1, d2) != (q["options"][0][2], q["options"][1][2]):
+            problems.append(f"{h}: an option description differs from its pinned text")
+        c = q["comp"]
+        if f"(57-NYQUIST-MAP.md:{c['m']}, written by code at {c['map10']};" not in question:
+            problems.append(f"{h}: the quoted map line or map commit differs from the map")
+        if f"it rules on nothing): {c['reason']}.{c['scope']} The class basis" not in question:
+            problems.append(f"{h}: the quoted gap reason or scope differs from the map")
+        if f"({c['first']}), {c['cell']}. The committed map lists it" not in question:
+            problems.append(f"{h}: the quoted row cells differ from the VALIDATION text at --base")
+        if question != q["question"]:
+            problems.append(f"{h}: the question differs from its rendered text")
+    extra_q = sorted(set(pk["blocks"]) - {q["header"] for q in exp["questions"]})
+    if extra_q:
+        problems.append(f"question blocks not in the map's gaps: {extra_q}")
+    if not problems and text != render_packet(exp):
+        problems.append("the packet differs from --write-packet output")
+    return problems
+
+
+def packet_state(loader, base: str, end: str) -> tuple[dict, str | None, str | None, list[str]]:
+    """(expected, packet commit, packet text, problems) with the packet read at its adding commit."""
+    exp = expected(loader, base, end)
+    problems = list(exp["problems"])
+    pk_c = loader.added_by(PACKET_PATH, end)
+    if pk_c is None:
+        problems.append(f"{PACKET_NAME} absent at {end[:10]}")
+        return exp, None, None, problems
+    data = loader.show(pk_c, PACKET_PATH) or b""
+    text = data.decode("utf-8")
+    problems += ["packet: " + p for p in packet_text_problems(text, exp)]
+    if loader.show(end, PACKET_PATH) != data:
+        problems.append(f"{PACKET_NAME} at {end[:10]} differs from the commit that added it")
+    return exp, pk_c, text, problems
+
+
+# ---------------------------------------------------------------- answers and the record
+
+
+def answers_problems(exp: dict, answers) -> list[str]:
+    problems: list[str] = []
+    if not isinstance(answers, dict) or set(answers) - {"asked_on", "calls"} or "calls" not in answers:
+        return ["the answers file must be an object with asked_on and calls only"]
+    calls = answers["calls"]
+    if not isinstance(calls, list):
+        return ["calls must be a list"]
+    asked_on = answers.get("asked_on")
+    if calls and not (isinstance(asked_on, str) and DATE_RE.fullmatch(asked_on)):
+        problems.append("asked_on must be YYYY-MM-DD when a call was made")
+    seen = set()
+    for entry in calls:
+        if not isinstance(entry, dict) or set(entry) != {"call", "answers"}:
+            problems.append("each call must be an object with call and answers only")
+            continue
+        c = entry["call"]
+        if not isinstance(c, int) or isinstance(c, bool) or c not in CALLS or c in seen:
+            problems.append(f"call {c!r} is not a packet call, or repeats")
+            continue
+        seen.add(c)
+        if not isinstance(entry["answers"], dict):
+            problems.append(f"call {c}: answers must be an object")
+            continue
+        if len(entry["answers"]) > MAX_PER_CALL:
+            problems.append(f"call {c}: more than four answers")
+        for h, a in entry["answers"].items():
+            if h not in [f"NYQ {k}" for k in CALLS[c]]:
+                problems.append(f"call {c}: {h!r} is not a question of that call in the packet")
+                continue
+            if not isinstance(a, dict) or "selected" not in a or set(a) - {"selected", "notes"}:
+                problems.append(f"call {c}: {h}: an answer is an object with selected and notes")
+                continue
+            for field in ("selected", "notes"):
+                if a.get(field) is not None and not isinstance(a.get(field), str):
+                    problems.append(f"call {c}: {h}: {field} must be a string or null")
+    return problems
+
+
+def row_status(key: str, selected) -> str:
+    if selected is None:
+        return "not ruled"
+    if selected == OPTION_ACCEPT:
+        return f"residual, ruled (57-CHECKPOINT-NYQ.md NYQ {key})"
+    if selected == OPTION_CARRY:
+        return f"open, carried to the v6.3 milestone audit (57-CHECKPOINT-NYQ.md NYQ {key})"
+    return TYPED_STATUS
+
+
+def derive_status(exp: dict, last: dict) -> str:
+    labels = sum(1 for q in exp["questions"] if last.get(q["header"]) in (OPTION_ACCEPT, OPTION_CARRY))
+    if labels == len(exp["questions"]):
+        return "PERFORMED"
+    return "PERFORMED (partial)" if labels else "NOT PERFORMED"
+
+
+def _record_section(q: dict, call, date, selected, notes) -> list[str]:
+    tag = str(call) if call is not None else "none"
+    return [f"## {q['header']} (call {tag})", "", f"- Header: {q['header']}", f"- Row: {q['row']}",
+            f"- Call: {tag}", f"- Asked on: {date if call is not None else 'none'}",
+            f"- Question as asked: {q['question']}", "", "Options offered, in order:", ""] + option_lines(q) + [
+        "", SELECTED + (json.dumps(selected, ensure_ascii=False) if selected is not None else NOT_RULED),
+        NOTES + (json.dumps(notes, ensure_ascii=False) if notes is not None else "none")]
+
+
+def render_record(exp: dict, answers: dict) -> str:
+    calls = sorted(answers.get("calls", []), key=lambda e: e["call"])
+    date = answers.get("asked_on")
+    sections: list[list[str]] = []
+    last: dict = {}
+    for q in exp["questions"]:
+        asked = [(e["call"], e["answers"][q["header"]]) for e in calls if q["header"] in e["answers"]]
+        if not asked:
+            sections.append(_record_section(q, None, None, None, None))
+            last[q["header"]] = None
+        for call, a in asked[:1]:
+            sections.append(_record_section(q, call, date, a.get("selected"), a.get("notes")))
+            last[q["header"]] = a.get("selected")
+    out = [RECORD_TITLE, "", f"Status: {derive_status(exp, last)}", ""] + wrap(RECORD_PARA) + [""]
+    for s in sections:
+        out += s + [""]
+    out += [ROWSTATUS_HEAD, ""]
+    out += [f"- {q['row']} -- {row_status(q['key'], last.get(q['header']))}" for q in exp["questions"]]
+    out += [""]
+    if calls:
+        out += [PROVENANCE.format(date), ""]
+    return "\n".join(out)
+
+
+def render_checked(exp: dict, answers) -> tuple[str, list[str]]:
+    """What --render does before writing: refuse a bad answers file, else render and check in memory."""
+    problems = answers_problems(exp, answers)
+    if problems:
+        return "", problems
+    text = render_record(exp, answers)
+    return text, record_problems(exp, text)
+
+
+def parse_record(text: str) -> dict:
+    lines = text.split("\n")
+    rec = {"title": lines[0], "status": [x for x in lines if x.startswith("Status: ")],
+           "provenance": [x for x in lines if x.startswith("**Provenance:**")], "sections": [],
+           "rowstatus": None, "rowstatus_heads": 0, "rs_stray": []}
+    cur = None
+    in_rs = False
+    for line in lines:
+        if line == ROWSTATUS_HEAD:
+            rec["rowstatus_heads"] += 1
+            rec["rowstatus"] = []
+            in_rs, cur = True, None
+        elif line.startswith("## "):
+            in_rs = False
+            cur = {"heading": line, "lines": []}
+            rec["sections"].append(cur)
+        elif line.startswith("**Provenance:**"):
+            cur, in_rs = None, False
+        elif in_rs and line:
+            if line.startswith("- "):
+                rec["rowstatus"].append(line)
+            else:
+                rec["rs_stray"].append(line)
+        elif cur is not None and line:
+            cur["lines"].append(line)
+    return rec
+
+
+def _json_str(raw: str):
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        return False, None
+    return isinstance(value, str), value
+
+
+def header_rule(where: str, h: str, qs: dict) -> list[str]:
+    if h not in qs:
+        return [f"{where}: the header is not in the packet"]
+    return []
+
+
+def question_rule(where: str, as_asked: str, q: dict) -> list[str]:
+    if as_asked != q["question"]:
+        return [f"{where}: the question as asked differs from the packet's"]
+    return []
+
+
+def status_rule(rec: dict, derived: str) -> list[str]:
+    if rec["status"] and rec["status"][0] != f"Status: {derived}":
+        return [f"status line reads {rec['status'][0][len('Status: '):]!r}, derived {derived!r}"]
+    return []
+
+
+def record_problems(exp: dict, text: str) -> list[str]:
+    """The record against the packet's questions; equal to --render output over its own answers."""
+    problems: list[str] = []
+    rec = parse_record(text)
+    if "\r" in text:
+        problems.append("the record holds a CR")
+    if rec["title"] != RECORD_TITLE:
+        problems.append("the record's title differs")
+    if len(rec["status"]) != 1 or rec["status"][0][len("Status: "):] not in STATUSES:
+        problems.append("exactly one Status line of the three forms is required")
+    qs = {q["header"]: q for q in exp["questions"]}
+    calls: dict[int, dict] = {}
+    dates: set = set()
+    last: dict = {}
+    none_seen: set = set()
+    for s in rec["sections"]:
+        m = re.fullmatch(r"## (NYQ \d\d:\d+) \(call (\d+|none)\)", s["heading"])
+        if not m:
+            problems.append(f"section {s['heading']!r} is not a question section")
+            continue
+        h, tag = m[1], m[2]
+        where = f"{h} (call {tag})"
+        problems += header_rule(where, h, qs)
+        if h not in qs:
+            continue
+        q = qs[h]
+        fields = s["lines"]
+        if len(fields) != len(SECTION_FIELDS) or not all(x.startswith(p) for x, p in zip(fields, SECTION_FIELDS)):
+            problems.append(f"{where}: the section's lines are not the pinned fields in order")
+            continue
+        val = [x[len(p):] for x, p in zip(fields, SECTION_FIELDS)]
+        if val[0] != h or val[1] != q["row"] or val[2] != tag:
+            problems.append(f"{where}: the Header, Row or Call line differs from the section")
+        problems += question_rule(where, val[4], q)
+        if fields[6:10] != option_lines(q):
+            problems.append(f"{where}: the options differ from the packet's, in text or order")
+        raw = val[10]
+        selected = None
+        if raw != NOT_RULED:
+            ok, selected = _json_str(raw)
+            if not ok:
+                problems.append(f"{where}: Option selected is neither a JSON string literal nor `Not ruled.`")
+                selected = None
+        notes = None
+        if val[11] != "none":
+            ok, notes = _json_str(val[11])
+            if not ok:
+                problems.append(f"{where}: Free-text notes is neither a JSON string literal nor none")
+                notes = None
+        if tag == "none":
+            if val[3] != "none" or raw != NOT_RULED or val[11] != "none":
+                problems.append(f"{where}: an unasked question must read none, none and `Not ruled.`")
+            if h in last:
+                problems.append(f"{where}: an unasked section beside another section")
+            none_seen.add(h)
+        else:
+            c = int(tag)
+            if not DATE_RE.fullmatch(val[3]):
+                problems.append(f"{where}: an asked question lacks its YYYY-MM-DD date")
+            dates.add(val[3])
+            if c not in CALLS or h not in [f"NYQ {k}" for k in CALLS[c]]:
+                problems.append(f"{where}: asked in a call that does not hold it in the packet")
+            if h in none_seen or h in calls.get(c, {}):
+                problems.append(f"{where}: the section repeats or follows an unasked section")
+            calls.setdefault(c, {})[h] = {"selected": selected, "notes": notes}
+        last[h] = selected
+    for h in qs:
+        if h not in last:
+            problems.append(f"{h}: no section")
+    if len(dates) > 1:
+        problems.append(f"more than one Asked on date: {sorted(dates)}")
+    for c, hs in calls.items():
+        if len(hs) > MAX_PER_CALL:
+            problems.append(f"call {c} held {len(hs)} questions, more than four")
+    derived = derive_status(exp, last)
+    problems += status_rule(rec, derived)
+    want_rs = [f"- {q['row']} -- {row_status(q['key'], last.get(q['header']))}" for q in exp["questions"]]
+    if rec["rowstatus_heads"] != 1 or rec["rowstatus"] != want_rs or rec["rs_stray"]:
+        problems.append("the Row status section is missing, repeated or differs from the answers above")
+    date = next(iter(dates)) if len(dates) == 1 else None
+    want_prov = [PROVENANCE.format(date)] if calls else []
+    if rec["provenance"] != want_prov:
+        problems.append("the Provenance line is missing, extra or differs from the asked date")
+    if not problems:
+        answers = {"asked_on": date, "calls": [{"call": c, "answers": calls[c]} for c in sorted(calls)]}
+        if render_record(exp, answers) != text:
+            problems.append("the record differs from --render output over its own answers")
+    return problems
+
+
+def record_outcomes(text: str) -> tuple[dict[str, str], list[str]]:
+    """Per gap: accept, carry, not ruled or typed, from its section; cross-checked against the Row status."""
+    out = {k: "not ruled" for k in GAP_KEYS}
+    for s in parse_record(text)["sections"]:
+        m = re.fullmatch(r"## NYQ (\d\d:\d+) \(call (\d+|none)\)", s["heading"])
+        if not m or m[1] not in out:
+            continue
+        raw = next((x[len(SELECTED):] for x in s["lines"] if x.startswith(SELECTED)), NOT_RULED)
+        ok, value = _json_str(raw) if raw != NOT_RULED else (False, None)
+        if not ok:
+            out[m[1]] = "not ruled"
+        elif value == OPTION_ACCEPT:
+            out[m[1]] = "accept"
+        elif value == OPTION_CARRY:
+            out[m[1]] = "carry"
+        else:
+            out[m[1]] = "typed"
+    rs = parse_record(text)["rowstatus"] or []
+    bad = []
+    for k in GAP_KEYS:
+        nn, line = k.split(":")
+        mine = {"accept": row_status(k, OPTION_ACCEPT), "carry": row_status(k, OPTION_CARRY),
+                "not ruled": "not ruled", "typed": TYPED_STATUS}[out[k]]
+        if f"- {nn}-VALIDATION.md:{line} -- {mine}" not in rs:
+            bad.append(k)
+    return out, [f"outcome of {k} differs from the Row status line" for k in bad]
+
+
+# ---------------------------------------------------------------- the default check
+
+
+def commit_paths(loader, sha: str) -> list[str]:
+    if hasattr(loader, "changed"):
+        return sorted(loader.changed[sha])
+    parents = loader.git("rev-list", "--parents", "-n", "1", sha)[1].decode("utf-8").split()
+    if len(parents) != 2:
+        return ["(not a single-parent commit)"]
+    out = loader.git("diff-tree", "--no-commit-id", "-r", "-z", "--name-only", sha)[1].decode("utf-8")
+    return sorted(x for x in out.split("\0") if x)
+
+
+def check_lines(loader, base: str, end: str) -> list[str]:
+    exp, pk_c, _, problems = packet_state(loader, base, end)
+    out: list[str] = []
+    data = loader.show(end, RECORD_PATH)
+    if data is None:
+        problems.append(f"{RECORD_NAME} absent at {end[:10]}")
+    elif pk_c is None:
+        problems.append(f"{RECORD_NAME} is present without the packet")
+    else:
+        text = data.decode("utf-8")
+        problems += ["record: " + p for p in record_problems(exp, text)]
+        rec_c = loader.added_by(RECORD_PATH, end)
+        paths = commit_paths(loader, rec_c)
+        if paths != [RECORD_PATH]:
+            problems.append(f"the record's adding commit {rec_c[:10]} lists {len(paths)} paths; the record "
+                            "was not committed alone")
+        if loader.show(rec_c, RECORD_PATH) != data:
+            problems.append(f"{RECORD_NAME} at {end[:10]} differs from the commit that added it")
+        if rec_c == pk_c or pk_c not in loader.rev_list(rec_c):
+            problems.append("the record was not committed after the packet")
+        outcomes, cross = record_outcomes(text)
+        problems += cross
+        out += [f"OUTCOME NYQ {k} {outcomes[k]}" for k in GAP_KEYS]
+        out += [f"STOP typed answer NYQ {k}" for k in GAP_KEYS if outcomes[k] == "typed"]
+        vals = list(outcomes.values())
+        out.append(f"RULED {vals.count('accept')} CARRIED {vals.count('carry')} "
+                   f"NOT_RULED {vals.count('not ruled')} TYPED {vals.count('typed')}")
+    out += [f"PROBLEM {p}" for p in problems]
+    out.append(f"PROBLEMS {len(problems)}")
+    return out
+
+
+# ---------------------------------------------------------------- payloads
+
+
+def payload_lists(text: str) -> dict[int, list[dict]]:
+    pk = parse_packet(text)
+    out: dict[int, list[dict]] = {}
+    for call in sorted(pk["calls"]):
+        items = []
+        for h in pk["calls"][call]:
+            header, row, question, l1, d1, l2, d2 = [v for _, v in pk["blocks"][h]["fields"]]
+            items.append({"header": header, "question": question,
+                          "options": [{"label": l1, "description": d1}, {"label": l2, "description": d2}],
+                          "multiSelect": False})
+        out[call] = items
+    return out
+
+
+def run_payloads(loader, end: str, outdir: str) -> int:
+    exp, pk_c, text, problems = packet_state(loader, BASE, end)
+    if problems or text is None:
+        print("\n".join(f"PROBLEM {p}" for p in problems))
+        print("NOTHING WRITTEN")
+        return 1
+    lists = payload_lists(text)
+    if sorted(lists) != [1, 2, 3, 4]:
+        print("PROBLEM the packet does not hold calls 1..4")
+        print("NOTHING WRITTEN")
+        return 1
+    plines = set(text.split("\n"))
+    for items in lists.values():
+        for it in items:
+            for line in (f"- Question: {it['question']}", f"- Header: {it['header']}",
+                         f"- Option 1 (accept) label: {it['options'][0]['label']}",
+                         f"- Option 2 (carry) description: {it['options'][1]['description']}"):
+                if line not in plines:
+                    print(f"PROBLEM a payload value is not a packet line: {line[:80]}")
+                    print("NOTHING WRITTEN")
+                    return 1
+    out = Path(outdir)
+    for k, items in lists.items():
+        target = out / f"57-06-call{k}.json"
+        target.write_bytes((json.dumps(items, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        back = json.loads(target.read_bytes().decode("utf-8"))
+        if back != items:
+            print(f"PROBLEM payload {k} does not round-trip")
+            return 1
+    print("PAYLOADS " + " ".join(str(len(lists[k])) for k in (1, 2, 3, 4)))
+    return 0
+
+
+# ---------------------------------------------------------------- rehearsal (forms A-E)
+
+TYPED_E = "Explain 55:70 first"
+REHEARSAL_DATE = "2000-01-01"
+ALL = {k: "accept" for k in GAP_KEYS}
+FORMS = (
+    ("A", dict(ALL), (1, 2, 3, 4), "PERFORMED", (16, 0, 0, 0), []),
+    ("B", {k: "carry" for k in GAP_KEYS}, (1, 2, 3, 4), "PERFORMED", (0, 16, 0, 0), []),
+    ("C", dict(ALL), (1, 2), "PERFORMED (partial)", (8, 0, 8, 0), []),
+    ("D", {**ALL, "53:52": "carry", "55:95": "carry"}, (1, 2, 3, 4), "PERFORMED", (14, 2, 0, 0), []),
+    ("E", {**ALL, "55:70": ("typed", TYPED_E)}, (1, 2, 3, 4), "PERFORMED (partial)", (15, 0, 0, 1),
+     ["NYQ 55:70"]),
+)
+
+
+def build_answers(choice: dict, calls_made, date: str) -> dict:
+    calls = []
+    for c in calls_made:
+        answers = {}
+        for k in CALLS[c]:
+            pick = choice.get(k)
+            if pick == "accept":
+                selected = OPTION_ACCEPT
+            elif pick == "carry":
+                selected = OPTION_CARRY
+            elif isinstance(pick, tuple):
+                selected = pick[1]
+            else:
+                selected = None
+            answers[f"NYQ {k}"] = {"selected": selected, "notes": None}
+        calls.append({"call": c, "answers": answers})
+    return {"asked_on": date, "calls": calls}
+
+
+def rehearse_lines(loader, base: str, end: str) -> list[str]:
+    exp, pk_c, pk_text, problems = packet_state(loader, base, end)
+    if problems or pk_c is None:
+        return [f"PROBLEM {p}" for p in problems] + ["PROBLEM --rehearse needs a clean packet", "REHEARSE 0/5"]
+    git = loader if hasattr(loader, "git") else GitLoader()
+    map_c = exp["map_commit"]
+    commits = [(RESEARCH_COMMIT, "research", {RESEARCH_PATH: loader.show(RESEARCH_COMMIT, RESEARCH_PATH) or b""}),
+               (base, "base", {spec[0]: loader.show(base, spec[0]) or b"" for spec in FILES.values()}),
+               (map_c, "docs(57-04): map", {MAP_PATH: loader.show(map_c, MAP_PATH) or b""}),
+               (pk_c, "docs(57-05): packet", {PACKET_PATH: pk_text.encode("utf-8")})]
+    out, ok = [], 0
+    for name, choice, calls_made, want_status, want_counts, want_stops in FORMS:
+        text = render_record(exp, build_answers(choice, calls_made, REHEARSAL_DATE))
+        rec_label = _sha("rehearse" + name)
+        world = DictLoader(commits + [(rec_label, "docs(57-06): record", {RECORD_PATH: text.encode("utf-8")})])
+        lines = check_lines(world, base, rec_label)
+        probs = [x[len("PROBLEM "):] for x in lines if x.startswith("PROBLEM ")]
+        probs += record_problems(exp, text)
+        outcomes, cross = record_outcomes(text)
+        probs += cross
+        asked = {k for c in calls_made for k in CALLS[c]}
+        want_out = {k: (("typed" if isinstance(choice[k], tuple) else choice[k]) if k in asked else "not ruled")
+                    for k in GAP_KEYS}
+        if outcomes != want_out:
+            probs.append(f"form {name}: outcomes differ from the form")
+        vals = list(outcomes.values())
+        counts = (vals.count("accept"), vals.count("carry"), vals.count("not ruled"), vals.count("typed"))
+        status = next(x[len("Status: "):] for x in text.split("\n") if x.startswith("Status: "))
+        stops = [x[len("STOP typed answer "):] for x in lines if x.startswith("STOP ")]
+        if status != want_status or counts != want_counts or stops != want_stops:
+            probs.append(f"form {name}: status {status!r} counts {counts} stops {stops} differ from the form")
+        if lines[-1] != "PROBLEMS 0":
+            probs.append(f"form {name}: the default check over the rendered record did not end PROBLEMS 0")
+        good = not probs
+        ok += good
+        out.append(f"REHEARSE {name} {'ok' if good else 'FAILED'} {status} accept {counts[0]} carry {counts[1]} "
+                   f"not_ruled {counts[2]} typed {counts[3]}" + (" stop " + " ".join(stops) if stops else ""))
+        out += [f"PROBLEM {p}" for p in probs]
+    out.append(f"REHEARSE {ok}/{len(FORMS)}")
+    return out
+
+
+# ---------------------------------------------------------------- self-test (c1..c15, in memory)
+
+
+def _sha(label: str) -> str:
+    return hashlib.sha1(label.encode("ascii")).hexdigest()
+
+
+PACKET_LABEL = _sha("packet57")
+_REAL_ROW_STATUS = row_status
+_REAL_RECORD_OUTCOMES = record_outcomes
+
+
+def _world(record_commits=()) -> tuple:
+    """A dict-backed history: the research, the real VALIDATION bytes at BASE, the real map commit, the packet."""
+    git = GitLoader()
+    map_c = git.added_by(MAP_PATH, "HEAD")
+    commits = [(RESEARCH_COMMIT, "research", {RESEARCH_PATH: git.show(RESEARCH_COMMIT, RESEARCH_PATH) or b""}),
+               (BASE, "base", {spec[0]: git.show(BASE, spec[0]) or b"" for spec in FILES.values()}),
+               (map_c, "docs(57-04): map", {MAP_PATH: git.show(map_c, MAP_PATH) or b""})]
+    exp = expected(DictLoader(commits), BASE, map_c)
+    packet = render_packet(exp)
+    commits.append((PACKET_LABEL, "docs(57-05): packet", {PACKET_PATH: packet.encode("utf-8")}))
+    commits += list(record_commits)
+    return DictLoader(commits), exp, packet
+
+
+def _has(problems: list[str], reason: str) -> bool:
+    return bool(problems) and any(reason in p for p in problems)
+
+
+def _stub_row_status(key, selected):
+    return _REAL_ROW_STATUS(key, OPTION_ACCEPT if selected == OPTION_CARRY else selected)
+
+
+def _stub_record_outcomes(text):
+    out, cross = _REAL_RECORD_OUTCOMES(text)
+    return {k: ("accept" if v == "typed" else v) for k, v in out.items()}, cross
+
+
+def _stub_derive_no_not_performed(exp, last):
+    labels = sum(1 for q in exp["questions"] if last.get(q["header"]) in (OPTION_ACCEPT, OPTION_CARRY))
+    return "PERFORMED" if labels == len(exp["questions"]) else "PERFORMED (partial)"
+
+
+def _none_list(*args, **kwargs):
+    return []
+
+
+def self_test_cases() -> list[tuple]:
+    """[(name, case function over ctx, target function name, disarm stub)]."""
+    loader, exp, packet = _world()
+    ctx = {"loader": loader, "exp": exp, "packet": packet,
+           "clean": not exp["problems"] and packet_text_problems(packet, exp) == [],
+           "t1": render_record(exp, build_answers(ALL, (1, 2, 3, 4), "2026-01-02")),
+           "t3": render_record(exp, build_answers(ALL, (1, 2), "2026-01-02"))}
+    m0 = exp["questions"][0]["comp"]["m"]
+
+    def c1(x):
+        t = render_record(x["exp"], build_answers(ALL, (1, 2, 3, 4), "2026-01-02"))
+        o, bad = record_outcomes(t)
+        return (x["clean"] and record_problems(x["exp"], t) == [] and not bad and "Status: PERFORMED\n" in t
+                and set(o.values()) == {"accept"} and t.count(PROVENANCE.format("2026-01-02")) == 1)
+
+    def c2(x):
+        t = render_record(x["exp"], build_answers({k: "carry" for k in GAP_KEYS}, (1, 2, 3, 4), "2026-01-02"))
+        o, bad = record_outcomes(t)
+        return (record_problems(x["exp"], t) == [] and not bad and "Status: PERFORMED\n" in t
+                and set(o.values()) == {"carry"}
+                and sum(1 for ln in t.split("\n") if re.match(r"- \d\d-VALIDATION\.md:\d+ -- open, carried to "
+                        r"the v6.3 milestone audit \(57-CHECKPOINT-NYQ\.md NYQ ", ln)) == 16)
+
+    def c3(x):
+        t = render_record(x["exp"], build_answers(ALL, (1, 2), "2026-01-02"))
+        o, bad = record_outcomes(t)
+        return (record_problems(x["exp"], t) == [] and not bad and "Status: PERFORMED (partial)\n" in t
+                and t.count(SELECTED + NOT_RULED) == 8 and t.count("(call none)\n") == 8
+                and [o[k] for k in GAP_KEYS] == ["accept"] * 8 + ["not ruled"] * 8)
+
+    typed = "Explain 55:70 first, \"please\".\nSecond line."
+
+    def c4(x):
+        t = render_record(x["exp"], build_answers({**ALL, "55:70": ("typed", typed)}, (1, 2, 3, 4), "2026-01-02"))
+        rec = (_sha("rec4"), "docs(57-06): record", {RECORD_PATH: t.encode("utf-8")})
+        w, _, _ = _world([rec])
+        lines = check_lines(w, BASE, rec[0])
+        o, _ = record_outcomes(t)
+        return (record_problems(x["exp"], t) == [] and SELECTED + json.dumps(typed, ensure_ascii=False) in t
+                and o["55:70"] == "typed" and "OUTCOME NYQ 55:70 typed" in lines
+                and "STOP typed answer NYQ 55:70" in lines and lines[-1] == "PROBLEMS 0"
+                and sum(ln.startswith("OUTCOME NYQ ") for ln in lines) == 16
+                and sum(ln.startswith("STOP ") for ln in lines) == 1)
+
+    def c5(x):
+        t = x["t3"]
+        t5 = t.replace("Status: PERFORMED (partial)\n", "Status: PERFORMED\n", 1)
+        return t5 != t and _has(record_problems(x["exp"], t5), "derived 'PERFORMED (partial)'")
+
+    def c6(x):
+        t = x["t1"]
+        t6 = t.replace("- Question as asked: Accept", "- Question as asked: accept", 1)
+        return t6 != t and _has(record_problems(x["exp"], t6), "the question as asked differs from the packet's")
+
+    def c7(x):
+        p = x["packet"]
+        legs = (
+            ("rules on nothing): red-observation (D57-02 names", "rules on nothing): red-observation (D57-03 names",
+             "the quoted gap reason or scope differs from the map"),
+            (f"(57-NYQUIST-MAP.md:{m0}, written", f"(57-NYQUIST-MAP.md:{m0 + 1}, written",
+             "the quoted map line or map commit differs from the map"),
+            ("NEW_TEST_RED_MESSAGE one-liner\"", "NEW_TEST_RED_MESSAGE one-liner!\"",
+             "the quoted row cells differ from the VALIDATION text at --base"),
+        )
+        return x["clean"] and all(p.replace(a, b, 1) != p and _has(packet_text_problems(p.replace(a, b, 1), x["exp"]), why)
+                                  for a, b, why in legs)
+
+    def c8(x):
+        p = x["packet"]
+        lab = "- Option 1 (accept) label: " + OPTION_ACCEPT
+        p8 = p.replace(lab, lab + " (Recommended)", 1)
+        return p8 != p and _has(packet_text_problems(p8, x["exp"]), "option 1 label holds a recommendation")
+
+    def c9(x):
+        p = x["packet"]
+        a5 = x["exp"]["assumptions"]["A5"]
+        p9a = p.replace("judged at", "judge at", 1)
+        p9b = p.replace(a5 + "\n", "", 1)
+        p9c = p.replace("R57-04", "R57-09", 1)
+        return (p9a != p and p9b != p and p9c != p
+                and _has(packet_text_problems(p9a, x["exp"]), "the line for R57-01 differs from 57-RESEARCH.md")
+                and _has(packet_text_problems(p9b, x["exp"]), "assumption A5 is missing")
+                and _has(packet_text_problems(p9c, x["exp"]), "pick R57-04 is missing"))
+
+    def c10(x):
+        t = x["t1"]
+        sel = SELECTED + json.dumps(OPTION_ACCEPT)
+        t10a = t.replace(sel, SELECTED + OPTION_ACCEPT, 1)
+        t10b = t.replace(sel, SELECTED + "1", 1)
+        why = "neither a JSON string literal nor `Not ruled.`"
+        return (t10a != t and t10b != t and _has(record_problems(x["exp"], t10a), why)
+                and _has(record_problems(x["exp"], t10b), why))
+
+    def c11(x):
+        t = x["t1"]
+        t11 = t.replace("## NYQ 53:48 (call 1)", "## NYQ 53:49 (call 1)", 1)
+        return t11 != t and _has(record_problems(x["exp"], t11), "the header is not in the packet")
+
+    def c12(x):
+        t = x["t1"]
+        alone = (_sha("rec12a"), "docs(57-06): record", {RECORD_PATH: t.encode("utf-8")})
+        pair = (_sha("rec12b"), "docs(57-06): record", {RECORD_PATH: t.encode("utf-8"),
+                                                        PH + "/57-06-SUMMARY.md": b"x\n"})
+        wa, _, _ = _world([alone])
+        wb, _, _ = _world([pair])
+        la, lb = check_lines(wa, BASE, alone[0]), check_lines(wb, BASE, pair[0])
+        return (la[-1] == "PROBLEMS 0" and lb[-1] == "PROBLEMS 1"
+                and any("was not committed alone" in ln for ln in lb))
+
+    def c13(x):
+        bad = build_answers(ALL, (1,), "2026-01-02")
+        bad["calls"][0]["answers"]["NYQ 53:44"] = {"selected": OPTION_ACCEPT, "notes": None}
+        text, problems = render_checked(x["exp"], bad)
+        return text == "" and _has(problems, "'NYQ 53:44' is not a question of that call in the packet")
+
+    def c14(x):
+        p = x["packet"]
+        p14a = p.replace("## Call 3\n", "", 1)
+        p14b = p.replace("### NYQ 55:95", "### NYQ 55:96", 1)
+        return (p14a != p and p14b != p
+                and _has(packet_text_problems(p14a, x["exp"]), "call 2 holds 8 questions, more than four")
+                and _has(packet_text_problems(p14b, x["exp"]), "the packet's key set differs from the map check's GAP_KEYS"))
+
+    def c15(x):
+        t = render_record(x["exp"], {"asked_on": "2026-11-19", "calls": []})
+        lines = t.split("\n")
+        statuses = [ln for ln in lines if ln.startswith("Status: ")]
+        rs = [ln for ln in lines if re.match(r"- \d\d-VALIDATION\.md:\d+ -- ", ln)]
+        return (statuses == ["Status: NOT PERFORMED"] and not any(ln.startswith("**Provenance:**") for ln in lines)
+                and t.count("- Call: none") == 16 and t.count(SELECTED + NOT_RULED) == 16
+                and len(rs) == 16 and all(ln.endswith(" -- not ruled") for ln in rs)
+                and record_problems(x["exp"], t) == [])
+
+    return [
+        ("c1", c1, "derive_status", lambda exp, last: "NOT PERFORMED"),
+        ("c2", c2, "row_status", _stub_row_status),
+        ("c3", c3, "derive_status", lambda exp, last: "PERFORMED"),
+        ("c4", c4, "record_outcomes", _stub_record_outcomes),
+        ("c5", c5, "status_rule", _none_list),
+        ("c6", c6, "question_rule", _none_list),
+        ("c7", c7, "packet_text_problems", _none_list),
+        ("c8", c8, "label_rule", _none_list),
+        ("c9", c9, "picks_rule", _none_list),
+        ("c10", c10, "_json_str", lambda raw: (True, raw)),
+        ("c11", c11, "header_rule", _none_list),
+        ("c12", c12, "commit_paths", lambda loader, sha: [RECORD_PATH]),
+        ("c13", c13, "answers_problems", _none_list),
+        ("c14", c14, "call_shape_rule", _none_list),
+        ("c15", c15, "derive_status", _stub_derive_no_not_performed),
+    ], ctx
+
+
+def run_case(name: str, fn, target: str, stub, ctx: dict) -> bool:
+    """armed (passes), disarmed in memory (must fail), restored (the saved object, asserted with `is`)."""
+    g = globals()
+    saved = g[target]
+    try:
+        try:
+            armed = bool(fn(ctx))
+        except Exception as exc:  # an exception is a FAIL of the case, never red
+            print(f"{name} FAIL armed ({type(exc).__name__}: {exc})")
+            return False
+        if not armed:
+            print(f"{name} FAIL armed")
+            return False
+        g[target] = stub
+        try:
+            disarmed = bool(fn(ctx))
+        except Exception as exc:
+            print(f"{name} FAIL disarmed ({type(exc).__name__}: {exc})")
+            return False
+        if disarmed:
+            print(f"{name} FAIL disarmed (the case still passes with {target} disarmed)")
+            return False
+    finally:
+        g[target] = saved
+    if g[target] is not saved:
+        print(f"{name} FAIL restored (the saved object was not put back)")
+        return False
+    try:
+        restored = bool(fn(ctx))
+    except Exception as exc:
+        print(f"{name} FAIL restored ({type(exc).__name__}: {exc})")
+        return False
+    if not restored:
+        print(f"{name} FAIL restored")
+        return False
+    print(f"{name} armed ok disarmed red restored ok")
+    print(f"{name} armed caught disarmed missed restored caught")
+    return True
+
+
+def self_test() -> int:
+    total = 15
+    try:
+        cases, ctx = self_test_cases()
+    except Exception as exc:  # a crash fails every case; it is reported, never hidden
+        print(f"PROBLEM self-test setup raised {type(exc).__name__}: {exc}")
+        print(f"SELF-TEST 0/{total}")
+        return 1
+    passed = sum(run_case(n, fn, t, s, ctx) for n, fn, t, s in cases)
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if passed == total else 1
+
+
+# ---------------------------------------------------------------- commands
+
+
+def run_write_packet(loader, base: str, end: str) -> int:
+    exp = expected(loader, base, end)
+    problems = list(exp["problems"])
+    if loader.show(end, PACKET_PATH) is not None:
+        problems.append(f"{PACKET_NAME} is already committed at {end[:10]}")
+    text = render_packet(exp)
+    problems += packet_text_problems(text, exp)
+    if problems:
+        print("\n".join(f"PROBLEM {p}" for p in problems))
+        print("NOTHING WRITTEN")
+        return 1
+    (ROOT / PACKET_PATH).write_bytes(text.encode("utf-8"))
+    print(f"WROTE {PACKET_PATH}")
+    return 0
+
+
+def run_packet(loader, base: str, end: str) -> int:
+    _, _, _, problems = packet_state(loader, base, end)
+    print("\n".join([f"PROBLEM {p}" for p in problems] + [f"PROBLEMS {len(problems)}"]))
+    return 0 if not problems else 1
+
+
+def run_rehearse(loader, base: str, end: str) -> int:
+    lines = rehearse_lines(loader, base, end)
+    print("\n".join(lines))
+    return 0 if lines[-1] == f"REHEARSE {len(FORMS)}/{len(FORMS)}" else 1
+
+
+def run_render(loader, answers_path: str, out_path: str, end: str) -> int:
+    exp, _, _, problems = packet_state(loader, BASE, end)
+    if loader.show(end, RECORD_PATH) is not None:
+        problems.append(f"{RECORD_NAME} is already committed at {end[:10]}; it is never overwritten")
+    answers = None
+    if not problems:
+        try:
+            answers = json.loads(Path(answers_path).read_bytes().decode("utf-8"))
+        except (OSError, ValueError) as exc:
+            problems.append(f"the answers file cannot be read as UTF-8 JSON: {exc}")
+    text = ""
+    if answers is not None:
+        text, more = render_checked(exp, answers)
+        problems += more
+    if problems:
+        print("\n".join(f"PROBLEM {p}" for p in problems))
+        print("NOTHING WRITTEN")
+        return 1
+    Path(out_path).write_bytes(text.encode("utf-8"))
+    print(f"WROTE {out_path}")
+    return 0
+
+
+def parse_args(argv: list[str]) -> tuple[set[str], dict[str, str], list[str]]:
+    flags, opts, rest = set(), {}, []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--base", "--end") and i + 1 < len(argv):
+            opts[a] = argv[i + 1]
+            i += 2
+            continue
+        if a.startswith("--"):
+            flags.add(a)
+        else:
+            rest.append(a)
+        i += 1
+    return flags, opts, rest
+
+
+def main(argv: list[str]) -> int:
+    flags, opts, rest = parse_args(argv)
+    loader = GitLoader()
+    try:
+        if flags == {"--self-test"} and not opts and not rest:
+            return self_test()
+        if flags == {"--render"} and set(opts) == {"--end"} and len(rest) == 2:
+            return run_render(loader, rest[0], rest[1], opts["--end"])
+        if flags == {"--payloads"} and set(opts) == {"--end"} and len(rest) == 1:
+            return run_payloads(loader, opts["--end"], rest[0])
+        if set(opts) == {"--base", "--end"} and not rest:
+            base, end = opts["--base"], opts["--end"]
+            if flags == {"--write-packet"}:
+                return run_write_packet(loader, base, end)
+            if flags == {"--packet"}:
+                return run_packet(loader, base, end)
+            if flags == {"--rehearse"}:
+                return run_rehearse(loader, base, end)
+            if not flags:
+                lines = check_lines(loader, base, end)
+                print("\n".join(lines))
+                return 0 if lines[-1] == "PROBLEMS 0" else 1
+    except GitFailure as exc:
+        print(f"PROBLEM {exc}")
+        print("PROBLEMS 1")
+        return 1
+    print("usage: --self-test | --write-packet|--packet|--rehearse --base <B> --end <rev> | "
+          "--payloads --end <rev> <outdir> | --render <answers.json> <out.md> --end <rev> | "
+          "--base <B> --end <rev>")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

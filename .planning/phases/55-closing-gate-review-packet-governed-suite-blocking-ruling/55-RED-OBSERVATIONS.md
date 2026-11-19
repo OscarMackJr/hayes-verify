@@ -398,3 +398,41 @@ two problems where the leg expected one (`Left contains one more item: "token ab
 '`--write-manifest`'"`). Fixed in the test alone: the leg now drops the statement's last
 character, so only the statement check reports. No module, packet or assertion of an earlier
 plan changed; the packet's render is unchanged.
+
+## 55-06 Task 1
+
+KGATE-03 / SC5 / R55-06. PLAN_BASE `6f679c6cc0467b7e9c3b526098a7bcd62b8a2733`, N0 268.
+
+RED, in memory: `$SCRATCH/55-06-red-gate-check.py` (Write tool) loads `55-GATE-CHECK.py.txt`
+as a module (its `main` does not run), replaces `record_gate_problems`, `chain_problems`,
+`later_ruling_problems`, `carry_rule_problems` and `check` with stubs that return no problems,
+and runs its self-test. Nothing on disk is stubbed or planted; no ImportError:
+
+```
+CASE 1 FAIL skeleton: 0 problems, 40 NOT_ASKED items
+CASE 2 FAIL all-first read for real: 0 problems
+CASE 3 PASS all-first read as rehearsal: 0 problems
+CASE 4 FAIL partial: 0 not asked of 0 problems
+CASE 5 FAIL typed: ['STOP typed answer R53_04'], CLOSED 11, 0 not asked, refusals (True, True, True)
+CASE 6 PASS chain [E2, REC, R]: 0 problems
+CASE 7 FAIL a row between REC and R: 0 problems
+CASE 8 FAIL R with two files: 0 problems
+CASE 9 FAIL R2 rewrites a ruled body: 0 problems, re-apply refused True
+CASE 10 FAIL a merge row: 0 problems
+CASE 11 PASS R2 fills only unasked items: 0 problems, 4 applied
+CASE 12 FAIL carry rule: 0 before, 0 after adding R99-99
+SELF-TEST 3/12
+PROBLEMS 0
+```
+
+The three cases that pass under the stub are the ones whose expected count is zero; each fails
+closed only through a sibling case that expects a positive count over the same rule.
+
+GREEN, the committed script unstubbed: `SELF-TEST 12/12`; `REHEARSE 5/5` (closed 80, 80, 0, 8,
+11, record_problems 0 for each form); the default at HEAD prints `STATE NOT_PERFORMED`, 40
+`ITEM <item> NOT_ASKED` lines, `CLOSED 0`, `OPEN_AFTER_RULING 0`, 40 `PROBLEM <item>: not asked`
+lines, `PROBLEM freeze: no measurement or mismatch record at HEAD`, `PROBLEMS 41`, exit 1;
+`--payload 1` gives 4 entries, the first headed `R55-01`. Cases 5, 9 and 11 go through
+`apply_objects`, the core of `--apply`: case 5 also proves three refusals (a working record that
+differs from HEAD, an item outside its call, a re-answer of a ruled item). `--apply` is never run
+against the real record in this plan.

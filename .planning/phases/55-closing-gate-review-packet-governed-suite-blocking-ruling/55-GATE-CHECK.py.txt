@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""Plan 55-06 (KGATE-03, SC5, R55-06, S14): the committed check of the v6.2 closing gate record.
+
+Written by an agent; it rules on nothing and supplies no answer. It inserts the repository's
+tests directory on sys.path and imports v62_closing_gate (g), v62_closing_packet (p) and
+v61_closing_gate (g61). Every input is read as bytes from `git show <commit>:<path>` and decoded
+as UTF-8, with every GIT_* variable dropped from the environment, except in --apply, which also
+reads the working record to refuse it when it differs from its HEAD blob.
+
+Modes:
+  [--end <commit>]           the default check (default HEAD): STATE, one ITEM line per item, one
+                             STOP line per typed answer, CLOSED, OPEN_AFTER_RULING, then PROBLEM
+                             lines and PROBLEMS <n>; exits 0 only at 0
+  --self-test                twelve cases in memory; prints SELF-TEST <n>/12
+  --rehearse                 the five rehearsal forms of g.REHEARSAL_FORMS; prints REHEARSE <n>/5
+  --payload <k>              the AskUserQuestion entries of call k (1..10), as JSON
+  --apply <answers.json> --date <YYYY-MM-DD>
+                             fills the record through g.apply_answers, call by call, from the
+                             orchestrator's answers file; refuses (exit 2, writing nothing) on a
+                             working record that differs from HEAD, an item outside its call, or
+                             anything g.apply_answers refuses; prints WROTE <path> ITEMS <n>
+
+Problems of the default check: g.gate_problems(record) (the real reading); the freeze record
+(neither the measurement nor the mismatch record at <end> is one problem); with F read from that
+record, g.post_freeze_chain_problems over the commits after F up to <end>, F's own files, each
+code FIG line of F absent from the packet at <end>; g61.claude_md_problems; the carry rule; and
+the later-ruling rule over every commit after R that touches the record.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -B .planning/phases/<phase>/55-GATE-CHECK.py.txt --self-test
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tests"))
+
+import v61_closing_gate as g61
+import v62_closing_gate as g
+import v62_closing_packet as p
+
+CHECKPOINT = g.CHECKPOINT_RELATIVE_PATH
+PACKET = g.PACKET_RELATIVE_PATH
+EMS_RECORD = g.EMS_RECORD_RELATIVE_PATH
+FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+REHEARSE_CLOSED = (80, 80, 0, 8, 11)
+CARRY_PHRASE = "**Carried" + " to the packet:**"
+
+
+class GitFailure(RuntimeError):
+    """A git command that exited non-zero."""
+
+
+class ApplyRefused(ValueError):
+    """An answers file --apply refuses; nothing is written."""
+
+
+# ---------------------------------------------------------------------------------------------
+# Git reading: committed blobs only, decoded UTF-8.
+# ---------------------------------------------------------------------------------------------
+
+
+def _env() -> dict[str, str]:
+    return {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+
+def git(*args: str) -> bytes:
+    done = subprocess.run(
+        ["git", "-C", str(REPO), *args], capture_output=True, env=_env(), check=False
+    )
+    if done.returncode != 0:
+        raise GitFailure(f"git {' '.join(args[:2])} exited {done.returncode}")
+    return done.stdout
+
+
+def exists_at(commit: str, path: str) -> bool:
+    done = subprocess.run(
+        ["git", "-C", str(REPO), "cat-file", "-e", f"{commit}:{path}"],
+        capture_output=True,
+        env=_env(),
+        check=False,
+    )
+    return done.returncode == 0
+
+
+def text_at(commit: str, path: str) -> str | None:
+    if not exists_at(commit, path):
+        return None
+    return git("show", f"{commit}:{path}").decode("utf-8")
+
+
+def full_sha(commit: str) -> str:
+    return git("rev-parse", "--verify", f"{commit}^{{commit}}").decode("ascii").strip()
+
+
+def commit_files(sha: str) -> frozenset[str]:
+    out = git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha).decode("utf-8")
+    return frozenset(path for path in out.split("\0") if path)
+
+
+def commit_parents(sha: str) -> tuple[str, ...]:
+    return tuple(git("rev-list", "--parents", "-n", "1", sha).decode("ascii").split()[1:])
+
+
+# ---------------------------------------------------------------------------------------------
+# The readings and rules (each a pure function over its inputs).
+# ---------------------------------------------------------------------------------------------
+
+
+def report_lines(record: str) -> list[str]:
+    """STATE, one ITEM line per item in ITEM_IDS order, one STOP line per typed answer, CLOSED
+    and OPEN_AFTER_RULING."""
+    lines = [f"STATE {g.checkpoint_state(record)}"]
+    for item in g.ITEM_IDS:
+        asked = g.asked_question(record, item) is not None
+        lines.append(f"ITEM {item} {g.ruled_value(record, item) if asked else 'NOT_ASKED'}")
+    lines += [f"STOP typed answer {item}" for item in g.typed_answer_items(record)]
+    lines.append(f"CLOSED {len(g.closed_ids(record))}")
+    lines.append(f"OPEN_AFTER_RULING {len(g.open_after_ruling(record))}")
+    return lines
+
+
+def record_gate_problems(record: str, *, rehearsal: bool = False) -> list[str]:
+    """The gate predicate, g.gate_problems; read for real unless `rehearsal`."""
+    return g.gate_problems(record, rehearsal=rehearsal)
+
+
+def chain_problems(rows: list[tuple[str, tuple[str, ...], frozenset[str]]]) -> list[str]:
+    """g.post_freeze_chain_problems over the commits after F, oldest first."""
+    return g.post_freeze_chain_problems(rows)
+
+
+def later_ruling_problems(pairs: list[tuple[str, str]]) -> list[str]:
+    """For each commit after R that touches the record, (record at its parent, record at it):
+    g.kept_rulings_problems, so a ruled body may never be rewritten or dropped."""
+    problems: list[str] = []
+    for earlier, later in pairs:
+        problems += g.kept_rulings_problems(earlier, later)
+    return problems
+
+
+def carry_rule_problems(packet_text: str, texts: dict[str, str]) -> list[str]:
+    """S18: each id on a line-start carry line of a committed v6.2 record that the packet lacks."""
+    return [f"carry: {problem}" for problem in p.carry_problems(packet_text, texts)]
+
+
+def freeze_commit(end: str) -> tuple[str | None, list[str]]:
+    """F, read from the measurement record (run_commit of its measured run) or the mismatch
+    record (its one `**Run commit F:**` line) at `end`, or the problem that prevents it."""
+    measure = text_at(end, g.MEASURE_RELATIVE_PATH)
+    mismatch = text_at(end, g.MISMATCH_RELATIVE_PATH)
+    if measure is None and mismatch is None:
+        return None, [f"freeze: no measurement or mismatch record at {end}"]
+    if measure is not None and mismatch is not None:
+        return None, [f"freeze: both the measurement and the mismatch record at {end}"]
+    found: list[str] = []
+    if measure is not None:
+        source = g.MEASURE_RELATIVE_PATH
+        try:
+            record = json.loads(measure)
+            found = [
+                str(run.get("run_commit"))
+                for run in record["runs"]
+                if run.get("pass") == record["measured_pass"]
+            ]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            found = []
+    else:
+        source = g.MISMATCH_RELATIVE_PATH
+        found = [
+            line.split()[-1]
+            for line in (mismatch or "").split("\n")
+            if p.RUN_COMMIT_RE.match(line.removesuffix("\r"))
+        ]
+    if len(found) != 1 or FULL_SHA_RE.match(found[0]) is None:
+        return None, [f"freeze: F is not readable from {source} at {end}"]
+    return found[0], []
+
+
+def chain_rows(f_sha: str, end_sha: str) -> list[tuple[str, tuple[str, ...], frozenset[str]]]:
+    shas = git("rev-list", "--reverse", "--topo-order", f"{f_sha}..{end_sha}").decode("ascii")
+    return [(sha, commit_parents(sha), commit_files(sha)) for sha in shas.split()]
+
+
+def ruling_pairs(rows: list[tuple[str, tuple[str, ...], frozenset[str]]]) -> list[tuple[str, str]]:
+    """(record at the parent, record at the commit) for every row after R touching the record;
+    REC is the first row touching the records set, R the first later row touching the record."""
+    rec = next((i for i, row in enumerate(rows) if row[2] & g.RECORDS_SET), None)
+    if rec is None:
+        return []
+    r = next((i for i in range(rec + 1, len(rows)) if CHECKPOINT in rows[i][2]), None)
+    if r is None:
+        return []
+    pairs: list[tuple[str, str]] = []
+    for sha, parents, files in rows[r + 1 :]:
+        if CHECKPOINT not in files:
+            continue
+        earlier = text_at(parents[0], CHECKPOINT) if parents else None
+        pairs.append((earlier or "", text_at(sha, CHECKPOINT) or ""))
+    return pairs
+
+
+def check(end: str) -> tuple[list[str], list[str]]:
+    """(report lines, problems) of the record and the commits up to `end`."""
+    record = text_at(end, CHECKPOINT)
+    if record is None:
+        return ["STATE ABSENT"], [f"record: {CHECKPOINT} is absent at {end}"]
+    lines = report_lines(record)
+    problems = list(record_gate_problems(record))
+    packet_text = text_at(end, PACKET)
+    f_sha, freeze = freeze_commit(end)
+    problems += freeze
+    if f_sha is not None:
+        end_sha = full_sha(end)
+        if f_sha not in git("rev-list", end_sha).decode("ascii").split():
+            problems.append(f"freeze: F {f_sha} is not an ancestor of {end}")
+        else:
+            rows = chain_rows(f_sha, end_sha)
+            problems += chain_problems(rows)
+            if commit_files(f_sha) != frozenset({EMS_RECORD}):
+                problems.append("F: holds files other than the EMS record")
+            packet_lines = (packet_text or "").split("\n")
+            problems += [
+                f"code FIG at F: {line}"
+                for line in p.code_figure_lines(f_sha)
+                if line not in packet_lines
+            ]
+            problems += later_ruling_problems(ruling_pairs(rows))
+    problems += g61.claude_md_problems(g61.OPENING_COMMIT, end)
+    if packet_text is None:
+        problems.append(f"packet: {PACKET} is absent at {end}")
+    else:
+        problems += carry_rule_problems(packet_text, g.committed_carry_texts(end))
+    return lines, problems
+
+
+# ---------------------------------------------------------------------------------------------
+# --apply: the orchestrator's answers file, applied call by call through g.apply_answers.
+# ---------------------------------------------------------------------------------------------
+
+
+def apply_objects(
+    head_text: str, working_text: str, objects: object, date: str
+) -> tuple[str, int]:
+    """The record after applying `objects` (the answers file's list) to `head_text`, call by
+    call, and the number of items applied. Raises ApplyRefused, changing nothing, when the
+    working record differs from its HEAD blob, the list is malformed, an object names an item
+    outside its call, or g.apply_answers refuses."""
+    if working_text != head_text:
+        raise ApplyRefused("the working record differs from its HEAD blob")
+    if not isinstance(objects, list) or not 1 <= len(objects) <= len(g.ASK_CALLS):
+        raise ApplyRefused("the answers file is not a list of one to ten call objects")
+    text = head_text
+    count = 0
+    last_call = 0
+    for obj in objects:
+        if not isinstance(obj, dict) or set(obj) != {"call", "answers"}:
+            raise ApplyRefused("a call object is not exactly {call, answers}")
+        call = obj["call"]
+        answers = obj["answers"]
+        if type(call) is not int or not last_call < call <= len(g.ASK_CALLS):
+            raise ApplyRefused(f"call {call!r} is not a call number after {last_call}")
+        last_call = call
+        if not isinstance(answers, dict) or not answers:
+            raise ApplyRefused(f"call {call}: answers is not a non-empty object")
+        part: dict[str, tuple[str, str | None]] = {}
+        for item, pair in answers.items():
+            if item not in g.ASK_CALLS[call - 1]:
+                raise ApplyRefused(f"call {call}: {item!r} is an item outside its call")
+            if (
+                not isinstance(pair, list)
+                or len(pair) != 2
+                or not isinstance(pair[0], str)
+                or not (pair[1] is None or isinstance(pair[1], str))
+            ):
+                raise ApplyRefused(f"call {call}: {item} is not [label, null or notes]")
+            part[item] = (pair[0], pair[1])
+        try:
+            text = g.apply_answers(text, part, asked_on=date)
+        except (g.AnswerRefusedError, g.NotesNotRepresentableError, ValueError) as error:
+            raise ApplyRefused(f"call {call}: apply_answers refused: {error}") from error
+        count += len(part)
+    return text, count
+
+
+def run_apply(answers_path: str, date: str) -> int:
+    path = g.CHECKPOINT_PATH
+    try:
+        head = git("show", f"HEAD:{CHECKPOINT}")
+        working = path.read_bytes()
+        if working != head:
+            raise ApplyRefused("the working record differs from its HEAD blob")
+        objects = json.loads(Path(answers_path).read_bytes().decode("utf-8"))
+        text, count = apply_objects(head.decode("utf-8"), working.decode("utf-8"), objects, date)
+    except (ApplyRefused, GitFailure, OSError, ValueError) as error:
+        print(f"REFUSED {error}")
+        return 2
+    data = text.encode("utf-8")
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_bytes(data)
+    os.replace(temp, path)
+    print(f"WROTE {CHECKPOINT} ITEMS {count}")
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------
+# --self-test: twelve cases in memory.
+# ---------------------------------------------------------------------------------------------
+
+_ROW_E2 = ("e2" * 20, ("f0" * 20,), frozenset({EMS_RECORD}))
+_ROW_REC = (
+    "ec" * 20,
+    ("e2" * 20,),
+    frozenset({PACKET, g.RUN_RECORD_RELATIVE_PATH, g.MEASURE_RELATIVE_PATH}),
+)
+_ROW_R = ("a1" * 20, ("ec" * 20,), frozenset({CHECKPOINT}))
+
+
+def _objects(form: str, calls: range) -> list[dict]:
+    """Answer objects of the rehearsal form `form` for the calls numbered in `calls`."""
+    answers = g.rehearsal_answers(form)
+    out = []
+    for number in calls:
+        part = {
+            item: [answers[item][0], answers[item][1]]
+            for item in g.ASK_CALLS[number - 1]
+            if item in answers
+        }
+        if part:
+            out.append({"call": number, "answers": part})
+    return out
+
+
+def _refused(*args: object) -> bool:
+    try:
+        apply_objects(*args)  # type: ignore[arg-type]
+    except ApplyRefused:
+        return True
+    return False
+
+
+def _not_asked(problems: list[str]) -> int:
+    return sum(1 for line in problems if line.endswith(": not asked"))
+
+
+def case_1() -> tuple[bool, str]:
+    skeleton = g.render_checkpoint_skeleton()
+    problems = record_gate_problems(skeleton)
+    lines = report_lines(skeleton)
+    want = [g.NOT_ASKED_PROBLEM.format(item=item) for item in g.ITEM_IDS]
+    items = sum(1 for line in lines if line.startswith("ITEM ") and line.endswith(" NOT_ASKED"))
+    ok = problems == want and items == 40 and lines[0] == "STATE NOT_PERFORMED"
+    return ok, f"skeleton: {len(problems)} problems, {items} NOT_ASKED items"
+
+
+def case_2() -> tuple[bool, str]:
+    problems = record_gate_problems(g.rehearse("all-first"))
+    want = [g.PROVENANCE_NOT_RELAYED.format(item=item) for item in g.ITEM_IDS]
+    return problems == want, f"all-first read for real: {len(problems)} problems"
+
+
+def case_3() -> tuple[bool, str]:
+    problems = record_gate_problems(g.rehearse("all-first"), rehearsal=True)
+    return problems == [], f"all-first read as rehearsal: {len(problems)} problems"
+
+
+def case_4() -> tuple[bool, str]:
+    problems = record_gate_problems(g.rehearse("partial"), rehearsal=True)
+    ok = len(problems) == 32 and _not_asked(problems) == 32
+    return ok, f"partial: {_not_asked(problems)} not asked of {len(problems)} problems"
+
+
+def case_5() -> tuple[bool, str]:
+    skeleton = g.render_checkpoint_skeleton()
+    date = g.PHASE_OPENING_DATE
+    objects = _objects("typed", range(1, 4))
+    record, count = apply_objects(skeleton, skeleton, objects, date)
+    lines = report_lines(record)
+    stops = [line for line in lines if line.startswith("STOP ")]
+    closed = next(line for line in lines if line.startswith("CLOSED "))
+    not_asked = _not_asked(record_gate_problems(record))
+    outside = [{"call": 1, "answers": {"R53_04": ["Ratify", None]}}]
+    refusals = (
+        _refused(skeleton, skeleton + "x", objects, date),
+        _refused(skeleton, skeleton, outside, date),
+        _refused(record, record, objects[:1], date),
+    )
+    ok = (
+        count == 12
+        and stops == ["STOP typed answer R53_04"]
+        and closed == "CLOSED 11"
+        and not_asked == 28
+        and all(refusals)
+    )
+    return ok, f"typed: {stops}, {closed}, {not_asked} not asked, refusals {refusals}"
+
+
+def case_6() -> tuple[bool, str]:
+    problems = chain_problems([_ROW_E2, _ROW_REC, _ROW_R])
+    return problems == [], f"chain [E2, REC, R]: {len(problems)} problems"
+
+
+def case_7() -> tuple[bool, str]:
+    between = ("b0" * 20, ("ec" * 20,), frozenset({"README.md"}))
+    problems = chain_problems([_ROW_E2, _ROW_REC, between, _ROW_R])
+    return len(problems) == 1, f"a row between REC and R: {len(problems)} problems"
+
+
+def case_8() -> tuple[bool, str]:
+    r_two = ("a1" * 20, ("ec" * 20,), frozenset({CHECKPOINT, EMS_RECORD}))
+    problems = chain_problems([_ROW_E2, _ROW_REC, r_two])
+    return len(problems) == 1, f"R with two files: {len(problems)} problems"
+
+
+def case_9() -> tuple[bool, str]:
+    skeleton = g.render_checkpoint_skeleton()
+    date = g.PHASE_OPENING_DATE
+    earlier, _ = apply_objects(skeleton, skeleton, _objects("all-first", range(1, 2)), date)
+    later, _ = apply_objects(skeleton, skeleton, _objects("all-first", range(1, 2)), date)
+    body = g._item_bodies(later)["R55_01"]
+    first, second = g.OFFERED_OPTIONS["R55_01"][:2]
+    rewritten = later.replace(body, body.replace(first, second, 1), 1)
+    rewrite = [{"call": 1, "answers": {"R55_01": [g.OFFERED_OPTIONS["R55_01"][1], None]}}]
+    problems = later_ruling_problems([(earlier, rewritten)])
+    refused = _refused(earlier, earlier, rewrite, date)
+    ok = len(problems) == 1 and refused and rewritten != later
+    return ok, f"R2 rewrites a ruled body: {len(problems)} problems, re-apply refused {refused}"
+
+
+def case_10() -> tuple[bool, str]:
+    merge = ("m0" * 20, ("ec" * 20, "d0" * 20), frozenset())
+    problems = chain_problems([_ROW_E2, _ROW_REC, _ROW_R, merge])
+    return len(problems) == 1, f"a merge row: {len(problems)} problems"
+
+
+def case_11() -> tuple[bool, str]:
+    skeleton = g.render_checkpoint_skeleton()
+    date = g.PHASE_OPENING_DATE
+    earlier, _ = apply_objects(skeleton, skeleton, _objects("all-first", range(1, 3)), date)
+    later, count = apply_objects(earlier, earlier, _objects("all-first", range(3, 4)), date)
+    problems = later_ruling_problems([(earlier, later)])
+    ok = problems == [] and count == 4 and later != earlier
+    return ok, f"R2 fills only unasked items: {len(problems)} problems, {count} applied"
+
+
+def case_12() -> tuple[bool, str]:
+    path = f"{g.PHASE_RELATIVE_DIR}/55-SELF-TEST.md"
+    base = "## R55-01 -- a heading\n\n" + CARRY_PHRASE + " R55-01\n"
+    packet_text = "The packet names R55-01.\n"
+    before = carry_rule_problems(packet_text, {path: base})
+    after = carry_rule_problems(packet_text, {path: base + CARRY_PHRASE + " R99-99\n"})
+    ok = before == [] and len(after) == 1
+    return ok, f"carry rule: {len(before)} before, {len(after)} after adding R99-99"
+
+
+CASES = (
+    case_1, case_2, case_3, case_4, case_5, case_6,
+    case_7, case_8, case_9, case_10, case_11, case_12,
+)
+
+
+def self_test() -> int:
+    passed = 0
+    for number, case in enumerate(CASES, 1):
+        try:
+            ok, detail = case()
+        except Exception as error:  # noqa: BLE001 -- a raising case fails; the run goes on
+            ok, detail = False, f"raised {type(error).__name__}: {error}"
+        passed += ok
+        print(f"CASE {number} {'PASS' if ok else 'FAIL'} {detail}")
+    print(f"SELF-TEST {passed}/{len(CASES)}")
+    return 0 if passed == len(CASES) else 1
+
+
+def rehearse() -> int:
+    passed = 0
+    for name, expected in zip(g.REHEARSAL_FORMS, REHEARSE_CLOSED, strict=True):
+        text = g.rehearse(name)
+        problems = g.record_problems(text)
+        closed = len(g.closed_ids(text))
+        ok = problems == [] and closed == expected
+        passed += ok
+        print(
+            f"REHEARSE {name} record_problems {len(problems)} closed {closed} "
+            f"expected {expected} {'PASS' if ok else 'FAIL'}"
+        )
+    print(f"REHEARSE {passed}/{len(REHEARSE_CLOSED)}")
+    return 0 if passed == len(REHEARSE_CLOSED) else 1
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="55-GATE-CHECK")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--self-test", action="store_true")
+    mode.add_argument("--rehearse", action="store_true")
+    mode.add_argument("--payload", type=int, choices=range(1, len(g.ASK_CALLS) + 1))
+    mode.add_argument("--apply")
+    parser.add_argument("--date")
+    parser.add_argument("--end", default="HEAD")
+    args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    if args.rehearse:
+        return rehearse()
+    if args.payload is not None:
+        print(json.dumps(g.ask_payload(args.payload - 1), indent=2, ensure_ascii=False))
+        return 0
+    if args.apply is not None:
+        if not args.date:
+            print("REFUSED --apply needs --date <YYYY-MM-DD>")
+            return 2
+        return run_apply(args.apply, args.date)
+    try:
+        lines, problems = check(args.end)
+    except Exception as error:  # noqa: BLE001 -- fail closed: a read failure is a problem
+        lines, problems = [], [f"check: {type(error).__name__}: {error}"]
+    for line in lines:
+        print(line)
+    for problem in problems:
+        print(f"PROBLEM {problem}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

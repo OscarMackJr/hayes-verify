@@ -1,0 +1,308 @@
+# 56-DISPATCH-CHECK -- check of the v6.3 dispatch rule (LGOV-01) and of every v6.3 PLAN.md's path list.
+#
+# Run: ./.venv/Scripts/python.exe <this file> [--end <rev>] [--self-test]
+# Standard library only. Reads .planning/v6.3-MILESTONE-START-RULINGS.md (at HEAD),
+# .planning/v6.3-DISPATCH-RULE.md and every .planning/phases/5[6-8]-*/NN-NN-PLAN.md (from the working
+# tree, or from <rev> with --end), the executor dispatch template blob id at HEAD, and the scope diff
+# since d37e54d481. Writes nothing; the self-test mutates texts in memory only.
+# Agent-written (plan 56-01 Task 2, LGOV-01). It rules on nothing.
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+RULINGS = ".planning/v6.3-MILESTONE-START-RULINGS.md"
+RULE = ".planning/v6.3-DISPATCH-RULE.md"
+TEMPLATE = ".planning/suite-runtime/EXECUTOR-DISPATCH-TEMPLATE.md"
+TEMPLATE_BLOB = "6de48d7211c95dfedc017f5e04a99a8aa6ee85a7"
+SCOPE_BASE = "d37e54d481"
+SCOPE_PATHS = ["src", "schemas", "tests", "scripts", "pyproject.toml", ".gitignore", "CLAUDE.md"]
+LABELS = {
+    "Q6": "Records-only v6.3 (Recommended)",
+    "Q7": "Item forks now, sub-forks later (Recommended)",
+}
+HEADING = "## Permitted paths (v6.3 dispatch rule)"
+STOP_SENTENCE = (
+    "Any need for code, or for any path a plan does not list, is a stop reported to the "
+    "orchestrator for the developer, never a silent edit."
+)
+DIR_LINES = ["- src/: none", "- schemas/: none", "- tests/: none", "- scripts/: none"]
+PLANNING_PREFIX = "- .planning/ (only these): "
+PLAN_RE = re.compile(r"^\.planning/phases/5[6-8]-[^/]*/[0-9][0-9]-[0-9][0-9]-PLAN\.md$")
+MIN_PLANS = 4
+
+
+def _env() -> dict:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(args: list[str], lp: list[str]) -> tuple[int, bytes]:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout
+
+
+def git_ok(args: list[str], lp: list[str]) -> bytes:
+    code, out = git(args, lp)
+    if code != 0:
+        lp.append(f"LOAD git {' '.join(args)} exited {code}")
+        return b""
+    return out
+
+
+def load(end: str | None) -> dict:
+    lp: list[str] = []
+    rulings = git_ok(["show", f"HEAD:{RULINGS}"], lp).decode("utf-8")
+    blob = git_ok(["rev-parse", f"HEAD:{TEMPLATE}"], lp).decode("utf-8").strip()
+    plans: dict[str, str] = {}
+    if end is None:
+        p = ROOT / RULE
+        if p.is_file():
+            rule = p.read_bytes()
+        else:
+            lp.append(f"LOAD {RULE} missing in the working tree")
+            rule = b""
+        for f in sorted((ROOT / ".planning" / "phases").glob("5[6-8]-*/*-PLAN.md")):
+            rel = f.relative_to(ROOT).as_posix()
+            if PLAN_RE.match(rel):
+                plans[rel] = f.read_bytes().decode("utf-8")
+    else:
+        rule = git_ok(["show", f"{end}:{RULE}"], lp)
+        names = git_ok(["ls-tree", "-r", "--name-only", end, ".planning/phases"], lp)
+        for rel in sorted(names.decode("utf-8").splitlines()):
+            if PLAN_RE.match(rel):
+                plans[rel] = git_ok(["show", f"{end}:{rel}"], lp).decode("utf-8")
+    rev = end or "HEAD"
+    code, _ = git(["diff", "--quiet", SCOPE_BASE, rev, "--", *SCOPE_PATHS], lp)
+    changed = ""
+    if code == 1:
+        changed = git_ok(["diff", "--name-only", SCOPE_BASE, rev, "--", *SCOPE_PATHS], lp).decode(
+            "utf-8"
+        )
+    return {
+        "rulings": rulings,
+        "rule": rule,
+        "plans": plans,
+        "blob": blob,
+        "scope_code": code,
+        "scope_changed": changed,
+        "load_problems": lp,
+    }
+
+
+def section(text: str, prefix: str) -> list[str]:
+    lines = text.split("\n")
+    start = [i for i, line in enumerate(lines) if line.startswith(prefix)]
+    if len(start) != 1:
+        return []
+    out = []
+    for line in lines[start[0] + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line.rstrip("\r"))
+    return out
+
+
+def frontmatter_files(text: str) -> list[str] | None:
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    marks = [i for i, line in enumerate(lines) if line == "---"]
+    if len(marks) < 2 or marks[0] != 0:
+        return None
+    fm = lines[marks[0] + 1:marks[1]]
+    idx = [i for i, line in enumerate(fm) if line == "files_modified:"]
+    if len(idx) != 1:
+        return None
+    out = []
+    for line in fm[idx[0] + 1:]:
+        if line.startswith("  - "):
+            out.append(line[4:].strip())
+        else:
+            break
+    return out
+
+
+def check_plan(rel: str, text: str) -> list[str]:
+    problems: list[str] = []
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    heads = [i for i, line in enumerate(lines) if line == HEADING]
+    if len(heads) != 1:
+        problems.append(f"D4 {rel}: {len(heads)} lines equal {HEADING!r}, expected 1")
+    else:
+        rest = [line for line in lines[heads[0] + 1:] if line.strip()][:5]
+        if rest[:4] != DIR_LINES:
+            problems.append(f"D4 {rel}: directory lines after the heading are {rest[:4]!r}")
+        if len(rest) < 5 or not rest[4].startswith(PLANNING_PREFIX):
+            problems.append(f"D4 {rel}: no '- .planning/ (only these): ' line after the directory lines")
+        else:
+            listed = re.findall(r"`([^`]+)`", rest[4][len(PLANNING_PREFIX):])
+            bad = [p for p in listed if not p.startswith(".planning/")]
+            if bad:
+                problems.append(f"D4 {rel}: listed paths outside .planning/: {bad!r}")
+            fm = frontmatter_files(text)
+            if fm is None:
+                problems.append(f"D4 {rel}: frontmatter files_modified not parsable")
+            else:
+                badfm = [p for p in fm if not p.startswith(".planning/")]
+                if badfm:
+                    problems.append(f"D4 {rel}: files_modified paths outside .planning/: {badfm!r}")
+                if set(listed) != set(fm):
+                    problems.append(
+                        f"D4 {rel}: listed paths {sorted(set(listed))!r} != files_modified {sorted(set(fm))!r}"
+                    )
+    if RULE not in text:
+        problems.append(f"D4 {rel}: does not cite {RULE}")
+    return problems
+
+
+def check(t: dict) -> list[str]:
+    problems: list[str] = list(t["load_problems"])
+    rule_b: bytes = t["rule"]
+    rule = rule_b.decode("utf-8")
+
+    # D1 -- Q6/Q7 quoted verbatim (raw substrings, no whitespace normalisation).
+    for q, want_label in LABELS.items():
+        body = section(t["rulings"], f"## {q} -- ")
+        if not body:
+            problems.append(f"D1 {q}: section not found in the rulings file")
+            continue
+        qs = [line for line in body if line.startswith("**Question as asked:** ")]
+        sel = [line for line in body if line.startswith('**Option selected (verbatim):** "')]
+        if len(qs) != 1 or len(sel) != 1:
+            problems.append(f"D1 {q}: question or selected-option line not unique")
+            continue
+        label = sel[0].split('"', 1)[1].rsplit('"', 1)[0]
+        if label != want_label:
+            problems.append(f"D1 {q}: selected label {label!r}, expected {want_label!r}")
+        bullets = [line for line in body if line.startswith(f"- `{label}` -- \"")]
+        if len(bullets) != 1:
+            problems.append(f"D1 {q}: option bullet for {label!r} not unique")
+            continue
+        desc = bullets[0].split('-- "', 1)[1].rsplit('"', 1)[0]
+        if qs[0] not in rule:
+            problems.append(f"D1 {q}: question line not quoted verbatim in the dispatch rule")
+        if f'"{label}"' not in rule:
+            problems.append(f"D1 {q}: selected label not quoted verbatim in the dispatch rule")
+        if f'"{desc}"' not in rule:
+            problems.append(f"D1 {q}: option description not quoted verbatim in the dispatch rule")
+
+    # D2 -- rule text.
+    if "applies to milestone v6.3 only" not in rule:
+        problems.append("D2: 'applies to milestone v6.3 only' absent")
+    if f"`{HEADING}`" not in rule:
+        problems.append(f"D2: backticked {HEADING!r} absent")
+    for d in ("src/", "schemas/", "tests/", "scripts/"):
+        if f"`{d}`" not in rule:
+            problems.append(f"D2: `{d}` absent")
+    if RULE not in rule:
+        problems.append(f"D2: {RULE} absent")
+    if STOP_SENTENCE not in rule:
+        problems.append("D2: the stop sentence is absent")
+    if "agent reading, not a ruling" not in rule.lower():
+        problems.append("D2: 'agent reading, not a ruling' label absent")
+
+    # D3 -- template blob.
+    if t["blob"] != TEMPLATE_BLOB:
+        problems.append(f"D3: template blob {t['blob']!r}, expected {TEMPLATE_BLOB}")
+    if TEMPLATE_BLOB not in rule:
+        problems.append("D3: the dispatch rule does not name the template blob")
+
+    # D4 -- every v6.3 PLAN.md.
+    plans: dict = t["plans"]
+    if len(plans) < MIN_PLANS:
+        problems.append(f"D4: {len(plans)} v6.3 PLAN files found, expected at least {MIN_PLANS}")
+    for rel in sorted(plans):
+        problems.extend(check_plan(rel, plans[rel]))
+
+    # D5 -- scope since d37e54d481.
+    code = t["scope_code"]
+    if code == 1:
+        problems.append(
+            f"D5: paths changed since {SCOPE_BASE}: {t['scope_changed'].split()!r}"
+        )
+    elif code != 0:
+        problems.append(f"D5: git diff --quiet exited {code}")
+
+    # D6 -- line endings.
+    if b"\r" in rule_b:
+        problems.append("D6: the dispatch rule holds a CR byte")
+    return problems
+
+
+def self_test(end: str | None) -> int:
+    base = load(end)
+    baseline = check(base)
+    if baseline:
+        for p in baseline:
+            print(f"BASELINE PROBLEM {p}")
+        print("SELF-TEST 0/5")
+        return 1
+
+    def with_rule(new: bytes) -> dict:
+        t = dict(base)
+        t["rule"] = new
+        return t
+
+    def with_plan(fn) -> dict:
+        t = dict(base)
+        plans = dict(base["plans"])
+        rel = sorted(plans)[0]
+        plans[rel] = fn(plans[rel])
+        t["plans"] = plans
+        return t
+
+    rule = base["rule"]
+    m1_old = b"becomes a stop for you"
+    m1_new = b"becomes a halt for you"
+    mutants = [
+        ("m1", "D1", with_rule(rule.replace(m1_old, m1_new, 1)), rule.count(m1_old) >= 1),
+        ("m2", "D2", with_rule(rule.replace(STOP_SENTENCE.encode("utf-8"), b"", 1)), True),
+        (
+            "m3",
+            "D4",
+            with_plan(lambda s: s.replace("- tests/: none", "- tests/: `tests/x.py`", 1)),
+            True,
+        ),
+        (
+            "m4",
+            "D4",
+            with_plan(lambda s: s.replace("files_modified:\n", "files_modified:\n  - tests/foo.py\n", 1)),
+            True,
+        ),
+        ("m5", "D6", with_rule(rule + b"\r"), True),
+    ]
+    caught = 0
+    for name, tag, t, applicable in mutants:
+        found = [p for p in check(t) if p.startswith(tag)] if applicable else []
+        if found:
+            caught += 1
+            print(f"{name} caught: {found[0]}")
+        else:
+            print(f"{name} MISSED")
+    print(f"SELF-TEST {caught}/5")
+    return 0 if caught == 5 else 1
+
+
+def main(argv: list[str]) -> int:
+    end = None
+    if "--end" in argv:
+        i = argv.index("--end")
+        if i + 1 >= len(argv):
+            print("usage: --end <rev>")
+            return 2
+        end = argv[i + 1]
+    if "--self-test" in argv:
+        return self_test(end)
+    t = load(end)
+    problems = check(t)
+    print(f"PLANS {len(t['plans'])}")
+    for p in problems:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

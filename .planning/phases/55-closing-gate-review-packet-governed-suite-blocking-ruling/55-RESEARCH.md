@@ -719,7 +719,7 @@ assert len(codes.elts) == 14   # measured at 0ca2a1c070
 | A5 | Each v6.2 test file has more than 27 test functions (so shard-3, not shard-1) | Manifest | re-place by D5 with the measured floor |
 | A6 | PowerShell `Add-Type` runs under `-ExecutionPolicy Bypass` on this machine (not tried this session) | Keep-awake | helper fails to start; ask the developer, change no power setting |
 
-## Open Questions
+## Open Questions (RESOLVED -- D55-06, R55-01, R55-02, R55-03)
 
 1. **EMS bracket around the governed run.** v6.1 had EMS records 1/2 (D51-05); CONTEXT does not ask for them in
    Phase 55. #12/#13 and #11 depend on EMS. Recommendation: record as an orchestrator pick (R55-xx) either way and

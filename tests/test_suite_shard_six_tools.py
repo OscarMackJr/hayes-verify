@@ -1617,3 +1617,119 @@ def test_the_phase_51_record_check_is_load_bearing(monkeypatch) -> None:
         test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen()
     monkeypatch.undo()
     test_the_phase_51_record_holds_six_shards_at_one_commit_and_the_thirteen()
+
+
+def test_union_check_under_expected_v62_passes_the_nine_and_v61_reports_the_four(
+    tmp_path, capsys
+) -> None:
+    """D55-02 / R53-01 (KGATE-02): `union-check --expected v62` compares with the nine.
+
+    A run failing exactly the nine V62 ids and passing #8-#11 passes under `--expected v62`;
+    the same argv with no flag compares with the thirteen V61 ids and names the four as absent.
+    """
+    live = tuple(TOOLS["V61_EXPECTED_FAILED_IDS"])
+    v62 = tuple(TOOLS["V62_EXPECTED_FAILED_IDS"])
+    fixed = [node for node in live if node not in v62]
+    assert len(fixed) == 4
+    plant = _record_plant(tmp_path)
+    ok = Path(plant["whole"]).read_text(encoding="utf-8").splitlines()[0]
+    shard_one = _timed_run(passed=[ok, *fixed], failed=sorted(v62), seconds="10.0")
+    _write(Path(plant["runs"][0]), shard_one)
+    argv = ["union-check", "--whole", plant["whole"]]
+    for path in plant["runs"]:
+        argv += ["--run", path]
+    summary = f"whole {plant['count']} runs [14, 1, 1, 1, 1, 1] failed 9"
+    assert TOOLS["main"](argv + ["--expected", "v62"]) == 0, "the nine refused under v62"
+    assert capsys.readouterr().out.splitlines() == [summary, "PROBLEMS 0"]
+    assert TOOLS["main"](argv) == 1, "the default did not compare with the thirteen"
+    assert capsys.readouterr().out.splitlines() == [
+        f"failed set differs: unexpected [] absent {sorted(fixed)}",
+        summary,
+        "PROBLEMS 1",
+    ]
+
+
+def test_measure_record_under_expected_v62_records_the_nine_and_rechecks_pass_two(
+    tmp_path, capsys
+) -> None:
+    """D55-02 / R53-01 (KGATE-02): `measure-record --expected v62` records the nine.
+
+    Pass 1 records `known_failed_ids` as the sorted nine, pass 2 re-checks that record under
+    `--expected v62`, and a pass-1 record written under the default (the thirteen) is refused
+    under `--expected v62` by the existing "the failed ids" check. No record key is added.
+    """
+    live = tuple(TOOLS["V61_EXPECTED_FAILED_IDS"])
+    v62 = sorted(TOOLS["V62_EXPECTED_FAILED_IDS"])
+    fixed = [node for node in live if node not in v62]
+    plant_dir = tmp_path / "v62"
+    plant_dir.mkdir()
+    plant = _record_plant(plant_dir)
+    ok = Path(plant["whole"]).read_text(encoding="utf-8").splitlines()[0]
+    shard_one = _timed_run(passed=[ok, *fixed], failed=v62, seconds="10.0")
+    _write(Path(plant["runs"][0]), shard_one)
+    out = tmp_path / "out"
+    out.mkdir()
+    flag = ["--expected", "v62"]
+    assert TOOLS["main"](_record_argv(plant, out) + flag) == 0, "pass 1 refused under v62"
+    raw = (out / "record-1.json").read_bytes()
+    one = json.loads(raw)
+    assert one["known_failed_ids"] == v62
+    assert one["runs"][0]["failed_ids"] == v62
+    assert len(one) == 12
+    capsys.readouterr()
+    prior = str(out / "record-1.json")
+    assert TOOLS["main"](_record_argv(plant, out, number=2, prior=prior) + flag) == 0, (
+        "pass 2 refused a prior record built under v62"
+    )
+    assert capsys.readouterr().out.startswith("RECORD pass 2 collected ")
+    old_dir = tmp_path / "v61"
+    old_dir.mkdir()
+    old_plant = _record_plant(old_dir)
+    old_out = tmp_path / "old"
+    old_out.mkdir()
+    assert TOOLS["main"](_record_argv(old_plant, old_out)) == 0
+    old = json.loads((old_out / "record-1.json").read_bytes())
+    assert old["known_failed_ids"] == sorted(TOOLS["V61_EXPECTED_FAILED_IDS"])
+    capsys.readouterr()
+    old_prior = str(old_out / "record-1.json")
+    argv = _record_argv(plant, out, number=2, prior=old_prior) + flag
+    assert TOOLS["main"](argv) == 1, "a v61 prior record was accepted under v62"
+    assert capsys.readouterr().out.splitlines() == [
+        "REFUSED the prior run does not re-check: the failed ids"
+    ]
+
+
+def test_the_expected_option_defaults_to_v61_and_refuses_other_values(tmp_path, capsys) -> None:
+    """D55-02 / R53-01: `--expected` takes only v61 or v62, and v61 is the default.
+
+    For both commands `--expected v63` is an argparse error (exit 2), and `--expected v61`
+    gives byte-identical output to no flag over the same plant: the thirteen, as before.
+    """
+    import pytest
+
+    plant = _record_plant(tmp_path)
+    union = ["union-check", "--whole", plant["whole"]]
+    for path in plant["runs"]:
+        union += ["--run", path]
+    bad_out = tmp_path / "bad"
+    bad_out.mkdir()
+    for argv in (union, _record_argv(plant, bad_out)):
+        with pytest.raises(SystemExit) as raised:
+            TOOLS["main"](argv + ["--expected", "v63"])
+        assert raised.value.code == 2
+        assert "invalid choice: 'v63'" in capsys.readouterr().err, argv[0]
+    assert not (bad_out / "record-1.json").exists()
+    assert TOOLS["main"](union + ["--expected", "v61"]) == 0, "union-check refused under v61"
+    explicit = capsys.readouterr().out
+    assert TOOLS["main"](union) == 0
+    assert capsys.readouterr().out == explicit
+    assert explicit.endswith("failed 13\nPROBLEMS 0\n")
+    records = {}
+    for name, extra in (("explicit", ["--expected", "v61"]), ("default", [])):
+        out = tmp_path / name
+        out.mkdir()
+        assert TOOLS["main"](_record_argv(plant, out) + extra) == 0, name
+        records[name] = ((out / "record-1.json").read_bytes(), capsys.readouterr().out)
+    assert records["explicit"] == records["default"]
+    known = json.loads(records["default"][0])["known_failed_ids"]
+    assert known == sorted(TOOLS["V61_EXPECTED_FAILED_IDS"])

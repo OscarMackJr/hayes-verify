@@ -549,8 +549,14 @@ def measured_manifest(manifest, collected, seconds, unsharded):
     return result
 
 
-def measurement_record(runs, manifest_files, measured_on, procedure, under_counted, phase="40"):
+def measurement_record(
+    runs, manifest_files, measured_on, procedure, under_counted, phase="40", expected_failed=None
+):
     """The measurement record over the passes in order; the last pass is the measured one."""
+    if expected_failed is None:
+        known = sorted(V61_EXPECTED_FAILED_IDS)
+    else:
+        known = sorted(expected_failed)
     if not runs:
         raise RunOutputError("no run to record")
     listed = set(manifest_files)
@@ -594,7 +600,7 @@ def measurement_record(runs, manifest_files, measured_on, procedure, under_count
         "measured_on": measured_on,
         "procedure": procedure,
         "ceiling_seconds": 3600,
-        "known_failed_ids": sorted(V61_EXPECTED_FAILED_IDS),
+        "known_failed_ids": known,
         "under_counted_files": sorted(under_counted),
         "runs": built,
         "measured_pass": built[-1]["pass"],
@@ -699,7 +705,10 @@ def _cmd_union_check(args):
     whole_text = Path(args.whole).read_bytes().decode("utf-8", errors="replace")
     whole = [line.strip() for line in whole_text.splitlines() if "::" in line]
     texts = [Path(p).read_bytes().decode("utf-8", errors="replace") for p in args.run]
-    problems = union_problems(whole, texts)
+    if args.expected == "v62":
+        problems = union_problems(whole, texts, V62_EXPECTED_FAILED_IDS)
+    else:
+        problems = union_problems(whole, texts)
     repeated = len(whole) - len(set(whole))
     if repeated:
         problems.append(f"duplicates {repeated}")
@@ -784,7 +793,13 @@ def _cmd_measure_record(args):
         whole = [line.strip() for line in whole_text.splitlines() if "::" in line]
         raws = [Path(path).read_bytes() for path in args.run]
         texts = [raw.decode("utf-8", errors="replace") for raw in raws]
-        problems = union_problems(whole, texts)
+        v62 = args.expected == "v62"
+        if v62:
+            problems = union_problems(whole, texts, V62_EXPECTED_FAILED_IDS)
+        else:
+            problems = union_problems(whole, texts)
+        # Read at call time, so an in-memory reduction of the module global still applies.
+        wanted = V62_EXPECTED_FAILED_IDS if v62 else V61_EXPECTED_FAILED_IDS
         if problems:
             raise RunOutputError(f"union check: {len(problems)} problems, first: {problems[0]}")
         rows = []
@@ -893,9 +908,9 @@ def _cmd_measure_record(args):
                     == old["unsharded_collected"]
                 ),
                 "the failed ids": (
-                    one["failed_ids"] == sorted(V61_EXPECTED_FAILED_IDS)
+                    one["failed_ids"] == sorted(wanted)
                     == old["known_failed_ids"]
-                    and sum(row["failed"] for row in old_rows) == len(V61_EXPECTED_FAILED_IDS)
+                    and sum(row["failed"] for row in old_rows) == len(wanted)
                 ),
                 "the ceiling list": one["shards_at_or_over_ceiling"]
                 == [row["name"] for row in old_rows if row["seconds"] >= 3600],
@@ -907,7 +922,13 @@ def _cmd_measure_record(args):
                 raise RunOutputError(f"the prior run does not re-check: {', '.join(failing)}")
         listed = sorted({path for shard in shards for path in shard["files"]})
         record = measurement_record(
-            prior + [run], listed, args.measured_on, procedure, under_counted, phase=args.phase
+            prior + [run],
+            listed,
+            args.measured_on,
+            procedure,
+            under_counted,
+            phase=args.phase,
+            expected_failed=V62_EXPECTED_FAILED_IDS if v62 else None,
         )
         over = record["runs"][-1]["shards_at_or_over_ceiling"]
         updated = None
@@ -955,6 +976,7 @@ def main(argv=None):
     p_uni = sub.add_parser("union-check")
     p_uni.add_argument("--whole", required=True)
     p_uni.add_argument("--run", action="append", required=True)
+    p_uni.add_argument("--expected", choices=("v61", "v62"), default="v61")
     p_uni.set_defaults(func=_cmd_union_check)
     p_rec = sub.add_parser("measure-record")
     p_rec.add_argument("--manifest", required=True)
@@ -968,6 +990,7 @@ def main(argv=None):
     p_rec.add_argument("--prior-record")
     p_rec.add_argument("--write-record", required=True)
     p_rec.add_argument("--write-manifest")
+    p_rec.add_argument("--expected", choices=("v61", "v62"), default="v61")
     p_rec.set_defaults(func=_cmd_measure_record)
     args = parser.parse_args(argv)
     return args.func(args)

@@ -32,21 +32,21 @@ is the three C5 SUMMARYs under `.planning/phases/55-*` (Q8, Q12).
 
 ### LGOV / LMETA / LREC — Records (Phase 56)
 
-- [ ] **LGOV-01**: `.planning/v6.3-DISPATCH-RULE.md` records the v6.3 dispatch rule, stating Q6
+- [x] **LGOV-01**: `.planning/v6.3-DISPATCH-RULE.md` records the v6.3 dispatch rule, stating Q6
   "Records-only v6.3" (no edit under `src/`, `schemas/`, `tests/` or `scripts/`; each plan lists its
   `.planning/` paths; any need for code is a developer stop) and Q7 (item forks ruled at the start,
   only sub-forks at each phase), and every v6.3 executor dispatch prompt cites it. [Q6, Q7]
-- [ ] **LMETA-01**: `55-07-SUMMARY.md`, `55-08-SUMMARY.md` and `55-09-SUMMARY.md` are hand-written by
+- [x] **LMETA-01**: `55-07-SUMMARY.md`, `55-08-SUMMARY.md` and `55-09-SUMMARY.md` are hand-written by
   the orchestrator from the committed records, with `requirements-completed` reading 55-07 `[]`, 55-08
   `[KGATE-02]` and 55-09 `[KGATE-03]`, and KROUTE-01 in the one of these three SUMMARYs the phase
   sub-fork names (ruled at R in 55-09, built in 55-01/02); no existing file is edited, and no line of
   the three files starts with the carry phrase `**Carried to the packet:**`. [Q8]
-- [ ] **LREC-01**: ROADMAP.md :2448 (Phase 54 "7 plans (54-01..54-07), 7 strictly sequential waves",
+- [x] **LREC-01**: ROADMAP.md :2448 (Phase 54 "7 plans (54-01..54-07), 7 strictly sequential waves",
   corrected to 8 plans and 8 waves) and :301 ("(Q1-Q21)", corrected to Q23) are rewritten by a
   raw-byte, CRLF-preserving, line-neutral edit located by content: the line count, the CRLF count and
   the 2 bare CRs are unchanged, :2445 is untouched, and the edit is disclosed in the phase record.
   [Q11]
-- [ ] **LREC-02**: The Phase 56 record discloses the Phase 54 check commands with the full base sha
+- [x] **LREC-02**: The Phase 56 record discloses the Phase 54 check commands with the full base sha
   `16d6df9c5de7176231a848b639c36ba9ccc0facc` (PROBLEMS 0) beside the short-sha form `16d6df9c5d` the
   v6.2 audit prints (PROBLEMS 2), with the reproduction; `.planning/v6.2-MILESTONE-AUDIT.md` is
   byte-unchanged. [Q13]
@@ -86,10 +86,10 @@ is the three C5 SUMMARYs under `.planning/phases/55-*` (Q8, Q12).
 
 | Requirement | Phase | Status |
 |---|---|---|
-| LGOV-01 | Phase 56 | Pending |
-| LMETA-01 | Phase 56 | Pending |
-| LREC-01 | Phase 56 | Pending |
-| LREC-02 | Phase 56 | Pending |
+| LGOV-01 | Phase 56 | Complete (d2763732f4: v6.3-DISPATCH-RULE.md; 56-DISPATCH-CHECK PROBLEMS 0, SELF-TEST 5/5) |
+| LMETA-01 | Phase 56 | Complete (b949c42de4: 55-07/08/09 SUMMARYs by the orchestrator; D56-01 lists) |
+| LREC-01 | Phase 56 | Complete (61132a540a: ROADMAP :302 Q1-Q23, :2476 8 plans/8 waves; raw-byte, line-neutral) |
+| LREC-02 | Phase 56 | Complete (399c2fe93a: 56-RECORD.md LREC-02, R1-R8 as measured, R56-01; audit unchanged) |
 | LNYQ-01 | Phase 57 | Pending |
 | LVER-01 | Phase 58 | Pending |
 

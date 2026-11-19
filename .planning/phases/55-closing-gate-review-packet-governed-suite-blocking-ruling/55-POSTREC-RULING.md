@@ -44,3 +44,15 @@ and go on to the gate now. Repair the test in a small gap plan after your ruling
 `post_freeze_chain_problems` flags any commit after R that touches `tests/`. A repair commit therefore shows on
 the gate check's chain leg when the check is run over a range that includes it; this is to be disclosed with the
 repair. Not yet performed: the repair itself.
+
+## Coverage ruling after verification (the developer's, verbatim)
+
+Asked through the orchestrator's own AskUserQuestion on 2026-11-19, after 55-VERIFICATION.md (`4abea0e122`)
+reported human_needed on this item. The question stated that the failure was told to the developer before gate
+call 1 but was not one of the 40 gate items and is not in the packet, and that the repair `7475a20f81` was
+committed directly with no gap PLAN file, leaving the gate check at HEAD at PROBLEMS 1 (PROBLEMS 0 judged at R).
+
+Options offered: `Covered; close Phase 55`; `Write the gap plan record`; `Not covered; hold`.
+
+Selection: `Covered; close Phase 55` -- "Record that the earlier selection covers both the pre-gate disclosure and
+the direct repair commit, then close Phase 55 with the HEAD chain problem disclosed."

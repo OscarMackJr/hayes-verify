@@ -329,7 +329,7 @@ verification, the audit and close rulings, with no gate packet and no governed-s
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 `.planning/v6.3-MILESTONE-START-RULINGS.md` (Q1-Q15).
 
-- [ ] **Phase 56: Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure** -
+- [x] **Phase 56: Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure** -
   The v6.3 dispatch rule is recorded, the three missing Phase 55 SUMMARYs are hand-written, the two
   stale ROADMAP lines are corrected line-neutrally, and the full-sha Phase 54 commands are disclosed,
   with no code changed
@@ -2556,10 +2556,10 @@ No `src/`, `schemas/`, `tests/` or `scripts/` file changes in this phase.
      `16d6df9c5d` printing `PROBLEMS 2`, with the reproduction, and `git diff --quiet 33eb2182dc HEAD --
      .planning/v6.2-MILESTONE-AUDIT.md` exits 0.
 **Plans**: 4 plans (56-01..56-04), 4 strictly sequential waves; 56-02 is orchestrator-run (Q8), not autonomous; ruling D56-01 in 56-CONTEXT.md, planning ruling R56-01 (developer selection) in 56-RULINGS-PLAN.md
-- [ ] 56-01-PLAN.md -- v6.3 dispatch rule (Q6, Q7) and 56-DISPATCH-CHECK.py.txt (LGOV-01)
-- [ ] 56-02-PLAN.md -- orchestrator hand-writes 55-07/08/09 SUMMARYs, KROUTE-01 in 55-09 per D56-01 (LMETA-01) -- not autonomous
-- [ ] 56-03-PLAN.md -- raw-byte, line-neutral ROADMAP edit of the Phase 54 plans line and the v6.2 rulings citation; 56-RECORD.md (LREC-01)
-- [ ] 56-04-PLAN.md -- Phase 54 checks with short and full base sha, recorded as measured per R56-01; 56-DISCLOSURE-CHECK.py.txt (LREC-02)
+- [x] 56-01-PLAN.md -- v6.3 dispatch rule (Q6, Q7) and 56-DISPATCH-CHECK.py.txt (LGOV-01)
+- [x] 56-02-PLAN.md -- orchestrator hand-writes 55-07/08/09 SUMMARYs, KROUTE-01 in 55-09 per D56-01 (LMETA-01) -- not autonomous
+- [x] 56-03-PLAN.md -- raw-byte, line-neutral ROADMAP edit of the Phase 54 plans line and the v6.2 rulings citation; 56-RECORD.md (LREC-01)
+- [x] 56-04-PLAN.md -- Phase 54 checks with short and full base sha, recorded as measured per R56-01; 56-DISCLOSURE-CHECK.py.txt (LREC-02)
 
 ### Phase 57: Nyquist Validation of Phases 52, 53 & 55
 **Goal**: After the Phase 56 records have landed, v6.2's own phases have a Nyquist record without any
@@ -2671,7 +2671,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 53. Code Debt -- Compare Default, Seal Checks, Comment & Expected Failures | v6.2 | 8/8 | Complete | 2026-11-17 |
 | 54. Nyquist Validation of Phases 48-51 | v6.2 | 8/8 | Complete | 2026-11-18 |
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 9/9 | Complete | 2026-11-19 |
-| 56. Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure | v6.3 | 0/4 | Planned | - |
+| 56. Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure | v6.3 | 4/4 | Complete | 2026-11-19 |
 | 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 0/TBD | Not started | - |
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 0/TBD | Not started | - |
 

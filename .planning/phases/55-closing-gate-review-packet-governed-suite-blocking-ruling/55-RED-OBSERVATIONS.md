@@ -436,3 +436,23 @@ lines, `PROBLEM freeze: no measurement or mismatch record at HEAD`, `PROBLEMS 41
 `apply_objects`, the core of `--apply`: case 5 also proves three refusals (a working record that
 differs from HEAD, an item outside its call, a re-answer of a ruled item). `--apply` is never run
 against the real record in this plan.
+
+## 55-06 Task 2
+
+KGATE-02 / R55-06. Base: the Task 1 commit `7bbe8284287155b6649dcdce9c614cca51060b6f`.
+
+Battery, each run alone in the background, last line as pytest printed it: B1 `23 passed in
+16.24s`; B2 `24 passed in 96.35s (0:01:36)`; B3 `79 passed in 252.42s (0:04:12)`; B4 `173 passed
+in 46.64s`; B5 `79 passed in 45.61s`; B6 `951 passed in 371.87s (0:06:11)`. B5 was first launched
+before the estimate rows were refreshed (`79 passed in 45.52s`); the run recorded is the one
+taken after the refresh.
+
+Estimate rows refreshed by `$SCRATCH/55-06-estimates.py` (Write tool; encode, temp file,
+replace): `tests/test_v62_closing_gate.py` 11.98 / `5 passed in 11.98s` to 16.24 / `23 passed
+in 16.24s`; `tests/test_v62_closing_packet.py` 5.12 / `6 passed in 5.12s` to 96.35 / `24 passed
+in 96.35s`. A JSON comparison with PLAN_BASE prints `TOP-LEVEL CHANGED [] ORDER SAME True` and
+`OTHER ENTRIES CHANGED 0`.
+
+Collections: whole tree `8989 tests collected in 11.98s`; shards 57, 1534, 1239, 1498, 1305,
+3356; `collect-check` `PROBLEMS 0`. Floor margins 27, 707, 312, 600, 499, 2. Gate check at HEAD
+`PROBLEMS 41`, exit 1. All are recorded in `55-PREREGISTRATION.md`.

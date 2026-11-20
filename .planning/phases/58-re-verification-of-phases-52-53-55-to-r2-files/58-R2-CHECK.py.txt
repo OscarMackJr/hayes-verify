@@ -9,6 +9,7 @@
 #       commits, R3 ruled HEAD-red checks and companions, R4 citations against git bytes, R5 disclosure tokens in the
 #       disclosures section, R6 status rule (D58-02), R7 transcript format and green predicate (D58-01), R8 scope.
 # Guards (GUARDS) are called by the rules only through GUARDS[name], so the self-test can stub them.
+# Plan 58-07 (gap closure, R58E-02, R58E-03): CR58-01 and WR58-01 in R5; mutants m26-m39 (WR58-02, WR58-03, V12); SELF-TEST 43/43.
 from __future__ import annotations
 
 import copy
@@ -780,6 +781,20 @@ def rule_r5(t: dict) -> list:
         if c is None or c["text"] is None:
             continue
         d = _section(c["text"], DISC_HEADING)
+        dl = d.split("\n")
+        if any(x.startswith("- cite ") for x in dl):
+            out.append("R5 %d a cite line sits inside the disclosures section" % n)
+        d = "\n".join(x for x in dl if x.startswith("> "))
+        dset = set(d.split("\n"))
+        for x in dict.fromkeys(base_text.split("\n")):
+            q = "> " + x
+            for tok in TOKENS[n]:
+                if tok not in x:
+                    continue
+                a = GUARDS["tok_count"](x, tok)
+                if a and a > GUARDS["tok_count"](q if q in dset else "", tok):
+                    out.append("R5 %d original line not carried: %s" % (n, x[:80]))
+                    break
         for tok, pin in TOKENS[n].items():
             k = GUARDS["tok_count"](d, tok)
             if k < pin:
@@ -1008,7 +1023,7 @@ def main(argv: list) -> int:
 # legs; RED and COMPANION measurements are set to their pins. An exception in any leg is a FAIL, never a catch.
 
 FIX_FINAL = "79 passed in 250.60s (0:04:10)"
-SELF_TOTAL = 29
+SELF_TOTAL = 43
 
 
 def _fixture_transcript(head: str) -> str:
@@ -1068,7 +1083,8 @@ def _fixture_r2(t: dict, n: int) -> str:
     if n == 52:
         L += ["", "- 52 item 2 run: run_commit " + head + " ; final " + FIX_FINAL + " ; pytest_exit: 0"]
     L += ["", heads[4], ""]
-    L += ["> " + " ; ".join([tok] * cnt) for tok, cnt in TOKENS[n].items()]
+    L += ["> " + x for x in t["orig_base"][n].decode("utf-8").split("\n")
+          if any(_tok_re(tok).search(x) for tok in TOKENS[n])]
     L += ["", heads[5], ""]
     L += ["- " + nd for nd in CHANGED_NEEDLES[n]]
     if n == 52:
@@ -1245,7 +1261,7 @@ def _mutants(m4_blob) -> list:
             raise AssertionError("m22 precondition: 37d86385cf must remain outside the disclosures section")
 
     def m23(tm):
-        _set_r2(tm, 52, lambda b: _disc_edit(b, lambda d: d.replace("W52-01 ; ", "", 1)))
+        _set_r2(tm, 52, lambda b: _disc_edit(b, lambda d: _tok_re("W52-01").sub("", d, count=1)))
 
     def m24(tm):
         text = tm["orig_base"][52].decode("utf-8")
@@ -1257,6 +1273,107 @@ def _mutants(m4_blob) -> list:
     def m25(tm):
         _transcript_edit(tm, lambda L: [x.replace("PASSED tests/test_v61_closing_gate.py::",
                                                   "PASSED tests/test_v61_closing_packet.py::") for x in L])
+
+    def m26(tm):
+        two = [x for x in PIN_CITES[53] if x.startswith("- cite 53-1 ") and " 37d86385cf" in x]
+        if len(two) != 2:
+            raise AssertionError("m26: expected two 53-1 37d86385cf cite lines, got %d" % len(two))
+
+        def f(b):
+            text = b.decode("utf-8")
+            for x in two:
+                if text.count(x + "\n") != 1:
+                    raise AssertionError("m26: cite line not once in the 53 -R2")
+                text = text.replace(x + "\n", "", 1)
+
+            def g(d):
+                if not d.endswith("\n"):
+                    raise AssertionError("m26: disclosures section does not end with a newline")
+                return d + "\n".join(two) + "\n"
+            return _disc_edit(text.encode("utf-8"), g)
+        _set_r2(tm, 53, f)
+
+    def m27(tm):
+        bare = "\n".join([DISC_HEADING, ""] + ["> " + " ; ".join([tok] * cnt) for tok, cnt in TOKENS[52].items()]
+                         + [""])
+        _set_r2(tm, 52, lambda b: _disc_edit(b, lambda d: bare))
+
+    def m28(tm):
+        _set_r2(tm, 53, lambda b: _rep(_rep(b, "| SC3 | fixture | VERIFIED |", "| SC3 | fixture | FAILED |", 1),
+                                       "\nscore: 5/5 ", "\nscore: 4/5 ", 1))
+
+    def m29(tm):
+        _set_r2(tm, 55, lambda b: _rep(_rep(b, "\nfindings: 0\n", "\nfindings: 1\n", 1),
+                                       FINDINGS_HEADING + "\n\nNone.\n",
+                                       FINDINGS_HEADING + "\n\n- FINDING fixture finding (self-test world)\n", 1))
+
+    def m30(tm):
+        _set_r2(tm, 55, lambda b: _rep(b, "\nhuman_items_open: []\n",
+                                       "\nhuman_items_open: []\nhuman_verification: open\n", 1))
+
+    def m31(tm):
+        _set_r2(tm, 55, lambda b: _rep(b, "\nstatus: passed\n", "\nstatus: human_needed\n", 1))
+
+    def m32(tm):
+        def f(L):
+            i = L.index("PASSED tests/test_v61_closing_gate.py::test_g0")
+            L[i] = L[i] + " " + BASETEMP_OPT
+            return L
+        _transcript_edit(tm, f)
+
+    def m33(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, FIX_FINAL, ""))
+
+    def m34(tm):
+        tm["end_sha"] = P58_BASE
+        tm["end_in_head"] = True
+        tm["end_to_head"] = ["src/x.py"]
+
+    def m35(tm):
+        tm["dir55_ns"] = list(EXPECTED55) + ["M\t" + ORIGINALS[55][0]]
+
+    def m36(tm):
+        hit = [x for x in PIN_CITES[53] if x.startswith("- cite 53-2 q 1291dac3fd")]
+        if len(hit) != 1:
+            raise AssertionError("m36: expected one 53-2 q 1291dac3fd cite line, got %d" % len(hit))
+        p = _parse_cite(hit[0])
+        if p is None:
+            raise AssertionError("m36: cite line unparsable")
+        key = (p[2], p[3])
+        blob = tm["sources"][key]
+        qb = p[4].encode("utf-8")
+        if blob is None or blob.count(qb) != 1:
+            raise AssertionError("m36: quote not once in its source")
+        tm["sources"][key] = blob + b"\n" + qb + b"\n"
+
+    def m37(tm):
+        def f(L):
+            L[5] = "# pytest_exit: 1"
+            return L
+        _transcript_edit(tm, f)
+        _set_r2(tm, 52, lambda b: _rep(b, "; pytest_exit: 0", "; pytest_exit: 1", 1))
+
+    def m38(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, "previous_verification_sha256: " + ORIGINALS[52][2],
+                                       "previous_verification_sha256: " + "0" * 64))
+
+    def m39(tm):
+        b0, b1 = tm["orig_base"][52], tm["orig_end"][52]
+        if b0 != b1:
+            raise AssertionError("m39: the 52 BASE and end blobs differ")
+        lines = b1.split(b"\n")
+        idx = [i for i, x in enumerate(lines) if x.startswith(b"# Phase 52: ")]
+        if len(idx) != 1:
+            raise AssertionError("m39: expected one 52 title line, got %d" % len(idx))
+        title = lines[idx[0]]
+        if any(tok.encode("utf-8") in title for tok in TOKENS[52]):
+            raise AssertionError("m39: the 52 title line holds a token")
+        lines[idx[0]] = title[:-1] + (b"y" if title[-1:] == b"x" else b"x")
+        new = b"\n".join(lines)
+        if len(new) != len(b1) or new == b1:
+            raise AssertionError("m39: not a same-length byte change")
+        tm["orig_base"][52] = new
+        tm["orig_end"][52] = new
 
     def stub_true(tm):
         return lambda *a, **k: True
@@ -1286,6 +1403,14 @@ def _mutants(m4_blob) -> list:
         ("m21", "R2", m21, None, None), ("m22", "R5", m22, None, None),
         ("m23", "R5", m23, None, None), ("m24", "R5", m24, "tok_count", stub_tok),
         ("m25", "R7", m25, None, None),
+        ("m26", "R5", m26, None, None), ("m27", "R5", m27, "tok_count", stub_tok),
+        ("m28", "R6", m28, None, None), ("m29", "R6", m29, None, None),
+        ("m30", "R6", m30, None, None), ("m31", "R6", m31, None, None),
+        ("m32", "R7", m32, None, None), ("m33", "R7", m33, "has_token", stub_true),
+        ("m34", "R3", m34, None, None), ("m35", "R8", m35, None, None),
+        ("m36", "R4", m36, None, None), ("m37", "R7", m37, None, None),
+        ("m38", "R2", m38, None, None),
+        ("m39", "R1", m39, None, None),
     ]
 
 

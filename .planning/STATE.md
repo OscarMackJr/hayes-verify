@@ -2,24 +2,26 @@
 gsd_state_version: "1.0"
 milestone: v6.3
 milestone_name: DEMO-4 Record Closure
-status: planning
-stopped_at: v6.3 OPENED 2026-11-19 (/gsd-new-milestone; Q1 answered in plain text and Q2-Q14 asked at the orchestrator's own AskUserQuestion 2026-11-19, the answers verbatim in .planning/v6.3-MILESTONE-START-RULINGS.md, committed at ab0070c640 (Q1-Q5), 17ece36e2e (Q6-Q13) and c34a3aba2d (Q14), and not restated here); requirements approved (Q15, d37e54d481); roadmap approved (Q16, b7598798b7; phases 56-58, Q12; 6/6 requirements mapped); Phase 56 complete 2026-11-19 (4/4, verified passed 24/24 at bc6046c195); Phase 57 context D57-01..03 (c17c451e05), research and 57-VALIDATION.md (2d06eb1d6e), planned 6 plans at 6f4eb03f15 (plan-checker round 2 passed, 0 blockers 0 warnings; orchestrator threat audit 64 rows PROBLEMS 0); next - /gsd-execute-phase 57 (57-03 and 57-06 orchestrator-run; 57-06 is the blocking residual checkpoint). Records-only (Q6) and fixture-only (Q2); nothing authorizes a run. v6.2 shipped 2026-11-19 at f360077492 (local tag v6.2). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
+status: executing
+stopped_at: v6.3 OPENED 2026-11-19 (/gsd-new-milestone; Q1 answered in plain text and Q2-Q14 asked at the orchestrator's own AskUserQuestion 2026-11-19, the answers verbatim in .planning/v6.3-MILESTONE-START-RULINGS.md, committed at ab0070c640 (Q1-Q5), 17ece36e2e (Q6-Q13) and c34a3aba2d (Q14), and not restated here); requirements approved (Q15, d37e54d481); roadmap approved (Q16, b7598798b7; phases 56-58, Q12; 6/6 requirements mapped); Phase 56 complete 2026-11-19 (4/4, verified passed 24/24 at bc6046c195); Phase 57 context D57-01..03 (c17c451e05), research and 57-VALIDATION.md (2d06eb1d6e), planned 6 plans at 6f4eb03f15 (plan-checker round 2 passed, 0 blockers 0 warnings; orchestrator threat audit 64 rows PROBLEMS 0); Phase 57 complete 2026-11-19 (10/10 incl. gap plans 57-07..10 from three code-review rounds, rulings R57E-01/02; checkpoint performed, 16 of 16 'Accept as ruled residual' at 8bcdc1a6bc; verified passed 4/4 at 8a4444da39; LNYQ-01 ticked ca315619ea); next - /gsd-discuss-phase 58. EMS 2.0.3 re-pin notice received 2026-11-19 (1544dc1), outside v6.3, not applied. Records-only (Q6) and fixture-only (Q2); nothing authorizes a run. v6.2 shipped 2026-11-19 at f360077492 (local tag v6.2). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-19
-last_activity_desc: Phase 57 planned -- 6 plans (57-01..06, 6 sequential waves) at 6f4eb03f15; research and 57-VALIDATION.md 2d06eb1d6e; plan-checker round 2 passed (round 1 warnings W1-W4 revised); next /gsd-execute-phase 57.
+last_activity_desc: Phase 57 executed and verified -- 57-01..06, gap plans 57-07..10 (CR57-01..07, CR57R2-01..04 R57E-01, CR57R3-01 R57E-02); EV 462e94c2b4; checkpoint 8bcdc1a6bc (16/16 accepted); 57-VERIFICATION.md passed 4/4 (8a4444da39); 57-VALIDATION validated and LNYQ-01 ticked ca315619ea; next /gsd-discuss-phase 58.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 3
-  completed_phases: 1
-  total_plans: 10
-  completed_plans: 4
-  percent: 33
+  completed_phases: 2
+  total_plans: 14
+  completed_plans: 14
+  percent: 67
 # v6.3 opened 2026-11-19: progress derived by hand -- phases 56-58 ruled at Q12 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-19: v6.3 roadmap created, phases 56-58 (3), plans TBD -> total_phases 3, plans 0/0, percent 0; roadmap approved by the developer at Q16.
 # 2026-11-19: Phase 56 planned, 4 plans (56-01..04) -> plans 0/4; percent unchanged (phases).
 # 2026-11-19: Phase 56 Complete (4/4, ROADMAP Progress row; 56-VERIFICATION.md passed 24/24) -> completed_phases 1 of 3, plans 4/4, percent 1/3 = 33.
 # 2026-11-19: Phase 57 planned, 6 plans (57-01..06) -> plans 4/10; percent unchanged (phases).
+# 2026-11-19: gap plans 57-07..10 added after code review rounds 1-3 (R57E-01, R57E-02) -> plans 4/14; all executed.
+# 2026-11-19: Phase 57 Complete (10/10, ROADMAP Progress row; 57-VERIFICATION.md passed 4/4) -> completed_phases 2 of 3, plans 14/14, percent 2/3 = 67.
 # The v6.2 derivation below is history (shipped 4/4, 28/28).
 # v6.2 opened 2026-11-17: progress derived by hand -- roadmap not yet created, phases TBD -> 0/0/0/0/0.
 # 2026-11-17: v6.2 roadmap approved (Q22), phases 52-55 (4), plans TBD -> total_phases 4, plans 0/0, percent 0.
@@ -320,10 +322,10 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 57 of 56-58 (Nyquist Validation of Phases 52, 53 & 55) — planned 2026-11-19 (6f4eb03f15); Phase 56 complete (4/4; 56-VERIFICATION.md passed 24/24, bc6046c195)
-Plan: 0 of 6 executed (57-01..57-06, 6 sequential waves; 57-03 node runs and 57-06 blocking residual checkpoint are orchestrator-run)
-Status: Ready to execute Phase 57; the residual checkpoint (57-06) has not been performed
-Last activity: 2026-11-19 — Phase 57 planned
+Phase: 57 of 56-58 (Nyquist Validation of Phases 52, 53 & 55) — complete (10/10; 57-VERIFICATION.md passed 4/4, 8a4444da39); Phase 58 next, not discussed
+Plan: 10 of 10 executed (57-01..57-06; gap plans 57-07..57-10; 57-03 and 57-06 by the orchestrator)
+Status: Phase 57 complete; residual checkpoint performed by the developer (16/16 accepted, 8bcdc1a6bc); LNYQ-01 ticked by hand (ca315619ea)
+Last activity: 2026-11-19 — Phase 57 executed and verified
 
 *Prior position (v6.2), retained as written; it predates the v6.2 execution and the v6.2 close,
 which the archive records:*

@@ -16,6 +16,8 @@ RESEARCH_COMMIT; the record at --end.
 Modes:
   --self-test                                    cases c1..c17 in memory, each with an in-memory
                                                  disarm/restore; prints SELF-TEST k/17
+                                                 (plan 57-09, CR57R2-02/03) cases c18..c20 drive run_render,
+                                                 require_performed_lines and main itself; SELF-TEST k/20
   --write-packet --base <B> --end <rev>          writes 57-CHECKPOINT-NYQ-PACKET.md
   --packet --base <B> --end <rev>                checks the packet; PROBLEM lines, then PROBLEMS <n>
   --payloads --end <rev> <outdir>                writes 57-06-call1.json .. 57-06-call4.json from the
@@ -1080,6 +1082,104 @@ def _c17(x):
             and render_guard(x["loader"], PACKET_LABEL, "out.md", False) == [])
 
 
+def _render_call(loader, answers_path, out_path, end):
+    import contextlib
+    import io
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            rc = run_render(loader, answers_path, out_path, end)
+    except FileExistsError:
+        rc = "FileExistsError"
+    return rc, buf.getvalue().split("\n")
+
+
+def _c18(x):
+    import shutil
+    import tempfile
+    tmp = Path(tempfile.mkdtemp(prefix="p57-c18-"))
+    g = globals()
+    ok = False
+    try:
+        if ROOT.resolve() == tmp.resolve() or ROOT.resolve() in tmp.resolve().parents:
+            return False
+        answers = tmp / "answers.json"
+        answers.write_bytes(json.dumps(build_answers(ALL, (1, 2, 3, 4), "2026-01-02")).encode("utf-8"))
+        rec = (_sha("c18"), "docs(57-06): record", {RECORD_PATH: x["t1"].encode("utf-8")})
+        wA, _, _ = _world([rec, ("HEAD", "head", {})])
+        wB, _, _ = _world([("HEAD", "head", {})])
+        out = tmp / "out.md"
+        out.write_bytes(b"SENTINEL\n")
+        rcA, la = _render_call(wA, str(answers), str(out), PACKET_LABEL)
+        legA = (rcA == 1 and "NOTHING WRITTEN" in la and any(f"{RECORD_NAME} is committed at HEAD" in s for s in la)
+                and any("already exists" in s for s in la) and not any(s.startswith("WROTE") for s in la)
+                and out.read_bytes() == b"SENTINEL\n")
+        saved = g["render_guard"]
+        try:
+            g["render_guard"] = _none_list
+            rcB, lb = _render_call(wB, str(answers), str(out), PACKET_LABEL)
+        finally:
+            g["render_guard"] = saved
+        legB = rcB == "FileExistsError" and out.read_bytes() == b"SENTINEL\n" and g["render_guard"] is saved
+        new = tmp / "new.md"
+        rcC, lc = _render_call(wB, str(answers), str(new), PACKET_LABEL)
+        legC = rcC == 0 and f"WROTE {new}" in lc and new.read_bytes() == x["t1"].encode("utf-8")
+        ok = legA and legB and legC
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return ok and not tmp.exists()
+
+
+def _c19(x):
+    tA = x["t1"]
+    recA = (_sha("c19a"), "docs(57-06): record", {RECORD_PATH: tA.encode("utf-8")})
+    t0 = render_record(x["exp"], {"asked_on": "2026-01-02", "calls": []})
+    rec0 = (_sha("c19z"), "docs(57-06): record", {RECORD_PATH: t0.encode("utf-8")})
+    wA, _, _ = _world([recA])
+    w0, _, _ = _world([rec0])
+    r0 = require_performed_lines(w0, BASE, rec0[0])
+    rA = require_performed_lines(wA, BASE, recA[0])
+    return (r0[-1] == "PROBLEMS 3" and "STATUS NOT PERFORMED" in r0
+            and sum(1 for s in r0 if s.startswith("PROBLEM require-performed: ")) == 3
+            and rA[-2:] == ["STATUS PERFORMED", "PROBLEMS 0"]
+            and rA[:-2] == check_lines(wA, BASE, recA[0])[:-1])
+
+
+def _stub_rp_default(loader, base, end):
+    return check_lines(loader, base, end)
+
+
+def _c20(x):
+    import contextlib
+    import io
+    tA = x["t1"]
+    recA = (_sha("c20a"), "docs(57-06): record", {RECORD_PATH: tA.encode("utf-8")})
+    t0 = render_record(x["exp"], {"asked_on": "2026-01-02", "calls": []})
+    rec0 = (_sha("c20z"), "docs(57-06): record", {RECORD_PATH: t0.encode("utf-8")})
+    wA, _, _ = _world([recA])
+    w0, _, _ = _world([rec0])
+    g = globals()
+    saved = g["GitLoader"]
+
+    def call(w, argv):
+        buf = io.StringIO()
+        try:
+            g["GitLoader"] = lambda: w
+            with contextlib.redirect_stdout(buf):
+                rc = main(argv)
+        finally:
+            g["GitLoader"] = saved
+        return rc, buf.getvalue().rstrip("\n").split("\n")
+
+    rc0, o0 = call(w0, ["--require-performed", "--base", BASE, "--end", rec0[0]])
+    rcA, oA = call(wA, ["--require-performed", "--base", BASE, "--end", recA[0]])
+    rcD, oD = call(w0, ["--base", BASE, "--end", rec0[0]])
+    return (rc0 == 1 and o0[-1] == "PROBLEMS 3" and "STATUS NOT PERFORMED" in o0
+            and rcA == 0 and oA[-2:] == ["STATUS PERFORMED", "PROBLEMS 0"]
+            and rcD == 0 and oD[-1] == "PROBLEMS 0"
+            and g["GitLoader"] is saved)
+
+
 def self_test_cases() -> list[tuple]:
     """[(name, case function over ctx, target function name, disarm stub)]."""
     loader, exp, packet = _world()
@@ -1231,6 +1331,9 @@ def self_test_cases() -> list[tuple]:
         ("c15", c15, "derive_status", _stub_derive_no_not_performed),
         ("c16", _c16, "performed_problems", _none_list),
         ("c17", _c17, "render_guard", _none_list),
+        ("c18", _c18, "render_guard", _none_list),
+        ("c19", _c19, "performed_problems", _none_list),
+        ("c20", _c20, "require_performed_lines", _stub_rp_default),
     ], ctx
 
 
@@ -1275,7 +1378,7 @@ def run_case(name: str, fn, target: str, stub, ctx: dict) -> bool:
 
 
 def self_test() -> int:
-    total = 17
+    total = 20
     try:
         cases, ctx = self_test_cases()
     except Exception as exc:  # a crash fails every case; it is reported, never hidden

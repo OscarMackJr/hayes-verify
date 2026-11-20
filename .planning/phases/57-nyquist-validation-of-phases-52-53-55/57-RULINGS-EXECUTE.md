@@ -1,0 +1,19 @@
+# Phase 57 -- developer rulings during execution
+
+Asked by the orchestrator's own AskUserQuestion in the main session on 2026-11-19; not relayed through any
+subagent. Recorded verbatim. The option marked "(Recommended)" was the orchestrator's recommendation.
+
+## R57E-01 -- disposition of the round-2 review Warnings (57-REVIEW-R2.md, b349be1186)
+
+**Question as asked:** Phase 57 round-2 code review (57-REVIEW-R2.md, b349be1186): 0 Critical, 4 Warning, all reproduced by me. CR57R2-01/02/03: the new self-test cases s28, c16 and c17 test the helpers, not the call sites. Remove the MW call in run_map, the render_guard call plus 'xb' in run_render, or require_performed's problem lines, in memory, and the self-tests stay 29/29 and 17/17 while the overwrite or false PROBLEMS 0 returns. The real code at HEAD refuses all three correctly. CR57R2-04: no committed gate calls --require-performed yet (57-VALIDATION.md:50, 57-06-PLAN.md:177 still name the default mode). How should these four Warnings be handled before Phase 57 closes?
+
+**Options offered, in order:**
+- `Gap-close all four (Recommended)` -- "One more additive gap plan, 57-09. It adds call-site self-test cases for R2-01..03, and records --require-performed as the SC3 gate in a new Phase 57 record (57-VALIDATION.md is updated at validate-phase). Then a round-3 review of just that diff. Costs about one more plan and review round."
+- `Gap-close R2-01..03; R2-04 at verification` -- "57-09 adds only the call-site self-test cases. CR57R2-04 is handled by running --require-performed in the phase verification and naming it in 57-VERIFICATION.md, without a separate record."
+- `Carry all four as disclosed debt` -- "No more code changes. The four Warnings are listed open in 57-VERIFICATION.md and carried to the v6.3 milestone audit. I still run --require-performed at verification, as a measurement only."
+
+**Option selected (verbatim):** "Gap-close all four (Recommended)"
+
+**Free-text notes:** none.
+
+**Scope of the ruling:** CR57R2-01..04 only. CR57R2-05..12 (Info) and CR57-08..16 (Info) are not covered by it.

@@ -75,3 +75,22 @@ D59-01..04 is changed.
   Any hit is a stop for the developer.
 - `tests/fixtures/ems_v2/` stays a permitted path (Q9), but Phase 59 does not use it. Each such use is checked against
   the fixture census.
+
+---
+
+## R59-03 -- Where an added row goes
+
+Asked after the planner's draft, through the orchestrator's own `AskUserQuestion` in the main session on 2026-11-20, alone, `multiSelect` false.
+
+**Question as asked:** R59-03, how 'appended' in R59-01 is read. R59-01 says each new tests/test_ems_v2_*.py path is 'appended to one shard's files list ... with no other byte of the manifest changed'. But the shard-partition test also requires every shard's files list to be sorted (tests/test_suite_shard_partition.py:126). Adding the row at the end of a list breaks that, and it also changes the previous line, which gains a comma. The planner inserts each row as one new line at its sorted place in shard-3. That's the same as the v6.2 precedent d6efe0e00e, and shard-3 has room for the extra tests (1151 collected against a floor of 839). No existing line changes. Is that the intended reading?
+
+**Options offered, in order:**
+
+- `Yes, sorted insert in shard-3 (Recommended)` -- "Each new row is one added line at its sorted position in shard-3's files list, and no existing line changes. The check stays the same: removing the ems_v2 rows gives back the manifest at 2237ab9d23, byte for byte."
+- `Another shard` -- "Name the shard to use instead; the row still goes at its sorted position."
+
+**Option selected (verbatim):** "Yes, sorted insert in shard-3 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Correction, stated by the orchestrator after the answer.** The question called the sorted insert "the same as the v6.2 precedent d6efe0e00e". It is not exactly the same. d6efe0e00e added `tests/test_v62_closing_packet.py` at the end of shard-3's list, where it was also its sorted position. The previous line `tests/test_v62_closing_gate.py` therefore gained a comma (`git show d6efe0e00e -- tests/suite_shards.json`: 2 insertions, 1 deletion). What is the same is the shard and the sorted position. The ruled reading stands as selected: one added line, no existing line changed. Where a new row's sorted place is at the end of shard-3, the previous line would gain a comma, so no existing line could stay unchanged. In that case the R59-01 check is not satisfiable, and the case comes back to the developer.

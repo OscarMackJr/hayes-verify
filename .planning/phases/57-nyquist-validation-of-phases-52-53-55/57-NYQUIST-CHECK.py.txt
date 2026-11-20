@@ -18,6 +18,8 @@ Modes:
   --map --base <B> --end <rev>               writes 57-NYQUIST-MAP.md from render_map(base, EV); prints
                                              WROTE <path>, or NOTHING WRITTEN (exit 1) when EV is absent
                                              or a map is already committed at <rev>
+                                             --map is also refused (guard MW) when a map is committed at HEAD
+                                             or present in the working tree, whatever --end is (CR57-03)
   --base <B> --end <rev> [--pending-ok]      the default check: totals line, PENDING lines, PROBLEM lines,
                                              then PROBLEMS <n>
 
@@ -1043,6 +1045,19 @@ def rule_M(ctx: Ctx, pending_ok: bool = False) -> tuple[list[str], list[str]]:
 RULES["M"] = rule_M
 
 
+def map_guard(loader, head: str, present: bool) -> list[str]:
+    """CR57-03: --map never writes over a committed map or one present in the working tree."""
+    problems = []
+    if loader.show(head, MAP_PATH) is not None:
+        problems.append(f"MW a map is committed at {head[:10]}")
+    if present:
+        problems.append(f"MW a map is present in the working tree at {MAP_PATH}")
+    return problems
+
+
+RULES["MW"] = map_guard
+
+
 def run_map(loader, base: str, end: str) -> int:
     ev = loader.added_by(RUN_NODES, end)
     if ev is None:
@@ -1051,6 +1066,12 @@ def run_map(loader, base: str, end: str) -> int:
         return 1
     if loader.show(end, MAP_PATH) is not None:
         print(f"PROBLEM a map is already committed at {end[:10]}")
+        print("NOTHING WRITTEN")
+        return 1
+    mw = RULES["MW"](loader, "HEAD", (ROOT / MAP_PATH).exists())
+    if mw:
+        for p in mw:
+            print(f"PROBLEM {p}")
         print("NOTHING WRITTEN")
         return 1
     data = render_map(loader, base, ev).encode("utf-8")
@@ -1227,6 +1248,8 @@ def disarm_fn(code: str):
         return lambda ctx: clean
     if code == "M":
         return lambda ctx, pending_ok=False: ([], [])
+    if code == "MW":
+        return lambda loader, head, present: []
     return lambda ctx: []
 
 
@@ -1358,6 +1381,23 @@ EXTRA_CASES += [
     ("s23", lambda: world(ev_over={RUN_NODES: _final_over(
         f"# final: {len(_main_refs())} passed, 1 xfailed in 10.00s")}),
      lambda r: has_code(r, "T6"), "T6"),
+]
+
+EXTRA_CASES += [
+    ("s24", lambda: _tail_world([(_sha("tail57c"), "docs: record late", {RECORD_RUNS: record_text()})],
+                                ev_over={RECORD_RUNS: None}),
+     lambda r: has_code(r, "E2") and has_code(check_world(world(), RUN_LABEL), "E1"), "E"),
+    ("s25", lambda: world(ev_over={RECORD_RUNS: _swapped_record()}),
+     lambda r: has_code(r, "L1"), "L1"),
+    ("s26", lambda: world(nodes_kw={"extra": [f"FAILED {REF_RESUME} - x"]}),
+     lambda r: sum(1 for p in r["problems"] if p.startswith("TOT ")) == 2, "TOT"),
+    ("s27", lambda: world(nodes_kw={"extra": ["XYZ junk"]},
+                          ev_over={RECORD_RUNS: record_text() + b"XYZ junk\n"}),
+     lambda r: sum(1 for p in r["problems"] if p.startswith("T5 ")) == 2, "T5"),
+    ("s28", lambda: world(),
+     lambda r: bool(RULES["MW"](map_world(), MAP_LABEL, False))
+     and bool(RULES["MW"](world(), EV_LABEL, True))
+     and RULES["MW"](world(), EV_LABEL, False) == [], "MW"),
 ]
 
 

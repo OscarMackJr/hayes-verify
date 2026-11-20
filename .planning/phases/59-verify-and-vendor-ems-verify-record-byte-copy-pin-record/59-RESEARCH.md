@@ -522,11 +522,11 @@ Plans 59-04 and any plan with checkpoints are `autonomous: false`. Each plan car
 | A4 | The sweep inventory is complete | Sweeps table | read by grep and code, not by a full-suite run (Q3); runs A + B are the backstop |
 | A5 | The fetch adds no tag reachable from `../ems` HEAD | Pitfall 8 | `test_demo0_*` outcome change outside EREG |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **S1/S2 rulings.** Accept the reds, permit the manifest edit, or another option. This is the developer's call; ask at plan time.
-2. **Is the sweep watchlist added to the baseline?** It is recommended. It is additive and not covered by an existing ruling, so state it in the plan as an agent choice.
-3. **Which shell does `!` use?** Resolve it with the probe before checkpoint 2.
+1. **S1/S2 rulings.** Accept the reds, permit the manifest edit, or another option. This is the developer's call; ask at plan time. **RESOLVED:** R59-01, R59-02 and R59-03 (`59-RULINGS-PLAN.md`).
+2. **Is the sweep watchlist added to the baseline?** It is recommended. It is additive and not covered by an existing ruling, so state it in the plan as an agent choice. **RESOLVED:** stated as an agent choice in 59-02.
+3. **Which shell does `!` use?** Resolve it with the probe before checkpoint 2. **RESOLVED:** the probe in 59-04 Task 2 settles it.
 
 ## Sources
 

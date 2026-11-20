@@ -7,6 +7,8 @@
 # the two records from the working tree as bytes.
 # Rules: A1-A4 (Phase 52 range and N/A record), B1-B2 (P54_W4 source and record),
 #        C1 (SC4 no-edit diff), C2 (scope diff), E1 (record encoding).
+# Plan 57-08 Task 1 (CR57-07) adds self-test mutants m10-m13: B1 pinned line, C1 SC4 diff, A2 log,
+# A3 52-VALIDATION.md absence.
 from __future__ import annotations
 
 import copy
@@ -278,11 +280,38 @@ MUTANTS = [("m1", "A1", _m1), ("m2", "A2", _m2), ("m3", "A3", _m3), ("m4", "A4",
            ("m9", "E1", _m9)]
 
 
+# m10-m13 (plan 57-08 Task 1, CR57-07): one mutant for each SC4 leg that m1-m9 left untested.
+def _m10(t):  # B1 pinned-line leg: gate_end still equals gate_R, so only the pinned line catches it
+    for key in ("gate_R", "gate_end"):
+        ls = t[key].split(b"\n")
+        ls[300] = b'**Option selected (verbatim):** "Fix in a later milestone"'
+        t[key] = b"\n".join(ls)
+
+
+def _m11(t):  # C1 SC4 diff leg
+    t["sc4_code"] = 1
+
+
+def _m12(t):  # A2 log leg
+    t["log52"] = "abc\n"
+
+
+def _m13(t):  # A3 52-VALIDATION.md absence leg
+    t["validation_ls"] = DIR52 + "/52-VALIDATION.md\n"
+
+
+MUTANTS += [("m10", "B1", _m10), ("m11", "C1", _m11), ("m12", "A2", _m12), ("m13", "A3", _m13)]
+SELF_TEST_TOTAL = 14
+
+
 def _has(problems: list, code: str) -> bool:
     return any(p.startswith(code + " ") for p in problems)
 
 
 def self_test() -> int:
+    if 1 + len(MUTANTS) != SELF_TEST_TOTAL:
+        print("SELF-TEST total mismatch")
+        return 1
     passed = 0
     try:
         base = load("HEAD", False)
@@ -320,8 +349,8 @@ def self_test() -> int:
             print(name + " FAIL " + leg + " " + repr(exc))
         finally:
             RULES[code] = saved
-    print("SELF-TEST " + str(passed) + "/10")
-    return 0 if passed == 10 else 1
+    print("SELF-TEST " + str(passed) + "/" + str(SELF_TEST_TOTAL))
+    return 0 if passed == SELF_TEST_TOTAL else 1
 
 
 def main(argv: list) -> int:

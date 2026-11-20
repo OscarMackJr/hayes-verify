@@ -17,3 +17,18 @@ subagent. Recorded verbatim. The option marked "(Recommended)" was the orchestra
 **Free-text notes:** none.
 
 **Scope of the ruling:** CR57R2-01..04 only. CR57R2-05..12 (Info) and CR57-08..16 (Info) are not covered by it.
+
+## R57E-02 -- disposition of the round-3 review Warning (57-REVIEW-R3.md, 9a77bf7def)
+
+**Question as asked:** Phase 57 round-3 review (57-REVIEW-R3.md, 9a77bf7def): 0 Critical, 1 Warning, reproduced by me. CR57R3-01: self-test cases c19/c20 never use a world where the default checkpoint check itself reports a problem, so a mutant of --require-performed that prints PROBLEMS {len(rp)} instead of {n0 + len(rp)} survives at SELF-TEST 20/20 and exits 0 while a default PROBLEM line is printed above it. The real code at HEAD is correct (PROBLEMS 1, exit 1 in that world). The fix is one more leg in c19/c20 (the existing c12 'pair' world). Your ruling R57E-01 covered only CR57R2-01..04. How should CR57R3-01 be handled?
+
+**Options offered, in order:**
+- `Gap-close it, no further review (Recommended)` -- "One small additive plan, 57-10: add the pair-world leg to c19/c20 (SELF-TEST stays 20/20, the mutant goes red). I verify its RED and the unchanged outputs myself; no round-4 review, so the review loop stops here."
+- `Gap-close it, then a round-4 review` -- "Same plan 57-10, followed by another review round of just that diff. Most thorough, and it may surface yet another test-wiring Warning."
+- `Carry it as disclosed debt` -- "No more code changes. CR57R3-01 is listed open in 57-VERIFICATION.md and carried to the v6.3 milestone audit; the real gate code is correct today."
+
+**Option selected (verbatim):** "Gap-close it, no further review (Recommended)"
+
+**Free-text notes:** none.
+
+**Scope of the ruling:** CR57R3-01 only. CR57R3-02..05 (Info) are not covered by it.

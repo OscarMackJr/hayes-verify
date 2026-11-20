@@ -23,3 +23,22 @@ paths prints nothing.
 
 **Scope:** R58E-01 covers Phase 52 SC4's scope-diff clause only. It does not touch the human items 52-1 and 52-2, or
 any Phase 53 or 55 criterion.
+
+## R58E-02 -- the 58-R2-CHECK code review (58-REVIEW.md)
+
+Arose from `58-REVIEW.md` (committed alone at ded49ab1fa7940ca8f4998fed9bf269d0e83dfd8); CR58-01 reproduced by the
+orchestrator before asking (the reviewer's case A: `check()` returns `[]`). CR58-01 is gap-closed under the developer's
+standing rule (a Critical is always gap-closed before a phase closes); the question asked only about the Warnings.
+
+**Question as asked:** Phase 58 code review of 58-R2-CHECK.py.txt (58-REVIEW.md, ded49ab1fa). All three committed -R2 files comply: 0 cite lines inside the disclosures section, and every token line of each original carried. Under your standing rule, the Critical CR58-01 is gap-closed: R5 counts cite lines inside the section, so moving the pinned cite lines there escapes the section scoping; I reproduced it. The Warnings: WR58-01, R5 counts tokens but never checks that the original lines were carried; WR58-02, four R6 status clauses (k==n, findings==0, the human_verification key, refusing human_needed when all conditions hold) are driven by no mutant; WR58-03, seven sub-legs (the R7 basetemp scan, the R7 needle loop, R3 end-is-HEAD, the R8 55-directory name-status, R4 q-uniqueness, R7 nonzero exit with an all-passed final, the R2 sha256 pin) can be deleted with 29/29 still printed. The fix is additive: new gap plan 58-07, new legs and mutants, the pinned self-test total rises, and the three -R2 files are re-checked unchanged. Which Warnings are gap-closed with CR58-01?
+
+**Options offered, in order:**
+- `Gap-close all three (Recommended)` -- "One gap plan 58-07 closes CR58-01 and WR58-01..03 additively: refuse cite lines in the section and count only `> ` lines, require each original token line as `> `+line, and add a mutant for every undriven clause. The new self-test total is pinned in the plan. The -R2 files are re-checked, not rewritten. The gate is re-run. No further review round."
+- `Critical only` -- "58-07 closes CR58-01 alone. WR58-01..03 are carried to the milestone audit as open Warnings."
+
+**Option selected (verbatim):** "Gap-close all three (Recommended)"
+
+**Free-text notes:** none.
+
+**Scope:** R58E-02 covers WR58-01, WR58-02 and WR58-03 (with CR58-01 under the standing rule), by one gap plan 58-07,
+with no further review round. It does not cover the Info findings IN58-01..05, which stay open as information.

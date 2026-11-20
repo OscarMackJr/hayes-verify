@@ -51,7 +51,7 @@ verbatim in `59-DISCUSSION-LOG.md`.
     `C:\Users\OMack\ems`, not through `!`, and pasted the terminal text into the main session on 2026-11-20.
   - **Where the copy is.** The orchestrator saved that paste at
     `C:\Users\OMack\AppData\Local\Temp\claude\0debfb08ff384206\baf1efc8-30c2-4cbc-beaa-78fab4cb35c8\scratchpad\p59\ever01-developer-paste.txt`
-    (17 lines; the commands are indented by 8 spaces after the prompt).
+    (13 lines, measured with `wc -l`; the commands are indented by 8 spaces after the prompt).
   - **How it is committed.** The Phase 59 record commits those bytes by script and states two disclosures:
     - the paste came from the developer's own terminal in `C:\Users\OMack\ems`, not through `!`;
     - it reached the file through the conversation, so it was transcribed through model text. Nothing outside the

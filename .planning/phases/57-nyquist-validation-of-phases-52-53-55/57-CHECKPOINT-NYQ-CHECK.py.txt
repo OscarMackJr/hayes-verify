@@ -14,8 +14,8 @@ environment; a non-zero git exit is a PROBLEM. Where each input is read: the two
 RESEARCH_COMMIT; the record at --end.
 
 Modes:
-  --self-test                                    cases c1..c15 in memory, each with an in-memory
-                                                 disarm/restore; prints SELF-TEST k/15
+  --self-test                                    cases c1..c17 in memory, each with an in-memory
+                                                 disarm/restore; prints SELF-TEST k/17
   --write-packet --base <B> --end <rev>          writes 57-CHECKPOINT-NYQ-PACKET.md
   --packet --base <B> --end <rev>                checks the packet; PROBLEM lines, then PROBLEMS <n>
   --payloads --end <rev> <outdir>                writes 57-06-call1.json .. 57-06-call4.json from the
@@ -26,6 +26,13 @@ Modes:
                                                  checks it in memory, prints WROTE <path>; refuses
                                                  (NOTHING WRITTEN, exit 1) a bad answers file or when the
                                                  record is already committed at --end
+                                                 (CR57-04, plan 57-08) also refuses when the record is
+                                                 committed at HEAD, whatever --end is, or when <out.md>
+                                                 already exists; the output is opened with mode "xb"
+  --require-performed --base <B> --end <rev>     (CR57-05, plan 57-08) the default lines, then a STATUS
+                                                 line, then PROBLEMS <n>; exits 0 only for a PERFORMED
+                                                 record with no NOT_RULED, TYPED or STOP and one
+                                                 Provenance line
   --base <B> --end <rev>                         the default check: OUTCOME and STOP lines, PROBLEM lines,
                                                  then PROBLEMS <n>; exits 0 only at 0
 Only --write-packet, --payloads and --render write anything. A STOP line is not a PROBLEM.
@@ -827,6 +834,41 @@ def check_lines(loader, base: str, end: str) -> list[str]:
     return out
 
 
+def performed_problems(lines: list[str], text) -> list[str]:
+    """CR57-05: what a phase-end gate needs beyond the default check; one string per failing leg."""
+    if text is None:
+        return ["require-performed: the record is absent"]
+    out: list[str] = []
+    statuses = [x for x in text.split("\n") if x.startswith("Status: ")]
+    if statuses != ["Status: PERFORMED"]:
+        value = statuses[0][len("Status: "):] if len(statuses) == 1 else statuses
+        out.append(f"require-performed: Status is {value!r}, not 'PERFORMED'")
+    n_prov = sum(1 for x in text.split("\n") if x.startswith("**Provenance:**"))
+    if n_prov != 1:
+        out.append(f"require-performed: {n_prov} Provenance lines, expected 1")
+    counts = [x for x in lines if x.startswith("RULED ")]
+    if len(counts) != 1 or not re.fullmatch(r"RULED \d+ CARRIED \d+ NOT_RULED 0 TYPED 0", counts[0]):
+        out.append(f"require-performed: the counts line is {counts!r}; NOT_RULED 0 and TYPED 0 are required")
+    n_stop = sum(1 for x in lines if x.startswith("STOP "))
+    if n_stop:
+        out.append(f"require-performed: {n_stop} STOP lines; a typed answer is a developer stop")
+    return out
+
+
+def require_performed_lines(loader, base: str, end: str) -> list[str]:
+    lines = check_lines(loader, base, end)
+    data = loader.show(end, RECORD_PATH)
+    text = data.decode("utf-8") if data is not None else None
+    if text is None:
+        status = "absent"
+    else:
+        found = [x for x in text.split("\n") if x.startswith("Status: ")]
+        status = found[0][len("Status: "):] if len(found) == 1 else "malformed"
+    rp = performed_problems(lines, text)
+    n0 = int(lines[-1].split()[1])
+    return lines[:-1] + [f"STATUS {status}"] + [f"PROBLEM {p}" for p in rp] + [f"PROBLEMS {n0 + len(rp)}"]
+
+
 # ---------------------------------------------------------------- payloads
 
 
@@ -1001,6 +1043,43 @@ def _none_list(*args, **kwargs):
     return []
 
 
+def _c16(x):
+    """performed_problems: form A passes; zero calls, an absent record and each single leg P2-P5 are caught."""
+    tA = render_record(x["exp"], build_answers(ALL, (1, 2, 3, 4), "2026-01-02"))
+    recA = (_sha("c16a"), "docs(57-06): record", {RECORD_PATH: tA.encode("utf-8")})
+    t0 = render_record(x["exp"], {"asked_on": "2026-01-02", "calls": []})
+    rec0 = (_sha("c16z"), "docs(57-06): record", {RECORD_PATH: t0.encode("utf-8")})
+    wA, _, _ = _world([recA])
+    w0, _, _ = _world([rec0])
+    linesA = check_lines(wA, BASE, recA[0])
+    lines0 = check_lines(w0, BASE, rec0[0])
+    zero = performed_problems(lines0, t0)
+    p2 = performed_problems(linesA, tA.replace("Status: PERFORMED\n", "Status: PERFORMED (partial)\n", 1))
+    p3 = performed_problems(linesA, "\n".join(ln for ln in tA.split("\n") if not ln.startswith("**Provenance:**")))
+    p4 = performed_problems(
+        ["RULED 15 CARRIED 0 NOT_RULED 1 TYPED 0" if ln.startswith("RULED ") else ln for ln in linesA], tA)
+    p5 = performed_problems(linesA[:-1] + ["STOP typed answer NYQ 55:70"] + linesA[-1:], tA)
+    return (performed_problems(linesA, tA) == []
+            and len(zero) == 3 and _has(zero, "Status is 'NOT PERFORMED'") and _has(zero, "Provenance lines")
+            and _has(zero, "NOT_RULED 0 and TYPED 0")
+            and _has(performed_problems(linesA, None), "the record is absent")
+            and len(p2) == 1 and _has(p2, "not 'PERFORMED'")
+            and len(p3) == 1 and _has(p3, "Provenance lines, expected 1")
+            and len(p4) == 1 and _has(p4, "NOT_RULED 0 and TYPED 0 are required")
+            and len(p5) == 1 and _has(p5, "a typed answer is a developer stop"))
+
+
+def _c17(x):
+    """render_guard: refuses when the record is committed at the head, or when the output path exists."""
+    rec = (_sha("c17"), "docs(57-06): record", {RECORD_PATH: x["t1"].encode("utf-8")})
+    w, _, _ = _world([rec])
+    g1 = render_guard(w, rec[0], "out.md", False)
+    g2 = render_guard(x["loader"], PACKET_LABEL, "out.md", True)
+    return (len(g1) == 1 and _has(g1, "is committed at")
+            and len(g2) == 1 and _has(g2, "already exists")
+            and render_guard(x["loader"], PACKET_LABEL, "out.md", False) == [])
+
+
 def self_test_cases() -> list[tuple]:
     """[(name, case function over ctx, target function name, disarm stub)]."""
     loader, exp, packet = _world()
@@ -1150,6 +1229,8 @@ def self_test_cases() -> list[tuple]:
         ("c13", c13, "answers_problems", _none_list),
         ("c14", c14, "call_shape_rule", _none_list),
         ("c15", c15, "derive_status", _stub_derive_no_not_performed),
+        ("c16", _c16, "performed_problems", _none_list),
+        ("c17", _c17, "render_guard", _none_list),
     ], ctx
 
 
@@ -1194,7 +1275,7 @@ def run_case(name: str, fn, target: str, stub, ctx: dict) -> bool:
 
 
 def self_test() -> int:
-    total = 15
+    total = 17
     try:
         cases, ctx = self_test_cases()
     except Exception as exc:  # a crash fails every case; it is reported, never hidden
@@ -1237,10 +1318,21 @@ def run_rehearse(loader, base: str, end: str) -> int:
     return 0 if lines[-1] == f"REHEARSE {len(FORMS)}/{len(FORMS)}" else 1
 
 
+def render_guard(loader, head: str, out_path: str, out_exists: bool) -> list[str]:
+    """CR57-04: --render never overwrites the committed record (at HEAD, whatever --end is) or any file."""
+    out: list[str] = []
+    if loader.show(head, RECORD_PATH) is not None:
+        out.append(f"{RECORD_NAME} is committed at {head[:10]}; --render never overwrites it")
+    if out_exists:
+        out.append(f"the output path {out_path} already exists; --render never overwrites a file")
+    return out
+
+
 def run_render(loader, answers_path: str, out_path: str, end: str) -> int:
     exp, _, _, problems = packet_state(loader, BASE, end)
     if loader.show(end, RECORD_PATH) is not None:
         problems.append(f"{RECORD_NAME} is already committed at {end[:10]}; it is never overwritten")
+    problems += render_guard(loader, "HEAD", out_path, Path(out_path).exists())
     answers = None
     if not problems:
         try:
@@ -1255,7 +1347,8 @@ def run_render(loader, answers_path: str, out_path: str, end: str) -> int:
         print("\n".join(f"PROBLEM {p}" for p in problems))
         print("NOTHING WRITTEN")
         return 1
-    Path(out_path).write_bytes(text.encode("utf-8"))
+    with open(out_path, "xb") as fh:
+        fh.write(text.encode("utf-8"))
     print(f"WROTE {out_path}")
     return 0
 
@@ -1295,6 +1388,10 @@ def main(argv: list[str]) -> int:
                 return run_packet(loader, base, end)
             if flags == {"--rehearse"}:
                 return run_rehearse(loader, base, end)
+            if flags == {"--require-performed"}:
+                lines = require_performed_lines(loader, base, end)
+                print("\n".join(lines))
+                return 0 if lines[-1] == "PROBLEMS 0" else 1
             if not flags:
                 lines = check_lines(loader, base, end)
                 print("\n".join(lines))

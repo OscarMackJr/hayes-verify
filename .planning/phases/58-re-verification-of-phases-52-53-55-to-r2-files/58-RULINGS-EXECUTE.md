@@ -42,3 +42,20 @@ standing rule (a Critical is always gap-closed before a phase closes); the quest
 
 **Scope:** R58E-02 covers WR58-01, WR58-02 and WR58-03 (with CR58-01 under the standing rule), by one gap plan 58-07,
 with no further review round. It does not cover the Info findings IN58-01..05, which stay open as information.
+
+## R58E-03 -- V12, the R1 size/sha256 pin (gap plan 58-07)
+
+Arose from the plan-checker's warning W4 on the draft of `58-07-PLAN.md`: V12 appears in the code review's table but was
+not named in the R58E-02 question, so R58E-02 does not cover it (a ruling covers only what its question named).
+
+**Question as asked:** Gap plan 58-07 (R58E-02). The code review's table also lists V12: the R1 size/sha256 pin of each original (byte count and sha256) can be deleted from 58-R2-CHECK with the self-test still printing 29/29. It is largely redundant with R1's byte comparison and quiet diff, because the BASE blob cannot change. The plan-checker measured that it is still drivable as a single fault: changing one non-token byte in both the BASE and end blobs of 52 fires only the size/sha problem. Your R58E-02 question named seven WR58-03 sub-legs and not this one. Is V12 closed in 58-07 too?
+
+**Options offered, in order:**
+- `Close it too (Recommended)` -- "Add mutant m39 for the R1 size/sha pin, with the same single-clause removal proof, and move the pinned self-test total from 42 to 43. Nothing else changes."
+- `Leave it open` -- "58-07 closes only what R58E-02 named. V12 is recorded in the SUMMARY as a Warning sub-leg left open by your ruling, carried to the milestone audit."
+
+**Option selected (verbatim):** "Close it too (Recommended)"
+
+**Free-text notes:** none.
+
+**Scope:** R58E-03 covers V12 only (mutant m39; pinned self-test total 43).

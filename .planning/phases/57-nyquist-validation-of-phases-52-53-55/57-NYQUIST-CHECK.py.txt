@@ -24,6 +24,7 @@ Modes:
 EV is the commit that added 57-RUN-NODES.txt. Verdicts are computed from --base and EV only, so a later
 commit that touches other paths changes no verdict. Later scripts import this file with
 runpy.run_path(..., run_name="p57_nyquist"); the __main__ guard keeps that import free of side effects.
+Rules E3 (each transcript at --end equals EV) and T6 (the '# final:' line reconciles with its status lines) close CR57-01 and CR57-02.
 """
 from __future__ import annotations
 
@@ -643,6 +644,78 @@ RULES = {"B": rule_B, "BE": rule_BE, "E": rule_E, "T1": rule_T1, "T2": rule_T2, 
 CHECK_ORDER = ("T1", "T2", "T3", "T4", "T5", "L1", "L2", "D", "F")
 
 
+def rule_E3(ctx: Ctx) -> list[str]:
+    """CR57-01: each transcript at --end must equal its bytes at EV (absent at both counts as equal)."""
+    problems = []
+    for path in TRANSCRIPTS:
+        if ctx.loader.show(ctx.end, path) != ctx.raw.get(path):
+            problems.append(f"E3 evidence: {path.rsplit('/', 1)[1]} at {ctx.end[:10]} differs from EV "
+                            f"{ctx.ev[:10]} (edited or deleted after EV)")
+    return problems
+
+
+FINAL_RES = re.compile(r"(.+?) in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?")
+PART_RES = re.compile(r"(\d+) ([a-z]+)")
+FINAL_KEYS = ("passed", "failed", "skipped", "xfailed", "xpassed", "deselected", "warning", "warnings",
+              "error", "errors")
+
+
+def rule_T6(ctx: Ctx) -> list[str]:
+    """CR57-02: the '# final:' line of a pytest transcript must reconcile with its status lines."""
+    problems = []
+    for path in PYTEST_TRANSCRIPTS:
+        data = ctx.raw.get(path)
+        if data is None:
+            continue
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        lines = _body(text)
+        finals = [x for x in lines if x.startswith("# final: ")]
+        if len(finals) != 1:
+            continue
+        n_passed = sum(1 for x in lines if x.startswith("PASSED "))
+        n_failed = sum(1 for x in lines if x.startswith("FAILED "))
+        n_error = sum(1 for x in lines if x.startswith("ERROR "))
+        n_xfail = sum(1 for x in lines if x.startswith("XFAIL "))
+        n_xpass = sum(1 for x in lines if x.startswith("XPASS "))
+        n_skip = 0
+        for x in lines:
+            if x.startswith("SKIPPED "):
+                m = SKIP_RE.fullmatch(x)
+                if m:
+                    n_skip += int(m[1])
+        details: list[str] = []
+        got: dict[str, int] = {}
+        m = FINAL_RES.fullmatch(finals[0][len("# final: "):])
+        if not m:
+            details.append("unparsable")
+        else:
+            for part in m[1].split(", "):
+                pm = PART_RES.fullmatch(part)
+                if not pm or pm[2] not in FINAL_KEYS or pm[2] in got:
+                    details.append(f"unreadable part {part!r}")
+                else:
+                    got[pm[2]] = int(pm[1])
+            for key, seen in (("passed", n_passed), ("failed", n_failed), ("skipped", n_skip),
+                              ("xfailed", n_xfail), ("xpassed", n_xpass)):
+                if got.get(key, 0) != seen:
+                    details.append(f"{key} {got.get(key, 0)} in the final line, {seen} status lines")
+        final_err = got.get("error", 0) + got.get("errors", 0)
+        if final_err or n_error:
+            details.append(f"errors {final_err} in the final line, {n_error} ERROR lines")
+        if details:
+            problems.append(f"T6 {path.rsplit('/', 1)[1]}: the '# final:' line does not reconcile with "
+                            f"its status lines: {'; '.join(details)}")
+    return problems
+
+
+RULES["E3"] = rule_E3
+RULES["T6"] = rule_T6
+CHECK_ORDER = CHECK_ORDER + ("E3", "T6")
+
+
 def run_check(loader, base: str, end: str, pending_ok: bool = False) -> dict:
     """Runs the registered rules; returns totals (or None), pending lines, problems and the rows."""
     ctx = Ctx(loader, base, end)
@@ -1230,6 +1303,61 @@ def baseline() -> bool:
 
 EXTRA_CASES: list = [
     ("s12", lambda: map_world(change=True), lambda r: has_code(r, "M2"), "M"),
+]
+
+REF_RESUME = ("tests/test_run_service_resume.py::"
+              "test_the_entry_digest_check_refuses_alone_with_the_content_check_disarmed")
+
+
+def _main_refs() -> list[str]:
+    long = split_lists()[1]
+    return [r for r in node_list() if r not in long]
+
+
+def _final_over(line: str) -> bytes:
+    refs = _main_refs()
+    text = pytest_text(refs).decode("utf-8")
+    old = f"# final: {len(refs)} passed in 10.00s"
+    if text.count(old) != 1:
+        raise ValueError("the default final line was not found exactly once")
+    return text.replace(old, line).encode("utf-8")
+
+
+def _tail_world(tail, **kw):
+    w = world(tail=tail, **kw)
+    w.self_end = tail[-1][0]
+    return w
+
+
+def _swapped_record() -> bytes:
+    lines = record_text().decode("utf-8").split("\n")
+    idx = [i for i, x in enumerate(lines) if x.startswith("RUN ")]
+    lines[idx[0]], lines[idx[1]] = lines[idx[1]], lines[idx[0]]
+    return "\n".join(lines).encode("utf-8")
+
+
+EXTRA_CASES += [
+    ("s16", lambda: _tail_world([(_sha("tail57a"), "docs: edit", {RUN_NODES: pytest_text(
+        _main_refs(), extra=[f"FAILED {REF_RESUME} - x"])})]),
+     lambda r: has_code(r, "E3"), "E3"),
+    ("s17", lambda: _tail_world([(_sha("tail57b"), "docs: delete", {RUN_NODES: None})]),
+     lambda r: has_code(r, "E3"), "E3"),
+    ("s18", lambda: world(ev_over={RUN_NODES: _final_over(f"# final: {len(_main_refs()) + 1} passed in 10.00s")}),
+     lambda r: has_code(r, "T6"), "T6"),
+    ("s19", lambda: world(ev_over={RUN_NODES: _final_over(
+        f"# final: 1 failed, {len(_main_refs())} passed in 10.00s")}),
+     lambda r: has_code(r, "T6"), "T6"),
+    ("s20", lambda: world(ev_over={RUN_NODES: _final_over(
+        f"# final: {len(_main_refs())} passed, 1 error in 10.00s")}),
+     lambda r: has_code(r, "T6"), "T6"),
+    ("s21", lambda: world(ev_over={RUN_NODES: _final_over("# final: all good")}),
+     lambda r: has_code(r, "T6"), "T6"),
+    ("s22", lambda: world(ev_over={RUN_NODES: _final_over(
+        f"# final: {len(_main_refs())} passed, 2 skipped in 10.00s")}),
+     lambda r: has_code(r, "T6"), "T6"),
+    ("s23", lambda: world(ev_over={RUN_NODES: _final_over(
+        f"# final: {len(_main_refs())} passed, 1 xfailed in 10.00s")}),
+     lambda r: has_code(r, "T6"), "T6"),
 ]
 
 

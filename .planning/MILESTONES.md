@@ -1,5 +1,39 @@
 # Milestones
 
+## v6.3 DEMO-4 Record Closure (Shipped: 2026-11-20)
+
+**Phases completed:** 3 phases (56-58), 21 plans
+**Requirements:** 6/6 ticked (LGOV-01, LMETA-01, LREC-01, LREC-02, LNYQ-01, LVER-01)
+**Timeline:** 2026-11-19 → 2026-11-20, 97 commits from `v6.2` to df1d4aaa43 (the close commit not counted); close commit: see tag v6.3 (local, annotated, not pushed)
+**Audit:** `v6.3-MILESTONE-AUDIT.md` (c49c9f0cf0) — status `tech_debt`, no gaps; phases 3/3 passed (56 24/24, 57 4/4, 58 4/4); requirements 6/6 `[x]` and Complete (strict 3-source matrix 5/6, LNYQ-01 partial on SUMMARY metadata only); integration 9/9; flows 5/5; Nyquist 57 and 58 compliant, 56 missing; two items needing a ruling, ruled as C3 and C4. The close rests on it; it is not edited or moved
+
+**Delivered:** on fixtures and records only (start rulings Q2, Q6), the four items v6.2 carried and the Q13
+disclosure, nothing else: the v6.3 dispatch rule (LGOV-01); the 55-07/08/09 SUMMARYs (LMETA-01, closes C5);
+the two stale ROADMAP lines fixed line-neutrally (LREC-01, closes C9) and the Phase 54 full-sha commands
+disclosed (LREC-02); Nyquist for 52/53/55 with 52 N/A, 54 on P54_W4, 37 rows mapped and 16 residual rows
+ruled by the developer (LNYQ-01, closes C8); and new round-2 re-verifications of 52, 53 and 55, all passed,
+with 52's item 2 settled by a re-run of the v6.1 closing tests (79 passed, exit 0) and every HEAD-red check
+named with its ruling (LVER-01, closes C7). No `src/`, `schemas/`, `tests/` or `scripts/` file changed. No
+run was prepared or started. CLAUDE.md § Scope is unamended and CLAUDE.md is byte-unchanged in HEAD; the
+developer's uncommitted CLAUDE.md swap and draft re-pin stay uncommitted.
+
+**Rulings:** start Q1-Q16; R56-01; the Phase 57 residual checkpoint (16 rows "Accept as ruled residual",
+8bcdc1a6bc); R57E-01, R57E-02; D58-01, D58-02, R58-01, R58-02; R58E-01 (52 SC4 judged at Phase 52's end),
+R58E-02 and R58E-03 (58-R2-CHECK review gap-closed, SELF-TEST 43/43), R58E-04 (SC1 directory reading). Close
+rulings (df1d4aaa43): C1 "/gsd-complete-milestone v6.3"; C2 "Local annotated v6.3 tag (Recommended)"; C3
+META-57 "Close, carry it (Recommended)"; C4 NYQ-56 "Accept as recorded (Recommended)".
+
+**Known gaps at close:** META-57, carried by C3 (LNYQ-01 in no Phase 57 SUMMARY `requirements-completed`;
+57-10-SUMMARY.md has no frontmatter). Open Info review findings kept as information (CR57-08..16,
+CR57R2-05..12, CR57R3-02..05, IN58-01..05). Standing, each ruled: 52-RECORDS PROBLEMS 2, 53-XF PROBLEMS 7,
+55-GATE PROBLEMS 1 at HEAD; 52 SC4 judged at 994578fbfe; 16 Nyquist rows are ruled residuals. Disclosed: the
+v6.3 test runs read the developer's uncommitted `tests/demo3_run_request_draft.py`; the original
+52/53/55-VERIFICATION.md files still read `human_needed` by design, superseded by the -R2 files. Outside
+v6.3 and not applied: the EMS 2.0.3 re-pin notice. NEXT and NEXT_NONE keep the v6.0 selections; the next
+milestone is undecided. The full list is in the audit and the archive.
+
+**Archive:** `milestones/v6.3-ROADMAP.md`, `milestones/v6.3-REQUIREMENTS.md`; close rulings `v6.3-CLOSE-RULINGS.md`; audit `v6.3-MILESTONE-AUDIT.md`. Next milestone: undecided.
+
 ## v6.2 DEMO-4 Debt Closure (Shipped: 2026-11-19)
 
 **Phases completed:** 4 phases (52-55), 28 plans

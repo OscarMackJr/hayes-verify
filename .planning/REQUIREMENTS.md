@@ -61,7 +61,7 @@ is the three C5 SUMMARYs under `.planning/phases/55-*` (Q8, Q12).
 
 ### LVER — Re-verification (Phase 58)
 
-- [ ] **LVER-01**: Phases 52, 53 and 55 are re-verified, after LMETA-01, LREC-01/02 and LNYQ-01, to new
+- [x] **LVER-01**: Phases 52, 53 and 55 are re-verified, after LMETA-01, LREC-01/02 and LNYQ-01, to new
   `-R2` VERIFICATION files outside `.planning/phases/52-*`..`55-*`; the originals
   (`52-VERIFICATION.md`, `53-VERIFICATION.md`, `55-VERIFICATION.md`) are byte-unchanged; 52's item 2 is
   settled by re-running `tests/test_v61_closing_packet.py` and `tests/test_v61_closing_gate.py` at
@@ -91,7 +91,7 @@ is the three C5 SUMMARYs under `.planning/phases/55-*` (Q8, Q12).
 | LREC-01 | Phase 56 | Complete (61132a540a: ROADMAP :302 Q1-Q23, :2476 8 plans/8 waves; raw-byte, line-neutral) |
 | LREC-02 | Phase 56 | Complete (399c2fe93a: 56-RECORD.md LREC-02, R1-R8 as measured, R56-01; audit unchanged) |
 | LNYQ-01 | Phase 57 | Complete (57-PHASE52-NA-RECORD/57-PHASE54-W4-RECORD dba588f65e; 57-NYQUIST-MAP 040a136beb, 37 rows 17/4/3/13; checkpoint 8bcdc1a6bc, 16 of 16 ruled; 57-VERIFICATION passed 4/4 8a4444da39) |
-| LVER-01 | Phase 58 | Pending |
+| LVER-01 | Phase 58 | Complete (58-52/53/55-VERIFICATION-R2 96ddc7e758/47396cc360/70a15af18c, all passed; 52 item 2 run 3cad65bcb5, 79 passed exit 0; HEAD-red 2/7/1 named with R52-03+R58-01/C4/post-REC+R58-02; SC4 R58E-01; check gap-closed 17af230a82 SELF-TEST 43/43; gate 41b87d0cf1 STATUS 52/53/55 passed) |
 
 ---
 *Requirements defined: 2026-11-19 under the v6.3 start rulings Q1-Q14; wording is the orchestrator's,

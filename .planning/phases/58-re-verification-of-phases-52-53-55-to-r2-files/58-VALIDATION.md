@@ -1,9 +1,9 @@
 ---
 phase: 58
 slug: re-verification-of-phases-52-53-55-to-r2-files
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-11-19
 ---
 
@@ -46,13 +46,13 @@ Requirement-level map (task ids are bound by the plans).
 
 | Req / SC | Behavior | Test Type | Automated Command | File Exists | Status |
 |----------|----------|-----------|-------------------|-------------|--------|
-| LVER-01 / SC1 | three -R2 files in the 58 directory, goal-backward, each naming the last Phase 56 commit `bc6046c19550108de2b09e039019331df801c314` and the last Phase 57 commit (pinned at planning) in full; the originals unchanged | record check + git | `58-R2-CHECK.py.txt` legs R1, R2; `git diff --quiet d37e54d481 HEAD -- .planning/phases/5[235]-*/5?-VERIFICATION.md` exits 0 | ❌ W0 (58-01) | ⬜ pending |
-| LVER-01 / SC2 | the 52 item-2 transcript at a named HEAD: the 5-line header with worktree lines, `# pytest_exit:` read from pytest, the summary lines, `# final:` | record check | leg R7 | ❌ W0 (58-01, 58-02) | ⬜ pending |
-| LVER-01 / SC3 | each HEAD-red check named with its ruling (52-RECORDS 2 by R52-03; 53-XF 7 by C4; 55-GATE 1 by the post-REC ruling); any other red check listed as a developer finding | record check | leg R3 | ❌ W0 (58-01) | ⬜ pending |
-| LVER-01 / SC4 | no code, schema, test, script or CLAUDE.md change | git | `git diff --quiet d37e54d481 HEAD -- src schemas tests scripts CLAUDE.md` exits 0 (leg R8 and the gate) | ✅ | ⬜ pending |
-| D58-02 | `status: passed` only if every human item cites a committed ruling (quote a byte substring of `git show <commit>:<path>`) or the measured green run; R58-01/R58-02 cited for 52-1 and 55-1 | record check | legs R4, R6 | ❌ W0 (58-01) | ⬜ pending |
-| Disclosures | no disclosure of an original dropped (token counts) | record check | leg R5 | ❌ W0 (58-01) | ⬜ pending |
-| Dispatch | every Phase 58 PLAN carries the permitted-paths section | record check | `56-DISPATCH-CHECK.py.txt` -> `PROBLEMS 0` | ✅ | ⬜ pending |
+| LVER-01 / SC1 | three -R2 files in the 58 directory, goal-backward, each naming the last Phase 56 commit `bc6046c19550108de2b09e039019331df801c314` and the last Phase 57 commit (pinned at planning) in full; the originals unchanged | record check + git | `58-R2-CHECK.py.txt` legs R1, R2; `git diff --quiet d37e54d481 HEAD -- .planning/phases/5[235]-*/5?-VERIFICATION.md` exits 0 | ✅ | ✅ green |
+| LVER-01 / SC2 | the 52 item-2 transcript at a named HEAD: the 5-line header with worktree lines, `# pytest_exit:` read from pytest, the summary lines, `# final:` | record check | leg R7 | ✅ | ✅ green |
+| LVER-01 / SC3 | each HEAD-red check named with its ruling (52-RECORDS 2 by R52-03; 53-XF 7 by C4; 55-GATE 1 by the post-REC ruling); any other red check listed as a developer finding | record check | leg R3 | ✅ | ✅ green |
+| LVER-01 / SC4 | no code, schema, test, script or CLAUDE.md change | git | `git diff --quiet d37e54d481 HEAD -- src schemas tests scripts CLAUDE.md` exits 0 (leg R8 and the gate) | ✅ | ✅ green |
+| D58-02 | `status: passed` only if every human item cites a committed ruling (quote a byte substring of `git show <commit>:<path>`) or the measured green run; R58-01/R58-02 cited for 52-1 and 55-1 | record check | legs R4, R6 | ✅ | ✅ green |
+| Disclosures | no disclosure of an original dropped (token counts) | record check | leg R5 | ✅ | ✅ green |
+| Dispatch | every Phase 58 PLAN carries the permitted-paths section | record check | `56-DISPATCH-CHECK.py.txt` -> `PROBLEMS 0` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -60,7 +60,7 @@ Requirement-level map (task ids are bound by the plans).
 
 ## Wave 0 Requirements
 
-- [ ] `58-R2-CHECK.py.txt` with legs R1-R8 and a self-test with a negative control per leg (58-01)
+- [x] `58-R2-CHECK.py.txt` with legs R1-R8 and a self-test with a negative control per leg (58-01, a1115c6913; gap-closed by 58-07 at 17af230a82, SELF-TEST 43/43 under R58E-02/R58E-03)
 - Framework install: none.
 
 Pre-registered before the first -R2 is written:
@@ -84,11 +84,11 @@ Pre-registered before the first -R2 is written:
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 60s for record checks
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 60s for record checks
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-11-20 by the orchestrator from the gate re-run `58-GATE-RUN-R2.txt` (41b87d0cf1): every row below is green by its named command. Not a developer ruling.

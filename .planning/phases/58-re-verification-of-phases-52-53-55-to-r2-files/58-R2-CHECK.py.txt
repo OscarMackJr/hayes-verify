@@ -1,0 +1,1443 @@
+# 58-R2-CHECK -- record check over the three Phase 58 -R2 re-verification files and the 52 item-2 run transcript.
+#
+# Agent-written (plan 58-01 Tasks 1-2; LVER-01, ROADMAP Phase 58 SC1-SC4; D58-01; D58-02). It rules on nothing and
+# writes nothing; the self-test mutates data in memory only.
+# Run: ./.venv/Scripts/python.exe -B <this file> --base <40-hex> --end <rev> [--pending-ok] [--from-worktree]
+#      ./.venv/Scripts/python.exe -B <this file> --self-test
+# --base must equal BASE in full (a short sha prints USAGE and exits 2). Standard library only.
+# Legs: R0 human items of the originals, R1 originals byte-unchanged, R2 -R2 structure, needles, headings and pinned
+#       commits, R3 ruled HEAD-red checks and companions, R4 citations against git bytes, R5 disclosure tokens in the
+#       disclosures section, R6 status rule (D58-02), R7 transcript format and green predicate (D58-01), R8 scope.
+# Guards (GUARDS) are called by the rules only through GUARDS[name], so the self-test can stub them.
+from __future__ import annotations
+
+import copy
+import hashlib
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+BASE = "d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae"
+P58_BASE = "441be7a5908ca0cdd5022cf67d6d9b7af25bd940"
+P56_LAST = "bc6046c19550108de2b09e039019331df801c314"
+P57_LAST = "b09e182116fbc1702befa25782febe4d763a9e32"
+P57_TRACK = "7a02d909e906ec92f2333bd26d738a04d3a06ffa"
+
+DIRS = {
+    52: ".planning/phases/52-records-dispatch-rule-metadata-phase-50-round-3-phase-48-line",
+    53: ".planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures",
+    54: ".planning/phases/54-nyquist-validation-of-phases-48-51",
+    55: ".planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling",
+    56: ".planning/phases/56-records-dispatch-rule-55-summaries-roadmap-lines-full-sha",
+    57: ".planning/phases/57-nyquist-validation-of-phases-52-53-55",
+}
+PH = ".planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files"
+PHASES = (52, 53, 55)
+
+ORIGINALS = {
+    52: (DIRS[52] + "/52-VERIFICATION.md", 15966,
+         "6c86461e3f5e64a07d8c54aad8a2f4af60ca271df2f598a757dd98eefb0acedb"),
+    53: (DIRS[53] + "/53-VERIFICATION.md", 18116,
+         "f0fa14f4766c8234d8e4238548c8709e86cd29b4d8f5aa45af4e177787062d9a"),
+    55: (DIRS[55] + "/55-VERIFICATION.md", 16834,
+         "ad7704a54289deb78db24b6f635fea1773aa4416f579e9ae55e61be1018235df"),
+}
+ITEMS = {52: ["52-1", "52-2"], 53: ["53-1", "53-2"], 55: ["55-1"]}
+ITEM_COUNTS = {52: (2, 2), 53: (2, 2), 55: (1, 1)}
+SC_COUNT = {52: 4, 53: 5, 55: 5}
+R2_PATHS = {
+    52: PH + "/58-52-VERIFICATION-R2.md",
+    53: PH + "/58-53-VERIFICATION-R2.md",
+    55: PH + "/58-55-VERIFICATION-R2.md",
+}
+TRANSCRIPT = PH + "/58-52-ITEM2-RUN.txt"
+CMD58 = (
+    "./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock "
+    "tests/test_v61_closing_packet.py tests/test_v61_closing_gate.py"
+)
+V61_FILES = ("tests/test_v61_closing_packet.py", "tests/test_v61_closing_gate.py")
+BASETEMP_OPT = "--base" + "temp"
+EV58 = "EV58_FULL_SHA"
+
+# Pre-authored by the planner (PRE/cites-5?.md, sha256 b68a9177..., 183bc594..., 29cda3d6...), copied byte for byte.
+PIN_CITES = {
+    52: [
+        '- cite 52-1 q 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Question as asked:** W52-01: the Phase 52 records check reports one problem at HEAD, in its whole-file ROADMAP leg. Ids: W52-01."',
+        '- cite 52-1 s 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Option selected (verbatim):** "Accept the outcome as recorded""',
+        '- cite 52-1 q 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Question as asked:** Planning pick R52-03: W52-01 judged at commit 8eddc654d6, with nothing changed. Id: R52-03."',
+        '- cite 52-1 s 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Option selected (verbatim):** "Ratify""',
+        '- cite 52-1 q 441be7a5908ca0cdd5022cf67d6d9b7af25bd940 .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-RULINGS-PLAN.md :: "May the 52 -R2 cite W52_01 + R52_03 as settling item 1 for both problems?"',
+        '- cite 52-1 s 441be7a5908ca0cdd5022cf67d6d9b7af25bd940 .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-RULINGS-PLAN.md :: "**Option selected (verbatim):** "Yes, both problems settled (Recommended)""',
+        '- cite 52-2 q b7598798b71b9a6c7d1e5b0e7687be546b0c721a .planning/v6.3-MILESTONE-START-RULINGS.md :: "Every human item was later ruled except 52\'s item 2 (re-run tests/test_v61_closing_packet.py and test_v61_closing_gate.py at HEAD after the back-fill)."',
+        '- cite 52-2 s b7598798b71b9a6c7d1e5b0e7687be546b0c721a .planning/v6.3-MILESTONE-START-RULINGS.md :: "**Option selected (verbatim):** "Re-verify to new files (Recommended)""',
+        '- cite 52-2 r EV58_FULL_SHA .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-52-ITEM2-RUN.txt :: "# pytest_exit: 0"',
+        '- cite 52-2 r EV58_FULL_SHA .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-52-ITEM2-RUN.txt :: "# final: 79 passed in "',
+        '- cite red-52 q 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Question as asked:** Planning pick R52-03: W52-01 judged at commit 8eddc654d6, with nothing changed. Id: R52-03."',
+        '- cite red-52 s 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Option selected (verbatim):** "Ratify""',
+    ],
+    53: [
+        '- cite 53-1 q 37d86385cf1ca21787e60cb517e8eb3b2c2f9ab3 .planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures/53-EMS-RECORD.md :: "Question as asked: "Phase 53 EMS records differ. Record 1 (before 53-06): c04763d97e6356fc0143b713e70e3ca680044115 / feature/ems-aa3-archive-applicability-authority / 118."',
+        '- cite 53-1 s 37d86385cf1ca21787e60cb517e8eb3b2c2f9ab3 .planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures/53-EMS-RECORD.md :: "**Option selected (verbatim):** "Disclose and continue""',
+        '- cite 53-1 q 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Question as asked:** The Phase 53 EMS records 1, 2 and 3 differ in their commit line; the three rulings recorded on them. Ids: EMS53-RECORDS."',
+        '- cite 53-1 s 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Option selected (verbatim):** "Accept the outcome as recorded""',
+        '- cite 53-2 q 1291dac3fd8ca10bab028986cff8ee2eb7fb5911 .planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures/53-EMS-RECORD.md :: "Question as asked: "Shard-3 run 3 (20:34-21:07, the run plan 53-08 uses) has no EMS record after it."',
+        '- cite 53-2 s 1291dac3fd8ca10bab028986cff8ee2eb7fb5911 .planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures/53-EMS-RECORD.md :: "Selection (verbatim): "Take Record 3 now (Recommended)""',
+        '- cite 53-2 q 230762169db0ccd90cd7b64f6ad597d8b158dc23 .planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures/53-EMS-RECORD.md :: "Records can\'t show whether it moved during run 3 (20:34-21:07) or after. How should Phase 53 treat this?""',
+        '- cite 53-2 s 230762169db0ccd90cd7b64f6ad597d8b158dc23 .planning/phases/53-code-debt-compare-default-seal-checks-comment-expected-failures/53-EMS-RECORD.md :: "Selection (verbatim): "Disclose, close Phase 53""',
+        '- cite 53-2 q 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Question as asked:** The Phase 53 EMS records 1, 2 and 3 differ in their commit line; the three rulings recorded on them. Ids: EMS53-RECORDS."',
+        '- cite 53-2 s 1ec1ad6674b480b809dfdd399220f538177fa100 .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-CHECKPOINT-CLOSING-GATE.md :: "**Option selected (verbatim):** "Accept the outcome as recorded""',
+        '- cite red-53 q d1d56936fece2b37b38f6d7ff4a0265decc5e06a .planning/v6.2-CLOSE-RULINGS.md :: "**Question as asked:** C4 XF-HEAD (v6.2-MILESTONE-AUDIT.md): the committed 53-XF-CHECK.py.txt (--base 0b2b9d636d) prints PROBLEMS 0 at the Phase 53 end 91a02ba001 but PROBLEMS 7 at HEAD"',
+        '- cite red-53 s d1d56936fece2b37b38f6d7ff4a0265decc5e06a .planning/v6.2-CLOSE-RULINGS.md :: "**Option selected (verbatim):** "Judged at its phase end""',
+    ],
+    55: [
+        '- cite 55-1 q 054ed51448d9e2975d2eed7b30ea31a4df6bf0ae .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-POSTREC-RULING.md :: "call 1 but was not one of the 40 gate items and is not in the packet, and that the repair `7475a20f81` was"',
+        '- cite 55-1 s 054ed51448d9e2975d2eed7b30ea31a4df6bf0ae .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-POSTREC-RULING.md :: "Selection: `Covered; close Phase 55` -- "Record that the earlier selection covers both the pre-gate disclosure and"',
+        '- cite 55-1 x 37e67f7b5fd6adfaff83884d875c587aa9774d3d .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-POSTREC-RULING.md :: "`Disclose, repair after gate (Recommended)` -- "Record the failure as measured, put it to you at the 55-09 gate,"',
+        '- cite 55-1 q 441be7a5908ca0cdd5022cf67d6d9b7af25bd940 .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-RULINGS-PLAN.md :: "May the 55 -R2 cite it as settling item 1?"',
+        '- cite 55-1 s 441be7a5908ca0cdd5022cf67d6d9b7af25bd940 .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-RULINGS-PLAN.md :: "**Option selected (verbatim):** "Yes, it settles item 1 (Recommended)""',
+        '- cite red-55 q 054ed51448d9e2975d2eed7b30ea31a4df6bf0ae .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-POSTREC-RULING.md :: "call 1 but was not one of the 40 gate items and is not in the packet, and that the repair `7475a20f81` was"',
+        '- cite red-55 s 054ed51448d9e2975d2eed7b30ea31a4df6bf0ae .planning/phases/55-closing-gate-review-packet-governed-suite-blocking-ruling/55-POSTREC-RULING.md :: "Selection: `Covered; close Phase 55` -- "Record that the earlier selection covers both the pre-gate disclosure and"',
+    ],
+}
+
+ALLOWED_SOURCES = [
+    ("1ec1ad6674b480b809dfdd399220f538177fa100", DIRS[55] + "/55-CHECKPOINT-CLOSING-GATE.md"),
+    ("37d86385cf1ca21787e60cb517e8eb3b2c2f9ab3", DIRS[53] + "/53-EMS-RECORD.md"),
+    ("1291dac3fd8ca10bab028986cff8ee2eb7fb5911", DIRS[53] + "/53-EMS-RECORD.md"),
+    ("230762169db0ccd90cd7b64f6ad597d8b158dc23", DIRS[53] + "/53-EMS-RECORD.md"),
+    ("054ed51448d9e2975d2eed7b30ea31a4df6bf0ae", DIRS[55] + "/55-POSTREC-RULING.md"),
+    ("37e67f7b5fd6adfaff83884d875c587aa9774d3d", DIRS[55] + "/55-POSTREC-RULING.md"),
+    ("d1d56936fece2b37b38f6d7ff4a0265decc5e06a", ".planning/v6.2-CLOSE-RULINGS.md"),
+    ("441be7a5908ca0cdd5022cf67d6d9b7af25bd940", PH + "/58-RULINGS-PLAN.md"),
+    ("b7598798b71b9a6c7d1e5b0e7687be546b0c721a", ".planning/v6.3-MILESTONE-START-RULINGS.md"),
+    ("8bcdc1a6bca2afe72a2f13d59871a554c8aa7f69", DIRS[57] + "/57-CHECKPOINT-NYQ.md"),
+]
+RULING_PHRASE = b"orchestrator's own AskUserQuestion"
+
+TOKENS = {
+    52: {
+        "human_needed": 2, "W52-01": 10, "R52-01": 2, "R52-02": 1, "V50R3-01": 3, "8eddc654d6": 4,
+        "aa945a34b4": 6, "3138046c41": 5, "DRIFT 13": 3, "agent pick": 2, "Agent reading": 1,
+        "not reproduced": 2, "UNCERTAIN": 1, "foreign": 2, "Working tree, not Phase 52": 1, "uncommitted": 1,
+        "PROBLEMS 321": 1, "T-52-05": 1, "KREC-01": 4, "Q23": 4, "79 passed": 2, "418bf1eaee": 7, "D52-03": 4,
+    },
+    53: {
+        "Disclose and continue": 10, "R53-03": 6, "R53-01": 2, "R53-08": 3, "NOT WIRED": 1, "c04763d97e": 3,
+        "7ffec8e19e": 3, "4c88c05d41": 1, "0db7ee4b37": 1, "37d86385cf": 2, "154bbb3fb7": 1, "1281e57c58": 1,
+        "DRIFT 134": 1, "1151": 1, "1192": 1, "780": 4, "560.42s": 1, "unbracketed": 2, "numbering-error": 1,
+        "standby": 2, "go   no helper": 2, "Evidence limits": 1, "not re-run": 1, "D53-06": 2,
+        "Tests only first": 2, "cosmetic": 1, "draft": 2,
+    },
+    55: {
+        "7475a20f81": 7, "PROBLEMS 1": 2, "4121.48": 2, "3487.39": 1, "b8a5a9a5": 2, "4782e4ad": 2,
+        "1 skipped": 1, "measured_on": 1, "add_item": 1, "ITEM_TITLES": 1, "rehearsal flag": 1, "WR2-3": 1,
+        "R55-04": 2, "R55-07": 1, "D55-07": 1, "1352": 2, "Disclose, repair after gate": 3, "gap plan": 5,
+        "1ec1ad6674": 3, "37e67f7b5f": 4, "658444f155": 1, "Inherent limit": 1, "I did not re-run": 1,
+    },
+}
+
+HEADINGS = [
+    "## Observable truths (re-derived from ROADMAP Phase NN success criteria)",
+    "## Human items of the original",
+    "## Ruled HEAD-red checks",
+    "## Other checks run",
+    "## Disclosures carried from the original",
+    "## What Phases 56 and 57 changed for this phase",
+    "## Findings for the developer",
+]
+DISC_HEADING = "## Disclosures carried from the original"
+CHANGED_HEADING = "## What Phases 56 and 57 changed for this phase"
+FINDINGS_HEADING = "## Findings for the developer"
+RED_HEADING = "## Ruled HEAD-red checks"
+OTHER_HEADING = "## Other checks run"
+CHANGED_NEEDLES = {
+    52: ["61132a540a", "57-PHASE52-NA-RECORD.md", "R58-01", "one problem", "PROBLEMS 2"],
+    53: ["8bcdc1a6bc", "--require-performed", "RULED 16", "53:48", "53:50", "53:51", "53:52", "53:54", "53:55",
+         "53:80", "superseded", "f7c4656bfb"],
+    55: ["b949c42de4", "7475a20f81", "8bcdc1a6bc", "--require-performed", "R58-02", "recorded as a description",
+         "55:66", "55:67", "55:68", "55:69", "55:70", "55:72", "55:93", "55:94", "55:95"],
+}
+DIRTY_NEEDLES = [
+    "uncommitted bytes", "tests/demo3_run_request_draft.py", "CLAUDE.md", "v6_closing_gate",
+    "demo3_run_request_gate", "import demo3_run_request_draft", "worktree_diff_sha256",
+    "-q -rA -p tests.aa4_suite_netblock",
+]
+
+R52_BASE = "3c698a02d19c17778fa5a493c7e0d95c22a69932"
+R53_BASE = "0b2b9d636da6d9a042c8c7daef7568b1caf4c7dd"
+RED = {  # phase -> (path, args, last line, PROBLEM-line prefixes in order)
+    52: (DIRS[52] + "/52-RECORDS-CHECK.py.txt", ["--base", R52_BASE], "PROBLEMS 2",
+         ["PROBLEM K4: ", "PROBLEM K4: "]),
+    53: (DIRS[53] + "/53-XF-CHECK.py.txt", ["--base", R53_BASE, "--end", "HEAD"], "PROBLEMS 7",
+         ["PROBLEM scope: extra ", "PROBLEM changed: tests/suite_shards.json", "PROBLEM tests added/removed differ",
+          "PROBLEM hazard site :597", "PROBLEM hazard site :702", "PROBLEM hazard site :787",
+          "PROBLEM hazard site :896"]),
+    55: (DIRS[55] + "/55-GATE-CHECK.py.txt", [], "PROBLEMS 1",
+         ["PROBLEM 7475a20f81: touches ['tests/test_v62_closing_packet.py'] after R"]),
+}
+RED_ROW = {
+    52: ["52-RECORDS-CHECK.py.txt", "PROBLEMS 2", "R52-03", "1ec1ad6674"],
+    53: ["53-XF-CHECK.py.txt", "PROBLEMS 7", "C4", "Judged at its phase end", "d1d56936fe"],
+    55: ["55-GATE-CHECK.py.txt", "PROBLEMS 1", "Covered; close Phase 55", "054ed51448"],
+}
+NYQ_ARGS = ["--require-performed", "--base", BASE, "--end", "HEAD"]
+COMPANIONS = {  # phase -> [(path, args)]; each expected exit 0, last line PROBLEMS 0
+    52: [(DIRS[52] + "/52-METADATA-CHECK.py.txt", ["--base", R52_BASE]),
+         (DIRS[52] + "/52-R3-CHECK.py.txt", []),
+         (DIRS[57] + "/57-NA-CHECK.py.txt", ["--end", "HEAD"]),
+         (DIRS[56] + "/56-ROADMAP-LINES.py.txt", ["--check"])],
+    53: [(DIRS[53] + "/53-XF-CHECK.py.txt", ["--base", R53_BASE, "--end", "91a02ba001"]),
+         (DIRS[57] + "/57-CHECKPOINT-NYQ-CHECK.py.txt", NYQ_ARGS)],
+    55: [(DIRS[55] + "/55-GATE-CHECK.py.txt", ["--end", "1ec1ad6674"]),
+         (DIRS[55] + "/55-EMS-CHECK.py.txt", []),
+         (DIRS[57] + "/57-CHECKPOINT-NYQ-CHECK.py.txt", NYQ_ARGS)],
+}
+COMP_LAST = "PROBLEMS 0"
+SCOPE_PATHS = ["src", "schemas", "tests", "scripts", "pyproject.toml", ".gitignore", "CLAUDE.md"]
+RUN_SCOPE = ["src", "schemas", "tests", "scripts"]
+EXPECTED55 = [
+    "A\t" + DIRS[55] + "/55-07-SUMMARY.md",
+    "A\t" + DIRS[55] + "/55-08-SUMMARY.md",
+    "A\t" + DIRS[55] + "/55-09-SUMMARY.md",
+]
+TRACK_FILES = (".planning/ROADMAP.md", ".planning/STATE.md", ".planning/REQUIREMENTS.md")
+FM_KEYS = [
+    "phase", "verified", "head_at_verification", "re_verification", "previous_verification",
+    "previous_verification_sha256", "status", "score", "p56_last_commit", "p57_last_commit",
+    "p57_tracking_commit", "findings", "human_items_closed", "human_items_open",
+]
+SC_STATUSES = ("VERIFIED", "FAILED", "UNCERTAIN")
+FINAL_RE = re.compile(r"# final: (\d+) passed in [0-9]+\.[0-9]+s( \(\d+:\d\d:\d\d\))?")
+BODY_PREFIXES = ("PASSED ", "FAILED ", "ERROR ", "SKIPPED ", "XFAIL ", "XPASS ")
+HEX40 = re.compile(r"[0-9a-f]{40}")
+CITE_HEAD = re.compile(r"- cite (\S+) (q|s|x|r) ([0-9a-f]{40}) (\S+)")
+ABSENT_RE = re.compile(
+    r"(?:R2 (?P<a>58-5[235]-VERIFICATION-R2\.md)|R7 (?P<b>58-52-ITEM2-RUN\.txt)) absent at [0-9a-f]{10}"
+)
+USAGE = ("USAGE: 58-R2-CHECK.py.txt --base " + BASE + " --end <rev> [--pending-ok] [--from-worktree]"
+         " | --self-test")
+
+
+# --- git -------------------------------------------------------------------------------------------------------
+
+def _env() -> dict:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(args: list) -> tuple:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout
+
+
+def git_ok(args: list, lp: list) -> bytes:
+    code, out = git(args)
+    if code != 0:
+        lp.append("LOAD git " + " ".join(args) + " exited " + str(code))
+        return b""
+    return out
+
+
+def qdiff(a: str, b: str, paths: list, lp: list) -> int:
+    code, _ = git(["diff", "--quiet", a, b, "--", *paths])
+    if code not in (0, 1):
+        lp.append("LOAD git diff --quiet " + a[:10] + " " + b[:10] + " exited " + str(code))
+    return code
+
+
+def _names(out: bytes) -> list:
+    return [x for x in out.decode("utf-8").split("\n") if x]
+
+
+def _exists_at(rev: str, path: str, lp: list) -> bool:
+    return bool(git_ok(["ls-tree", "--name-only", rev, "--", path], lp).strip())
+
+
+def run_check(path: str, args: list) -> tuple:
+    py = str(ROOT / ".venv" / "Scripts" / "python.exe")
+    proc = subprocess.run([py, "-B", str(ROOT / path), *args], cwd=ROOT, capture_output=True, env=_env())
+    lines = [x.rstrip("\r") for x in proc.stdout.decode("utf-8", "replace").split("\n")]
+    lines = [x for x in lines if x.strip()]
+    last = lines[-1] if lines else ""
+    return (proc.returncode, last, [x for x in lines if x.startswith("PROBLEM ")])
+
+
+# --- load ------------------------------------------------------------------------------------------------------
+
+def load(end: str, from_worktree: bool, run_checks: bool = True) -> dict:
+    lp: list = []
+    t: dict = {"lp": lp}
+    end_sha = git_ok(["rev-parse", "--verify", end + "^{commit}"], lp).decode("utf-8").strip()
+    head_sha = git_ok(["rev-parse", "--verify", "HEAD^{commit}"], lp).decode("utf-8").strip()
+    t["end_sha"], t["head_sha"] = end_sha, head_sha
+    t["history"] = set(_names(git_ok(["rev-list", end_sha], lp)))
+    if end_sha == head_sha:
+        t["end_in_head"], t["end_to_head"] = True, []
+    else:
+        t["end_in_head"] = end_sha in set(_names(git_ok(["rev-list", head_sha], lp)))
+        t["end_to_head"] = _names(git_ok(["diff", "--name-only", end_sha, head_sha], lp))
+    t["orig_base"], t["orig_end"] = {}, {}
+    for n in PHASES:
+        path = ORIGINALS[n][0]
+        t["orig_base"][n] = git_ok(["show", BASE + ":" + path], lp)
+        t["orig_end"][n] = git_ok(["show", end_sha + ":" + path], lp)
+    t["orig_diff_code"] = qdiff(BASE, end_sha, [ORIGINALS[n][0] for n in PHASES], lp)
+    t["scope_code"] = qdiff(BASE, end_sha, SCOPE_PATHS, lp)
+    t["dirs_code"] = qdiff(BASE, end_sha, [DIRS[52], DIRS[53], DIRS[54]], lp)
+    t["dir55_ns"] = _names(git_ok(["diff", "--name-status", BASE, end_sha, "--", DIRS[55]], lp))
+    t["p58_names"] = _names(git_ok(["diff", "--name-only", P58_BASE, end_sha], lp))
+    t["last56"] = git_ok(["log", "-1", "--format=%H", end_sha, "--", DIRS[56]], lp).decode("utf-8").strip()
+    t["last57"] = git_ok(["log", "-1", "--format=%H", end_sha, "--", DIRS[57]], lp).decode("utf-8").strip()
+    t["d56_code"] = qdiff(P56_LAST, end_sha, [DIRS[56]], lp)
+    t["d57_code"] = qdiff(P57_LAST, end_sha, [DIRS[57]], lp)
+    t["sources"] = {}
+    for commit, path in ALLOWED_SOURCES:
+        code, out = git(["show", commit + ":" + path])
+        if code != 0:
+            lp.append("LOAD git show " + commit[:10] + ":" + path + " exited " + str(code))
+        t["sources"][(commit, path)] = out if code == 0 else None
+
+    def read(rel: str):
+        if from_worktree:
+            p = ROOT / rel
+            return p.read_bytes() if p.is_file() else None
+        if not _exists_at(end_sha, rel, lp):
+            return None
+        return git_ok(["show", end_sha + ":" + rel], lp)
+
+    t["r2"] = {n: read(R2_PATHS[n]) for n in PHASES}
+    t["transcript"] = read(TRANSCRIPT)
+    tc = git_ok(["log", "-1", "--format=%H", end_sha, "--", TRANSCRIPT], lp).decode("utf-8").strip()
+    t["transcript_commit"] = tc if (tc and t["transcript"] is not None) else None
+    t["run_diff_code"] = None
+    if t["transcript"] is not None:
+        lines = t["transcript"].decode("utf-8", "replace").split("\n")
+        m = re.fullmatch(r"# run_commit: ([0-9a-f]{40})", lines[1]) if len(lines) > 1 else None
+        if m and m.group(1) in t["history"]:
+            t["run_diff_code"] = qdiff(m.group(1), end_sha, RUN_SCOPE, lp)
+    for n in PHASES:
+        blob = t["r2"][n]
+        if blob is None:
+            continue
+        for line in blob.decode("utf-8", "replace").split("\n"):
+            c = _parse_cite(line)
+            if c and (c[2], c[3]) not in t["sources"] and c[1] != "r":
+                code, out = git(["show", c[2] + ":" + c[3]])
+                t["sources"][(c[2], c[3])] = out if code == 0 else None
+    t["red"] = {n: None for n in PHASES}
+    t["comp"] = {n: None for n in PHASES}
+    if run_checks:
+        cache: dict = {}
+
+        def meas(path: str, args: list) -> tuple:
+            key = (path, tuple(args))
+            if key not in cache:
+                cache[key] = run_check(path, args)
+            return cache[key]
+
+        for n in PHASES:
+            t["red"][n] = meas(RED[n][0], RED[n][1])
+            t["comp"][n] = [(p.rsplit("/", 1)[1], " ".join(a)) + meas(p, a) for p, a in COMPANIONS[n]]
+    return t
+
+
+# --- guards ----------------------------------------------------------------------------------------------------
+
+def _tok_re(tok: str):
+    if re.fullmatch(r"[0-9a-f]{10}", tok):
+        return re.compile(r"(?<![0-9a-f])" + re.escape(tok) + r"[0-9a-f]{0,30}(?![0-9a-f])")
+    return re.compile(r"(?<![0-9A-Za-z_])" + re.escape(tok) + r"(?![0-9A-Za-z_])")
+
+
+def _whole(text: str, tok: str) -> bool:
+    return bool(_tok_re(tok).search(text))
+
+
+def g_is_sub(needle: bytes, hay) -> bool:
+    return hay is not None and needle in hay
+
+
+def g_has_token(text: str, tok: str) -> bool:
+    return bool(_tok_re(tok).search(text))
+
+
+def g_tok_count(text: str, tok: str) -> int:
+    return len(_tok_re(tok).findall(text))
+
+
+def _tlines(text: str) -> list:
+    if text.endswith("\n"):
+        text = text[:-1]
+    return text.split("\n")
+
+
+def g_green(text: str) -> bool:
+    lines = _tlines(text)
+    if len(lines) < 7:
+        return False
+    m = re.fullmatch(r"# pytest_exit: (-?\d+)", lines[5])
+    if not m or int(m.group(1)) != 0:
+        return False
+    f = FINAL_RE.fullmatch(lines[-1])
+    if not f:
+        return False
+    body = lines[6:-1]
+    passed = [x for x in body if x.startswith("PASSED ")]
+    if int(f.group(1)) != len(passed):
+        return False
+    if any(x.startswith(("FAILED ", "ERROR ")) for x in body):
+        return False
+    for vf in V61_FILES:
+        if not any(x[len("PASSED "):].startswith(vf + "::") for x in passed):
+            return False
+    return True
+
+
+def g_items(blob: bytes) -> tuple:
+    text = blob.decode("utf-8", "replace")
+    lines = text.split("\n")
+    fm_lines: list = []
+    if lines and lines[0] == "---":
+        for j in range(1, len(lines)):
+            if lines[j] == "---":
+                fm_lines = lines[1:j]
+                break
+    fm = sum(1 for x in fm_lines if x.startswith("  - test:"))
+    i = text.find("## Human Verification Required")
+    body = ""
+    if i >= 0:
+        rest = text[i:]
+        j = rest.find("\n## ")
+        body = rest if j < 0 else rest[:j]
+    c = len(re.findall(r"(?m)^### \d+\.", body)) or len(re.findall(r"(?m)^\d+\. \*\*", body))
+    return (fm, c)
+
+
+def g_in_history(sha: str, t: dict) -> bool:
+    return sha in t["history"]
+
+
+GUARDS = {
+    "is_sub": g_is_sub,
+    "has_token": g_has_token,
+    "tok_count": g_tok_count,
+    "green": g_green,
+    "items": g_items,
+    "in_history": g_in_history,
+}
+
+
+# --- parsing helpers (pure) ------------------------------------------------------------------------------------
+
+def _parse_cite(line: str):
+    if not line.startswith("- cite "):
+        return None
+    head, sep, rest = line.partition(' :: "')
+    if not sep or not rest.endswith('"'):
+        return None
+    m = CITE_HEAD.fullmatch(head)
+    if not m:
+        return None
+    return (m.group(1), m.group(2), m.group(3), m.group(4), rest[:-1])
+
+
+def _fm(text: str):
+    lines = text.split("\n")
+    if not lines or lines[0] != "---":
+        return None
+    for j in range(1, len(lines)):
+        if lines[j] == "---":
+            kv: dict = {}
+            for x in lines[1:j]:
+                m = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*):(?: (.*))?", x)
+                if m:
+                    kv.setdefault(m.group(1), []).append(m.group(2) or "")
+            return kv
+    return None
+
+
+def _flow(value: str):
+    m = re.fullmatch(r"\[(.*)\]", value.strip())
+    if not m:
+        return None
+    inner = m.group(1).strip()
+    if not inner:
+        return []
+    out = [x.strip() for x in inner.split(",")]
+    return None if any(not x for x in out) else out
+
+
+def _section(text: str, heading: str) -> str:
+    lines = text.split("\n")
+    for i, x in enumerate(lines):
+        if x == heading:
+            out = [x]
+            for y in lines[i + 1:]:
+                if y.startswith("## "):
+                    break
+                out.append(y)
+            return "\n".join(out)
+    return ""
+
+
+def _orig_phase(blob) -> str:
+    kv = _fm(blob.decode("utf-8", "replace")) if blob else None
+    return kv["phase"][0] if kv and kv.get("phase") else ""
+
+
+def _heads(n: int) -> list:
+    return [h.replace("NN", str(n)) for h in HEADINGS]
+
+
+def _ctx(t: dict, n: int):
+    """Parsed view of the n -R2 (None when absent or undecodable)."""
+    blob = t["r2"][n]
+    if blob is None:
+        return None
+    try:
+        text = blob.decode("utf-8")
+    except UnicodeDecodeError:
+        return {"text": None, "fm": None}
+    fm = _fm(text)
+
+    def one(key):
+        if fm is None or len(fm.get(key, [])) != 1:
+            return None
+        return fm[key][0]
+
+    score = re.match(r"(\d+)/(\d+) ", one("score") or "")
+    closed = _flow(one("human_items_closed") or "")
+    opened = _flow(one("human_items_open") or "")
+    fnd = one("findings")
+    return {
+        "text": text, "fm": fm, "one": one, "status": one("status"),
+        "k": int(score.group(1)) if score else None, "n": int(score.group(2)) if score else None,
+        "closed": closed, "open": opened,
+        "findings": int(fnd) if fnd is not None and re.fullmatch(r"\d+", fnd) else None,
+        "cites": [ln for ln in text.split("\n") if ln.startswith("- cite ")],
+    }
+
+
+def _resolved_pins(t: dict, n: int) -> list:
+    tc = t["transcript_commit"]
+    return [x.replace(EV58, tc) if tc else x for x in PIN_CITES[n]]
+
+
+def _red_ok(t: dict, n: int) -> bool:
+    m = t["red"][n]
+    if m is None:
+        return False
+    code, last, probs = m
+    pref = RED[n][3]
+    return (code == 1 and last == RED[n][2] and len(probs) == len(pref)
+            and all(p.startswith(x) for p, x in zip(probs, pref)))
+
+
+def _comp_green(row: tuple) -> bool:
+    return row[2] == 0 and row[3] == COMP_LAST
+
+
+def _cite_problems(tag: str, lines: list, t: dict, n: int) -> list:
+    out = []
+    last_q: dict = {}
+    for line in lines:
+        c = _parse_cite(line)
+        if c is None:
+            out.append("R4 " + tag + " unparsable cite: " + line[:80])
+            continue
+        item, role, commit, path, quote = c
+        if item not in ITEMS[n] and item != "red-" + str(n):
+            out.append("R4 " + tag + " cite item " + item + " not an item of phase " + str(n))
+        qb = quote.encode("utf-8")
+        key = (item, commit, path)
+        if role == "r":
+            if t["transcript"] is None or commit != t["transcript_commit"] or path != TRANSCRIPT:
+                out.append("R4 " + tag + " r cite " + commit[:10] + " " + path + " is not the committed transcript")
+            elif not GUARDS["is_sub"](qb, t["transcript"]):
+                out.append("R4 " + tag + " r quote not in the transcript: " + quote[:60])
+            continue
+        blob = t["sources"].get((commit, path))
+        if blob is None:
+            out.append("R4 " + tag + " source not loaded " + commit[:10] + ":" + path)
+            continue
+        if not GUARDS["is_sub"](qb, blob):
+            out.append("R4 " + tag + " " + role + " quote not in " + commit[:10] + ":" + path + ": " + quote[:60])
+            if role == "q":
+                last_q[key] = -1
+            continue
+        if role == "q":
+            if blob.count(qb) > 1:
+                out.append("R4 " + tag + " q quote not unique in " + commit[:10] + ": " + quote[:60])
+            last_q[key] = blob.find(qb)
+        elif role == "s":
+            if key not in last_q:
+                out.append("R4 " + tag + " s cite without an earlier q of " + item + " " + commit[:10])
+            elif last_q[key] >= 0:
+                qpos = last_q[key]
+                stop = blob.find(b"\n## ", qpos)
+                stop = len(blob) if stop < 0 else stop
+                pos = blob.find(qb, qpos + 1)
+                if pos < 0 or pos >= stop:
+                    out.append("R4 " + tag + " s quote not after its q within the section: " + quote[:60])
+    return out
+
+
+# --- rules -----------------------------------------------------------------------------------------------------
+
+def rule_r0(t: dict) -> list:
+    out = []
+    for n in PHASES:
+        blob = t["orig_end"][n]
+        if not blob:
+            out.append("R0 " + str(n) + " original not loaded")
+            continue
+        got = GUARDS["items"](blob)
+        if tuple(got) != ITEM_COUNTS[n]:
+            out.append("R0 %d human items %s, pinned %s" % (n, tuple(got), ITEM_COUNTS[n]))
+    return out
+
+
+def rule_r1(t: dict) -> list:
+    out = []
+    for n in PHASES:
+        path, size, sha = ORIGINALS[n]
+        b0, b1 = t["orig_base"][n], t["orig_end"][n]
+        if b1 != b0:
+            out.append("R1 %d original at end differs from BASE" % n)
+        if b1 is None or len(b1) != size or hashlib.sha256(b1).hexdigest() != sha:
+            out.append("R1 %d original at end is not the pinned %d bytes / %s" % (n, size, sha[:10]))
+    if t["orig_diff_code"] != 0:
+        out.append("R1 quiet diff of the three originals BASE..end exited " + str(t["orig_diff_code"]))
+    return out
+
+
+def rule_r2(t: dict) -> list:
+    out = []
+    end10 = t["end_sha"][:10]
+    for n in PHASES:
+        name = R2_PATHS[n].rsplit("/", 1)[1]
+        blob = t["r2"][n]
+        if blob is None:
+            out.append("R2 " + name + " absent at " + end10)
+            continue
+        if b"\r" in blob:
+            out.append("R2 " + name + " holds a CR byte")
+        c = _ctx(t, n)
+        if c["text"] is None:
+            out.append("R2 " + name + " is not UTF-8")
+            continue
+        text, fm, one = c["text"], c["fm"], c["one"]
+        if fm is None:
+            out.append("R2 " + name + " has no frontmatter")
+        else:
+            for key in FM_KEYS:
+                k = len(fm.get(key, []))
+                if k != 1:
+                    out.append("R2 %s key %s count %d" % (name, key, k))
+            path, size, sha = ORIGINALS[n]
+            pins = [
+                ("phase", _orig_phase(t["orig_end"][n])),
+                ("re_verification", "true"),
+                ("previous_verification", path),
+                ("previous_verification_sha256", sha),
+                ("p56_last_commit", P56_LAST),
+                ("p57_last_commit", P57_LAST),
+                ("p57_tracking_commit", P57_TRACK),
+            ]
+            for key, want in pins:
+                v = one(key)
+                if v is not None and v != want:
+                    out.append("R2 %s %s %s is not the pin %s" % (name, key, v, want))
+            if one("p56_last_commit") is not None and one("p56_last_commit") != t["last56"]:
+                out.append("R2 %s p56_last_commit is not the end's last 56-directory commit %s"
+                           % (name, t["last56"][:10]))
+            if one("p57_last_commit") is not None and one("p57_last_commit") != t["last57"]:
+                out.append("R2 %s p57_last_commit is not the end's last 57-directory commit %s"
+                           % (name, t["last57"][:10]))
+            hv = one("head_at_verification")
+            if hv is not None and not (HEX40.fullmatch(hv) and GUARDS["in_history"](hv, t)):
+                out.append("R2 %s head_at_verification %s is not a 40-hex commit in history" % (name, hv))
+            st = one("status")
+            if st is not None and st not in ("passed", "human_needed"):
+                out.append("R2 %s status %s" % (name, st))
+            if one("score") is not None and c["k"] is None:
+                out.append("R2 %s score %s lacks the k/n prefix" % (name, one("score")))
+            if one("findings") is not None and c["findings"] is None:
+                out.append("R2 %s findings %s is not an integer" % (name, one("findings")))
+            for key in ("human_items_closed", "human_items_open"):
+                if one(key) is not None and _flow(one(key)) is None:
+                    out.append("R2 %s %s is not a flow list" % (name, key))
+        lines = text.split("\n")
+        for h in _heads(n):
+            k = lines.count(h)
+            if k != 1:
+                out.append("R2 %s heading %s count %d" % (name, h, k))
+        obs = _section(text, _heads(n)[0]).split("\n")
+        verified = 0
+        for i in range(1, SC_COUNT[n] + 1):
+            rows = [x for x in obs if x.startswith("| SC%d |" % i)]
+            if len(rows) != 1:
+                out.append("R2 %s row SC%d count %d" % (name, i, len(rows)))
+                continue
+            cells = [x.strip() for x in rows[0].strip().strip("|").split("|")]
+            st = [x for x in cells if x in SC_STATUSES]
+            if len(st) != 1:
+                out.append("R2 %s row SC%d has no single status cell" % (name, i))
+            elif st[0] == "VERIFIED":
+                verified += 1
+        extra = [x for x in obs if re.match(r"\| SC(\d+) \|", x)
+                 and not 1 <= int(re.match(r"\| SC(\d+) \|", x).group(1)) <= SC_COUNT[n]]
+        if extra:
+            out.append("R2 %s %d SC rows beyond SC%d" % (name, len(extra), SC_COUNT[n]))
+        if c["n"] is not None and c["n"] != SC_COUNT[n]:
+            out.append("R2 %s score n %d is not %d" % (name, c["n"], SC_COUNT[n]))
+        if c["k"] is not None and c["k"] != verified:
+            out.append("R2 %s score k %d is not the VERIFIED count %d" % (name, c["k"], verified))
+        fsec = _section(text, FINDINGS_HEADING)
+        nf = sum(1 for x in fsec.split("\n") if x.startswith("- FINDING "))
+        if c["findings"] is not None and c["findings"] != nf:
+            out.append("R2 %s findings %d but %d FINDING lines" % (name, c["findings"], nf))
+        chg = _section(text, CHANGED_HEADING)
+        for nd in CHANGED_NEEDLES[n]:
+            if not GUARDS["has_token"](chg, nd):
+                out.append("R2 %s changed-section needle missing: %s" % (name, nd))
+        if n == 52:
+            for nd in DIRTY_NEEDLES:
+                if not GUARDS["has_token"](text, nd):
+                    out.append("R2 %s dirty-worktree needle missing: %s" % (name, nd))
+    return out
+
+
+def rule_r3(t: dict) -> list:
+    out = []
+    if not (t["end_sha"] == t["head_sha"] or (
+            t["end_in_head"] and all(p.startswith(PH + "/") for p in t["end_to_head"]))):
+        out.append("R3 end " + t["end_sha"][:10] + " is not HEAD or an ancestor differing only under the phase dir")
+    for n in PHASES:
+        if not _red_ok(t, n):
+            m = t["red"][n]
+            out.append("R3 ruled red %s measured %s differs from its pin (exit 1, %s, %d PROBLEM lines): a developer"
+                       " finding" % (RED[n][0].rsplit("/", 1)[1], "not measured" if m is None else
+                                     "exit %d last %r with %d PROBLEM lines" % (m[0], m[1], len(m[2])),
+                                     RED[n][2], len(RED[n][3])))
+    for n in PHASES:
+        c = _ctx(t, n)
+        if c is None or c["text"] is None:
+            continue
+        name = R2_PATHS[n].rsplit("/", 1)[1]
+        text = c["text"]
+        red = _section(text, RED_HEADING).split("\n")
+        if not any(x.startswith("|") and all(_whole(x, tok) for tok in RED_ROW[n]) for x in red):
+            out.append("R3 %s no ruled-red table line holds all of %s" % (name, RED_ROW[n]))
+        other = _section(text, OTHER_HEADING).split("\n")
+        findings = [x for x in _section(text, FINDINGS_HEADING).split("\n") if x.startswith("- FINDING ")]
+        if t["comp"][n] is None:
+            out.append("R3 %s companions not measured" % name)
+            continue
+        for row in t["comp"][n]:
+            base = row[0]
+            if _comp_green(row):
+                if not any(_whole(x, base) and _whole(x, COMP_LAST) for x in other):
+                    out.append("R3 %s no Other-checks line holds %s and PROBLEMS 0" % (name, base))
+            elif c["status"] != "human_needed" or not any(base in x for x in findings):
+                out.append("R3 %s companion %s measured exit %d last %r: the -R2 must read human_needed with a"
+                           " FINDING naming it" % (name, base, row[2], row[3]))
+    return out
+
+
+def rule_r4(t: dict) -> list:
+    out = []
+    for n in PHASES:
+        pins = [x for x in _resolved_pins(t, n) if EV58 not in x]
+        out += _cite_problems("pin %d" % n, pins, t, n)
+        c = _ctx(t, n)
+        if c is None or c["text"] is None:
+            continue
+        name = R2_PATHS[n].rsplit("/", 1)[1]
+        out += _cite_problems(name, c["cites"], t, n)
+        opened = c["open"] or []
+        lines = set(c["text"].split("\n"))
+        for pin in _resolved_pins(t, n):
+            item = pin.split(" ")[2]
+            if item in opened:
+                continue
+            if pin not in lines:
+                out.append("R4 %s pinned cite line missing: %s" % (name, pin[:90]))
+    return out
+
+
+def rule_r5(t: dict) -> list:
+    out = []
+    for n in PHASES:
+        base_text = (t["orig_base"][n] or b"").decode("utf-8", "replace")
+        for tok, pin in TOKENS[n].items():
+            m = GUARDS["tok_count"](base_text, tok)
+            if m != pin:
+                out.append("R5 %d %s pin drift %d/%d" % (n, tok, m, pin))
+        c = _ctx(t, n)
+        if c is None or c["text"] is None:
+            continue
+        d = _section(c["text"], DISC_HEADING)
+        for tok, pin in TOKENS[n].items():
+            k = GUARDS["tok_count"](d, tok)
+            if k < pin:
+                out.append("R5 %d %s %d/%d in the disclosures section" % (n, tok, k, pin))
+    return out
+
+
+def rule_r6(t: dict) -> list:
+    out = []
+    allowed = set(ALLOWED_SOURCES)
+    for pair in ALLOWED_SOURCES:
+        blob = t["sources"].get(pair)
+        if blob is None or RULING_PHRASE not in blob:
+            out.append("R6 ruling source %s:%s lacks the AskUserQuestion provenance" % (pair[0][:10], pair[1]))
+    for n in PHASES:
+        c = _ctx(t, n)
+        if c is None or c["text"] is None:
+            continue
+        name = R2_PATHS[n].rsplit("/", 1)[1]
+        rpair = (t["transcript_commit"], TRANSCRIPT)
+        for line in c["cites"]:
+            p = _parse_cite(line)
+            if p is None:
+                continue
+            pair = (p[2], p[3])
+            if pair not in allowed and not (t["transcript_commit"] and pair == rpair):
+                out.append("R6 %s cite %s %s:%s source not a developer ruling" % (name, p[0], p[2][:10], p[3]))
+        closed, opened = c["closed"], c["open"]
+        if closed is None or opened is None:
+            out.append("R6 %s human item lists unparsable" % name)
+            continue
+        both = closed + opened
+        if len(both) != len(set(both)) or sorted(both) != sorted(ITEMS[n]):
+            out.append("R6 %s closed %s + open %s is not exactly %s" % (name, closed, opened, ITEMS[n]))
+        lines = set(c["text"].split("\n"))
+        pins = _resolved_pins(t, n)
+        for item in closed:
+            missing = [x for x in pins if x.split(" ")[2] == item and x not in lines]
+            if missing:
+                out.append("R6 %s closed item %s lacks %d of its pinned cite lines" % (name, item, len(missing)))
+            if item == "52-2" and (t["transcript"] is None
+                                   or not GUARDS["green"](t["transcript"].decode("utf-8", "replace"))):
+                out.append("R6 %s closed 52-2 without a green transcript" % name)
+        expected = (opened == [] and c["k"] is not None and c["k"] == c["n"] and _red_ok(t, n)
+                    and t["comp"][n] is not None and all(_comp_green(r) for r in t["comp"][n])
+                    and c["findings"] == 0)
+        st = c["status"]
+        if st == "passed" and not expected:
+            out.append("R6 %s reads passed but open %s, score %s/%s, red ok %s, companions green %s, findings %s"
+                       % (name, opened, c["k"], c["n"], _red_ok(t, n),
+                          t["comp"][n] is not None and all(_comp_green(r) for r in t["comp"][n]), c["findings"]))
+        if st == "human_needed" and expected:
+            out.append("R6 %s reads human_needed although every passed condition holds" % name)
+        if st == "passed" and c["fm"] is not None and "human_verification" in c["fm"]:
+            out.append("R6 %s reads passed with a human_verification key" % name)
+    return out
+
+
+def rule_r7(t: dict) -> list:
+    out = []
+    name = TRANSCRIPT.rsplit("/", 1)[1]
+    blob = t["transcript"]
+    if blob is None:
+        return ["R7 " + name + " absent at " + t["end_sha"][:10]]
+    if b"\r" in blob:
+        out.append("R7 " + name + " holds a CR byte")
+    try:
+        text = blob.decode("utf-8")
+    except UnicodeDecodeError:
+        return out + ["R7 " + name + " is not UTF-8"]
+    lines = _tlines(text)
+    if len(lines) < 7:
+        return out + ["R7 %s has %d lines" % (name, len(lines))]
+    if lines[0] != "# command: " + CMD58:
+        out.append("R7 line 1 is not the D58-01 command: " + lines[0][:90])
+    if any(BASETEMP_OPT in x for x in lines):
+        out.append("R7 a line holds the basetemp option")
+    m = re.fullmatch(r"# run_commit: ([0-9a-f]{40})", lines[1])
+    run_commit = m.group(1) if m else None
+    if not m:
+        out.append("R7 line 2 is not '# run_commit: <40-hex>'")
+    elif not GUARDS["in_history"](run_commit, t):
+        out.append("R7 run_commit " + run_commit[:10] + " not in history")
+    elif t["run_diff_code"] != 0:
+        out.append("R7 quiet diff run_commit..end over src schemas tests scripts exited " + str(t["run_diff_code"]))
+    if not re.fullmatch(r"# date: \d{4}-\d{2}-\d{2}", lines[2]):
+        out.append("R7 line 3 is not '# date: YYYY-MM-DD'")
+    m4 = re.fullmatch(r"# worktree_diff_names: (\d+)((?: \S+)*)", lines[3])
+    if not m4 or len(m4.group(2).split()) != int(m4.group(1)):
+        out.append("R7 line 4 is not '# worktree_diff_names: <n>' with n paths")
+    if not re.fullmatch(r"# worktree_diff_sha256: [0-9a-f]{64}", lines[4]):
+        out.append("R7 line 5 is not '# worktree_diff_sha256: <64-hex>'")
+    m6 = re.fullmatch(r"# pytest_exit: (-?\d+)", lines[5])
+    if not m6:
+        out.append("R7 line 6 is not '# pytest_exit: <int>'")
+    finals = [i for i, x in enumerate(lines) if x.startswith("# final: ")]
+    if len(finals) != 1 or finals[0] != len(lines) - 1:
+        out.append("R7 %d '# final: ' lines; exactly one, last, is required" % len(finals))
+    bad = [x for x in lines[6:-1] if not x.startswith(BODY_PREFIXES)]
+    if bad:
+        out.append("R7 %d body lines with an unexpected prefix, first: %s" % (len(bad), bad[0][:60]))
+    green = GUARDS["green"](text)
+    if m6:
+        ex = int(m6.group(1))
+        if ex == 0 and not green:
+            out.append("R7 pytest_exit 0 with a non-green body")
+        if ex != 0 and FINAL_RE.fullmatch(lines[-1]):
+            out.append("R7 pytest_exit %d with an all-passed final line" % ex)
+    c = _ctx(t, 52)
+    if c is not None and c["text"] is not None:
+        r2name = R2_PATHS[52].rsplit("/", 1)[1]
+        needles = []
+        if run_commit:
+            needles.append(run_commit)
+        if finals:
+            needles.append(lines[finals[-1]][len("# final: "):])
+        if m6:
+            needles.append("pytest_exit: " + m6.group(1))
+        for nd in needles:
+            if not GUARDS["has_token"](c["text"], nd):
+                out.append("R7 %s does not hold the transcript's %s" % (r2name, nd[:60]))
+    return out
+
+
+def rule_r8(t: dict) -> list:
+    out = []
+    if t["scope_code"] != 0:
+        out.append("R8 quiet diff BASE..end over " + " ".join(SCOPE_PATHS) + " exited " + str(t["scope_code"]))
+    if t["dirs_code"] != 0:
+        out.append("R8 quiet diff BASE..end over the 52, 53 and 54 directories exited " + str(t["dirs_code"]))
+    if t["dir55_ns"] != EXPECTED55:
+        out.append("R8 55-directory name-status BASE..end is not the three 55-07/08/09 SUMMARY additions: "
+                   + repr(t["dir55_ns"])[:120])
+    if t["d56_code"] != 0:
+        out.append("R8 quiet diff P56_LAST..end over the 56 directory exited " + str(t["d56_code"]))
+    if t["d57_code"] != 0:
+        out.append("R8 quiet diff P57_LAST..end over the 57 directory exited " + str(t["d57_code"]))
+    for p in t["p58_names"]:
+        if not (p.startswith(PH + "/") or p in TRACK_FILES):
+            out.append("R8 P58_BASE..end touches " + p)
+    return out
+
+
+RULES = {
+    "R0": rule_r0, "R1": rule_r1, "R2": rule_r2, "R3": rule_r3, "R4": rule_r4,
+    "R5": rule_r5, "R6": rule_r6, "R7": rule_r7, "R8": rule_r8,
+}
+ORDER = ["R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"]
+
+
+def check(t: dict) -> list:
+    out = list(t["lp"])
+    for code in ORDER:
+        out += RULES[code](t)
+    return out
+
+
+# --- report and main -------------------------------------------------------------------------------------------
+
+def report(t: dict, pending_ok: bool) -> tuple:
+    lines = []
+    for n in PHASES:
+        m = t["red"][n]
+        if m is not None:
+            lines.append("INFO red %d %s exit %d last %s" % (n, RED[n][0].rsplit("/", 1)[1], m[0], m[1]))
+        for row in t["comp"][n] or []:
+            lines.append("INFO companion %d %s exit %d last %s"
+                         % (n, " ".join(x for x in (row[0], row[1]) if x), row[2], row[3]))
+    problems = []
+    for p in check(t):
+        m = ABSENT_RE.fullmatch(p)
+        if pending_ok and m:
+            lines.append("PENDING " + (m.group("a") or m.group("b")) + " absent")
+        else:
+            problems.append(p)
+    lines += ["PROBLEM " + p for p in problems]
+    st = []
+    for n in PHASES:
+        c = _ctx(t, n)
+        st.append("%d %s" % (n, "absent" if c is None else (c.get("status") or "none")))
+    lines.append("STATUS " + " ".join(st))
+    lines.append("PROBLEMS %d" % len(problems))
+    return lines, (0 if not problems else 1)
+
+
+def _emit(lines: list) -> None:
+    for x in lines:
+        sys.stdout.buffer.write((x + "\n").encode("utf-8"))
+    sys.stdout.flush()
+
+
+def main(argv: list) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    base = end = None
+    pending_ok = from_worktree = False
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a in ("--base", "--end") and i + 1 < len(argv):
+            if a == "--base":
+                base = argv[i + 1]
+            else:
+                end = argv[i + 1]
+            i += 2
+        elif a == "--pending-ok":
+            pending_ok, i = True, i + 1
+        elif a == "--from-worktree":
+            from_worktree, i = True, i + 1
+        else:
+            _emit([USAGE])
+            return 2
+    if base != BASE or not end:
+        _emit([USAGE])
+        return 2
+    if git(["rev-parse", "--verify", end + "^{commit}"])[0] != 0:
+        _emit([USAGE, "--end " + end + " does not resolve to a commit"])
+        return 2
+    lines, code = report(load(end, from_worktree), pending_ok)
+    _emit(lines)
+    return code
+
+
+# --- self-test (plan 58-01 Task 2) ---
+# In memory only: no disk write, no check subprocess. The fixture worlds start from load(HEAD) without the subprocess
+# legs; RED and COMPANION measurements are set to their pins. An exception in any leg is a FAIL, never a catch.
+
+FIX_FINAL = "79 passed in 250.60s (0:04:10)"
+SELF_TOTAL = 29
+
+
+def _fixture_transcript(head: str) -> str:
+    lines = [
+        "# command: " + CMD58,
+        "# run_commit: " + head,
+        "# date: 2026-11-20",
+        "# worktree_diff_names: 9 " + " ".join("fixture/p%d.txt" % i for i in range(1, 10)),
+        "# worktree_diff_sha256: " + "ab" * 32,
+        "# pytest_exit: 0",
+    ]
+    lines += ["PASSED tests/test_v61_closing_packet.py::test_f%d" % i for i in range(40)]
+    lines += ["PASSED tests/test_v61_closing_gate.py::test_g%d" % i for i in range(39)]
+    lines.append("# final: " + FIX_FINAL)
+    return "\n".join(lines) + "\n"
+
+
+def _fixture_r2(t: dict, n: int) -> str:
+    head = t["head_sha"]
+    path, size, sha = ORIGINALS[n]
+    sc = SC_COUNT[n]
+    heads = _heads(n)
+    pins = _resolved_pins(t, n)
+    L = [
+        "---",
+        "phase: " + _orig_phase(t["orig_end"][n]),
+        "verified: 2026-11-20T00:00:00Z",
+        "head_at_verification: " + head,
+        "re_verification: true",
+        "previous_verification: " + path,
+        "previous_verification_sha256: " + sha,
+        "status: passed",
+        "score: %d/%d roadmap success criteria verified" % (sc, sc),
+        "p56_last_commit: " + P56_LAST,
+        "p57_last_commit: " + P57_LAST,
+        "p57_tracking_commit: " + P57_TRACK,
+        "findings: 0",
+        "human_items_closed: [" + ", ".join(ITEMS[n]) + "]",
+        "human_items_open: []",
+        "---",
+        "",
+        "# Phase %d re-verification (self-test fixture)" % n,
+        "",
+        heads[0],
+        "",
+        "| SC | Truth | Status |",
+        "|----|-------|--------|",
+    ]
+    L += ["| SC%d | fixture | VERIFIED |" % i for i in range(1, sc + 1)]
+    L += ["", heads[1], ""]
+    L += [x for x in pins if not x.startswith("- cite red-")]
+    L += ["", heads[2], "", "| Check | Last line | Ruling | Commit |", "|---|---|---|---|"]
+    L += ["| " + " | ".join(RED_ROW[n]) + " |", ""]
+    L += [x for x in pins if x.startswith("- cite red-")]
+    L += ["", heads[3], "", "| Check | Last line |", "|---|---|"]
+    L += ["| %s | PROBLEMS 0 |" % p.rsplit("/", 1)[1] for p, a in COMPANIONS[n]]
+    if n == 52:
+        L += ["", "- 52 item 2 run: run_commit " + head + " ; final " + FIX_FINAL + " ; pytest_exit: 0"]
+    L += ["", heads[4], ""]
+    L += ["> " + " ; ".join([tok] * cnt) for tok, cnt in TOKENS[n].items()]
+    L += ["", heads[5], ""]
+    L += ["- " + nd for nd in CHANGED_NEEDLES[n]]
+    if n == 52:
+        L.append("- " + " ; ".join(DIRTY_NEEDLES))
+    L += ["", heads[6], "", "None.", ""]
+    return "\n".join(L)
+
+
+def fixture_world(t: dict) -> dict:
+    t["transcript"] = _fixture_transcript(t["head_sha"]).encode("utf-8")
+    t["transcript_commit"] = t["head_sha"]
+    t["run_diff_code"] = 0
+    for n in PHASES:
+        t["r2"][n] = _fixture_r2(t, n).encode("utf-8")
+    return t
+
+
+def _pin_measurements(t: dict) -> None:
+    for n in PHASES:
+        t["red"][n] = (1, RED[n][2], list(RED[n][3]))
+        t["comp"][n] = [(p.rsplit("/", 1)[1], " ".join(a), 0, COMP_LAST, []) for p, a in COMPANIONS[n]]
+
+
+def _rep(b: bytes, old: str, new: str, count: int = -1) -> bytes:
+    ob = old.encode("utf-8")
+    if ob not in b:
+        raise AssertionError("mutation target not found: " + old[:60])
+    return b.replace(ob, new.encode("utf-8"), count)
+
+
+def _set_r2(tm: dict, n: int, fn) -> None:
+    tm["r2"][n] = fn(tm["r2"][n])
+
+
+def _disc_edit(blob: bytes, fn) -> bytes:
+    text = blob.decode("utf-8")
+    d = _section(text, DISC_HEADING)
+    if not d:
+        raise AssertionError("no disclosures section")
+    d2 = fn(d)
+    if d2 == d:
+        raise AssertionError("disclosures edit changed nothing")
+    return text.replace(d, d2, 1).encode("utf-8")
+
+
+def _comp_set(tm: dict, n: int, base: str, code: int, last: str) -> None:
+    rows = tm["comp"][n]
+    hit = [i for i, r in enumerate(rows) if r[0] == base]
+    if len(hit) != 1:
+        raise AssertionError("companion not found: " + base)
+    r = rows[hit[0]]
+    rows[hit[0]] = (r[0], r[1], code, last, [])
+
+
+def _transcript_edit(tm: dict, fn) -> None:
+    lines = _tlines(tm["transcript"].decode("utf-8"))
+    new = fn(list(lines))
+    if new == lines:
+        raise AssertionError("transcript edit changed nothing")
+    tm["transcript"] = ("\n".join(new) + "\n").encode("utf-8")
+
+
+def _drop_first_test_line(blob: bytes) -> bytes:
+    lines = blob.split(b"\n")
+    for i, x in enumerate(lines):
+        if x.startswith(b"  - test:"):
+            return b"\n".join(lines[:i] + lines[i + 1:])
+    raise AssertionError("no '  - test:' line")
+
+
+def _mutants(m4_blob) -> list:
+    """(name, code, mutate(tm), guard name or None, guard stub factory(tm) or None)."""
+    gate = ("1ec1ad6674b480b809dfdd399220f538177fa100", DIRS[55] + "/55-CHECKPOINT-CLOSING-GATE.md")
+    w52q = "W52-01: the Phase 52 records check reports one problem at HEAD, in its whole-file ROADMAP leg."
+    flat = {}
+    for n in PHASES:
+        flat.update(TOKENS[n])
+    c624 = "c624aff23a76a1b5e8d2df14945f549cecee4c13"
+
+    def m1(tm):
+        b = bytearray(tm["orig_end"][52])
+        b[100] = (b[100] + 1) % 256
+        tm["orig_end"][52] = bytes(b)
+
+    def m2(tm):
+        blob = tm["sources"][gate]
+        if blob.count(w52q.encode("utf-8")) != 1:
+            raise AssertionError("W52-01 question not unique in the gate blob")
+        tm["sources"][gate] = _rep(blob, w52q, w52q.replace("reports one", "reports One"))
+
+    def m3(tm):
+        p53 = PIN_CITES[53]
+        q2 = [x for x in p53 if x.startswith("- cite 53-2 q 1291dac3fd")][0]
+        q1 = [x for x in p53 if x.startswith("- cite 53-1 q 37d86385cf")][0]
+        _set_r2(tm, 53, lambda b: _rep(b, q2, q1.replace("- cite 53-1 ", "- cite 53-2 ", 1)))
+
+    def m4(tm):
+        if m4_blob is None:
+            raise AssertionError("c624aff23a 52-VERIFICATION.md blob not loadable")
+        tm["sources"][(c624, ORIGINALS[52][0])] = m4_blob
+        sub = [x for x in m4_blob.decode("utf-8").split("\n") if x.startswith("phase:")][0]
+        line = '- cite 52-1 x %s %s :: "%s"' % (c624, ORIGINALS[52][0], sub)
+        _set_r2(tm, 52, lambda b: b + line.encode("utf-8") + b"\n")
+
+    def m5(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, "V50R3-01", ""))
+
+    def m6(tm):
+        bare = "pyth" + "on"
+        _transcript_edit(tm, lambda L: ["# command: " + bare + " -m pytest" + CMD58.split("-m pytest", 1)[1]]
+                         + L[1:])
+
+    def m7(tm):
+        def f(L):
+            i = L.index("PASSED tests/test_v61_closing_gate.py::test_g0")
+            L[i] = "FAILED tests/test_v61_closing_gate.py::test_g0"
+            L[-1] = "# final: 1 failed, 78 passed in 250.60s"
+            return L
+        _transcript_edit(tm, f)
+
+    def m8(tm):
+        _transcript_edit(tm, lambda L: L[:4] + L[5:])
+
+    def m9(tm):
+        tm["scope_code"] = 1
+
+    def m10(tm):
+        _set_r2(tm, 53, lambda b: _rep(b, "PROBLEMS 7", "PROBLEMS 6"))
+
+    def m11(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, "p57_last_commit: " + P57_LAST,
+                                       "p57_last_commit: ca315619eacea844b4b3872d049faa45268465f9"))
+
+    def m12(tm):
+        def f(L):
+            i = L.index("PASSED tests/test_v61_closing_gate.py::test_g0")
+            L[i] = "FAILED tests/test_v61_closing_gate.py::test_g0"
+            L[5] = "# pytest_exit: 1"
+            L[-1] = "# final: 1 failed, 78 passed in 250.60s"
+            return L
+        _transcript_edit(tm, f)
+
+    def m13(tm):
+        _comp_set(tm, 55, "55-EMS-CHECK.py.txt", 1, "PROBLEMS 1")
+
+    def m14(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, "p56_last_commit: " + P56_LAST, "p56_last_commit: x" + P56_LAST))
+
+    def m15(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, "human_items_closed: [52-1, 52-2]", "human_items_closed: [52-1]"))
+
+    def m16(tm):
+        _set_r2(tm, 53, lambda b: _rep(b, "| SC3 | fixture | VERIFIED |", "| SC3 | fixture | FAILED |"))
+
+    def m17(tm):
+        tm["orig_end"][55] = _drop_first_test_line(tm["orig_end"][55])
+
+    def m18(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, "head_at_verification: " + tm["head_sha"],
+                                       "head_at_verification: " + "f" * 40))
+
+    def m19(tm):
+        _set_r2(tm, 52, lambda b: _rep(b, "uncommitted bytes", ""))
+
+    def m20(tm):
+        _set_r2(tm, 53, lambda b: _rep(b, "--require-performed", ""))
+
+    def m21(tm):
+        _set_r2(tm, 55, lambda b: _rep(b, "## Human items of the original\n", ""))
+
+    def m22(tm):
+        _set_r2(tm, 53, lambda b: _disc_edit(b, lambda d: d.replace("37d86385cf", "")))
+        if not GUARDS["has_token"](tm["r2"][53].decode("utf-8"), "37d86385cf"):
+            raise AssertionError("m22 precondition: 37d86385cf must remain outside the disclosures section")
+
+    def m23(tm):
+        _set_r2(tm, 52, lambda b: _disc_edit(b, lambda d: d.replace("W52-01 ; ", "", 1)))
+
+    def m24(tm):
+        text = tm["orig_base"][52].decode("utf-8")
+        new = _tok_re("Q23").sub("", text, count=1)
+        if new == text:
+            raise AssertionError("no Q23 in the 52 BASE original")
+        tm["orig_base"][52] = new.encode("utf-8")
+
+    def m25(tm):
+        _transcript_edit(tm, lambda L: [x.replace("PASSED tests/test_v61_closing_gate.py::",
+                                                  "PASSED tests/test_v61_closing_packet.py::") for x in L])
+
+    def stub_true(tm):
+        return lambda *a, **k: True
+
+    def stub_tok(tm):
+        return lambda text, tok: flat[tok]
+
+    def stub_items(tm):
+        def f(blob):
+            for n in PHASES:
+                if blob == tm["orig_end"][n]:
+                    return ITEM_COUNTS[n]
+            raise AssertionError("items stub: unknown blob")
+        return f
+
+    return [
+        ("m1", "R1", m1, None, None), ("m2", "R4", m2, "is_sub", stub_true),
+        ("m3", "R4", m3, None, None), ("m4", "R6", m4, None, None),
+        ("m5", "R5", m5, "tok_count", stub_tok), ("m6", "R7", m6, None, None),
+        ("m7", "R7", m7, None, None), ("m8", "R7", m8, None, None),
+        ("m9", "R8", m9, None, None), ("m10", "R3", m10, None, None),
+        ("m11", "R2", m11, None, None), ("m12", "R6", m12, "green", stub_true),
+        ("m13", "R3", m13, None, None), ("m14", "R2", m14, None, None),
+        ("m15", "R6", m15, None, None), ("m16", "R2", m16, None, None),
+        ("m17", "R0", m17, "items", stub_items), ("m18", "R2", m18, "in_history", stub_true),
+        ("m19", "R2", m19, "has_token", stub_true), ("m20", "R2", m20, None, None),
+        ("m21", "R2", m21, None, None), ("m22", "R5", m22, None, None),
+        ("m23", "R5", m23, None, None), ("m24", "R5", m24, "tok_count", stub_tok),
+        ("m25", "R7", m25, None, None),
+    ]
+
+
+def _has(probs: list, code: str) -> bool:
+    return any(p.startswith(code + " ") for p in probs)
+
+
+def self_test() -> int:
+    out: list = []
+    ok = 0
+    keys = [set(TOKENS[n]) for n in PHASES]
+    disjoint = not (keys[0] & keys[1] or keys[0] & keys[2] or keys[1] & keys[2])
+    try:
+        base_t = load("HEAD", False, run_checks=False)
+        _pin_measurements(base_t)
+        world = fixture_world(copy.deepcopy(base_t))
+        code, m4_out = git(["show", "c624aff23a76a1b5e8d2df14945f549cecee4c13:" + ORIGINALS[52][0]])
+        m4_blob = m4_out if code == 0 else None
+    except Exception as e:  # noqa: BLE001 - a load failure fails every case
+        out.append("c0 FAIL load raised " + type(e).__name__ + ": " + str(e)[:100])
+        out.append("SELF-TEST 0/%d" % SELF_TOTAL)
+        _emit(out)
+        return 1
+
+    # c0 baseline
+    try:
+        probs = check(copy.deepcopy(world))
+        lines, rc = report(copy.deepcopy(world), False)
+        if not disjoint:
+            out.append("c0 FAIL TOKENS key sets are not disjoint")
+        elif probs or rc != 0 or "STATUS 52 passed 53 passed 55 passed" not in lines:
+            out.append("c0 FAIL %d problems, first: %s" % (len(probs), probs[:3]))
+        else:
+            out.append("c0 baseline ok")
+            ok += 1
+    except Exception as e:  # noqa: BLE001
+        out.append("c0 FAIL raised " + type(e).__name__ + ": " + str(e)[:100])
+
+    def absent_world():
+        w = copy.deepcopy(base_t)
+        w["r2"] = {n: None for n in PHASES}
+        w["transcript"], w["transcript_commit"], w["run_diff_code"] = None, None, None
+        return w
+
+    # c1 pending
+    try:
+        lp, rp = report(absent_world(), True)
+        ls, rs = report(absent_world(), False)
+        sp = [x for x in ls if x.startswith("PROBLEM ")]
+        good = (rp == 0 and lp[-1] == "PROBLEMS 0" and sum(x.startswith("PENDING ") for x in lp) == 4
+                and not any(x.startswith("PROBLEM ") for x in lp)
+                and rs == 1 and ls[-1] == "PROBLEMS 4" and len(sp) == 4
+                and all(ABSENT_RE.fullmatch(x[len("PROBLEM "):]) for x in sp)
+                and "STATUS 52 absent 53 absent 55 absent" in ls)
+        if good:
+            out.append("c1 pending ok")
+            ok += 1
+        else:
+            out.append("c1 FAIL pending %s / strict %s" % (lp[-3:], ls[-6:]))
+    except Exception as e:  # noqa: BLE001
+        out.append("c1 FAIL raised " + type(e).__name__ + ": " + str(e)[:100])
+
+    # c2 pair world: absences plus one real R8 problem under --pending-ok
+    try:
+        w = absent_world()
+        w["scope_code"] = 1
+        lp, rp = report(w, True)
+        pl = [x for x in lp if x.startswith("PROBLEM ")]
+        if (rp == 1 and lp[-1] == "PROBLEMS 1" and len(pl) == 1 and pl[0].startswith("PROBLEM R8 ")
+                and sum(x.startswith("PENDING ") for x in lp) == 4):
+            out.append("c2 pair-world ok")
+            ok += 1
+        else:
+            out.append("c2 FAIL " + repr(lp[-4:]))
+    except Exception as e:  # noqa: BLE001
+        out.append("c2 FAIL raised " + type(e).__name__ + ": " + str(e)[:100])
+
+    # c3 upstream red, handled: a companion red, the 55 -R2 human_needed with a FINDING naming it
+    try:
+        w = copy.deepcopy(world)
+        _comp_set(w, 55, "55-EMS-CHECK.py.txt", 1, "PROBLEMS 1")
+        b = _rep(w["r2"][55], "status: passed", "status: human_needed")
+        b = _rep(b, "findings: 0", "findings: 1")
+        b = _rep(b, FINDINGS_HEADING + "\n\nNone.\n",
+                 FINDINGS_HEADING + "\n\n- FINDING 55-EMS-CHECK.py.txt prints PROBLEMS 1 (self-test world)\n")
+        w["r2"][55] = b
+        probs = check(w)
+        lines, rc = report(copy.deepcopy(w), False)
+        if not probs and rc == 0 and "STATUS 52 passed 53 passed 55 human_needed" in lines:
+            out.append("c3 upstream-red-handled ok")
+            ok += 1
+        else:
+            out.append("c3 FAIL %d problems, first: %s" % (len(probs), probs[:3]))
+    except Exception as e:  # noqa: BLE001
+        out.append("c3 FAIL raised " + type(e).__name__ + ": " + str(e)[:100])
+
+    # m1..m25: armed / disarmed / restored, and the guard legs through check()
+    for name, code, mutate, gname, gstub in _mutants(m4_blob):
+        leg = "mutate"
+        try:
+            tm = copy.deepcopy(world)
+            mutate(tm)
+            leg = "armed"
+            if not _has(check(copy.deepcopy(tm)), code):
+                out.append(name + " FAIL armed")
+                continue
+            leg = "disarmed"
+            saved = RULES[code]
+            try:
+                RULES[code] = lambda t: []
+                dis = check(copy.deepcopy(tm))
+            finally:
+                RULES[code] = saved
+            if RULES[code] is not saved:
+                out.append(name + " FAIL restore of " + code)
+                continue
+            if _has(dis, code):
+                out.append(name + " FAIL disarmed")
+                continue
+            leg = "restored"
+            if not _has(check(copy.deepcopy(tm)), code):
+                out.append(name + " FAIL restored")
+                continue
+            line = name + " armed caught disarmed missed restored caught"
+            if gname:
+                leg = "guard " + gname + " stubbed"
+                gsaved = GUARDS[gname]
+                try:
+                    GUARDS[gname] = gstub(tm)
+                    stubbed = check(copy.deepcopy(tm))
+                finally:
+                    GUARDS[gname] = gsaved
+                if GUARDS[gname] is not gsaved:
+                    out.append(name + " FAIL guard " + gname + " restore")
+                    continue
+                if _has(stubbed, code):
+                    out.append(name + " FAIL guard " + gname + " stubbed still caught: "
+                               + [p for p in stubbed if p.startswith(code + " ")][0][:80])
+                    continue
+                leg = "guard " + gname + " restored"
+                if not _has(check(copy.deepcopy(tm)), code):
+                    out.append(name + " FAIL guard " + gname + " restored")
+                    continue
+                line += " guard " + gname + " stubbed missed restored caught"
+            out.append(line)
+            ok += 1
+        except Exception as e:  # noqa: BLE001 - an exception is a FAIL of the leg, never a catch
+            out.append("%s FAIL %s raised %s: %s" % (name, leg, type(e).__name__, str(e)[:80]))
+    out.append("SELF-TEST %d/%d" % (ok, SELF_TOTAL))
+    _emit(out)
+    return 0 if ok == SELF_TOTAL else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

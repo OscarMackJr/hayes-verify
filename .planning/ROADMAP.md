@@ -13,6 +13,7 @@
 - ✅ **v6.1 — DEMO-4 Hardening** — Phases 47–51 (shipped 2026-11-16)
 - 🚧 **v6.2 — DEMO-4 Debt Closure** — Phases 52–55 (in progress)
 - 🚧 **v6.3 — DEMO-4 Record Closure** — Phases 56–58 (in progress)
+- 🚧 **v6.4 — EMS 2.0.3 Decision Reader** — Phases 59–61 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -339,6 +340,38 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 58: Re-verification of Phases 52, 53 & 55 to -R2 Files** - Phases 52, 53 and 55 are
   re-verified against the final records to new files, the originals unchanged and 52's item-2 tests
   re-run
+
+### 🚧 v6.4 — EMS 2.0.3 Decision Reader (Phases 59–61, in progress)
+
+**Milestone Goal:** On fixtures and new files only, carry out the EMS-2.0.3 re-pin rulings E1-E5: the
+developer's three EMS verify steps for authority 2.0.3 at `1544dc19ba235d732c832d1651895550ed5a265d` print
+PASS on the record before any pin write (E1, E5); a byte-copy of that authority is vendored and a new record
+declares it the current Hayes applicability pin; a new record carries the eight classification facts for
+the target; and the published v2 shape is read with the three consumption rules applied exactly (E4).
+Nothing in this milestone runs live: CLAUDE.md § Scope governs unamended, there is no run request, and
+every success criterion is checkable by fixture test, code inspection, or written record (Q1). The shipped
+v1 chain (`CONFIRMED_EMS_PIN`, `RECORDED_EMS_PIN`, the approved profile, the goldens,
+`PINNED_APPLICABILITY_RECORDS.json`) keeps `62a8955` unedited (Q5). New files only, at the Q9 paths
+`src/hayes_verify/ems_v2_decision_reader.py`, `schemas/ems_v2_*.schema.json`, `tests/test_ems_v2_*.py`,
+`tests/fixtures/ems_v2/` and `docs/ems_v2/`, plus `.planning/` records; an edit an existing file would
+need, or an existing test that changes outcome against the baseline, is a finding put to the developer per
+test, never repaired silently (Q9, Q11). The decision view is not wired into the evaluators or the run
+service (Q8). The phase shape is ruled (Q12): verify and vendor, then target classification, then the
+decision reader, strictly sequential; the milestone ends with targeted tests, the audit and close rulings,
+with no gate packet and no full governed suite (Q3).
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
+`.planning/EMS-2.0.3-REPIN-RULING.md` (E1-E5; E3 superseded by E4) and
+`.planning/v6.4-MILESTONE-START-RULINGS.md` (Q1-Q14).
+
+- [ ] **Phase 59: Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record** - The
+  developer's three EMS verify steps are recorded verbatim and checked for PASS; only then is the 2.0.3
+  authority byte-copied with its blob id and a pin record written, the v1 chain unedited
+- [ ] **Phase 60: Target Classification -- Schema & RiskMVP Eight-Fact Record** - A new three-state schema
+  and a RiskMVP record carry the eight classification facts, each value given by the developer one at a
+  time at a blocking checkpoint
+- [ ] **Phase 61: Decision Reader -- Consumption Rules & Decision View** - A new reader applies the three
+  consumption rules exactly, a committed decision view covers the 80 controls without being wired in, and
+  EREG-01 is verified
 
 ### 📋 Deferred — not yet planned
 
@@ -2626,6 +2659,97 @@ HEAD-red check is named with the ruling that settled it, never re-ruled by an ag
 - [x] 58-06-PLAN.md -- phase-end gate, 58-GATE-RUN.txt by code (LVER-01, SC1-SC4) -- not autonomous
 - [x] 58-07-PLAN.md -- gap closure CR58-01, WR58-01..03 (R58E-02) and V12 (R58E-03): 58-R2-CHECK SELF-TEST 43/43, gate re-run 58-GATE-RUN-R2.txt (LVER-01)
 
+### Phase 59: Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record
+**Goal**: Before any file names `1544dc19ba` as the current Hayes applicability pin, the developer's own
+three EMS verify steps have printed PASS and that is on the record (E1, E5, Q10). The v6.4 dispatch rule is
+written down (Q9 "New files only", Q11) and the EREG-01 regression baseline is measured before the first
+edit. The developer runs the three steps on the EMS tree with `!` (`--validate --at-pin` at `1544dc1`;
+plain `--validate` at `87a46d1` or later; the notice check), never an agent; the output is committed
+verbatim by script and a committed check asserts three PASS results and the pin sha. A non-PASS stops for
+the developer. Only after that check passes does the developer show the 2.0.3 authority with `!`, a
+byte-copy is committed under `tests/fixtures/ems_v2/` with its git blob id, and a pin record under
+`docs/ems_v2/` declares the pin current (Q5, Q6). No agent command runs in `../ems`.
+**Depends on**: Nothing (first phase of v6.4; follows Phase 58)
+**Requirements**: EGOV-01, EVER-01, EPIN-01 (EREG-01's baseline is measured here, before the first edit)
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `.planning/v6.4-DISPATCH-RULE.md` states Q9 with the exact permitted paths and Q11, and a committed
+     check asserts that every v6.4 PLAN.md carries its permitted-paths section; a baseline of the ten
+     EREG-01 test files, with per-test outcomes, is committed before the first file outside `.planning/`
+     is added.
+  2. A Phase 59 record carries the developer's `!` output of the three verify steps verbatim, written by
+     script, and a committed check over it asserts three PASS results and the sha
+     `1544dc19ba235d732c832d1651895550ed5a265d`; if any step is not PASS, the record says so and the phase
+     stops for the developer with no pin record and no vendored copy written.
+  3. The vendored copy under `tests/fixtures/ems_v2/` and the pin record under `docs/ems_v2/` are first
+     added in commits later than the commit that adds the verify record and its check (inspectable with
+     `git log --diff-filter=A`); the blob id recorded beside the copy equals `git rev-parse HEAD:<copy
+     path>`, and a `tests/test_ems_v2_*.py` test checks the copy against `../ems` at the pin when pytest
+     runs.
+  4. `git diff --name-status --diff-filter=MDRT 2237ab9d23 HEAD -- src schemas tests scripts docs
+     .gitignore` prints nothing, so `CONFIRMED_EMS_PIN`, `RECORDED_EMS_PIN`, the approved profile, the
+     goldens and `PINNED_APPLICABILITY_RECORDS.json` keep `62a8955`; and `git diff --name-only
+     --diff-filter=A 2237ab9d23 HEAD -- src schemas tests scripts docs` lists only paths under the Q9
+     permitted paths.
+  5. The ten EREG-01 test files rerun at the phase's end show no outcome change against the baseline, or
+     each change is put to the developer per test and the ruling recorded verbatim, never repaired.
+**Plans**: TBD
+
+### Phase 60: Target Classification -- Schema & RiskMVP Eight-Fact Record
+**Goal**: The target description carries the eight classification facts (E4) in a new record, never in a
+pinned schema or contract (Q7). A new schema `schemas/ems_v2_target_classification.schema.json` requires
+all eight facts (`production`, `internet_exposed`, `contains_customer_data`, `ai_enabled`, `owner`,
+`tier`, `service_criticality`, `data_classification`), each `KNOWN_TRUE`, `KNOWN_FALSE` or `UNKNOWN`, and a
+committed record carries them for RiskMVP at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`. Every value is
+the developer's, given one at a time at a blocking human checkpoint; no agent infers or defaults a value.
+The checkpoint is never auto-approvable and never satisfied by agent-authored text; until performed, the
+correct record is that it has not been performed. If the vendored v2 document gives a fact another value
+form, that is a finding for the developer at this phase, not an agent choice.
+**Depends on**: Phase 59
+**Requirements**: EFACT-01, EFACT-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A `tests/test_ems_v2_*.py` test validates the RiskMVP record against the new schema and shows the
+     schema rejecting a record that omits any one of the eight facts and a record that gives a fact a
+     value outside `KNOWN_TRUE`, `KNOWN_FALSE` and `UNKNOWN`.
+  2. Each of the eight values is put to the developer through the orchestrator's own `AskUserQuestion`,
+     one fact per question, and the answers are committed verbatim in a ruling record; a committed test
+     or check asserts that the RiskMVP record's eight values equal the recorded answers, and a partial
+     ruling fills only the facts it names.
+  3. Any fact the vendored v2 copy gives in a value form other than the three states is recorded as a
+     finding put to the developer, with the developer's ruling recorded verbatim; no such form is adopted
+     or mapped by an agent.
+  4. The Phase 59 new-files-only checks against `2237ab9d23` still print nothing for existing files (so
+     no demo1a or demo1b target contract, schema or fixture changes), and the ten EREG-01 test files show
+     no outcome change against the baseline, or each change is put to the developer per test.
+**Plans**: TBD
+
+### Phase 61: Decision Reader -- Consumption Rules & Decision View
+**Goal**: Hayes reads the published v2 authority shape at the pin and shows each control's decision as
+published (E4). A new module `src/hayes_verify/ems_v2_decision_reader.py` applies the three consumption
+rules exactly: `NO_RULE_WILL_BE_PUBLISHED` is a decision, never "not applicable"; `NOT_YET_DECIDED` shows
+as undecided; `UNKNOWN` never resolves to not-applicable, so a rule-based control with a fact left
+`UNKNOWN` stays `APPLICABILITY_UNRESOLVED`. It takes the Phase 60 record as input. A committed decision
+view under `docs/ems_v2/` over the 80 controls is regenerated and checked by a test, and is not wired into
+the evaluators or the run service (Q8). EREG-01 is verified here; the milestone then ends with the audit
+and close rulings, with no gate packet and no full governed suite (Q3).
+**Depends on**: Phase 60
+**Requirements**: EREAD-01, EVIEW-01, EREG-01 (measured in every phase against Phase 59's baseline;
+verified here)
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `tests/test_ems_v2_*.py` tests over synthetic throwaway repos (the D22-08 precedent) show each
+     consumption rule: a `NO_RULE_WILL_BE_PUBLISHED` control comes out as a decision and never as
+     not-applicable; a `NOT_YET_DECIDED` control comes out undecided; a rule-based control whose
+     condition reads an `UNKNOWN` fact comes out `APPLICABILITY_UNRESOLVED`, never not-applicable.
+  2. A test runs the reader over the vendored 2.0.3 copy and the Phase 60 record, and the decision
+     view's per-state counts are those read from the copy, not taken from the EMS notice.
+  3. The committed decision view under `docs/ems_v2/` lists all 80 controls with a decision state each,
+     and a test regenerates it and fails on any byte difference from the committed view.
+  4. Not wired in: `git grep -l ems_v2_decision_reader -- src` lists only the module itself, and the
+     Phase 59 new-files-only checks against `2237ab9d23` still print nothing for existing files.
+  5. The ten EREG-01 test files rerun at the phase's end show no outcome change against the Phase 59
+     baseline, or each change is put to the developer per test with the ruling recorded verbatim; a
+     written record states the EREG-01 result for each of phases 59, 60 and 61.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -2691,6 +2815,9 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 56. Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure | v6.3 | 4/4 | Complete | 2026-11-19 |
 | 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 10/10 | Complete | 2026-11-19 |
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 7/7 | Complete | 2026-11-20 |
+| 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 0/TBD | Not started | - |
+| 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 0/TBD | Not started | - |
+| 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

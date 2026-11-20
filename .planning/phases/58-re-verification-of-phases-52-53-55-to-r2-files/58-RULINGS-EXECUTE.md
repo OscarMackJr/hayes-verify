@@ -59,3 +59,22 @@ not named in the R58E-02 question, so R58E-02 does not cover it (a ruling covers
 **Free-text notes:** none.
 
 **Scope:** R58E-03 covers V12 only (mutant m39; pinned self-test total 43).
+
+## R58E-04 -- "the last Phase 56 commit" in ROADMAP Phase 58 SC1 (phase verification)
+
+Arose from the phase verifier's draft of `58-VERIFICATION.md` (human_needed, 3/4, one human item, no failure),
+reproduced by the orchestrator before asking: `grep -c 7fe913fb57` over the three -R2 files gives 0/0/0;
+`git show --name-only 7fe913fb57` lists only `.planning/ROADMAP.md` and `.planning/STATE.md`; the last commit touching
+the 56 directory is bc6046c19550108de2b09e039019331df801c314.
+
+**Question as asked:** Phase 58 verification (58-VERIFICATION.md draft: human_needed, 3/4, no failure). ROADMAP Phase 58 SC1 says each -R2 names 'the last Phase 56 and Phase 57 commits it covers'. All three -R2 files name p56_last_commit bc6046c195, the last commit touching the 56 directory, and p57_last_commit b09e182116. They also name the Phase 57 tracking commit 7a02d909e9 (ROADMAP and STATE only). They do not name the Phase 56 tracking commit 7fe913fb57 (also ROADMAP and STATE only), and its content is covered, since every head_at_verification is later. The 'last commit touching the directory' reading came from 58-RESEARCH section 4 and is pinned in the check, but no ruling covers it. How is SC1 read?
+
+**Options offered, in order:**
+- `Directory reading suffices (Recommended)` -- "'The last Phase 56 commit' means the last commit touching the 56 directory, bc6046c195, as named in all three files. SC1 is VERIFIED and 58-VERIFICATION.md reads passed 4/4. It records this ruling and discloses the 7fe913fb57 asymmetry. The -R2 files are unchanged."
+- `Name 7fe913fb57 too` -- "SC1 stays open until it is named: a gap plan 58-08 adds a committed addendum record (the -R2 files are never rewritten) naming 7fe913fb57 for all three, extends the check to require it, and re-verifies. 58-VERIFICATION.md is committed as human_needed 3/4 for now."
+
+**Option selected (verbatim):** "Directory reading suffices (Recommended)"
+
+**Free-text notes:** none.
+
+**Scope:** R58E-04 covers the reading of "the last Phase 56 commit" in ROADMAP Phase 58 SC1 only.

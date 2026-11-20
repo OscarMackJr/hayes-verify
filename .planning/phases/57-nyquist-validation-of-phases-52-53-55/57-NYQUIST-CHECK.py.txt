@@ -27,6 +27,7 @@ EV is the commit that added 57-RUN-NODES.txt. Verdicts are computed from --base 
 commit that touches other paths changes no verdict. Later scripts import this file with
 runpy.run_path(..., run_name="p57_nyquist"); the __main__ guard keeps that import free of side effects.
 Rules E3 (each transcript at --end equals EV) and T6 (the '# final:' line reconciles with its status lines) close CR57-01 and CR57-02.
+Case s29 (plan 57-09, CR57R2-01) drives run_map itself, with ROOT pointed at a temporary directory outside the repository.
 """
 from __future__ import annotations
 
@@ -1398,6 +1399,55 @@ EXTRA_CASES += [
      lambda r: bool(RULES["MW"](map_world(), MAP_LABEL, False))
      and bool(RULES["MW"](world(), EV_LABEL, True))
      and RULES["MW"](world(), EV_LABEL, False) == [], "MW"),
+]
+
+
+def _run_map_legs() -> bool:
+    """CR57R2-01 (plan 57-09): drives run_map itself, ROOT pointed at a temporary directory outside the repository."""
+    import contextlib
+    import io
+    import shutil
+    import tempfile
+    g = globals()
+    saved = g["ROOT"]
+    tmp = Path(tempfile.mkdtemp(prefix="p57-s29-"))
+    ok = False
+    try:
+        if saved.resolve() == tmp.resolve() or saved.resolve() in tmp.resolve().parents:
+            return False
+        g["ROOT"] = tmp
+        target = tmp / MAP_PATH
+        target.parent.mkdir(parents=True)
+        text = render_map(world(), BASE, EV_LABEL).encode("utf-8")
+        w1 = world(tail=[(MAP_LABEL, "docs(57-04): map", {MAP_PATH: text}), ("HEAD", "head", {})])
+        w2 = world(tail=[("HEAD", "head", {})])
+
+        def call(w):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = run_map(w, BASE, EV_LABEL)
+            return rc, buf.getvalue().split("\n")
+
+        rc1, out1 = call(w1)
+        leg1 = (rc1 == 1 and "PROBLEM MW a map is committed at HEAD" in out1 and "NOTHING WRITTEN" in out1
+                and not any(x.startswith("WROTE") for x in out1) and not target.exists())
+        target.write_bytes(b"SENTINEL\n")
+        rc2, out2 = call(w2)
+        leg2 = (rc2 == 1 and f"PROBLEM MW a map is present in the working tree at {MAP_PATH}" in out2
+                and "NOTHING WRITTEN" in out2 and target.read_bytes() == b"SENTINEL\n")
+        target.unlink()
+        rc3, out3 = call(w2)
+        leg3 = (rc3 == 0 and f"WROTE {MAP_PATH}" in out3
+                and target.read_bytes() == render_map(w2, BASE, EV_LABEL).encode("utf-8"))
+        ok = leg1 and leg2 and leg3
+    finally:
+        g["ROOT"] = saved
+        shutil.rmtree(tmp, ignore_errors=True)
+    return ok and g["ROOT"] is saved and not tmp.exists()
+
+
+EXTRA_CASES += [
+    ("s29", lambda: world(), lambda r: _run_map_legs(), "MW"),
 ]
 
 

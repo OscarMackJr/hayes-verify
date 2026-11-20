@@ -2617,7 +2617,13 @@ HEAD-red check is named with the ruling that settled it, never re-ruled by an ag
      reported as a finding for the developer, not ruled.
   4. `git diff --quiet d37e54d481 HEAD -- src schemas tests scripts CLAUDE.md` exits 0 at the end of the
      phase.
-**Plans**: TBD
+**Plans**: 6 plans (58-01..58-06), 4 waves; 58-02 (the D58-01 re-run) and 58-03..58-06 are orchestrator-run, not autonomous; decisions D58-01..02 in 58-CONTEXT.md, planning rulings R58-01..02 in 58-RULINGS-PLAN.md
+- [ ] 58-01-PLAN.md -- 58-R2-CHECK.py.txt: legs R0-R8, self-test 29/29, committed alone first (LVER-01)
+- [ ] 58-02-PLAN.md -- the 52 item-2 re-run of the v6.1 packet and gate tests at HEAD, transcript by code (LVER-01, SC2, D58-01) -- not autonomous
+- [ ] 58-03-PLAN.md -- 58-52-VERIFICATION-R2.md (R58-01, the run, the dirty-import disclosure) (LVER-01) -- not autonomous
+- [ ] 58-04-PLAN.md -- 58-53-VERIFICATION-R2.md (C4, Record 3, the 7 residuals) (LVER-01) -- not autonomous
+- [ ] 58-05-PLAN.md -- 58-55-VERIFICATION-R2.md (R58-02, 7475a20f81, the 9 residuals) (LVER-01) -- not autonomous
+- [ ] 58-06-PLAN.md -- phase-end gate, 58-GATE-RUN.txt by code (LVER-01, SC1-SC4) -- not autonomous
 
 ## Progress
 
@@ -2683,7 +2689,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 55. Closing Gate -- Review Packet, Governed Suite & Blocking Ruling | v6.2 | 9/9 | Complete | 2026-11-19 |
 | 56. Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure | v6.3 | 4/4 | Complete | 2026-11-19 |
 | 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 10/10 | Complete | 2026-11-19 |
-| 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 0/TBD | Not started | - |
+| 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 0/6 | Planned | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

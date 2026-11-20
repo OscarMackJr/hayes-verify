@@ -53,7 +53,7 @@ is the three C5 SUMMARYs under `.planning/phases/55-*` (Q8, Q12).
 
 ### LNYQ — Nyquist validation (Phase 57)
 
-- [ ] **LNYQ-01**: Nyquist for v6.2's phases: Phase 52 gets an N/A record (records only); each Phase
+- [x] **LNYQ-01**: Nyquist for v6.2's phases: Phase 52 gets an N/A record (records only); each Phase
   53 and Phase 55 VALIDATION row is mapped to an existing passing test node or a committed record
   check, with no new test written; each row no existing check settles is put to the developer at a
   blocking residual checkpoint, one question per row, never auto-approved and recorded verbatim; Phase
@@ -90,7 +90,7 @@ is the three C5 SUMMARYs under `.planning/phases/55-*` (Q8, Q12).
 | LMETA-01 | Phase 56 | Complete (b949c42de4: 55-07/08/09 SUMMARYs by the orchestrator; D56-01 lists) |
 | LREC-01 | Phase 56 | Complete (61132a540a: ROADMAP :302 Q1-Q23, :2476 8 plans/8 waves; raw-byte, line-neutral) |
 | LREC-02 | Phase 56 | Complete (399c2fe93a: 56-RECORD.md LREC-02, R1-R8 as measured, R56-01; audit unchanged) |
-| LNYQ-01 | Phase 57 | Pending |
+| LNYQ-01 | Phase 57 | Complete (57-PHASE52-NA-RECORD/57-PHASE54-W4-RECORD dba588f65e; 57-NYQUIST-MAP 040a136beb, 37 rows 17/4/3/13; checkpoint 8bcdc1a6bc, 16 of 16 ruled; 57-VERIFICATION passed 4/4 8a4444da39) |
 | LVER-01 | Phase 58 | Pending |
 
 ---

@@ -1,20 +1,22 @@
 ---
 gsd_state_version: "1.0"
-milestone: v6.3
-milestone_name: DEMO-4 Record Closure
-status: milestone_complete
-stopped_at: v6.3 SHIPPED 2026-11-20 -- closed by hand on the developer's instruction '/gsd-complete-milestone v6.3' and rulings C1-C4 (.planning/v6.3-CLOSE-RULINGS.md, df1d4aaa43); audit tech_debt c49c9f0cf0; local annotated tag v6.3, not pushed; META-57 carried; no milestone open. Previously: v6.3 OPENED 2026-11-19 (/gsd-new-milestone; Q1 answered in plain text and Q2-Q14 asked at the orchestrator's own AskUserQuestion 2026-11-19, the answers verbatim in .planning/v6.3-MILESTONE-START-RULINGS.md, committed at ab0070c640 (Q1-Q5), 17ece36e2e (Q6-Q13) and c34a3aba2d (Q14), and not restated here); requirements approved (Q15, d37e54d481); roadmap approved (Q16, b7598798b7; phases 56-58, Q12; 6/6 requirements mapped); Phase 56 complete 2026-11-19 (4/4, verified passed 24/24 at bc6046c195); Phase 57 context D57-01..03 (c17c451e05), research and 57-VALIDATION.md (2d06eb1d6e), planned 6 plans at 6f4eb03f15 (plan-checker round 2 passed, 0 blockers 0 warnings; orchestrator threat audit 64 rows PROBLEMS 0); Phase 57 complete 2026-11-19 (10/10 incl. gap plans 57-07..10 from three code-review rounds, rulings R57E-01/02; checkpoint performed, 16 of 16 'Accept as ruled residual' at 8bcdc1a6bc; verified passed 4/4 at 8a4444da39; LNYQ-01 ticked ca315619ea); Phase 58 context D58-01..02 (0437c43bb9), research and 58-VALIDATION.md (ebd572a068), planning rulings R58-01..02 (441be7a590), planned 6 plans at 3ba3ac0f14 (plan-checker round 2 passed; threat audit 57 rows PROBLEMS 0); next - /gsd-execute-phase 58 (58-02..06 orchestrator-run). EMS 2.0.3 re-pin notice received 2026-11-19 (1544dc1), outside v6.3, not applied. Records-only (Q6) and fixture-only (Q2); nothing authorizes a run. v6.2 shipped 2026-11-19 at f360077492 (local tag v6.2). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
+milestone: v6.4
+milestone_name: EMS 2.0.3 Decision Reader
+status: planning
+stopped_at: v6.4 OPENED 2026-11-20 (/gsd-new-milestone v6.4; started under the EMS-2.0.3 re-pin rulings E1-E5 in .planning/EMS-2.0.3-REPIN-RULING.md, committed at aca959a35f (E1-E3) and b3246a3762 (E4-E5; E4 supersedes E3), and the v6.4 start rulings Q1-Q13 asked at the orchestrator's own AskUserQuestion 2026-11-20, the answers verbatim in .planning/v6.4-MILESTONE-START-RULINGS.md, committed at c5f4072703 (Q1-Q4), 5739ec097e (Q5-Q12) and deda78fbbe (Q13), and not restated here); requirements drafted for the developer's approval; next - the roadmap for the developer's approval; phases 59-61 (Q12). Fixture-only (Q1) and new files only (Q9); no pin moves until the developer's three EMS verify steps print PASS (E1, E5); nothing authorizes a run. v6.3 shipped 2026-11-20 at cc895019dc (local tag v6.3). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper. Previously: v6.3 SHIPPED 2026-11-20 -- closed by hand on the developer's instruction '/gsd-complete-milestone v6.3' and rulings C1-C4 (.planning/v6.3-CLOSE-RULINGS.md, df1d4aaa43); audit tech_debt c49c9f0cf0; local annotated tag v6.3, not pushed; META-57 carried; no milestone open. Previously: v6.3 OPENED 2026-11-19 (/gsd-new-milestone; Q1 answered in plain text and Q2-Q14 asked at the orchestrator's own AskUserQuestion 2026-11-19, the answers verbatim in .planning/v6.3-MILESTONE-START-RULINGS.md, committed at ab0070c640 (Q1-Q5), 17ece36e2e (Q6-Q13) and c34a3aba2d (Q14), and not restated here); requirements approved (Q15, d37e54d481); roadmap approved (Q16, b7598798b7; phases 56-58, Q12; 6/6 requirements mapped); Phase 56 complete 2026-11-19 (4/4, verified passed 24/24 at bc6046c195); Phase 57 context D57-01..03 (c17c451e05), research and 57-VALIDATION.md (2d06eb1d6e), planned 6 plans at 6f4eb03f15 (plan-checker round 2 passed, 0 blockers 0 warnings; orchestrator threat audit 64 rows PROBLEMS 0); Phase 57 complete 2026-11-19 (10/10 incl. gap plans 57-07..10 from three code-review rounds, rulings R57E-01/02; checkpoint performed, 16 of 16 'Accept as ruled residual' at 8bcdc1a6bc; verified passed 4/4 at 8a4444da39; LNYQ-01 ticked ca315619ea); Phase 58 context D58-01..02 (0437c43bb9), research and 58-VALIDATION.md (ebd572a068), planning rulings R58-01..02 (441be7a590), planned 6 plans at 3ba3ac0f14 (plan-checker round 2 passed; threat audit 57 rows PROBLEMS 0); next - /gsd-execute-phase 58 (58-02..06 orchestrator-run). EMS 2.0.3 re-pin notice received 2026-11-19 (1544dc1), outside v6.3, not applied. Records-only (Q6) and fixture-only (Q2); nothing authorizes a run. v6.2 shipped 2026-11-19 at f360077492 (local tag v6.2). Still uncommitted and not this milestone's - the developer's CLAUDE.md swap and the tests/demo3_run_request_draft.py re-pin. This file written by hand, no state.* helper.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-20
-last_activity_desc: v6.3 DEMO-4 Record Closure shipped (2026-11-20) -- closed by hand, local tag v6.3; no milestone open.
+last_activity_desc: v6.4 EMS 2.0.3 Decision Reader opened; requirements drafted, roadmap next; phases 59-61.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 3
-  completed_phases: 3
-  total_plans: 21
-  completed_plans: 21
-  percent: 100
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+# v6.4 opened 2026-11-20: progress derived by hand -- phases 59-61 ruled at Q12 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
+# The v6.3 derivation below is history (shipped 3/3, 21/21).
 # v6.3 opened 2026-11-19: progress derived by hand -- phases 56-58 ruled at Q12 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-19: v6.3 roadmap created, phases 56-58 (3), plans TBD -> total_phases 3, plans 0/0, percent 0; roadmap approved by the developer at Q16.
 # 2026-11-19: Phase 56 planned, 4 plans (56-01..04) -> plans 0/4; percent unchanged (phases).
@@ -285,10 +287,21 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-11-19)
+See: .planning/PROJECT.md (updated 2026-11-20)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v6.3 DEMO-4 Record Closure. Opened 2026-11-19; the debt scoped and its forks ruled
+**Current focus:** v6.4 EMS 2.0.3 Decision Reader. Opened 2026-11-20 under the re-pin rulings E1-E5;
+the code scoped and its forks ruled (Q5-Q12), the summary confirmed (Q13), requirements drafted, then
+the roadmap. Fixtures only and new files only (Q1, Q9): the developer's three EMS verify steps recorded
+and checked before any pin write (E1, E5, Q10); the 2.0.3 authority vendored with a pin record declaring
+1544dc19ba current, the v1 chain unedited at 62a8955 (Q5, Q6); the eight classification facts for
+RiskMVP in a new record, each value the developer's (Q7, E4); a decision reader with the three
+consumption rules and a committed decision view, not wired in (Q8, E4); end with targeted tests, the
+milestone audit and close rulings, no gate packet and no governed suite (Q3). Rulings:
+`.planning/EMS-2.0.3-REPIN-RULING.md`, `.planning/v6.4-MILESTONE-START-RULINGS.md`. CLAUDE.md § Scope
+unamended. Phases 59-61. v6.3 shipped (tag v6.3).
+
+*Prior focus (v6.3), retained as written:* v6.3 DEMO-4 Record Closure. Opened 2026-11-19; the debt scoped and its forks ruled
 (Q6-Q13), the summary confirmed (Q14), requirements drafted, then the roadmap. Fixtures and records
 only (Q2, Q6): close the four items v6.2 carried forward (C5 the 55-07/08/09 SUMMARYs, C7 the 52/53/55
 re-verification to new -R2 files, C8 Nyquist for 52-55, C9 the ROADMAP :2448 and :301 text) plus the
@@ -325,6 +338,13 @@ phase first fits the full suite inside the 2-hour in-session limit. Rulings: `.p
 START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 shipped (tag v4.1).
 
 ## Current Position
+
+Phase: Not started (requirements drafted; roadmap next)
+Plan: —
+Status: Defining requirements and roadmap
+Last activity: 2026-11-20 — Milestone v6.4 started
+
+*Prior position (v6.3), retained as written; it records the v6.3 close:*
 
 Phase: 58 of 56-58 (Re-verification of Phases 52, 53 & 55 to -R2 Files) — complete (7/7; 58-VERIFICATION.md passed 4/4, 19d8e2d1ff); all three v6.3 phases complete
 Plan: 7 of 7 executed (58-01 and 58-07 Tasks 1-2 by executors; the rest orchestrator-run)

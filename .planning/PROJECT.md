@@ -16,6 +16,58 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
+## Current Milestone: v6.4 EMS 2.0.3 Decision Reader
+
+**Goal:** On fixtures only, re-pin Hayes's EMS applicability authority from `62a8955` to EMS 2.0.3 at
+`1544dc19ba235d732c832d1651895550ed5a265d` in new files, once the developer's three EMS verify steps
+print PASS; carry the eight classification facts for the target in a new record; read the published v2
+decisions with the three consumption rules into a committed decision view; and end with targeted tests,
+the milestone audit and close rulings.
+
+**Authority.** The EMS-2.0.3 re-pin rulings (`.planning/EMS-2.0.3-REPIN-RULING.md`, E1-E5;
+aca959a35f, b3246a3762): re-pin once the three verify steps print PASS, the output recorded first (E1),
+the condition kept (E5); open v6.4 for it (E2); read the published v2 shape, apply the three consumption
+rules and carry the eight classification facts, each value the developer's (E4, superseding E3). The
+v6.4 start rulings (`.planning/v6.4-MILESTONE-START-RULINGS.md`, Q1-Q13; c5f4072703, 5739ec097e,
+deda78fbbe): fixture-only (Q1); named "v6.4 EMS 2.0.3 Decision Reader" (Q2); targeted tests + audit,
+with no gate packet and no full governed suite (Q3); the code scoped first, with the forks put to the
+developer (Q4, Q5-Q12); the summary confirmed "Looks good" (Q13). New files only: the permitted paths
+are `src/hayes_verify/ems_v2_decision_reader.py`, `schemas/ems_v2_*.schema.json`,
+`tests/test_ems_v2_*.py`, `tests/fixtures/ems_v2/` and `docs/ems_v2/`; no existing `src/`, `schemas/`,
+`tests/` or `scripts/` file is edited and `.gitignore` is never touched (Q9). Any existing test whose
+outcome changes against a baseline measured before the first edit is put to the developer per test
+(Q11). CLAUDE.md § Scope governs unamended. The v6.3 close rulings (df1d4aaa43), the v6.3 audit
+(c49c9f0cf0) and E1-E5 are not edited, re-opened or re-ruled; NEXT and NEXT_NONE keep the v6.0
+selections.
+
+**Target features:**
+- **Verify first (Phase 59):** the developer's three EMS verify steps, run with `!`, committed verbatim
+  by script, with a committed check asserting three PASS results and the pin sha; a non-PASS stops for
+  the developer (E1, E5, Q10). A v6.4 dispatch record states the new-files-only rule and the per-test
+  red-test rule (Q9, Q11).
+- **Vendor and pin (Phase 59):** only after that check passes, a byte-copy of the 2.0.3 authority the
+  developer shows with `!`, under `tests/fixtures/ems_v2/` with its git blob id and checked against
+  `../ems` at the pin when pytest runs, and a pin record under `docs/ems_v2/` declaring `1544dc19ba`
+  the current Hayes applicability pin; the shipped v1 chain keeps `62a8955` unedited (Q5, Q6).
+- **Target classification (Phase 60):** a new schema and a committed record for RiskMVP `42aa362c`,
+  all eight facts required, each `KNOWN_TRUE`, `KNOWN_FALSE` or `UNKNOWN`, every value given by the
+  developer one at a time at a blocking checkpoint; a fact left `UNKNOWN` keeps a rule-based control at
+  `APPLICABILITY_UNRESOLVED` (Q7, E4).
+- **Decision reader (Phase 61):** a new module applying the three consumption rules exactly, with
+  synthetic throwaway-repo tests and tests over the vendored copy, and a committed decision view over
+  the 80 controls, regenerated and checked by a test, not wired into the evaluators or the run service
+  (Q6, Q8, E4).
+
+**Not in this milestone:** any live run, live acquisition or run request; any CLAUDE.md edit; moving
+`CONFIRMED_EMS_PIN`, `RECORDED_EMS_PIN` or any other v1 constant, the approved profile, a golden or any
+pinned record (Q5); wiring into the evaluators or the run service (Q8); editing any existing file (Q9);
+a gate packet or the full governed suite (Q3); NEXT/NEXT_NONE; push, merge, dispatch, activation,
+promotion or target mutation. Phases 59-61 (Q12), strictly sequential: 59 verify and vendor, 60 target
+classification, 61 decision reader.
+
+<details>
+<summary>v6.3 milestone goal and target features (shipped 2026-11-20 — click to expand)</summary>
+
 ## Current Milestone: v6.3 DEMO-4 Record Closure
 
 **Goal:** On fixtures and records only, close the four items v6.2 carried forward (C5 SUMMARY
@@ -51,6 +103,8 @@ CLAUDE.md edit; any edit under `src/`, `schemas/`, `tests/` or `scripts/`; push,
 activation, promotion or target mutation; the standing facts (shard-6 over the ceiling, the 9 expected
 failures, the gate check judged with `--end`, NEXT/NEXT_NONE). Phases 56-58 (Q12): 56 records, 57
 Nyquist, 58 re-verification; v6.3 records live outside `phases/52-*`..`55-*` except the C5 SUMMARYs.
+
+</details>
 
 <details>
 <summary>v6.2 milestone goal and target features (shipped 2026-11-19 — click to expand)</summary>
@@ -508,6 +562,14 @@ All four target features shipped. See
 
 ## Current State
 
+**OPENED: v6.4 — EMS 2.0.3 Decision Reader, 2026-11-20 (current).** Started with
+`/gsd-new-milestone v6.4` under the EMS-2.0.3 re-pin rulings (E1-E3, aca959a35f; E4-E5, b3246a3762;
+E4 supersedes E3) and the v6.4 start rulings (Q1-Q4, c5f4072703; Q5-Q12, 5739ec097e; Q13,
+deda78fbbe; all asked 2026-11-20). Fixture-only (Q1) and new files only (Q9); CLAUDE.md is unedited and
+§ Scope unamended. No run is prepared or started, and no pin moves until the developer's three EMS
+verify steps print PASS (E1, E5). Phases 59-61. The v6.3 paragraph below ("Next milestone is undecided
+and nothing is opened") is left as written because it was true when made.
+
 **SHIPPED: v6.3 — DEMO-4 Record Closure, 2026-11-20.** 3 phases (56-58), 21 plans, 6/6 requirements
 ticked. Records-only and fixture-only: no `src/`, `schemas/`, `tests/` or `scripts/` file changed, no run was
 prepared or started, CLAUDE.md § Scope is unamended and CLAUDE.md is byte-unchanged in HEAD. The four items v6.2
@@ -875,6 +937,14 @@ direction — reconciling what the current EMS and Hayes sources actually suppor
 external-codebase demo — rather than continuing AA4 or portfolio work. Fresh REQ-IDs are defined in
 `REQUIREMENTS.md`.*
 
+- **v6.4 — EMS 2.0.3 Decision Reader (active, opened 2026-11-20).** On fixtures and in new files only,
+  re-pin the EMS applicability authority to 2.0.3 (`1544dc19ba`) once the developer's three verify
+  steps print PASS, vendor the 2.0.3 authority, carry the eight classification facts for RiskMVP in a
+  new record, and read the v2 decisions with the three consumption rules into a committed decision
+  view; the v1 chain keeps `62a8955` unedited. End with targeted tests, the milestone audit and close
+  rulings; no gate packet, no governed suite. Requirement IDs are defined in
+  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+
 - **v6.3 — DEMO-4 Record Closure (shipped 2026-11-20; opened 2026-11-19).** Close, on fixtures and records
   only, the four items v6.2 carried forward (the 55-07/08/09 SUMMARY metadata, the 52/53/55
   verification status, Nyquist for 52-55, the stale ROADMAP text) plus the Q13 full-sha disclosure,
@@ -1151,7 +1221,7 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-11-20 at the v6.3 close (shipped; 3 phases, 21 plans, 6/6 requirements ticked; closed by hand under the close rulings C1-C4, df1d4aaa43; audit tech_debt, c49c9f0cf0; META-57 carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-11-19 opening milestone v6.3 (DEMO-4 Record Closure) under the v6.3 start rulings Q1-Q14 (ab0070c640, 17ece36e2e, c34a3aba2d); carried v6.2 debt only (C5, C7, C8, C9) plus the Q13 disclosure, fixtures and records only, phases 56-58, ending with verification, the milestone audit and close rulings; CLAUDE.md unedited. Previously updated: 2026-11-19 at the v6.2 close (shipped; 4 phases, 28 plans, 14/14 requirements ticked; closed by hand under the close rulings C1-C10, 1451034f34 and d1d56936fe; audit tech_debt, 33eb2182dc; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-11-17 opening milestone v6.2 (DEMO-4 Debt Closure) under the v6.2 start rulings Q1-Q20 (8e8c6c0773, 0a30aa7bbe, 0f44a69211); carried v6.1 debt only plus the three Q19 extras, fixtures only, phases 52-55, ending at a blocking gate; CLAUDE.md unedited. Previously updated: 2026-11-16 at the v6.1 close (shipped; 5 phases, 80 plans, 31/31 requirements ticked; closed by hand under the close rulings C1-C5, 4fc73f5cbc and 2b2fbeb085; audit tech_debt, 3522386965; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-11-04 opening milestone v6.1 (DEMO-4 Hardening) under the v6.1 start rulings Q1-Q6 (ce9c845473); carried v6.0 debt only, fixtures only, ending at a blocking gate; CLAUDE.md unedited. Previously updated: 2026-11-04 at the v6.0 close (shipped; 7 phases, 77 plans, 31/31 requirements ticked; closed by hand under the close rulings C1-C5, 064b01f908 and 5268b84527; audit tech_debt, 0a821c60ea; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-10-13 opening milestone v6.0 (DEMO-4: Generalized Assessment Run Service) under the v6.0 start rulings Q1-Q8 (ba327723bc); fixtures only, re-sharding first, ending at a blocking gate; CLAUDE.md unedited. Previously updated: 2026-10-13 at the v5.0 close (shipped; 7 phases, 75 plans, 25/25 requirements ticked; closed by hand under the close rulings C1-C4, 8dd3b32485; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-10-05 after Phase 34 (Per-Control Evidence Design, W1 Request & Blocking Design Ruling): 8 plans, DESIGN-01..04 and W1-01/02 complete, verification passed 4/4; DESIGN-03 ruled at R 01bd6f1720; review 0 Critical / 7 Warning carried as debt; ROADMAP/STATE advanced by hand. Previously updated: 2026-10-04 after Phase 33 (Governed Suite Runtime, sharded full suite): 3 plans, SUITE-01..03 complete, verification passed 3/3; ROADMAP/STATE advanced by hand. Previously updated: 2026-10-03 opening milestone v5.0 (DEMO-2+3: Reusable Acquisition and Supported Control Execution) under the v5.0 start rulings Q1-Q9; fixtures only, ending at a gate on a run request. Previously updated: 2026-10-03 at the v4.1 close (shipped, local tag v4.1). Previously updated: 2026-09-27 opening milestone v4.1 (DEMO-1B: One-Run Acceptance) under the Phase 27 gate rulings and the v4.1 start rulings; no run started, authorization unconsumed. Previously updated: 2026-09-15 opening milestone v4.0 (DEMO-1A: External Repository Assessment MVP, Build & Certification) under the developer's start rulings; fixtures only, ending at the human review gate; DEMO-1B is v4.1 and not opened. Previously updated: 2026-09-15 after the v3.0 milestone (DEMO-0): shipped `BLOCKED` at the human review gate, which the developer performed and accepted; closed `override_closeout`; archives written by hand per the v2.1 precedent (Q9). Previously updated: 2026-09-13 after Phase 18 (AA4 Reuse & Runtime Gap Classification) was verified and closed after gap closure -- 9 plans, REUSE-01/REUSE-02/REUSE-03 complete; re-verification passed 3 of 3, security 103 threats / `threats_open: 0`, full suite 3 failed (pre-existing, disposed) / 2155 passed. Phase 18's own D18-NN decisions live in `18-CONTEXT.md` and were not transcribed into Key Decisions. ROADMAP/STATE advanced by hand rather than by `phase.complete`. Previously updated: 2026-09-12 after Phase 17 (Execution Path & External Target Reconciliation) was verified and closed -- 6 plans, EXEC-01/EXEC-02/TGT-01 complete; `generic_cli_demo_ready = false` derived from the six section 8 answers, `external_target_class = BLOCKED` with no candidate named. Both human adequacy items ruled `pass` by the developer 2026-09-12, given directly in the orchestrator session and recorded verbatim with provenance. Security 40 threats / `threats_open: 0`. EXEC-02 is ticked on that ruling and carries a disclosed substitution, not a literal satisfaction. ROADMAP/STATE/REQUIREMENTS were advanced by hand rather than by `phase.complete`; STATE.md's disclosed `progress:` block (STATE.md section 1070) is deliberately left untouched and therefore does not reflect this phase. Previously updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
+*Last updated: 2026-11-20 opening milestone v6.4 (EMS 2.0.3 Decision Reader) under the EMS-2.0.3 re-pin rulings E1-E5 (aca959a35f, b3246a3762; E4 supersedes E3) and the v6.4 start rulings Q1-Q13 (c5f4072703, 5739ec097e, deda78fbbe); fixtures only and new files only, re-pin to 1544dc19ba only after the developer's three EMS verify steps PASS, the v1 chain unedited at 62a8955, phases 59-61, ending with targeted tests, the milestone audit and close rulings; CLAUDE.md unedited. Previously updated: 2026-11-20 at the v6.3 close (shipped; 3 phases, 21 plans, 6/6 requirements ticked; closed by hand under the close rulings C1-C4, df1d4aaa43; audit tech_debt, c49c9f0cf0; META-57 carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-11-19 opening milestone v6.3 (DEMO-4 Record Closure) under the v6.3 start rulings Q1-Q14 (ab0070c640, 17ece36e2e, c34a3aba2d); carried v6.2 debt only (C5, C7, C8, C9) plus the Q13 disclosure, fixtures and records only, phases 56-58, ending with verification, the milestone audit and close rulings; CLAUDE.md unedited. Previously updated: 2026-11-19 at the v6.2 close (shipped; 4 phases, 28 plans, 14/14 requirements ticked; closed by hand under the close rulings C1-C10, 1451034f34 and d1d56936fe; audit tech_debt, 33eb2182dc; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-11-17 opening milestone v6.2 (DEMO-4 Debt Closure) under the v6.2 start rulings Q1-Q20 (8e8c6c0773, 0a30aa7bbe, 0f44a69211); carried v6.1 debt only plus the three Q19 extras, fixtures only, phases 52-55, ending at a blocking gate; CLAUDE.md unedited. Previously updated: 2026-11-16 at the v6.1 close (shipped; 5 phases, 80 plans, 31/31 requirements ticked; closed by hand under the close rulings C1-C5, 4fc73f5cbc and 2b2fbeb085; audit tech_debt, 3522386965; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-11-04 opening milestone v6.1 (DEMO-4 Hardening) under the v6.1 start rulings Q1-Q6 (ce9c845473); carried v6.0 debt only, fixtures only, ending at a blocking gate; CLAUDE.md unedited. Previously updated: 2026-11-04 at the v6.0 close (shipped; 7 phases, 77 plans, 31/31 requirements ticked; closed by hand under the close rulings C1-C5, 064b01f908 and 5268b84527; audit tech_debt, 0a821c60ea; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-10-13 opening milestone v6.0 (DEMO-4: Generalized Assessment Run Service) under the v6.0 start rulings Q1-Q8 (ba327723bc); fixtures only, re-sharding first, ending at a blocking gate; CLAUDE.md unedited. Previously updated: 2026-10-13 at the v5.0 close (shipped; 7 phases, 75 plans, 25/25 requirements ticked; closed by hand under the close rulings C1-C4, 8dd3b32485; debt carried as the archive's Known Gaps at Close lists it). Previously updated: 2026-10-05 after Phase 34 (Per-Control Evidence Design, W1 Request & Blocking Design Ruling): 8 plans, DESIGN-01..04 and W1-01/02 complete, verification passed 4/4; DESIGN-03 ruled at R 01bd6f1720; review 0 Critical / 7 Warning carried as debt; ROADMAP/STATE advanced by hand. Previously updated: 2026-10-04 after Phase 33 (Governed Suite Runtime, sharded full suite): 3 plans, SUITE-01..03 complete, verification passed 3/3; ROADMAP/STATE advanced by hand. Previously updated: 2026-10-03 opening milestone v5.0 (DEMO-2+3: Reusable Acquisition and Supported Control Execution) under the v5.0 start rulings Q1-Q9; fixtures only, ending at a gate on a run request. Previously updated: 2026-10-03 at the v4.1 close (shipped, local tag v4.1). Previously updated: 2026-09-27 opening milestone v4.1 (DEMO-1B: One-Run Acceptance) under the Phase 27 gate rulings and the v4.1 start rulings; no run started, authorization unconsumed. Previously updated: 2026-09-15 opening milestone v4.0 (DEMO-1A: External Repository Assessment MVP, Build & Certification) under the developer's start rulings; fixtures only, ending at the human review gate; DEMO-1B is v4.1 and not opened. Previously updated: 2026-09-15 after the v3.0 milestone (DEMO-0): shipped `BLOCKED` at the human review gate, which the developer performed and accepted; closed `override_closeout`; archives written by hand per the v2.1 precedent (Q9). Previously updated: 2026-09-13 after Phase 18 (AA4 Reuse & Runtime Gap Classification) was verified and closed after gap closure -- 9 plans, REUSE-01/REUSE-02/REUSE-03 complete; re-verification passed 3 of 3, security 103 threats / `threats_open: 0`, full suite 3 failed (pre-existing, disposed) / 2155 passed. Phase 18's own D18-NN decisions live in `18-CONTEXT.md` and were not transcribed into Key Decisions. ROADMAP/STATE advanced by hand rather than by `phase.complete`. Previously updated: 2026-09-12 after Phase 17 (Execution Path & External Target Reconciliation) was verified and closed -- 6 plans, EXEC-01/EXEC-02/TGT-01 complete; `generic_cli_demo_ready = false` derived from the six section 8 answers, `external_target_class = BLOCKED` with no candidate named. Both human adequacy items ruled `pass` by the developer 2026-09-12, given directly in the orchestrator session and recorded verbatim with provenance. Security 40 threats / `threats_open: 0`. EXEC-02 is ticked on that ruling and carries a disclosed substitution, not a literal satisfaction. ROADMAP/STATE/REQUIREMENTS were advanced by hand rather than by `phase.complete`; STATE.md's disclosed `progress:` block (STATE.md section 1070) is deliberately left untouched and therefore does not reflect this phase. Previously updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
 Supported-Control Reconciliation). EMS authority pinned to sibling `../ems` HEAD `62a8955dc2`,
 committed objects only; its 116 dirty paths recorded as candidate. Scope is DEMO-0 only,
 terminating at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`; DEMO-1 and everything after it are excluded

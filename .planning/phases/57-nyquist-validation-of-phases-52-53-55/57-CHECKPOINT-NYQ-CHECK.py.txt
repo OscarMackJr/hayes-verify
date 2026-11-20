@@ -1130,6 +1130,23 @@ def _c18(x):
     return ok and not tmp.exists()
 
 
+def _rp_pair(x, label):
+    """CR57R3-01 (plan 57-10): c12's pair world -- a PERFORMED record committed together with a second file."""
+    rec = (_sha(label), "docs(57-06): record", {RECORD_PATH: x["t1"].encode("utf-8"),
+                                                PH + "/57-06-SUMMARY.md": b"x\n"})
+    w, _, _ = _world([rec])
+    return w, rec
+
+
+def _c19_pair_leg(x):
+    """The default check reports PROBLEMS 1 here; --require-performed must carry that line and that count."""
+    w, rec = _rp_pair(x, "c19p")
+    d = check_lines(w, BASE, rec[0])
+    r = require_performed_lines(w, BASE, rec[0])
+    return (d[-1] == "PROBLEMS 1" and r[-2:] == ["STATUS PERFORMED", "PROBLEMS 1"]
+            and r[:-2] == d[:-1] and any("was not committed alone" in s for s in r))
+
+
 def _c19(x):
     tA = x["t1"]
     recA = (_sha("c19a"), "docs(57-06): record", {RECORD_PATH: tA.encode("utf-8")})
@@ -1142,6 +1159,7 @@ def _c19(x):
     return (r0[-1] == "PROBLEMS 3" and "STATUS NOT PERFORMED" in r0
             and sum(1 for s in r0 if s.startswith("PROBLEM require-performed: ")) == 3
             and rA[-2:] == ["STATUS PERFORMED", "PROBLEMS 0"]
+            and _c19_pair_leg(x)
             and rA[:-2] == check_lines(wA, BASE, recA[0])[:-1])
 
 
@@ -1174,9 +1192,13 @@ def _c20(x):
     rc0, o0 = call(w0, ["--require-performed", "--base", BASE, "--end", rec0[0]])
     rcA, oA = call(wA, ["--require-performed", "--base", BASE, "--end", recA[0]])
     rcD, oD = call(w0, ["--base", BASE, "--end", rec0[0]])
+    wP, recP = _rp_pair(x, "c20p")
+    rcP, oP = call(wP, ["--require-performed", "--base", BASE, "--end", recP[0]])
     return (rc0 == 1 and o0[-1] == "PROBLEMS 3" and "STATUS NOT PERFORMED" in o0
             and rcA == 0 and oA[-2:] == ["STATUS PERFORMED", "PROBLEMS 0"]
             and rcD == 0 and oD[-1] == "PROBLEMS 0"
+            and rcP == 1 and oP[-2:] == ["STATUS PERFORMED", "PROBLEMS 1"]
+            and any("was not committed alone" in s for s in oP)
             and g["GitLoader"] is saved)
 
 

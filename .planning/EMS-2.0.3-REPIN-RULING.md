@@ -78,3 +78,67 @@ carries none of the 21 decisions. None of these EMS claims has been verified fro
 - Not decided here: anything beyond E1-E3. CLAUDE.md § Scope is unchanged: no run, push, merge, workflow dispatch,
   binding activation or contact with a target repository. The developer's uncommitted CLAUDE.md swap and
   `tests/demo3_run_request_draft.py` re-pin stay uncommitted.
+
+---
+
+## Addendum 2026-11-20 -- the developer's follow-up message, and rulings E4-E5
+
+Appended after aca959a35f; nothing above this line is changed. E3 above is **superseded by E4** and is kept as
+history.
+
+**The developer's message (verbatim, typed into the main session after aca959a35f):**
+
+```
+1. Re-pin to 1544dc19ba235d732c832d1651895550ed5a265d. It replaces ae15c7458e49c8f55cc58c61bab04bc716aa9892 (2.0.2) and 31addfa95ffc5c2d6805c73fa1f34d6ccbe313eb (2.0.1); if Hayes pins either, move straight to 1544dc19ba235d732c832d1651895550ed5a265d.
+2. The target description must carry the eight classification facts.
+3. Hayes must read the published v2 shape.
+```
+
+**What the orchestrator checked before asking.** No tracked file outside `.planning/` names `ae15c7458e`,
+`31addfa95f` or `1544dc19ba` (Grep over the tree, `.planning/**` excluded): Hayes pins neither 2.0.2 nor 2.0.1; it
+pins EMS `62a8955`, so the move is `62a8955` -> `1544dc19ba`, the move E1 already rules. Point 2 contradicts E3. Point
+3 matches E3's "read the v2 authority shape".
+
+**Relay path.** The orchestrator's own `AskUserQuestion` in the main session, 2026-11-20, two questions in one call,
+`multiSelect` false; no subagent between question and answer.
+
+## E4 -- E3 versus the eight classification facts
+
+**Question as asked:** Your point 2 says the target description must carry the eight classification facts. Committed ruling E3 (aca959a35f) put those facts out of scope. How should this be recorded?
+
+**Options offered, in order:**
+
+- `E4 supersedes E3 (Recommended)` -- "Append E4 to EMS-2.0.3-REPIN-RULING.md, quoting your three points verbatim. v6.4 then also extends the target description with the eight facts. Their values for the target are yours to give, asked fact by fact in v6.4 and never guessed. Any fact left UNKNOWN still gives APPLICABILITY_UNRESOLVED. E3 stays in the file, marked as superseded."
+- `Keep E3, facts later` -- "Record your message as received, but E3 stands: v6.4 leaves out the facts and a later milestone adds them."
+- `These are EMS's words, not a ruling` -- "Your message relays EMS requirements. Record it as input only, and keep E1-E3 unchanged."
+
+**Option selected (verbatim):** "E4 supersedes E3 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## E5 -- Verify first
+
+**Question as asked:** Point 1 says to re-pin to 1544dc19ba. Does the E1 condition still hold: you run the notice's three verify steps on the EMS tree and all three print PASS before any pin changes?
+
+**Options offered, in order:**
+
+- `Keep verify-first (Recommended)` -- "E1 stands unchanged: no pin write until your three EMS verify steps print PASS and their output is recorded."
+- `Re-pin without the steps` -- "Drop the E1 condition: the pin moves in v6.4 without the three steps. This departs from the notice's 'verify before re-pinning'."
+
+**Option selected (verbatim):** "Keep verify-first (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Scope after E4-E5, as read by the orchestrator, stated so it can be corrected
+
+- E1 stands unchanged (E5): the pin moves `62a8955` -> `1544dc19ba235d732c832d1651895550ed5a265d` only after the
+  developer's three EMS verify steps print PASS, with the output recorded in v6.4 before any pin write.
+- E2 stands: the work goes in milestone v6.4.
+- v6.4 does three things (E4, on the developer's points 1-3): re-pin; read the published v2 authority shape and apply
+  the three consumption rules (a no-rule decision is a decision, never "not applicable"; NOT_YET_DECIDED shows as
+  undecided; UNKNOWN never resolves to not-applicable); and extend the target description to carry the eight
+  classification facts.
+- The value of each fact for the target is the developer's to give, asked fact by fact inside v6.4; no agent infers or
+  defaults one. A fact left UNKNOWN keeps a rule-based control at APPLICABILITY_UNRESOLVED.
+- Not decided here: the fact values, the permitted paths, and the tests whose outcome changes. CLAUDE.md § Scope is
+  unchanged: no run, push, merge, workflow dispatch, binding activation or contact with a target repository.

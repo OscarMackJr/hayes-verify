@@ -3,30 +3,18 @@ phase: 58-re-verification-of-phases-52-53-55-to-r2-files
 plan: 01
 subsystem: records
 tags: [re-verification, record-check, self-test, LVER-01]
-requires: []
-provides:
-  - "58-R2-CHECK.py.txt: the committed record check (legs R0-R8, --self-test, --pending-ok, --from-worktree) every later Phase 58 plan runs"
+provides: ["58-R2-CHECK.py.txt, the record check (R0-R8, --self-test, --pending-ok, --from-worktree)"]
 affects: [58-02, 58-03, 58-04, 58-05, 58-06]
-tech-stack:
-  added: []
-  patterns: ["committed .py.txt record check with a GUARDS registry and an in-memory armed/disarmed/restored self-test"]
-key-files:
-  created:
-    - .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-R2-CHECK.py.txt
-    - .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-01-SUMMARY.md
-  modified: []
-key-decisions:
-  - "The self-test block is inserted between the marker line and the final two-line main guard (the guard must run after self_test is defined); no Task 1 line was changed"
-  - "R3 and the companion rows match tokens with a private whole-token helper, not GUARDS['has_token'], so has_token's callers are exactly R2 and R7 as the plan states"
-  - "R4's q-uniqueness test is 'more than one occurrence' after the is_sub test, so a stubbed is_sub fully disarms the q leg (needed for the m2 guard leg)"
+key-files: {created: [58-R2-CHECK.py.txt, 58-01-SUMMARY.md], modified: []}
+key-decisions: ["see Decisions Made"]
 requirements-completed: []
 duration: 15min
 completed: 2026-11-20
 ---
 
-# Phase 58 Plan 01: 58-R2-CHECK.py.txt Summary
-
 Dispatch rule: .planning/v6.3-DISPATCH-RULE.md
+
+# Phase 58 Plan 01: 58-R2-CHECK.py.txt Summary
 
 **This plan commits the record check `58-R2-CHECK.py.txt` alone (C1), before any -R2 file or transcript exists. It has
 legs R0-R8, which enforce LVER-01 SC1-SC4, D58-01 and D58-02, and an in-memory self-test that prints SELF-TEST 29/29.
@@ -195,10 +183,28 @@ double space when a companion has no arguments. It was cosmetic, and it came bef
    record check, legs R0-R8, SELF-TEST 29/29 (LVER-01 SC1-SC4; D58-01, D58-02)`.
 3. **Task 3** (this SUMMARY): `docs(58-01): plan summary`, committed alone after C1.
 
+## Decisions Made
+
+- The self-test block is inserted between the marker line and the final two-line main guard, because the guard must
+  run after `self_test` is defined. No Task 1 line was changed.
+- R3 and the companion rows match tokens with a private whole-token helper (`_whole`), not `GUARDS["has_token"]`. This
+  keeps the callers of `has_token` to exactly R2 and R7, as the plan states.
+- R4 tests q-uniqueness as "more than one occurrence", after the `is_sub` test. A stubbed `is_sub` therefore fully
+  disarms the q leg, which the m2 guard leg needs. A q quote that is missing is still reported by `is_sub` itself.
+- The check prints the twelve RED and COMPANION measurements as `INFO` lines; the eleven distinct runs are cached by argv.
+
 ## Deviations from Plan
 
-None. The plan was executed as written. The placement of the self-test block before the main guard is recorded
-above. It is not a deviation in behaviour: the marker occurs once, and no Task 1 line was changed.
+**1. [Rule 1 - Bug] SUMMARY frontmatter pushed the dispatch-rule line past line 20**
+- **Found during:** Task 3 verify. The first run failed at `head -n 20 ... | grep -qx 'Dispatch rule: ...'`, because
+  the line sat at line 29. Every other step of that run passed: scope, originals, both `cmp` pairs, and
+  56-DISPATCH-CHECK with `PROBLEMS 0`.
+- **Fix:** The frontmatter was compacted and the dispatch-rule line moved above the title. This was a second SUMMARY
+  commit, not an amend.
+- **Files modified:** 58-01-SUMMARY.md only.
+
+There were no other deviations. The placement of the self-test block before the main guard is recorded above. It does
+not change behaviour: the marker occurs once, and no Task 1 line was changed.
 
 ## Known Stubs
 

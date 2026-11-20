@@ -1,0 +1,16 @@
+# command: C:/Users/OMack/AppData/Local/Temp/claude/0debfb08ff384206/baf1efc8-30c2-4cbc-beaa-78fab4cb35c8/scratchpad/p58/58-06-gate.py running GATE_CMDS of 58-06-PLAN.md from the repository root
+# run_commit: 96ff1533a1d8fde39bfc6bbf93bdeccfa2f846ec
+# date: 2026-11-20
+# worktree_diff_names: 9 CLAUDE.md examples/pilot_request.json generated/wave2d/evaluator-expansion/priority2_remaining_family_plan.json generated/wave2d/evaluator-expansion/priority2_remaining_implementation_backlog.json generated/wave2d/evaluator-expansion/priority2_remaining_summary.json scripts/Build-Wave2DPriority2RemainingBacklog.ps1 scripts/Protect-HayesVerifyDefaultBranch.ps1 scripts/build_priority2_remaining_backlog.py tests/demo3_run_request_draft.py
+# worktree_diff_sha256: d84eeab91bacc574086da89d0c26ea5f2bf07af9e7c552eebf88ca1a666b8e62
+RUN ./.venv/Scripts/python.exe -B .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-R2-CHECK.py.txt --base d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae --end HEAD -> EXIT 0 LAST PROBLEMS 0
+RUN ./.venv/Scripts/python.exe -B .planning/phases/58-re-verification-of-phases-52-53-55-to-r2-files/58-R2-CHECK.py.txt --self-test -> EXIT 0 LAST SELF-TEST 29/29
+RUN ./.venv/Scripts/python.exe -B .planning/phases/56-records-dispatch-rule-55-summaries-roadmap-lines-full-sha/56-DISPATCH-CHECK.py.txt -> EXIT 0 LAST PROBLEMS 0
+RUN ./.venv/Scripts/python.exe -B .planning/phases/56-records-dispatch-rule-55-summaries-roadmap-lines-full-sha/56-DISCLOSURE-CHECK.py.txt -> EXIT 0 LAST PROBLEMS 0
+RUN ./.venv/Scripts/python.exe -B .planning/phases/57-nyquist-validation-of-phases-52-53-55/57-CHECKPOINT-NYQ-CHECK.py.txt --require-performed --base d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae --end HEAD -> EXIT 0 LAST PROBLEMS 0
+RUN ./.venv/Scripts/python.exe -B .planning/phases/57-nyquist-validation-of-phases-52-53-55/57-NA-CHECK.py.txt --end HEAD -> EXIT 0 LAST PROBLEMS 0
+RUN ./.venv/Scripts/python.exe -B .planning/phases/57-nyquist-validation-of-phases-52-53-55/57-NYQUIST-CHECK.py.txt --base d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae --end HEAD -> EXIT 0 LAST PROBLEMS 0
+RUN git diff --quiet d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae HEAD -- .planning/phases/5[235]-*/5?-VERIFICATION.md -> EXIT 0 LAST 
+RUN git diff --quiet d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae HEAD -- src schemas tests scripts CLAUDE.md -> EXIT 0 LAST 
+RUN git diff --quiet d37e54d4812bfa9b8b2bbd226bd65af0c672c2ae HEAD -- src schemas tests scripts CLAUDE.md pyproject.toml .gitignore -> EXIT 0 LAST 
+STRICT STATUS 52 passed 53 passed 55 passed

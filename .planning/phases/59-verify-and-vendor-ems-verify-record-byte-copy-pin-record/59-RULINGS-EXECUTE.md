@@ -116,3 +116,21 @@ Asked through the orchestrator's own `AskUserQuestion` in the main session on 20
 **Free-text notes (verbatim):** none
 
 **Scope as read by the orchestrator.** 59-08 is the second gap plan, executor-run, with `gap_closure: true`. It fixes WR59R2-01..05 additively, in the same five files as 59-07. Its gates are 59-07's, plus the dispatch check at 59-07's end commit (fc5c2441bd and 6c360c1c9d). There is no round-3 review. IN59R2-01..06 stay as information.
+
+---
+
+## R59E-05 -- Self-test cases that name real future paths
+
+Asked through the orchestrator's own `AskUserQuestion` in the main session on 2026-11-21, alone, `multiSelect` false. Before asking, the orchestrator ran the committed dispatch self-test in working-tree mode with the untracked 59-08-PLAN.md present. It printed `s66 FAIL armed sids [], expected ['D3.census']` and `SELF-TEST 88/89`. It also listed the census cases s23, s41, s65 and s66-s71 at `59-DISPATCH-CHECK.py.txt:1094-1172`.
+
+**Question as asked:** R59E-05: an existing dispatch self-test case, s66 from 59-07, hard-codes the file name `59-08-PLAN.md` as a plan that does not exist. Ruling R59E-04 names the new gap plan exactly that, so with 59-08 in the tree s66 fails, which I reproduced: SELF-TEST 88/89. The plan freezes every existing case byte-for-byte, so it cannot fix this alone. The same risk lies ahead for s65 and s68-s71, which use a `60-RULINGS-PLAN.md` path that Phase 60 is likely to create, and for s41, which uses a fixed `60.1-inserted/60.1-01-PLAN.md`. How should this be handled?
+
+**Options offered, in order:**
+
+- `Re-target to absent names (Recommended)` -- "59-08 changes only the target path of s66, s41, s65 and s68-s71. Each name is derived at run time so it is guaranteed absent: the first `59-NN` not in `plans`, and phase dirs or rulings files that do not exist at --end. Each case still has the same rule and the same expected problem. Exactly those entries are exempted from the frozen-table check and recorded as a ruled change. 99/99 is re-measured with 59-08 in the tree."
+- `Re-target s66 only` -- "Change only s66, the one broken now. s41, s65 and s68-s71 stay, with the risk carried to Phase 60."
+- `Stop; rethink 59-08` -- "Do not dispatch 59-08. Decide later."
+
+**Option selected (verbatim):** "Re-target to absent names (Recommended)"
+
+**Free-text notes (verbatim):** none

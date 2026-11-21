@@ -1,0 +1,195 @@
+"""59-EREG-COMPARE: compare an EREG phase-end run with the baseline, node by node (EREG-01, Q11).
+
+Agent-written (plan 59-06 Task 1, orchestrator). It decides nothing and writes nothing. It is committed alone
+before any phase-end run exists, so it cannot be tuned to the result.
+
+Usage (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -B <this file> --baseline <path> --phase-end <path>
+    ./.venv/Scripts/python.exe -B <this file> --self-test
+
+Output lines are FORMAT, EXIT, CHANGED, MISSING, ADDED and SKIPS, then `RUNS <labels>` and `CHANGES <n>`. A run that
+is only in the phase-end record (such as C) is printed as `UNCOMPARED` and is not counted. The exit code is 0 only for
+`CHANGES 0`.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+OUTCOMES = ("PASSED", "FAILED", "ERROR", "XFAIL", "XPASS")
+SKIP_RE = re.compile(r"SKIPPED \[(\d+)\] (.+?:\d+): .*")
+
+
+def parse(text: str) -> dict:
+    runs: dict = {}
+    order: list = []
+    problems: list = []
+    cur = None
+    for raw in text.replace("\r\n", "\n").split("\n"):
+        line = raw
+        if not line.strip():
+            continue
+        if line.startswith("# run: "):
+            label = line[len("# run: "):].strip()
+            if label in runs:
+                problems.append(f"duplicate run {label}")
+            cur = {"exit": [], "final": [], "nodes": {}, "skips": {}}
+            runs[label] = cur
+            order.append(label)
+            continue
+        if cur is None:
+            if line.startswith("# "):
+                continue
+            problems.append(f"stray line before any run: {line[:80]!r}")
+            continue
+        if line.startswith("# pytest_exit: "):
+            cur["exit"].append(line[len("# pytest_exit: "):].strip())
+            continue
+        if line.startswith("# final: "):
+            cur["final"].append(line[len("# final: "):])
+            continue
+        if line.startswith("# "):
+            continue
+        m = SKIP_RE.fullmatch(line)
+        if m:
+            key = m.group(2)
+            cur["skips"][key] = cur["skips"].get(key, 0) + int(m.group(1))
+            continue
+        word, _, rest = line.partition(" ")
+        if word in OUTCOMES and rest:
+            node = rest.split(" - ", 1)[0]
+            if node in cur["nodes"]:
+                problems.append(f"duplicate node {node}")
+            cur["nodes"][node] = word
+            continue
+        problems.append(f"stray line: {line[:80]!r}")
+    for label in order:
+        r = runs[label]
+        if len(r["exit"]) != 1:
+            problems.append(f"run {label} has {len(r['exit'])} pytest_exit lines")
+        if len(r["final"]) != 1:
+            problems.append(f"run {label} has {len(r['final'])} final lines")
+    return {"runs": runs, "order": order, "problems": problems}
+
+
+def leg_format(b, p):
+    out = [f"FORMAT baseline {x}" for x in b["problems"]] + [f"FORMAT phase-end {x}" for x in p["problems"]]
+    out += [f"FORMAT run {x} absent from the phase-end record" for x in b["order"] if x not in p["runs"]]
+    return out
+
+
+def _pairs(b, p):
+    return [(x, b["runs"][x], p["runs"][x]) for x in b["order"] if x in p["runs"]]
+
+
+def leg_exit(b, p):
+    return [f"EXIT {x} {o['exit']} -> {n['exit']}" for x, o, n in _pairs(b, p) if o["exit"] != n["exit"]]
+
+
+def leg_changed(b, p):
+    return [f"CHANGED {x} {k} {o['nodes'][k]} -> {n['nodes'][k]}" for x, o, n in _pairs(b, p)
+            for k in o["nodes"] if k in n["nodes"] and o["nodes"][k] != n["nodes"][k]]
+
+
+def leg_missing(b, p):
+    return [f"MISSING {x} {k} {o['nodes'][k]}" for x, o, n in _pairs(b, p) for k in o["nodes"] if k not in n["nodes"]]
+
+
+def leg_added(b, p):
+    return [f"ADDED {x} {k} {n['nodes'][k]}" for x, o, n in _pairs(b, p) for k in n["nodes"] if k not in o["nodes"]]
+
+
+def leg_skips(b, p):
+    out = []
+    for x, o, n in _pairs(b, p):
+        for k in sorted(set(o["skips"]) | set(n["skips"])):
+            if o["skips"].get(k, 0) != n["skips"].get(k, 0):
+                out.append(f"SKIPS {x} {k} {o['skips'].get(k, 0)} -> {n['skips'].get(k, 0)}")
+    return out
+
+
+LEGS = {"FORMAT": leg_format, "EXIT": leg_exit, "CHANGED": leg_changed, "MISSING": leg_missing,
+        "ADDED": leg_added, "SKIPS": leg_skips}
+
+
+def compare(btext: str, ptext: str, legs: dict) -> tuple[list[str], list[str]]:
+    b, p = parse(btext), parse(ptext)
+    lines: list[str] = []
+    for leg in legs.values():
+        lines += leg(b, p)
+    extra = []
+    for x in p["order"]:
+        if x not in b["runs"]:
+            counts: dict = {}
+            for v in p["runs"][x]["nodes"].values():
+                counts[v] = counts.get(v, 0) + 1
+            extra.append(f"UNCOMPARED {x} " + " ".join(f"{k}={counts[k]}" for k in sorted(counts)))
+    tail = extra + [f"RUNS {' '.join(x for x in b['order'] if x in p['runs'])}", f"CHANGES {len(lines)}"]
+    return lines, tail
+
+
+SYN = """# record: synthetic
+# run: A
+# pytest_exit: 0
+PASSED tests/a.py::t1
+PASSED tests/a.py::t2
+SKIPPED [1] tests/x.py:10: r
+# final: 2 passed, 1 skipped
+# run: B
+# pytest_exit: 0
+PASSED tests/b.py::t1
+# final: 1 passed
+"""
+
+
+def self_test() -> int:
+    mutants = [
+        ("m1", "FORMAT", SYN.replace("# final: 1 passed\n", "")),
+        ("m2", "EXIT", SYN.replace("# pytest_exit: 0\nPASSED tests/b.py", "# pytest_exit: 1\nPASSED tests/b.py")),
+        ("m3", "CHANGED", SYN.replace("PASSED tests/a.py::t2", "FAILED tests/a.py::t2 - boom")),
+        ("m4", "MISSING", SYN.replace("PASSED tests/a.py::t2\n", "")),
+        ("m5", "ADDED", SYN.replace("PASSED tests/b.py::t1\n", "PASSED tests/b.py::t1\nPASSED tests/b.py::t9\n")),
+        ("m6", "SKIPS", SYN.replace("SKIPPED [1] tests/x.py:10: r", "SKIPPED [2] tests/x.py:10: r")),
+    ]
+    ok = 0
+    try:
+        ctl, _ = compare(SYN, SYN, LEGS)
+        if ctl:
+            print("FAIL control:", ctl)
+            print("SELF-TEST 0/6")
+            return 1
+        for name, kind, text in mutants:
+            armed = any(l.startswith(kind + " ") for l in compare(SYN, text, LEGS)[0])
+            dis = dict(LEGS)
+            dis[kind] = lambda b, p: []
+            disarmed = not any(l.startswith(kind + " ") for l in compare(SYN, text, dis)[0])
+            restored = any(l.startswith(kind + " ") for l in compare(SYN, text, LEGS)[0])
+            if armed and disarmed and restored:
+                ok += 1
+                print(f"{name} armed disarmed restored")
+            else:
+                print(f"FAIL {name} {kind} armed={armed} disarmed={disarmed} restored={restored}")
+    except Exception as exc:
+        print(f"FAIL exception {type(exc).__name__}: {exc}")
+    print(f"SELF-TEST {ok}/6")
+    return 0 if ok == 6 else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 4 and argv[0] == "--baseline" and argv[2] == "--phase-end":
+        bt = Path(argv[1]).read_bytes().decode("utf-8")
+        pt = Path(argv[3]).read_bytes().decode("utf-8")
+        lines, tail = compare(bt, pt, LEGS)
+        for l in lines + tail:
+            print(l)
+        return 0 if not lines else 1
+    print("usage: --baseline <path> --phase-end <path> | --self-test")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

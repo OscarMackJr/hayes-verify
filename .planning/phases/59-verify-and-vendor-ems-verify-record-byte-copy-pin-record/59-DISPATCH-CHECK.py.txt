@@ -1,0 +1,714 @@
+# 59-DISPATCH-CHECK -- check of the v6.4 dispatch rule (EGOV-01), of every v6.4 PLAN.md's permitted-paths
+# section, of ROADMAP 59-SC4 (new files only since the v6.4 base), of the R59-01/R59-03 manifest-row exception
+# and of the Phase 59 order (D8).
+#
+# Run: ./.venv/Scripts/python.exe <this file> [--end <rev>] [--self-test]
+# Standard library only. Reads .planning/v6.4-MILESTONE-START-RULINGS.md and 59-RULINGS-PLAN.md (at HEAD),
+# .planning/v6.4-DISPATCH-RULE.md and every .planning/phases/(59|60|61)-*/NN-NN-PLAN.md (from the working tree,
+# or from <rev> with --end), and the repository history since 2237ab9d23c4115551ed270b0f9a3774a4490020.
+# Writes nothing; the self-test mutates facts in memory only (each mutant armed, disarmed by swapping its leg
+# for a no-op in memory, and restored). An exception in a self-test leg is a FAIL, never a catch.
+# Ancestry is membership in `git rev-list <commit>` output; no other ancestry command is used.
+# Agent-written (plan 59-01 Task 2, EGOV-01). It rules on nothing.
+from __future__ import annotations
+
+import copy
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import OrderedDict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH = ".planning/phases/59-verify-and-vendor-ems-verify-record-byte-copy-pin-record"
+RULINGS = ".planning/v6.4-MILESTONE-START-RULINGS.md"
+RULINGS_PLAN = PH + "/59-RULINGS-PLAN.md"
+RULE = ".planning/v6.4-DISPATCH-RULE.md"
+BASE = "2237ab9d23c4115551ed270b0f9a3774a4490020"
+LABELS = {
+    "Q9": "New files only (Recommended)",
+    "Q11": "To you, one by one (Recommended)",
+    "R59-01": "Allow row-append only (Recommended)",
+    "R59-03": "Yes, sorted insert in shard-3 (Recommended)",
+}
+LABEL_SOURCE = {"Q9": "rulings", "Q11": "rulings", "R59-01": "rulings_plan", "R59-03": "rulings_plan"}
+HEADING = "## Permitted paths (v6.4 dispatch rule)"
+DIR_PREFIXES = [
+    ("- src/: ", "src/"),
+    ("- schemas/: ", "schemas/"),
+    ("- tests/: ", "tests/"),
+    ("- docs/: ", "docs/"),
+    ("- scripts/: ", "scripts/"),
+    ("- .planning/ (only these): ", ".planning/"),
+]
+STOP_SENTENCE = (
+    "Any edit to an existing file other than the R59-01 manifest row, any path a plan does not list, or any "
+    "existing test a new file turns red, is a stop reported to the orchestrator for the developer, never a "
+    "silent edit or repair."
+)
+PLAN_RE = re.compile(r"^\.planning/phases/(59|60|61)-[^/]*/[0-9]{2}-[0-9]{2}-PLAN\.md$")
+MIN_PLANS = 6
+MANIFEST = "tests/suite_shards.json"
+EMS_ROW_RE = re.compile(r"^tests/test_ems_v2_[a-z0-9_]+\.py$")
+Q9_GLOBS = [
+    re.compile(r"^src/hayes_verify/ems_v2_decision_reader\.py$"),
+    re.compile(r"^schemas/ems_v2_[a-z0-9_]+\.schema\.json$"),
+    EMS_ROW_RE,
+    re.compile(r"^tests/fixtures/ems_v2/.+"),
+    re.compile(r"^docs/ems_v2/.+"),
+]
+Q9_GLOBS_AS_WRITTEN = [
+    "`src/hayes_verify/ems_v2_decision_reader.py`",
+    "`schemas/ems_v2_*.schema.json`",
+    "`tests/test_ems_v2_*.py`",
+    "`tests/fixtures/ems_v2/`",
+    "`docs/ems_v2/`",
+]
+BASELINE_RECORD = PH + "/59-EREG-BASELINE-RUN.txt"
+VERIFY_RECORD = PH + "/59-EVER01-RECORD.md"
+VERIFY_TEST = "tests/test_ems_v2_verify_record.py"
+SC4_PATHS = ["src", "schemas", "tests", "scripts", "docs", ".gitignore"]
+ADD_PATHS = ["src", "schemas", "tests", "scripts", "docs"]
+QUIET_PATHS = ["pyproject.toml", "CLAUDE.md", ".gitignore"]
+ROW_INDENT = "        "
+PATH_LIST_RE = re.compile(r"^`[^`]+`(, `[^`]+`)*$")
+
+
+# ---------------------------------------------------------------- I/O (load only)
+
+def _env() -> dict:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(args: list[str]) -> tuple[int, bytes]:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout
+
+
+def git_ok(args: list[str], lp: list[str]) -> bytes:
+    code, out = git(args)
+    if code != 0:
+        lp.append(f"LOAD git {' '.join(args)} exited {code}")
+        return b""
+    return out
+
+
+def plan_section_paths(text: str) -> list[str]:
+    """Backticked paths on the six lines after the heading (used by load to decide which paths to probe)."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    heads = [i for i, line in enumerate(lines) if line == HEADING]
+    if len(heads) != 1:
+        return []
+    rest = [line for line in lines[heads[0] + 1:] if line.strip()][:6]
+    out: list[str] = []
+    for line in rest:
+        out.extend(re.findall(r"`([^`]+)`", line))
+    return out
+
+
+def first_add(path: str, rev: str, lp: list[str]) -> str | None:
+    out = git_ok(["log", "--diff-filter=A", "--format=%H", f"{BASE}..{rev}", "--", path], lp)
+    lines = [x for x in out.decode("utf-8").splitlines() if x.strip()]
+    return lines[-1].strip() if lines else None
+
+
+def manifest_rows(raw: bytes) -> set[str] | None:
+    try:
+        obj = json.loads(raw.decode("utf-8"))
+        return {f for s in obj["shards"] for f in s["files"]}
+    except Exception:
+        return None
+
+
+def load(end: str | None) -> dict:
+    lp: list[str] = []
+    rulings = git_ok(["show", f"HEAD:{RULINGS}"], lp).decode("utf-8")
+    rulings_plan = git_ok(["show", f"HEAD:{RULINGS_PLAN}"], lp).decode("utf-8")
+    plans: dict[str, str] = {}
+    if end is None:
+        p = ROOT / RULE
+        if p.is_file():
+            rule = p.read_bytes()
+        else:
+            lp.append(f"LOAD {RULE} missing in the working tree")
+            rule = b""
+        for f in sorted((ROOT / ".planning" / "phases").glob("*/*-PLAN.md")):
+            rel = f.relative_to(ROOT).as_posix()
+            if PLAN_RE.match(rel):
+                plans[rel] = f.read_bytes().decode("utf-8")
+    else:
+        rule = git_ok(["show", f"{end}:{RULE}"], lp)
+        names = git_ok(["ls-tree", "-r", "--name-only", end, ".planning/phases"], lp)
+        for rel in sorted(names.decode("utf-8").splitlines()):
+            if PLAN_RE.match(rel):
+                plans[rel] = git_ok(["show", f"{end}:{rel}"], lp).decode("utf-8")
+    rev = end or "HEAD"
+
+    # Existence at BASE of every non-.planning/ path any plan lists (section or files_modified).
+    probe: set[str] = set()
+    for text in plans.values():
+        probe.update(plan_section_paths(text))
+        probe.update(frontmatter_files(text) or [])
+    base_exists = {}
+    for path in sorted(probe):
+        if not path.startswith(".planning/"):
+            code, _ = git(["cat-file", "-e", f"{BASE}:{path}"])
+            base_exists[path] = code == 0
+
+    mdrt = [
+        x for x in git_ok(
+            ["diff", "--name-status", "--diff-filter=MDRT", BASE, rev, "--", *SC4_PATHS], lp
+        ).decode("utf-8").splitlines() if x.strip()
+    ]
+    added = [
+        x for x in git_ok(
+            ["diff", "--name-only", "--diff-filter=A", BASE, rev, "--", *ADD_PATHS], lp
+        ).decode("utf-8").splitlines() if x.strip()
+    ]
+    quiet_code, _ = git(["diff", "--quiet", BASE, rev, "--", *QUIET_PATHS])
+    manifest_base = git_ok(["show", f"{BASE}:{MANIFEST}"], lp)
+    manifest_rev = git_ok(["show", f"{rev}:{MANIFEST}"], lp)
+
+    row_facts: dict[str, dict] = {}
+    rows_rev = manifest_rows(manifest_rev) or set()
+    for row in sorted(r for r in rows_rev if EMS_ROW_RE.match(r)):
+        code, _ = git(["cat-file", "-e", f"{rev}:{row}"])
+        c = first_add(row, rev, lp)
+        at_add = at_parent = None
+        if c is not None:
+            code_a, raw_a = git(["show", f"{c}:{MANIFEST}"])
+            at_add = code_a == 0 and row in (manifest_rows(raw_a) or set())
+            code_p, raw_p = git(["show", f"{c}^1:{MANIFEST}"])
+            at_parent = code_p == 0 and row in (manifest_rows(raw_p) or set())
+        row_facts[row] = {"in_tree": code == 0, "add_commit": c, "at_add": at_add, "at_parent": at_parent}
+
+    add_commit: dict[str, str | None] = {}
+    for path in [*added, BASELINE_RECORD, VERIFY_RECORD, VERIFY_TEST]:
+        if path not in add_commit:
+            add_commit[path] = first_add(path, rev, lp)
+    ancestors: dict[str, set[str]] = {}
+    for c in sorted({c for c in add_commit.values() if c}):
+        ancestors[c] = set(git_ok(["rev-list", c], lp).decode("utf-8").split())
+
+    return {
+        "rulings": rulings,
+        "rulings_plan": rulings_plan,
+        "rule": rule,
+        "plans": plans,
+        "base_exists": base_exists,
+        "mdrt": mdrt,
+        "added": added,
+        "quiet_code": quiet_code,
+        "manifest_base": manifest_base,
+        "manifest_rev": manifest_rev,
+        "row_facts": row_facts,
+        "add_commit": add_commit,
+        "ancestors": ancestors,
+        "load_problems": lp,
+    }
+
+
+# ---------------------------------------------------------------- pure helpers
+
+def section(text: str, prefix: str) -> list[str] | None:
+    lines = text.split("\n")
+    start = [i for i, line in enumerate(lines) if line.startswith(prefix)]
+    if len(start) != 1:
+        return None
+    out = []
+    for line in lines[start[0] + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line.rstrip("\r"))
+    return out
+
+
+def frontmatter_files(text: str) -> list[str] | None:
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    marks = [i for i, line in enumerate(lines) if line == "---"]
+    if len(marks) < 2 or marks[0] != 0:
+        return None
+    fm = lines[marks[0] + 1:marks[1]]
+    idx = [i for i, line in enumerate(fm) if line == "files_modified:"]
+    if len(idx) != 1:
+        return None
+    out = []
+    for line in fm[idx[0] + 1:]:
+        if line.startswith("  - "):
+            out.append(line[4:].strip())
+        else:
+            break
+    return out
+
+
+def q9_match(path: str) -> bool:
+    return any(g.match(path) for g in Q9_GLOBS)
+
+
+def parse_manifest(raw: bytes):
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=OrderedDict)
+
+
+# ---------------------------------------------------------------- legs (pure functions of the facts)
+
+def leg_d1(t: dict) -> list[str]:
+    problems: list[str] = []
+    rule = t["rule"].decode("utf-8", errors="replace")
+    for rid, want in LABELS.items():
+        body = section(t[LABEL_SOURCE[rid]], f"## {rid} -- ")
+        if body is None:
+            problems.append(f"D1 {rid}: section '## {rid} -- ' not found exactly once")
+            continue
+        qs = [line for line in body if line.startswith("**Question as asked:** ")]
+        sel = [line for line in body if line.startswith('**Option selected (verbatim):** "')]
+        if len(qs) != 1 or len(sel) != 1:
+            problems.append(f"D1 {rid}: question or selected-option line not unique")
+            continue
+        label = sel[0].split('"', 1)[1].rsplit('"', 1)[0]
+        if label != want:
+            problems.append(f"D1 {rid}: selected label {label!r}, expected {want!r}")
+            continue
+        bullets = [line for line in body if line.startswith(f"- `{label}` -- \"")]
+        if len(bullets) != 1:
+            problems.append(f"D1 {rid}: option bullet for {label!r} not unique")
+            continue
+        desc = bullets[0].split('-- "', 1)[1].rsplit('"', 1)[0]
+        if qs[0] not in rule:
+            problems.append(f"D1 {rid}: question line not quoted verbatim in the dispatch rule")
+        if f'"{label}"' not in rule:
+            problems.append(f"D1 {rid}: selected label not quoted verbatim in the dispatch rule")
+        if f'"{desc}"' not in rule:
+            problems.append(f"D1 {rid}: option description not quoted verbatim in the dispatch rule")
+    return problems
+
+
+def leg_d2(t: dict) -> list[str]:
+    problems: list[str] = []
+    rule = t["rule"].decode("utf-8", errors="replace")
+    if "applies to milestone v6.4 only" not in rule:
+        problems.append("D2: 'applies to milestone v6.4 only' absent")
+    if f"`{HEADING}`" not in rule:
+        problems.append(f"D2: backticked {HEADING!r} absent")
+    for g in Q9_GLOBS_AS_WRITTEN:
+        if g not in rule:
+            problems.append(f"D2: {g} absent")
+    if f"`{MANIFEST}`" not in rule:
+        problems.append(f"D2: `{MANIFEST}` absent")
+    if BASE not in rule:
+        problems.append("D2: the full base sha absent")
+    if STOP_SENTENCE not in rule:
+        problems.append("D2: the stop sentence is absent")
+    if RULE not in rule:
+        problems.append(f"D2: {RULE} absent")
+    if "agent reading, not a ruling" not in rule.lower():
+        problems.append("D2: 'agent reading, not a ruling' label absent")
+    return problems
+
+
+def leg_d3(t: dict) -> list[str]:
+    n = len(t["plans"])
+    if n < MIN_PLANS:
+        return [f"D3: {n} v6.4 PLAN files found, expected at least {MIN_PLANS}"]
+    return []
+
+
+def check_plan(rel: str, text: str, base_exists: dict) -> list[str]:
+    problems: list[str] = []
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    heads = [i for i, line in enumerate(lines) if line == HEADING]
+    if len(heads) != 1:
+        problems.append(f"D4 {rel}: {len(heads)} lines equal {HEADING!r}, expected 1")
+    else:
+        rest = [line for line in lines[heads[0] + 1:] if line.strip()][:6]
+        listed: list[str] = []
+        if len(rest) < 6:
+            problems.append(f"D4 {rel}: fewer than six lines after the heading")
+        for i, (prefix, d) in enumerate(DIR_PREFIXES):
+            if i >= len(rest):
+                break
+            line = rest[i]
+            if not line.startswith(prefix):
+                problems.append(f"D4 {rel}: line {i + 1} after the heading is {line!r}, expected prefix {prefix!r}")
+                continue
+            remainder = line[len(prefix):]
+            if remainder == "none":
+                continue
+            if not PATH_LIST_RE.match(remainder):
+                problems.append(f"D4 {rel}: {prefix.strip()} remainder {remainder!r} is not 'none' or a path list")
+                continue
+            if d == "scripts/":
+                problems.append(f"D4 {rel}: the scripts line is not 'none': {remainder!r}")
+            paths = re.findall(r"`([^`]+)`", remainder)
+            for p in paths:
+                if not p.startswith(d):
+                    problems.append(f"D4 {rel}: {p!r} is not under {d}")
+                    continue
+                if d == ".planning/":
+                    continue
+                if p == MANIFEST:
+                    if d != "tests/":
+                        problems.append(f"D4 {rel}: {MANIFEST} allowed only on the tests line")
+                    continue
+                if not q9_match(p):
+                    problems.append(f"D4 {rel}: {p!r} matches no Q9 glob")
+                if p not in base_exists:
+                    problems.append(f"D4 {rel}: existence of {p!r} at the base is unknown")
+                elif base_exists[p]:
+                    problems.append(f"D4 {rel}: {p!r} exists at {BASE} (not new)")
+            listed.extend(paths)
+        fm = frontmatter_files(text)
+        if fm is None:
+            problems.append(f"D4 {rel}: frontmatter files_modified not parsable")
+        elif set(listed) != set(fm):
+            problems.append(
+                f"D4 {rel}: listed paths {sorted(set(listed))!r} != files_modified {sorted(set(fm))!r}"
+            )
+    if RULE not in text:
+        problems.append(f"D4 {rel}: does not cite {RULE}")
+    return problems
+
+
+def leg_d4(t: dict) -> list[str]:
+    problems: list[str] = []
+    for rel in sorted(t["plans"]):
+        problems.extend(check_plan(rel, t["plans"][rel], t["base_exists"]))
+    return problems
+
+
+def leg_d5(t: dict) -> list[str]:
+    problems: list[str] = []
+    for line in t["mdrt"]:
+        if line != f"M\t{MANIFEST}":
+            problems.append(f"D5: existing path changed since {BASE}: {line!r}")
+    for path in t["added"]:
+        if not q9_match(path):
+            problems.append(f"D5: added path {path!r} matches no Q9 glob")
+    if t["quiet_code"] != 0:
+        problems.append(f"D5: git diff --quiet {BASE} -- {' '.join(QUIET_PATHS)} exited {t['quiet_code']}")
+    return problems
+
+
+def leg_d6(t: dict) -> list[str]:
+    return ["D6: the dispatch rule holds a CR byte"] if b"\r" in t["rule"] else []
+
+
+def leg_d7(t: dict) -> list[str]:
+    problems: list[str] = []
+    raw_base: bytes = t["manifest_base"]
+    raw_rev: bytes = t["manifest_rev"]
+    try:
+        base_obj = parse_manifest(raw_base)
+        rev_obj = parse_manifest(raw_rev)
+    except Exception as exc:  # unparsable manifest is a finding, not a crash
+        return [f"D7: manifest not parsable: {exc!r}"]
+    try:
+        removed: list[tuple[str, str]] = []
+        stripped = copy.deepcopy(rev_obj)
+        for shard in stripped["shards"]:
+            keep = []
+            for f in shard["files"]:
+                if isinstance(f, str) and EMS_ROW_RE.match(f):
+                    removed.append((shard["name"], f))
+                else:
+                    keep.append(f)
+            shard["files"] = keep
+        shard_files = {s["name"]: list(s["files"]) for s in rev_obj["shards"]}
+    except Exception as exc:
+        return [f"D7: manifest shape unexpected: {exc!r}"]
+    if not removed:
+        if raw_rev != raw_base:
+            problems.append(f"D7: {MANIFEST} differs from {BASE} with no tests/test_ems_v2_*.py row")
+        return problems
+    if stripped != base_obj or json.dumps(stripped) != json.dumps(base_obj):
+        problems.append(f"D7: {MANIFEST} minus the ems_v2 rows does not equal the manifest at {BASE}")
+    rev_lines = raw_rev.split(b"\n")
+    for _, row in removed:
+        want = (ROW_INDENT + '"' + row + '",').encode("utf-8")
+        if want in rev_lines:
+            rev_lines.remove(want)
+        else:
+            problems.append(f"D7: row {row!r} is not one line '{ROW_INDENT}\"{row}\",' (end of a list, or reshaped)")
+    if rev_lines != raw_base.split(b"\n"):
+        problems.append(f"D7: {MANIFEST} lines minus the ems_v2 row lines differ from the manifest at {BASE}")
+    for shard_name, row in removed:
+        if shard_name != "shard-3":
+            problems.append(f"D7: row {row!r} sits in {shard_name}, not shard-3 (R59-03)")
+        files = shard_files.get(shard_name, [])
+        i = files.index(row)
+        if (i > 0 and not files[i - 1] < row) or (i + 1 < len(files) and not row < files[i + 1]):
+            problems.append(f"D7: row {row!r} is not at its sorted position in {shard_name}")
+        rf = t["row_facts"].get(row)
+        if rf is None:
+            problems.append(f"D7: no same-commit facts for row {row!r}")
+            continue
+        if not rf.get("in_tree"):
+            problems.append(f"D7: row {row!r} names a file absent from the tree")
+        if rf.get("add_commit") is None:
+            problems.append(f"D7: row {row!r}: its file has no add commit since {BASE}")
+            continue
+        if not rf.get("at_add"):
+            problems.append(f"D7: row {row!r} absent from the manifest at its file's add commit {rf['add_commit']}")
+        if rf.get("at_parent") is not False:
+            problems.append(f"D7: row {row!r} present at the first parent of its file's add commit (not the same commit)")
+    return problems
+
+
+def _d8_applicable(t: dict) -> bool:
+    return bool(t["added"])
+
+
+def leg_d8(t: dict) -> list[str]:
+    problems: list[str] = []
+    added = t["added"]
+    if not added:
+        return problems
+    ac = t["add_commit"]
+    anc = t["ancestors"]
+    commits = {}
+    for path in added:
+        c = ac.get(path)
+        if c is None:
+            problems.append(f"D8: added path {path!r} has no add commit since {BASE}")
+        else:
+            commits[path] = c
+    if not commits:
+        return problems
+
+    def strict_ancestor(a: str | None, b: str) -> bool:
+        return a is not None and a != b and a in anc.get(b, set())
+
+    oldest = min(commits.values(), key=lambda c: len(anc.get(c, set())))
+    b = ac.get(BASELINE_RECORD)
+    if not strict_ancestor(b, oldest):
+        problems.append(
+            f"D8: {BASELINE_RECORD} add commit {b} is not a strict ancestor of the first non-.planning add {oldest}"
+        )
+    late = {p: c for p, c in commits.items() if p.startswith("docs/ems_v2/") or p.startswith("tests/fixtures/ems_v2/")}
+    for rec in (VERIFY_RECORD, VERIFY_TEST):
+        rc = ac.get(rec)
+        for p, c in sorted(late.items()):
+            if not strict_ancestor(rc, c):
+                problems.append(f"D8: {rec} add commit {rc} is not a strict ancestor of {p!r} add commit {c}")
+    return problems
+
+
+LEGS = {
+    "D1": leg_d1,
+    "D2": leg_d2,
+    "D3": leg_d3,
+    "D4": leg_d4,
+    "D5": leg_d5,
+    "D6": leg_d6,
+    "D7": leg_d7,
+    "D8": leg_d8,
+}
+
+
+def check(t: dict, legs: dict = LEGS) -> list[str]:
+    problems: list[str] = list(t["load_problems"])
+    for tag in sorted(legs):
+        problems.extend(legs[tag](t))
+    return problems
+
+
+def infos(t: dict) -> list[str]:
+    return [] if _d8_applicable(t) else ["INFO D8 not yet applicable"]
+
+
+# ---------------------------------------------------------------- self-test
+
+def insert_row(raw: bytes, shard: str, row: str) -> bytes:
+    """Insert one row line at its sorted position inside <shard>'s files list (never at the list end)."""
+    lines = raw.split(b"\n")
+    name_i = lines.index(f'      "name": "{shard}",'.encode("utf-8"))
+    open_i = lines.index(b'      "files": [', name_i)
+    close_i = lines.index(b"      ],", open_i)
+    entries = [lines[i].strip().rstrip(b",").strip(b'"').decode("utf-8") for i in range(open_i + 1, close_i)]
+    pos = sum(1 for e in entries if e < row)
+    if pos >= len(entries):
+        raise ValueError(f"sorted place of {row!r} is the end of {shard}")
+    new = (ROW_INDENT + '"' + row + '",').encode("utf-8")
+    return b"\n".join(lines[: open_i + 1 + pos] + [new] + lines[open_i + 1 + pos:])
+
+
+def bump_seconds(raw: bytes) -> bytes:
+    lines = raw.split(b"\n")
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith(b'"seconds": '):
+            lines[i] = line[:-1] + b"9," if line.endswith(b",") else line + b"9"
+            return b"\n".join(lines)
+    raise ValueError("no seconds line")
+
+
+def self_test(end: str | None) -> int:
+    total = 18
+    base = load(end)
+    baseline = check(base)
+    if baseline:
+        for p in baseline:
+            print(f"BASELINE PROBLEM {p}")
+        print(f"SELF-TEST 0/{total}")
+        return 1
+
+    def mut(fn):
+        def build():
+            t = copy.deepcopy(base)
+            fn(t)
+            return t
+        return build
+
+    def rule_sub(old: bytes, new: bytes):
+        def fn(t):
+            if old not in t["rule"]:
+                raise ValueError(f"mutant not applicable: {old[:40]!r} absent from the rule")
+            t["rule"] = t["rule"].replace(old, new)
+        return fn
+
+    def ruled(rid: str, which: str) -> str:
+        body = section(base[LABEL_SOURCE[rid]], f"## {rid} -- ") or []
+        if which == "question":
+            return [x for x in body if x.startswith("**Question as asked:** ")][0]
+        bullet = [x for x in body if x.startswith(f"- `{LABELS[rid]}` -- \"")][0]
+        return bullet.split('-- "', 1)[1].rsplit('"', 1)[0]
+
+    def word_swap(s: str, old: str, new: str) -> tuple[bytes, bytes]:
+        if old not in s:
+            raise ValueError(f"mutant not applicable: {old!r} absent")
+        return s.encode("utf-8"), s.replace(old, new, 1).encode("utf-8")
+
+    def first_plan(fn):
+        def f(t):
+            rel = sorted(t["plans"])[0]
+            new = fn(t["plans"][rel])
+            if new == t["plans"][rel]:
+                raise ValueError("mutant not applicable: first plan unchanged")
+            t["plans"][rel] = new
+        return f
+
+    def cut_plans(t):
+        t["plans"] = dict(list(sorted(t["plans"].items()))[:5])
+
+    def add_mdrt(t):
+        t["mdrt"] = t["mdrt"] + ["M\tsrc/hayes_verify/demo0_git_reader.py"]
+
+    def add_added(t):
+        t["added"] = t["added"] + ["tests/test_other_new.py"]
+
+    syn_row = "tests/test_ems_v2_selftest_row.py"
+    good_facts = {syn_row: {"in_tree": True, "add_commit": "c9", "at_add": True, "at_parent": False}}
+
+    def manifest_case(shard: str, seconds: bool, facts: dict):
+        def fn(t):
+            raw = insert_row(t["manifest_base"], shard, syn_row)
+            if seconds:
+                raw = bump_seconds(raw)
+            t["manifest_rev"] = raw
+            t["row_facts"] = copy.deepcopy(facts)
+        return fn
+
+    def d8_case(kind: str):
+        def fn(t):
+            if kind == "m15":
+                t["added"] = ["src/hayes_verify/ems_v2_decision_reader.py"]
+                t["add_commit"] = {
+                    "src/hayes_verify/ems_v2_decision_reader.py": "c2",
+                    BASELINE_RECORD: "c2", VERIFY_RECORD: None, VERIFY_TEST: None,
+                }
+                t["ancestors"] = {"c2": {"c2", "c1"}}
+            else:
+                t["added"] = [VERIFY_TEST, "docs/ems_v2/selftest.json"]
+                t["add_commit"] = {
+                    VERIFY_TEST: "c5", "docs/ems_v2/selftest.json": "c4",
+                    BASELINE_RECORD: "c1", VERIFY_RECORD: "c2",
+                }
+                t["ancestors"] = {
+                    "c1": {"c1"}, "c2": {"c2", "c1"}, "c4": {"c4", "c3", "c2", "c1"},
+                    "c5": {"c5", "c4", "c3", "c2", "c1"},
+                }
+        return fn
+
+    q9_label = f'"{LABELS["Q9"]}"'.encode("utf-8")
+    m2_old, m2_new = word_swap(f'"{ruled("Q11", "desc")}"', "silently", "quietly")
+    m3_old, m3_new = word_swap(ruled("R59-01", "question"), "(shard map)", "(shard mop)")
+    m17_old, m17_new = word_swap(f'"{ruled("R59-03", "desc")}"', "byte for byte", "line for line")
+
+    mutants = [
+        ("m1", "D1", mut(rule_sub(q9_label, b'"New files only (recommended)"'))),
+        ("m2", "D1", mut(rule_sub(m2_old, m2_new))),
+        ("m3", "D1", mut(rule_sub(m3_old, m3_new))),
+        ("m4", "D2", mut(rule_sub(STOP_SENTENCE.encode("utf-8"), b""))),
+        ("m5", "D3", mut(cut_plans)),
+        ("m6", "D4", mut(first_plan(lambda s: s.replace(HEADING + "\n", "## Permitted paths\n", 1)))),
+        ("m7", "D4", mut(first_plan(lambda s: s.replace("\n- tests/: none\n", "\n- tests/: `tests/test_other.py`\n", 1)))),
+        ("m8", "D4", mut(first_plan(lambda s: s.replace("files_modified:\n", "files_modified:\n  - tests/foo.py\n", 1)))),
+        ("m9", "D4", mut(first_plan(lambda s: s.replace("\n- scripts/: none\n", "\n- scripts/: `scripts/x.py`\n", 1)))),
+        ("m10", "D5", mut(add_mdrt)),
+        ("m11", "D5", mut(add_added)),
+        ("m12", "D6", mut(lambda t: t.__setitem__("rule", t["rule"] + b"\r"))),
+        ("m13", "D7", mut(manifest_case("shard-3", True, good_facts))),
+        ("m14", "D7", mut(manifest_case("shard-3", False, {syn_row: dict(good_facts[syn_row], at_parent=True)}))),
+        ("m15", "D8", mut(d8_case("m15"))),
+        ("m16", "D8", mut(d8_case("m16"))),
+        ("m17", "D1", mut(rule_sub(m17_old, m17_new))),
+        ("m18", "D7", mut(manifest_case("shard-2", False, good_facts))),
+    ]
+    assert len(mutants) == total
+
+    passed = 0
+    for name, tag, build in mutants:
+        try:
+            t = build()
+            armed = [p for p in check(t) if p.startswith(tag)]
+            disarmed_legs = dict(LEGS)
+            disarmed_legs[tag] = lambda _t: []
+            disarmed = [p for p in check(t, legs=disarmed_legs) if p.startswith(tag)]
+            restored = [p for p in check(t) if p.startswith(tag)]
+            reason = ""
+            if not armed:
+                reason = "armed run not caught"
+            elif disarmed:
+                reason = f"disarmed run still caught: {disarmed[0]}"
+            elif not restored:
+                reason = "restored run not caught"
+            if name == "m13" and not reason:
+                control = copy.deepcopy(base)
+                manifest_case("shard-3", False, good_facts)(control)
+                cp = [p for p in check(control) if p.startswith("D7")]
+                if cp:
+                    reason = f"control (insertion without the seconds change) not accepted: {cp[0]}"
+        except Exception as exc:  # an exception is a FAIL, never a catch
+            reason = f"exception {exc!r}"
+        if reason:
+            print(f"{name} FAIL {reason}")
+        else:
+            passed += 1
+            print(f"{name} armed disarmed restored")
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if passed == total else 1
+
+
+def main(argv: list[str]) -> int:
+    end = None
+    if "--end" in argv:
+        i = argv.index("--end")
+        if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
+            print("usage: <this file> [--end <rev>] [--self-test]")
+            return 2
+        end = argv[i + 1]
+    if "--self-test" in argv:
+        return self_test(end)
+    t = load(end)
+    problems = check(t)
+    print(f"PLANS {len(t['plans'])}")
+    for p in problems:
+        print(f"PROBLEM {p}")
+    for line in infos(t):
+        print(line)
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

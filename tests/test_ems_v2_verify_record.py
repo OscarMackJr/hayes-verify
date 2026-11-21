@@ -68,6 +68,9 @@ RESULT_KEYS: Final[tuple[str, ...]] = (
     "step_b_validate_at_87a46d1",
     "step_c_notice_check",
 )
+# 59-08 (WR59R2-05): every non-blank line of ## Figures and ## Results is exactly `key: value`.
+FIGURE_KEYS: Final[tuple[str, ...]] = ("paste_bytes", "paste_sha256", "paste_lines")
+RECORD_KEY_LINE: Final[re.Pattern[str]] = re.compile(r"([a-z0-9_]+): (.*)")
 
 
 def _section_values(lines: list[str], heading: str, prefix: str) -> dict[str, str]:
@@ -99,12 +102,30 @@ def _section_lists(lines: list[str], heading: str, prefix: str) -> dict[str, lis
     return values
 
 
+def _section_body(lines: list[str], heading: str) -> list[str]:
+    """The non-blank lines inside every `## ` section whose heading line is exactly `heading`."""
+    body: list[str] = []
+    inside = False
+    for line in lines:
+        if line.startswith("## "):
+            inside = line == heading
+            continue
+        if inside and line.strip():
+            body.append(line)
+    return body
+
+
 # Sub-rule gating (59-07, WR59-07): every sub-check runs only while its sub-rule id is not set in
 # OFF; the load-bearing cases below disarm one id at a time through monkeypatch.
 OFF: dict[str, bool] = {}
 
 
 def _on(sid: str) -> bool:
+    return not OFF.get(sid, False)
+
+
+# 59-08 (WR59R2-05): the second gate spelling, covered by its own test over SUB_RULES_R2.
+def _on_r2(sid: str) -> bool:
     return not OFF.get(sid, False)
 
 
@@ -142,6 +163,14 @@ def parse_record(text: str) -> dict[str, object]:
         "figures_all": _section_lists(outside_lines, "## Figures", "paste_"),
         "results_headings": sum(1 for line in outside_lines if line == "## Results"),
         "figures_headings": sum(1 for line in outside_lines if line == "## Figures"),
+        "results_body": _section_body(outside_lines, "## Results"),
+        "figures_body": _section_body(outside_lines, "## Figures"),
+        "results_heading_variants": sum(
+            1 for line in outside_lines if line.strip() == "## Results" and line != "## Results"
+        ),
+        "figures_heading_variants": sum(
+            1 for line in outside_lines if line.strip() == "## Figures" and line != "## Figures"
+        ),
     }
 
 
@@ -194,6 +223,17 @@ def _rule_v1(parsed: dict[str, object]) -> list[str]:
     for key, found in _lists(parsed, "figures_all").items():
         if len(found) > 1 and _on("V1.duplicate"):
             problems.append(f"V1: '{key}' appears {len(found)} times in ## Figures")
+    figures_body = parsed["figures_body"]
+    assert isinstance(figures_body, list)
+    for line in figures_body:
+        match = RECORD_KEY_LINE.fullmatch(line)
+        if not (match and match.group(1) in FIGURE_KEYS) and _on_r2("V1.lines"):
+            problems.append(
+                f"V1: line {line!r} in ## Figures is not a '<key>: <value>' line for a figure key"
+            )
+    variants = _count(parsed, "figures_heading_variants")
+    if variants and _on_r2("V1.heading_variant"):
+        problems.append(f"V1: {variants} line(s) read '## Figures' only once stripped")
     return problems
 
 
@@ -282,6 +322,9 @@ def _rule_v7(parsed: dict[str, object]) -> list[str]:
     assert isinstance(outside_lines, list)
     if "pin: " + PIN not in outside_lines:
         return [f"V7: the record does not name the full pin {PIN}"] if _on("V7.pin") else []
+    pins = sum(1 for line in outside_lines if str(line).strip().startswith("pin:"))
+    if pins != 1 and _on_r2("V7.unique"):
+        return [f"V7: the record has {pins} 'pin:' lines, not one"]
     return []
 
 
@@ -309,6 +352,17 @@ def _rule_v9(parsed: dict[str, object]) -> list[str]:
     for key, found in _lists(parsed, "results_all").items():
         if len(found) > 1 and _on("V9.duplicate"):
             problems.append(f"V9: '{key}' appears {len(found)} times in ## Results")
+    results_body = parsed["results_body"]
+    assert isinstance(results_body, list)
+    for line in results_body:
+        match = RECORD_KEY_LINE.fullmatch(line)
+        if not (match and match.group(1) in RESULT_KEYS) and _on_r2("V9.lines"):
+            problems.append(
+                f"V9: line {line!r} in ## Results is not a '<key>: <value>' line for a result key"
+            )
+    variants = _count(parsed, "results_heading_variants")
+    if variants and _on_r2("V9.heading_variant"):
+        problems.append(f"V9: {variants} line(s) read '## Results' only once stripped")
     return problems
 
 
@@ -724,3 +778,116 @@ def test_a_second_results_section_cannot_override_the_first() -> None:
     problems = RULES["V9"](parse_record(mutant))
     assert "V9: the record has 2 '## Results' headings, not one" in problems
     assert "V9: 'step_a_validate_at_pin' appears 2 times in ## Results" in problems
+
+
+# 59-08 (R59E-04, WR59R2-05): the round-2 sub-rules, gated by `_on_r2`, with their own cases and
+# coverage test so the 59-07 table and its coverage test stay as they were.
+
+SUB_RULES_R2: Final[tuple[str, ...]] = (
+    "V1.lines",
+    "V1.heading_variant",
+    "V7.unique",
+    "V9.lines",
+    "V9.heading_variant",
+)
+RESULT_C: Final[str] = "step_c_notice_check: PASS"
+
+VERIFY_SUB_CASES_R2: Final[list[SubCase]] = [
+    (
+        "V9.lines.space",
+        "V9.lines",
+        lambda t: _swap(t, RESULT_C, RESULT_C + "\nstep_c_notice_check : FAIL"),
+        (
+            "V9: line 'step_c_notice_check : FAIL' in ## Results is not a '<key>: <value>' line"
+            " for a result key"
+        ),
+    ),
+    (
+        "V9.lines.indent",
+        "V9.lines",
+        lambda t: _swap(t, RESULT_C, RESULT_C + "\n  step_c_notice_check: FAIL"),
+        (
+            "V9: line '  step_c_notice_check: FAIL' in ## Results is not a '<key>: <value>' line"
+            " for a result key"
+        ),
+    ),
+    (
+        "V9.lines.bullet",
+        "V9.lines",
+        lambda t: _swap(t, RESULT_C, RESULT_C + "\n- step_c_notice_check: FAIL"),
+        (
+            "V9: line '- step_c_notice_check: FAIL' in ## Results is not a '<key>: <value>' line"
+            " for a result key"
+        ),
+    ),
+    (
+        "V9.lines.suffix",
+        "V9.lines",
+        lambda t: _swap(t, RESULT_C, RESULT_C + "\nstep_c_notice_check_rerun: FAIL"),
+        (
+            "V9: line 'step_c_notice_check_rerun: FAIL' in ## Results is not a '<key>: <value>'"
+            " line for a result key"
+        ),
+    ),
+    (
+        "V9.heading_variant",
+        "V9.heading_variant",
+        lambda t: _swap(
+            t,
+            "\n## Results\n",
+            "\n## Results \n\nstep_a_validate_at_pin: FAIL\n\n## Results\n",
+        ),
+        "V9: 1 line(s) read '## Results' only once stripped",
+    ),
+    (
+        "V1.lines",
+        "V1.lines",
+        lambda t: _swap(t, "paste_lines: 13\n", "paste_lines: 13\npaste_lines : 14\n"),
+        (
+            "V1: line 'paste_lines : 14' in ## Figures is not a '<key>: <value>' line"
+            " for a figure key"
+        ),
+    ),
+    (
+        "V1.heading_variant",
+        "V1.heading_variant",
+        lambda t: _swap(t, "\n## Figures\n", "\n## Figures \n\npaste_bytes: 9\n\n## Figures\n"),
+        "V1: 1 line(s) read '## Figures' only once stripped",
+    ),
+    (
+        "V7.unique.second",
+        "V7.unique",
+        lambda t: _swap(
+            t, "pin: " + PIN, "pin: " + PIN + "\npin: 87a46d147413bd99e931c71a1ab165eb0903f014"
+        ),
+        "V7: the record has 2 'pin:' lines, not one",
+    ),
+    (
+        "V7.unique.indent",
+        "V7.unique",
+        lambda t: _swap(t, "pin: " + PIN, "pin: " + PIN + "\n  pin: " + "0" * 40),
+        "V7: the record has 2 'pin:' lines, not one",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "case", VERIFY_SUB_CASES_R2, ids=[case[0] for case in VERIFY_SUB_CASES_R2]
+)
+def test_each_verify_r2_sub_rule_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, case: SubCase
+) -> None:
+    _assert_sub_load_bearing(monkeypatch, case)
+
+
+def test_every_verify_r2_sub_rule_has_a_load_bearing_case() -> None:
+    source = Path(__file__).read_bytes().decode("utf-8")
+    gated_r2 = re.findall(r'_on_r2\("([^"]+)"\)', source)
+    assert set(gated_r2) == set(SUB_RULES_R2)
+    assert not set(SUB_RULES_R2) & set(SUB_RULES)
+    every_gate = re.findall(r'_on(?:_r2)?\("([^"]+)"\)', source)
+    assert set(every_gate) == set(SUB_RULES) | set(SUB_RULES_R2)
+    assert len(set(SUB_RULES_R2)) == len(SUB_RULES_R2) == 5
+    cased = {case[1] for case in VERIFY_SUB_CASES_R2}
+    assert cased == set(SUB_RULES_R2)
+    assert len({case[0] for case in VERIFY_SUB_CASES_R2}) == len(VERIFY_SUB_CASES_R2) == 9

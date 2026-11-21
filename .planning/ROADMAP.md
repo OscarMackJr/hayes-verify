@@ -2728,7 +2728,15 @@ form, that is a finding for the developer at this phase, not an agent choice.
   4. The Phase 59 new-files-only checks against `2237ab9d23` still print nothing for existing files (so
      no demo1a or demo1b target contract, schema or fixture changes), and the ten EREG-01 test files show
      no outcome change against the baseline, or each change is put to the developer per test.
-**Plans**: TBD
+**Plans**: 8 plans (60-01..60-08), 8 strictly sequential waves; 60-05 (review + R60E-01), 60-06 (the blocking eight-fact checkpoint, D60-04/05) and 60-08 (phase-end runs) are orchestrator-run, not autonomous; decisions D60-01..09 in 60-CONTEXT.md
+- [ ] 60-01-PLAN.md -- tests/test_ems_v2_target_questions.py: question generator from the vendored copy (D60-03), SC3 copy rules, question sheet + D60-01 finding record, shard-3 row (EFACT-01, EFACT-02, SC3)
+- [ ] 60-02-PLAN.md -- schemas/ems_v2_target_classification.schema.json + tests/test_ems_v2_target_classification.py part 1: accept/reject, schema mutants, identity ast cross-check, shard-3 row (EFACT-01, SC1)
+- [ ] 60-03-PLAN.md -- skeleton ruling record (UNASKED), answer writer, ruling parser R1-R7, 20-case rehearsal (EFACT-02, SC2)
+- [ ] 60-04-PLAN.md -- render_record/write_record, R8/R9 record-equals-ruling, 11-case coupling rehearsal; no record written (EFACT-01, EFACT-02, SC2)
+- [ ] 60-05-PLAN.md -- code review into 60-REVIEW.md, R60E-01 on the findings; Criticals gap-closed (EFACT-01, EFACT-02) -- not autonomous
+- [ ] 60-06-PLAN.md -- the blocking checkpoint: eight AskUserQuestion calls, one fact each; ruling committed alone; partial pauses (EFACT-02, SC2) -- not autonomous
+- [ ] 60-07-PLAN.md -- RiskMVP record docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json written by script from the COMPLETE ruling, committed alone (EFACT-01, EFACT-02, SC1, SC2)
+- [ ] 60-08-PLAN.md -- phase end: runs A-D, compare with the Phase 59 baseline, SC4 diff, dispatch check (EREG-01, SC4) -- not autonomous
 
 ### Phase 61: Decision Reader -- Consumption Rules & Decision View
 **Goal**: Hayes reads the published v2 authority shape at the pin and shows each control's decision as
@@ -2824,7 +2832,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 10/10 | Complete | 2026-11-19 |
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 7/7 | Complete | 2026-11-20 |
 | 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 8/8 | Complete | 2026-11-21 |
-| 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 0/TBD | Not started | - |
+| 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 0/8 | Planned | - |
 | 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

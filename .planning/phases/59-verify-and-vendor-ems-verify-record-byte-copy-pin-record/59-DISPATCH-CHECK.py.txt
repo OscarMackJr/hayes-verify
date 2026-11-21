@@ -1,20 +1,28 @@
 # 59-DISPATCH-CHECK -- check of the v6.4 dispatch rule (EGOV-01), of every v6.4 PLAN.md's permitted-paths
 # section, of ROADMAP 59-SC4 (new files only since the v6.4 base), of the R59-01/R59-03 manifest-row exception
-# and of the Phase 59 order (D8).
+# and of the Phase 59 order (D8), and of the whole tree outside .planning/ since the base (D9).
 #
 # Run: ./.venv/Scripts/python.exe <this file> [--end <rev>] [--self-test]
-# Standard library only. Reads .planning/v6.4-MILESTONE-START-RULINGS.md and 59-RULINGS-PLAN.md (at HEAD),
-# .planning/v6.4-DISPATCH-RULE.md and every .planning/phases/(59|60|61)-*/NN-NN-PLAN.md (from the working tree,
-# or from <rev> with --end), and the repository history since 2237ab9d23c4115551ed270b0f9a3774a4490020.
+# Standard library only. Reads .planning/v6.4-MILESTONE-START-RULINGS.md and 59-RULINGS-PLAN.md (at HEAD, or at
+# <rev> with --end), .planning/v6.4-DISPATCH-RULE.md and every .planning/phases/(59|60|61)-*/NN-NN-PLAN.md (from
+# the working tree, or from <rev> with --end), every PLAN.md-named file under a 59/60/61 phase directory (the
+# census, inserted forms such as 60.1-* included), and the repository history since
+# 2237ab9d23c4115551ed270b0f9a3774a4490020.
 # Writes nothing; the self-test mutates facts in memory only (each mutant armed, disarmed by swapping its leg
 # for a no-op in memory, and restored). An exception in a self-test leg is a FAIL, never a catch.
+# Every sub-check is gated by a literal sub-rule id (sid) and every problem ends with ` [<sid>]` (` [LOAD]` for
+# load problems). The strict self-test (s1-s71) arms each sub-rule's mutant against a pre-registered sid
+# multiset, disarms only that sid through the facts' `off` set, and restores; COVERAGE requires every gated sid
+# to be in SUBRULES and every reachable sid to have a mutant.
 # Ancestry is membership in `git rev-list <commit>` output; no other ancestry command is used.
-# Agent-written (plan 59-01 Task 2, EGOV-01). It rules on nothing.
+# Agent-written (plan 59-01 Task 2, EGOV-01; strengthened by plan 59-07, WR59-01..06). It rules on nothing.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -74,6 +82,35 @@ ADD_PATHS = ["src", "schemas", "tests", "scripts", "docs"]
 QUIET_PATHS = ["pyproject.toml", "CLAUDE.md", ".gitignore"]
 ROW_INDENT = "        "
 PATH_LIST_RE = re.compile(r"^`[^`]+`(, `[^`]+`)*$")
+# WR59-05: sha256 of the UTF-8 encoding of "\n".join(section(text, "## <id> -- ")), pre-registered by the planner.
+RULED_SHA256 = {
+    "Q9": "e658734d5d95b549e8943451f7211ed32e16ebe9e44eabeb24806f709f867b36",
+    "Q11": "27a60895e4d59def9dffed3894d0dca7fe686693b18c6300d36b821efa5a849a",
+    "R59-01": "b4c27170f15291b715c31d090593c0c1fa25ee3eb6a95eac80f8d4a56e1f95b7",
+    "R59-03": "ea230180d80a545357ca8cf8e80e524be336389d6f7673089b393e8ae1f3207f",
+}
+# WR59-04: the census of PLAN.md-named files under every v6.4 phase directory (inserted forms included).
+CENSUS_DIR_RE = re.compile(r"^\.planning/phases/(59|60|61)(\.[0-9]+)?-[^/]+/")
+CENSUS_RULINGS_RE = re.compile(r"^(59|60|61)(\.[0-9]+)?-RULINGS-PLAN\.md$")
+# WR59-03: one path segment of a normalised repository path.
+PATH_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+# WR59-01: the whole tree outside .planning/ (list arguments, no shell).
+WHOLE_PATHSPEC = [".", ":(exclude).planning/"]
+SUBRULES = (
+    "D1.section", "D1.qline", "D1.selline", "D1.label", "D1.bullet", "D1.question", "D1.selected", "D1.desc",
+    "D1.pin", "D1.rev",
+    "D2.scope", "D2.heading", "D2.glob", "D2.manifest", "D2.base", "D2.stop", "D2.rulepath", "D2.agent",
+    "D3.min", "D3.census",
+    "D4.heading", "D4.fewer", "D4.prefix", "D4.remainder", "D4.scripts", "D4.under", "D4.manifest_line", "D4.q9",
+    "D4.unknown", "D4.new", "D4.fmparse", "D4.fm", "D4.cite", "D4.form", "D4.extra",
+    "D5.mdrt", "D5.q9", "D5.quiet",
+    "D6.cr",
+    "D7.parse", "D7.shape", "D7.base_diff", "D7.object", "D7.rowline", "D7.lines", "D7.shard", "D7.sorted",
+    "D7.facts", "D7.in_tree", "D7.add_commit", "D7.at_add", "D7.at_parent",
+    "D8.noadd", "D8.baseline", "D8.verify",
+    "D9.existing", "D9.q9", "D9.listed",
+)
+UNREACHABLE = {"D4.manifest_line": "IN59-01: unreachable, p == MANIFEST implies d == tests/"}
 
 
 # ---------------------------------------------------------------- I/O (load only)
@@ -85,6 +122,11 @@ def _env() -> dict:
 def git(args: list[str]) -> tuple[int, bytes]:
     proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
     return proc.returncode, proc.stdout
+
+
+def git_full(args: list[str]) -> tuple[int, bytes, str]:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout, proc.stderr.decode("utf-8", errors="replace")
 
 
 def git_ok(args: list[str], lp: list[str]) -> bytes:
@@ -124,9 +166,13 @@ def manifest_rows(raw: bytes) -> set[str] | None:
 
 def load(end: str | None) -> dict:
     lp: list[str] = []
-    rulings = git_ok(["show", f"HEAD:{RULINGS}"], lp).decode("utf-8")
-    rulings_plan = git_ok(["show", f"HEAD:{RULINGS_PLAN}"], lp).decode("utf-8")
+    rev = end or "HEAD"
+    # WR59-05: the rulings are read at the checked revision, as the rule and the plans are.
+    rulings = git_ok(["show", f"{rev}:{RULINGS}"], lp).decode("utf-8")
+    rulings_plan = git_ok(["show", f"{rev}:{RULINGS_PLAN}"], lp).decode("utf-8")
+    rulings_rev = rev
     plans: dict[str, str] = {}
+    census: list[list[str]] = []
     if end is None:
         p = ROOT / RULE
         if p.is_file():
@@ -138,13 +184,24 @@ def load(end: str | None) -> dict:
             rel = f.relative_to(ROOT).as_posix()
             if PLAN_RE.match(rel):
                 plans[rel] = f.read_bytes().decode("utf-8")
+        for f in sorted((ROOT / ".planning" / "phases").rglob("*")):
+            rel = f.relative_to(ROOT).as_posix()
+            if is_census_candidate(rel) and f.is_file():
+                census.append([rel, f.read_bytes().decode("utf-8", errors="replace")])
     else:
         rule = git_ok(["show", f"{end}:{RULE}"], lp)
         names = git_ok(["ls-tree", "-r", "--name-only", end, ".planning/phases"], lp)
         for rel in sorted(names.decode("utf-8").splitlines()):
             if PLAN_RE.match(rel):
                 plans[rel] = git_ok(["show", f"{end}:{rel}"], lp).decode("utf-8")
-    rev = end or "HEAD"
+            if is_census_candidate(rel):
+                census.append([rel, git_ok(["show", f"{end}:{rel}"], lp).decode("utf-8", errors="replace")])
+    census.sort()
+
+    # WR59-03 / IN59-09: BASE must be a commit, and a cat-file failure other than "absent" is a load problem.
+    code_t, out_t, _err_t = git_full(["cat-file", "-t", BASE])
+    if code_t != 0 or out_t.strip() != b"commit":
+        lp.append(f"LOAD BASE {BASE} is not a commit [LOAD]")
 
     # Existence at BASE of every non-.planning/ path any plan lists (section or files_modified).
     probe: set[str] = set()
@@ -154,8 +211,20 @@ def load(end: str | None) -> dict:
     base_exists = {}
     for path in sorted(probe):
         if not path.startswith(".planning/"):
-            code, _ = git(["cat-file", "-e", f"{BASE}:{path}"])
-            base_exists[path] = code == 0
+            if not path_form_ok(path):
+                continue
+            code, _, err = git_full(["cat-file", "-e", f"{BASE}:{path}"])
+            absent = code == 128 and ("does not exist in '" in err or "exists on disk, but not in '" in err)
+            if code == 0 or absent:
+                base_exists[path] = code == 0
+            else:
+                first = (err.splitlines() or [""])[0]
+                lp.append(f"LOAD git cat-file -e {BASE}:{path} exited {code}: {first} [LOAD]")
+    whole = [
+        x for x in git_ok(
+            ["diff", "--name-status", "--no-renames", BASE, rev, "--", *WHOLE_PATHSPEC], lp
+        ).decode("utf-8").splitlines() if x.strip()
+    ]
 
     mdrt = [
         x for x in git_ok(
@@ -206,7 +275,11 @@ def load(end: str | None) -> dict:
         "row_facts": row_facts,
         "add_commit": add_commit,
         "ancestors": ancestors,
-        "load_problems": lp,
+        "census": census,
+        "whole": whole,
+        "rulings_rev": rulings_rev,
+        "rev": rev,
+        "load_problems": [x if x.endswith(" [LOAD]") else x + " [LOAD]" for x in lp],
     }
 
 
@@ -247,6 +320,38 @@ def q9_match(path: str) -> bool:
     return any(g.match(path) for g in Q9_GLOBS)
 
 
+def _g(off, sid: str) -> bool:
+    """A sub-rule gate: true unless the sub-rule id is disarmed in `off`."""
+    return sid not in off
+
+
+def path_form_ok(p: str) -> bool:
+    """WR59-03: a normalised repository path (no backslash, wildcard, leading or doubled slash, `.`/`..`)."""
+    if "\\" in p or "*" in p or "?" in p:
+        return False
+    if p.startswith("/") or "//" in p:
+        return False
+    for seg in p.split("/"):
+        if seg in ("", ".", "..") or not PATH_SEGMENT_RE.match(seg):
+            return False
+    return posixpath.normpath(p) == p
+
+
+def is_census_candidate(rel: str) -> bool:
+    """WR59-04: a file under a 59/60/61 phase directory (any depth) whose name ends in PLAN.md (any case)."""
+    return bool(CENSUS_DIR_RE.match(rel)) and rel.rsplit("/", 1)[-1].lower().endswith("plan.md")
+
+
+def plan_like(text: str) -> bool:
+    """WR59-04: frontmatter first line, a `<task` line or the permitted-paths heading, after BOM and CR strip."""
+    if text.startswith("\ufeff"):
+        text = text[1:]
+    lines = text.replace("\r", "").split("\n")
+    if lines and lines[0] == "---":
+        return True
+    return any(line.strip().startswith("<task") or line.strip() == HEADING for line in lines)
+
+
 def parse_manifest(raw: bytes):
     return json.loads(raw.decode("utf-8"), object_pairs_hook=OrderedDict)
 
@@ -255,154 +360,212 @@ def parse_manifest(raw: bytes):
 
 def leg_d1(t: dict) -> list[str]:
     problems: list[str] = []
+    off = t.get("off", frozenset())
     rule = t["rule"].decode("utf-8", errors="replace")
+    if t["rulings_rev"] != t["rev"] and _g(off, "D1.rev"):
+        problems.append(
+            f"D1: rulings read at {t['rulings_rev']!r}, not at the checked revision {t['rev']!r} [D1.rev]"
+        )
     for rid, want in LABELS.items():
         body = section(t[LABEL_SOURCE[rid]], f"## {rid} -- ")
         if body is None:
-            problems.append(f"D1 {rid}: section '## {rid} -- ' not found exactly once")
+            if _g(off, "D1.section"):
+                problems.append(f"D1 {rid}: section '## {rid} -- ' not found exactly once [D1.section]")
             continue
+        pin = RULED_SHA256[rid]
+        if hashlib.sha256("\n".join(body).encode("utf-8")).hexdigest() != pin and _g(off, "D1.pin"):
+            problems.append(f"D1 {rid}: the ruled section's sha256 is not the pinned {pin} [D1.pin]")
         qs = [line for line in body if line.startswith("**Question as asked:** ")]
         sel = [line for line in body if line.startswith('**Option selected (verbatim):** "')]
         if len(qs) != 1 or len(sel) != 1:
-            problems.append(f"D1 {rid}: question or selected-option line not unique")
+            if len(qs) != 1 and _g(off, "D1.qline"):
+                problems.append(f"D1 {rid}: question or selected-option line not unique [D1.qline]")
+            if len(sel) != 1 and _g(off, "D1.selline"):
+                problems.append(f"D1 {rid}: question or selected-option line not unique [D1.selline]")
             continue
         label = sel[0].split('"', 1)[1].rsplit('"', 1)[0]
         if label != want:
-            problems.append(f"D1 {rid}: selected label {label!r}, expected {want!r}")
+            if _g(off, "D1.label"):
+                problems.append(f"D1 {rid}: selected label {label!r}, expected {want!r} [D1.label]")
             continue
         bullets = [line for line in body if line.startswith(f"- `{label}` -- \"")]
         if len(bullets) != 1:
-            problems.append(f"D1 {rid}: option bullet for {label!r} not unique")
+            if _g(off, "D1.bullet"):
+                problems.append(f"D1 {rid}: option bullet for {label!r} not unique [D1.bullet]")
             continue
         desc = bullets[0].split('-- "', 1)[1].rsplit('"', 1)[0]
-        if qs[0] not in rule:
-            problems.append(f"D1 {rid}: question line not quoted verbatim in the dispatch rule")
-        if f'"{label}"' not in rule:
-            problems.append(f"D1 {rid}: selected label not quoted verbatim in the dispatch rule")
-        if f'"{desc}"' not in rule:
-            problems.append(f"D1 {rid}: option description not quoted verbatim in the dispatch rule")
+        if qs[0] not in rule and _g(off, "D1.question"):
+            problems.append(f"D1 {rid}: question line not quoted verbatim in the dispatch rule [D1.question]")
+        if f'"{label}"' not in rule and _g(off, "D1.selected"):
+            problems.append(f"D1 {rid}: selected label not quoted verbatim in the dispatch rule [D1.selected]")
+        if f'"{desc}"' not in rule and _g(off, "D1.desc"):
+            problems.append(f"D1 {rid}: option description not quoted verbatim in the dispatch rule [D1.desc]")
     return problems
 
 
 def leg_d2(t: dict) -> list[str]:
     problems: list[str] = []
+    off = t.get("off", frozenset())
     rule = t["rule"].decode("utf-8", errors="replace")
-    if "applies to milestone v6.4 only" not in rule:
-        problems.append("D2: 'applies to milestone v6.4 only' absent")
-    if f"`{HEADING}`" not in rule:
-        problems.append(f"D2: backticked {HEADING!r} absent")
+    if "applies to milestone v6.4 only" not in rule and _g(off, "D2.scope"):
+        problems.append("D2: 'applies to milestone v6.4 only' absent [D2.scope]")
+    if f"`{HEADING}`" not in rule and _g(off, "D2.heading"):
+        problems.append(f"D2: backticked {HEADING!r} absent [D2.heading]")
     for g in Q9_GLOBS_AS_WRITTEN:
-        if g not in rule:
-            problems.append(f"D2: {g} absent")
-    if f"`{MANIFEST}`" not in rule:
-        problems.append(f"D2: `{MANIFEST}` absent")
-    if BASE not in rule:
-        problems.append("D2: the full base sha absent")
-    if STOP_SENTENCE not in rule:
-        problems.append("D2: the stop sentence is absent")
-    if RULE not in rule:
-        problems.append(f"D2: {RULE} absent")
-    if "agent reading, not a ruling" not in rule.lower():
-        problems.append("D2: 'agent reading, not a ruling' label absent")
+        if g not in rule and _g(off, "D2.glob"):
+            problems.append(f"D2: {g} absent [D2.glob]")
+    if f"`{MANIFEST}`" not in rule and _g(off, "D2.manifest"):
+        problems.append(f"D2: `{MANIFEST}` absent [D2.manifest]")
+    if BASE not in rule and _g(off, "D2.base"):
+        problems.append("D2: the full base sha absent [D2.base]")
+    if STOP_SENTENCE not in rule and _g(off, "D2.stop"):
+        problems.append("D2: the stop sentence is absent [D2.stop]")
+    if RULE not in rule and _g(off, "D2.rulepath"):
+        problems.append(f"D2: {RULE} absent [D2.rulepath]")
+    if "agent reading, not a ruling" not in rule.lower() and _g(off, "D2.agent"):
+        problems.append("D2: 'agent reading, not a ruling' label absent [D2.agent]")
     return problems
 
 
 def leg_d3(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
     n = len(t["plans"])
-    if n < MIN_PLANS:
-        return [f"D3: {n} v6.4 PLAN files found, expected at least {MIN_PLANS}"]
-    return []
+    if n < MIN_PLANS and _g(off, "D3.min"):
+        problems.append(f"D3: {n} v6.4 PLAN files found, expected at least {MIN_PLANS} [D3.min]")
+    # WR59-04: every PLAN.md-named file under a v6.4 phase directory is a checked plan, or a rulings record.
+    for rel, text in t["census"]:
+        if PLAN_RE.match(rel):
+            if rel not in t["plans"] and _g(off, "D3.census"):
+                problems.append(f"D3: {rel} matches PLAN_RE but is not among the checked plans [D3.census]")
+            continue
+        if CENSUS_RULINGS_RE.match(rel.rsplit("/", 1)[-1]) and not plan_like(text):
+            continue
+        if _g(off, "D3.census"):
+            problems.append(
+                f"D3: {rel} is a PLAN file under a v6.4 phase directory that PLAN_RE does not match [D3.census]"
+            )
+    return problems
 
 
-def check_plan(rel: str, text: str, base_exists: dict) -> list[str]:
+def check_plan(rel: str, text: str, base_exists: dict, off=frozenset()) -> list[str]:
     problems: list[str] = []
     lines = [line.rstrip("\r") for line in text.split("\n")]
     heads = [i for i, line in enumerate(lines) if line == HEADING]
     if len(heads) != 1:
-        problems.append(f"D4 {rel}: {len(heads)} lines equal {HEADING!r}, expected 1")
+        if _g(off, "D4.heading"):
+            problems.append(f"D4 {rel}: {len(heads)} lines equal {HEADING!r}, expected 1 [D4.heading]")
     else:
         rest = [line for line in lines[heads[0] + 1:] if line.strip()][:6]
         listed: list[str] = []
-        if len(rest) < 6:
-            problems.append(f"D4 {rel}: fewer than six lines after the heading")
+        if len(rest) < 6 and _g(off, "D4.fewer"):
+            problems.append(f"D4 {rel}: fewer than six lines after the heading [D4.fewer]")
+        # WR59-02: exactly six non-blank lines up to the next heading (or the end of the file).
+        body = section(text, HEADING)
+        n_body = -1 if body is None else len([x for x in body if x.strip()])
+        if n_body != 6 and _g(off, "D4.extra"):
+            problems.append(
+                f"D4 {rel}: the section holds {n_body} non-blank lines before the next heading, "
+                f"expected exactly six [D4.extra]"
+            )
         for i, (prefix, d) in enumerate(DIR_PREFIXES):
             if i >= len(rest):
                 break
             line = rest[i]
             if not line.startswith(prefix):
-                problems.append(f"D4 {rel}: line {i + 1} after the heading is {line!r}, expected prefix {prefix!r}")
+                if _g(off, "D4.prefix"):
+                    problems.append(
+                        f"D4 {rel}: line {i + 1} after the heading is {line!r}, expected prefix {prefix!r} [D4.prefix]"
+                    )
                 continue
             remainder = line[len(prefix):]
             if remainder == "none":
                 continue
             if not PATH_LIST_RE.match(remainder):
-                problems.append(f"D4 {rel}: {prefix.strip()} remainder {remainder!r} is not 'none' or a path list")
+                if _g(off, "D4.remainder"):
+                    problems.append(
+                        f"D4 {rel}: {prefix.strip()} remainder {remainder!r} is not 'none' or a path list [D4.remainder]"
+                    )
                 continue
-            if d == "scripts/":
-                problems.append(f"D4 {rel}: the scripts line is not 'none': {remainder!r}")
+            if d == "scripts/" and _g(off, "D4.scripts"):
+                problems.append(f"D4 {rel}: the scripts line is not 'none': {remainder!r} [D4.scripts]")
             paths = re.findall(r"`([^`]+)`", remainder)
             for p in paths:
+                # WR59-03: every listed path, .planning/ included, is a normalised repository path.
+                if not path_form_ok(p):
+                    if _g(off, "D4.form"):
+                        problems.append(f"D4 {rel}: {p!r} is not a normalised repository path [D4.form]")
+                    continue
                 if not p.startswith(d):
-                    problems.append(f"D4 {rel}: {p!r} is not under {d}")
+                    if _g(off, "D4.under"):
+                        problems.append(f"D4 {rel}: {p!r} is not under {d} [D4.under]")
                     continue
                 if d == ".planning/":
                     continue
                 if p == MANIFEST:
-                    if d != "tests/":
-                        problems.append(f"D4 {rel}: {MANIFEST} allowed only on the tests line")
+                    if d != "tests/" and _g(off, "D4.manifest_line"):
+                        problems.append(f"D4 {rel}: {MANIFEST} allowed only on the tests line [D4.manifest_line]")
                     continue
-                if not q9_match(p):
-                    problems.append(f"D4 {rel}: {p!r} matches no Q9 glob")
+                if not q9_match(p) and _g(off, "D4.q9"):
+                    problems.append(f"D4 {rel}: {p!r} matches no Q9 glob [D4.q9]")
                 if p not in base_exists:
-                    problems.append(f"D4 {rel}: existence of {p!r} at the base is unknown")
-                elif base_exists[p]:
-                    problems.append(f"D4 {rel}: {p!r} exists at {BASE} (not new)")
+                    if _g(off, "D4.unknown"):
+                        problems.append(f"D4 {rel}: existence of {p!r} at the base is unknown [D4.unknown]")
+                elif base_exists[p] and _g(off, "D4.new"):
+                    problems.append(f"D4 {rel}: {p!r} exists at {BASE} (not new) [D4.new]")
             listed.extend(paths)
         fm = frontmatter_files(text)
         if fm is None:
-            problems.append(f"D4 {rel}: frontmatter files_modified not parsable")
-        elif set(listed) != set(fm):
+            if _g(off, "D4.fmparse"):
+                problems.append(f"D4 {rel}: frontmatter files_modified not parsable [D4.fmparse]")
+        elif set(listed) != set(fm) and _g(off, "D4.fm"):
             problems.append(
-                f"D4 {rel}: listed paths {sorted(set(listed))!r} != files_modified {sorted(set(fm))!r}"
+                f"D4 {rel}: listed paths {sorted(set(listed))!r} != files_modified {sorted(set(fm))!r} [D4.fm]"
             )
-    if RULE not in text:
-        problems.append(f"D4 {rel}: does not cite {RULE}")
+    if RULE not in text and _g(off, "D4.cite"):
+        problems.append(f"D4 {rel}: does not cite {RULE} [D4.cite]")
     return problems
 
 
 def leg_d4(t: dict) -> list[str]:
     problems: list[str] = []
+    off = t.get("off", frozenset())
     for rel in sorted(t["plans"]):
-        problems.extend(check_plan(rel, t["plans"][rel], t["base_exists"]))
+        problems.extend(check_plan(rel, t["plans"][rel], t["base_exists"], off=off))
     return problems
 
 
 def leg_d5(t: dict) -> list[str]:
     problems: list[str] = []
+    off = t.get("off", frozenset())
     for line in t["mdrt"]:
-        if line != f"M\t{MANIFEST}":
-            problems.append(f"D5: existing path changed since {BASE}: {line!r}")
+        if line != f"M\t{MANIFEST}" and _g(off, "D5.mdrt"):
+            problems.append(f"D5: existing path changed since {BASE}: {line!r} [D5.mdrt]")
     for path in t["added"]:
-        if not q9_match(path):
-            problems.append(f"D5: added path {path!r} matches no Q9 glob")
-    if t["quiet_code"] != 0:
-        problems.append(f"D5: git diff --quiet {BASE} -- {' '.join(QUIET_PATHS)} exited {t['quiet_code']}")
+        if not q9_match(path) and _g(off, "D5.q9"):
+            problems.append(f"D5: added path {path!r} matches no Q9 glob [D5.q9]")
+    if t["quiet_code"] != 0 and _g(off, "D5.quiet"):
+        problems.append(
+            f"D5: git diff --quiet {BASE} -- {' '.join(QUIET_PATHS)} exited {t['quiet_code']} [D5.quiet]"
+        )
     return problems
 
 
 def leg_d6(t: dict) -> list[str]:
-    return ["D6: the dispatch rule holds a CR byte"] if b"\r" in t["rule"] else []
+    off = t.get("off", frozenset())
+    return ["D6: the dispatch rule holds a CR byte [D6.cr]"] if b"\r" in t["rule"] and _g(off, "D6.cr") else []
 
 
 def leg_d7(t: dict) -> list[str]:
     problems: list[str] = []
+    off = t.get("off", frozenset())
     raw_base: bytes = t["manifest_base"]
     raw_rev: bytes = t["manifest_rev"]
     try:
         base_obj = parse_manifest(raw_base)
         rev_obj = parse_manifest(raw_rev)
     except Exception as exc:  # unparsable manifest is a finding, not a crash
-        return [f"D7: manifest not parsable: {exc!r}"]
+        return [f"D7: manifest not parsable: {exc!r} [D7.parse]"] if _g(off, "D7.parse") else []
     try:
         removed: list[tuple[str, str]] = []
         stripped = copy.deepcopy(rev_obj)
@@ -416,42 +579,54 @@ def leg_d7(t: dict) -> list[str]:
             shard["files"] = keep
         shard_files = {s["name"]: list(s["files"]) for s in rev_obj["shards"]}
     except Exception as exc:
-        return [f"D7: manifest shape unexpected: {exc!r}"]
+        return [f"D7: manifest shape unexpected: {exc!r} [D7.shape]"] if _g(off, "D7.shape") else []
     if not removed:
-        if raw_rev != raw_base:
-            problems.append(f"D7: {MANIFEST} differs from {BASE} with no tests/test_ems_v2_*.py row")
+        if raw_rev != raw_base and _g(off, "D7.base_diff"):
+            problems.append(f"D7: {MANIFEST} differs from {BASE} with no tests/test_ems_v2_*.py row [D7.base_diff]")
         return problems
-    if stripped != base_obj or json.dumps(stripped) != json.dumps(base_obj):
-        problems.append(f"D7: {MANIFEST} minus the ems_v2 rows does not equal the manifest at {BASE}")
+    if (stripped != base_obj or json.dumps(stripped) != json.dumps(base_obj)) and _g(off, "D7.object"):
+        problems.append(f"D7: {MANIFEST} minus the ems_v2 rows does not equal the manifest at {BASE} [D7.object]")
     rev_lines = raw_rev.split(b"\n")
     for _, row in removed:
         want = (ROW_INDENT + '"' + row + '",').encode("utf-8")
         if want in rev_lines:
             rev_lines.remove(want)
-        else:
-            problems.append(f"D7: row {row!r} is not one line '{ROW_INDENT}\"{row}\",' (end of a list, or reshaped)")
-    if rev_lines != raw_base.split(b"\n"):
-        problems.append(f"D7: {MANIFEST} lines minus the ems_v2 row lines differ from the manifest at {BASE}")
+        elif _g(off, "D7.rowline"):
+            problems.append(
+                f"D7: row {row!r} is not one line '{ROW_INDENT}\"{row}\",' (end of a list, or reshaped) [D7.rowline]"
+            )
+    if rev_lines != raw_base.split(b"\n") and _g(off, "D7.lines"):
+        problems.append(
+            f"D7: {MANIFEST} lines minus the ems_v2 row lines differ from the manifest at {BASE} [D7.lines]"
+        )
     for shard_name, row in removed:
-        if shard_name != "shard-3":
-            problems.append(f"D7: row {row!r} sits in {shard_name}, not shard-3 (R59-03)")
+        if shard_name != "shard-3" and _g(off, "D7.shard"):
+            problems.append(f"D7: row {row!r} sits in {shard_name}, not shard-3 (R59-03) [D7.shard]")
         files = shard_files.get(shard_name, [])
         i = files.index(row)
-        if (i > 0 and not files[i - 1] < row) or (i + 1 < len(files) and not row < files[i + 1]):
-            problems.append(f"D7: row {row!r} is not at its sorted position in {shard_name}")
+        unsorted = (i > 0 and not files[i - 1] < row) or (i + 1 < len(files) and not row < files[i + 1])
+        if unsorted and _g(off, "D7.sorted"):
+            problems.append(f"D7: row {row!r} is not at its sorted position in {shard_name} [D7.sorted]")
         rf = t["row_facts"].get(row)
         if rf is None:
-            problems.append(f"D7: no same-commit facts for row {row!r}")
+            if _g(off, "D7.facts"):
+                problems.append(f"D7: no same-commit facts for row {row!r} [D7.facts]")
             continue
-        if not rf.get("in_tree"):
-            problems.append(f"D7: row {row!r} names a file absent from the tree")
+        if not rf.get("in_tree") and _g(off, "D7.in_tree"):
+            problems.append(f"D7: row {row!r} names a file absent from the tree [D7.in_tree]")
         if rf.get("add_commit") is None:
-            problems.append(f"D7: row {row!r}: its file has no add commit since {BASE}")
+            if _g(off, "D7.add_commit"):
+                problems.append(f"D7: row {row!r}: its file has no add commit since {BASE} [D7.add_commit]")
             continue
-        if not rf.get("at_add"):
-            problems.append(f"D7: row {row!r} absent from the manifest at its file's add commit {rf['add_commit']}")
-        if rf.get("at_parent") is not False:
-            problems.append(f"D7: row {row!r} present at the first parent of its file's add commit (not the same commit)")
+        if not rf.get("at_add") and _g(off, "D7.at_add"):
+            problems.append(
+                f"D7: row {row!r} absent from the manifest at its file's add commit {rf['add_commit']} [D7.at_add]"
+            )
+        if rf.get("at_parent") is not False and _g(off, "D7.at_parent"):
+            problems.append(
+                f"D7: row {row!r} present at the first parent of its file's add commit (not the same commit)"
+                f" [D7.at_parent]"
+            )
     return problems
 
 
@@ -461,6 +636,7 @@ def _d8_applicable(t: dict) -> bool:
 
 def leg_d8(t: dict) -> list[str]:
     problems: list[str] = []
+    off = t.get("off", frozenset())
     added = t["added"]
     if not added:
         return problems
@@ -470,7 +646,8 @@ def leg_d8(t: dict) -> list[str]:
     for path in added:
         c = ac.get(path)
         if c is None:
-            problems.append(f"D8: added path {path!r} has no add commit since {BASE}")
+            if _g(off, "D8.noadd"):
+                problems.append(f"D8: added path {path!r} has no add commit since {BASE} [D8.noadd]")
         else:
             commits[path] = c
     if not commits:
@@ -481,16 +658,41 @@ def leg_d8(t: dict) -> list[str]:
 
     oldest = min(commits.values(), key=lambda c: len(anc.get(c, set())))
     b = ac.get(BASELINE_RECORD)
-    if not strict_ancestor(b, oldest):
+    if not strict_ancestor(b, oldest) and _g(off, "D8.baseline"):
         problems.append(
             f"D8: {BASELINE_RECORD} add commit {b} is not a strict ancestor of the first non-.planning add {oldest}"
+            f" [D8.baseline]"
         )
     late = {p: c for p, c in commits.items() if p.startswith("docs/ems_v2/") or p.startswith("tests/fixtures/ems_v2/")}
     for rec in (VERIFY_RECORD, VERIFY_TEST):
         rc = ac.get(rec)
         for p, c in sorted(late.items()):
-            if not strict_ancestor(rc, c):
-                problems.append(f"D8: {rec} add commit {rc} is not a strict ancestor of {p!r} add commit {c}")
+            if not strict_ancestor(rc, c) and _g(off, "D8.verify"):
+                problems.append(
+                    f"D8: {rec} add commit {rc} is not a strict ancestor of {p!r} add commit {c} [D8.verify]"
+                )
+    return problems
+
+
+def leg_d9(t: dict) -> list[str]:
+    """WR59-01: the whole tree outside .planning/ since BASE (D5 stays the SC4-literal five-directory leg)."""
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    adds: list[str] = []
+    for line in t["whole"]:
+        if line.startswith("A\t"):
+            adds.append(line[2:])
+        elif line != f"M\t{MANIFEST}" and _g(off, "D9.existing"):
+            problems.append(f"D9: existing path changed since {BASE} outside .planning/: {line!r} [D9.existing]")
+    for p in adds:
+        if not q9_match(p) and _g(off, "D9.q9"):
+            problems.append(f"D9: added path {p!r} matches no Q9 glob [D9.q9]")
+    listed: set[str] = set()
+    for text in t["plans"].values():
+        listed.update(frontmatter_files(text) or [])
+    for p in adds:
+        if p not in listed and _g(off, "D9.listed"):
+            problems.append(f"D9: added path {p!r} is in no plan's files_modified [D9.listed]")
     return problems
 
 
@@ -503,6 +705,7 @@ LEGS = {
     "D6": leg_d6,
     "D7": leg_d7,
     "D8": leg_d8,
+    "D9": leg_d9,
 }
 
 
@@ -549,7 +752,7 @@ def self_test(end: str | None) -> int:
     if baseline:
         for p in baseline:
             print(f"BASELINE PROBLEM {p}")
-        print(f"SELF-TEST 0/{total}")
+        print(f"SELF-TEST 0/{18 + 71}")
         return 1
 
     def mut(fn):
@@ -685,8 +888,352 @@ def self_test(end: str | None) -> int:
         else:
             passed += 1
             print(f"{name} armed disarmed restored")
+
+    # ------------------------------------------------ strict sub-rule self-test (plan 59-07, WR59-06)
+    # Each strict mutant is (name, target sid, builder, expected sid multiset). Armed: the sids of every problem
+    # equal the expected multiset. Disarmed: only the target sid is off, and exactly its occurrences are lost.
+    # Restored: the armed run again, problem for problem.
+
+    def sids(problems: list[str]) -> list[str]:
+        out = []
+        for p in problems:
+            m = re.search(r" \[([A-Za-z0-9_.]+)\]$", p)
+            out.append(m.group(1) if m else "<no-sid>")
+        return out
+
+    def combine(*fns):
+        def fn(t):
+            for f in fns:
+                f(t)
+        return fn
+
+    def setkey(key: str, value):
+        def fn(t):
+            t[key] = copy.deepcopy(value)
+        return fn
+
+    def txt_sub(key: str, old: str, new: str):
+        def fn(t):
+            if old not in t[key]:
+                raise ValueError(f"mutant not applicable: {old[:40]!r} absent from {key}")
+            t[key] = t[key].replace(old, new, 1)
+        return fn
+
+    def ruled_line(rid: str, prefix: str) -> str:
+        body = section(base[LABEL_SOURCE[rid]], f"## {rid} -- ") or []
+        hits = [x for x in body if x.startswith(prefix)]
+        if len(hits) != 1:
+            raise ValueError(f"mutant not applicable: {prefix!r} not unique in {rid}")
+        return hits[0]
+
+    def dup_line(rid: str, prefix: str):
+        key = LABEL_SOURCE[rid]
+        line = ruled_line(rid, prefix)
+
+        def fn(t):
+            if t[key].count(line + "\n") != 1:
+                raise ValueError(f"mutant not applicable: the {rid} line is not unique in {key}")
+            t[key] = t[key].replace(line + "\n", line + "\n" + line + "\n", 1)
+        return fn
+
+    def agent_note(t):
+        new = t["rule"].replace(b"Agent reading, not a ruling", b"agent note")
+        new = new.replace(b"agent reading, not a ruling", b"agent note")
+        if new == t["rule"]:
+            raise ValueError("mutant not applicable: no agent label in the rule")
+        t["rule"] = new
+
+    def sec_sub(old: str, new: str):
+        def edit(s: str) -> str:
+            i = s.index("\n" + HEADING + "\n")
+            if old not in s[i:]:
+                raise ValueError(f"mutant not applicable: {old!r} absent from the section")
+            return s[:i] + s[i:].replace(old, new, 1)
+        return edit
+
+    def after_planning_line(extra: str):
+        def edit(s: str) -> str:
+            i = s.index("\n" + HEADING + "\n")
+            j = s.index("\n- .planning/ (only these): ", i)
+            k = s.index("\n", j + 1)
+            return s[:k] + extra + s[k:]
+        return edit
+
+    def truncate_after(marker: str):
+        def edit(s: str) -> str:
+            i = s.index("\n" + HEADING + "\n")
+            j = s.index(marker, i)
+            return s[: j + len(marker)]
+        return edit
+
+    def add_fm(p: str):
+        def edit(s: str) -> str:
+            if "files_modified:\n" not in s:
+                raise ValueError("mutant not applicable: no files_modified line")
+            return s.replace("files_modified:\n", "files_modified:\n  - " + p + "\n", 1)
+        return edit
+
+    def chain(*edits):
+        def edit(s: str) -> str:
+            for e in edits:
+                s = e(s)
+            return s
+        return edit
+
+    def be(path: str, value):
+        def fn(t):
+            if value is None:
+                t["base_exists"].pop(path, None)
+            else:
+                t["base_exists"][path] = value
+        return fn
+
+    def be_known_true(path: str):
+        def fn(t):
+            if path not in t["base_exists"]:
+                raise ValueError(f"mutant not applicable: {path!r} not probed")
+            t["base_exists"][path] = True
+        return fn
+
+    def plan_named(suffix: str, edit):
+        def fn(t):
+            rels = [r for r in t["plans"] if r.endswith(suffix)]
+            if len(rels) != 1:
+                raise ValueError(f"mutant not applicable: no single plan ending {suffix!r}")
+            new = edit(t["plans"][rels[0]])
+            if new == t["plans"][rels[0]]:
+                raise ValueError("mutant not applicable: plan unchanged")
+            t["plans"][rels[0]] = new
+        return fn
+
+    def cut_plans_and_census(t):
+        keep = dict(list(sorted(t["plans"].items()))[:5])
+        t["plans"] = keep
+        t["census"] = [e for e in t["census"] if not PLAN_RE.match(e[0]) or e[0] in keep]
+
+    def census_add(rel: str, text: str):
+        def fn(t):
+            t["census"] = sorted(t["census"] + [[rel, text]])
+        return fn
+
+    def whole_add(line: str):
+        def fn(t):
+            t["whole"] = t["whole"] + [line]
+        return fn
+
+    def shard3_lines(raw: bytes) -> tuple[list[bytes], int, int]:
+        lines = raw.split(b"\n")
+        name_i = lines.index(b'      "name": "shard-3",')
+        open_i = lines.index(b'      "files": [', name_i)
+        close_i = lines.index(b"      ],", open_i)
+        return lines, open_i, close_i
+
+    def list_end_case(t):
+        lines, _open_i, close_i = shard3_lines(t["manifest_base"])
+        lines[close_i - 1] = lines[close_i - 1] + b","
+        lines.insert(close_i, (ROW_INDENT + '"' + syn_row + '"').encode("utf-8"))
+        t["manifest_rev"] = b"\n".join(lines)
+        t["row_facts"] = copy.deepcopy(good_facts)
+
+    def first_entry_case(t):
+        lines, open_i, _close_i = shard3_lines(t["manifest_base"])
+        lines.insert(open_i + 1, (ROW_INDENT + '"' + syn_row + '",').encode("utf-8"))
+        t["manifest_rev"] = b"\n".join(lines)
+        t["row_facts"] = copy.deepcopy(good_facts)
+
+    def trailing_space(t):
+        old = b'\n  "manifest_version": 1,\n'
+        if old not in t["manifest_rev"]:
+            raise ValueError("mutant not applicable: no manifest_version line")
+        t["manifest_rev"] = t["manifest_rev"].replace(old, b'\n  "manifest_version": 1, \n', 1)
+
+    def d8_noadd(t):
+        t["added"] = ["docs/ems_v2/selftest.json"]
+        t["add_commit"] = {
+            "docs/ems_v2/selftest.json": None, BASELINE_RECORD: "c1", VERIFY_RECORD: "c2", VERIFY_TEST: "c3",
+        }
+        t["ancestors"] = {"c1": {"c1"}, "c2": {"c2", "c1"}, "c3": {"c3", "c2", "c1"}}
+
+    def facts(**kw):
+        return {syn_row: dict(good_facts[syn_row], **kw)}
+
+    sel_r5901 = ruled_line("R59-01", '**Option selected (verbatim):** "')
+    p2_path = "docs/ems_v2/../../src/hayes_verify/demo0_git_reader.py"
+    bs_path = "tests/test_ems_v2_a" + chr(92) + "b.py"
+    rulings_60 = ".planning/phases/60-x/60-RULINGS-PLAN.md"
+    sorted_insert = manifest_case("shard-3", False, good_facts)
+
+    strict = [
+        # D1
+        ("s1", "D1.section", mut(txt_sub("rulings", "## Q9 -- ", "## Q9 - ")), ["D1.section"]),
+        ("s2", "D1.qline", mut(dup_line("Q11", "**Question as asked:** ")), ["D1.qline", "D1.pin"]),
+        ("s3", "D1.label", mut(txt_sub("rulings_plan", sel_r5901, sel_r5901.replace(
+            "Allow row-append only (Recommended)", "Allow row-append only (recommended)"))), ["D1.label", "D1.pin"]),
+        ("s4", "D1.bullet", mut(dup_line("R59-03", f"- `{LABELS['R59-03']}` -- \"")), ["D1.bullet", "D1.pin"]),
+        ("s5", "D1.question", mut(rule_sub(m3_old, m3_new)), ["D1.question"]),
+        ("s6", "D1.selected", mut(rule_sub(q9_label, b'"New files only (recommended)"')), ["D1.selected"]),
+        ("s7", "D1.desc", mut(rule_sub(m2_old, m2_new)), ["D1.desc"]),
+        ("s8", "D1.pin", mut(combine(rule_sub(m2_old, m2_new),
+                                     txt_sub("rulings", m2_old.decode("utf-8"), m2_new.decode("utf-8")))), ["D1.pin"]),
+        ("s9", "D1.rev", mut(setkey("rulings_rev", "0" * 40)), ["D1.rev"]),
+        # D2
+        ("s10", "D2.scope", mut(rule_sub(b"applies to milestone v6.4 only", b"")), ["D2.scope"]),
+        ("s11", "D2.heading", mut(rule_sub(f"`{HEADING}`".encode("utf-8"), b"")), ["D2.heading"]),
+        ("s12", "D2.glob", mut(rule_sub(Q9_GLOBS_AS_WRITTEN[0].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s13", "D2.glob", mut(rule_sub(Q9_GLOBS_AS_WRITTEN[1].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s14", "D2.glob", mut(rule_sub(Q9_GLOBS_AS_WRITTEN[2].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s15", "D2.glob", mut(rule_sub(Q9_GLOBS_AS_WRITTEN[3].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s16", "D2.glob", mut(rule_sub(Q9_GLOBS_AS_WRITTEN[4].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s17", "D2.manifest", mut(rule_sub(f"`{MANIFEST}`".encode("utf-8"), b"")), ["D2.manifest"]),
+        ("s18", "D2.base", mut(rule_sub(BASE.encode("utf-8"), b"")), ["D2.base"]),
+        ("s19", "D2.stop", mut(rule_sub(STOP_SENTENCE.encode("utf-8"), b"")), ["D2.stop"]),
+        ("s20", "D2.rulepath", mut(rule_sub(RULE.encode("utf-8"), b"")), ["D2.rulepath"]),
+        ("s21", "D2.agent", mut(agent_note), ["D2.agent"]),
+        # D3
+        ("s22", "D3.min", mut(cut_plans_and_census), ["D3.min"]),
+        ("s23", "D3.census", mut(census_add(PH + "/59-7-PLAN.md", "---\nphase: 59\n")), ["D3.census"]),
+        # D4
+        ("s24", "D4.heading", mut(first_plan(lambda s: s.replace(HEADING + "\n", "## Permitted paths\n", 1))),
+         ["D4.heading"]),
+        ("s25", "D4.fewer", mut(first_plan(truncate_after("\n- tests/: none\n"))), ["D4.fewer", "D4.fm", "D4.extra"]),
+        ("s26", "D4.prefix", mut(first_plan(sec_sub("\n- src/: none\n", "\n- source/: none\n"))), ["D4.prefix"]),
+        ("s27", "D4.remainder", mut(first_plan(sec_sub("\n- src/: none\n", "\n- src/: nothing\n"))),
+         ["D4.remainder"]),
+        ("s28", "D4.scripts", mut(combine(first_plan(chain(
+            sec_sub("\n- scripts/: none\n", "\n- scripts/: `scripts/x.py`\n"), add_fm("scripts/x.py"))),
+            be("scripts/x.py", False))), ["D4.scripts", "D4.q9"]),
+        ("s29", "D4.under", mut(combine(first_plan(chain(
+            sec_sub("\n- tests/: none\n", "\n- tests/: `docs/ems_v2/x.json`\n"), add_fm("docs/ems_v2/x.json"))),
+            be("docs/ems_v2/x.json", False))), ["D4.under"]),
+        ("s30", "D4.q9", mut(combine(first_plan(chain(
+            sec_sub("\n- tests/: none\n", "\n- tests/: `tests/test_other.py`\n"), add_fm("tests/test_other.py"))),
+            be("tests/test_other.py", False))), ["D4.q9"]),
+        ("s31", "D4.unknown", mut(combine(first_plan(chain(
+            sec_sub("\n- tests/: none\n", "\n- tests/: `tests/test_ems_v2_zz.py`\n"),
+            add_fm("tests/test_ems_v2_zz.py"))), be("tests/test_ems_v2_zz.py", None))), ["D4.unknown"]),
+        ("s32", "D4.new", mut(be_known_true("docs/ems_v2/EMS_2_0_3_PIN_RECORD.md")), ["D4.new"]),
+        ("s33", "D4.fmparse", mut(first_plan(lambda s: s.replace("files_modified:\n", "files_modified :\n", 1))),
+         ["D4.fmparse"]),
+        ("s34", "D4.fm", mut(first_plan(lambda s: s.replace("files_modified:\n", "files_modified:\n  - tests/foo.py\n", 1))),
+         ["D4.fm"]),
+        ("s35", "D4.cite", mut(plan_named("/59-02-PLAN.md", lambda s: s.replace(RULE, ".planning/v6.4-DISPATCH-RULES.md"))),
+         ["D4.cite"]),
+        ("s36", "D4.extra", mut(first_plan(after_planning_line("\n- examples/: `examples/pilot_request.json`"))),
+         ["D4.extra"]),
+        ("s37", "D4.form", mut(combine(first_plan(chain(
+            sec_sub("\n- docs/: none\n", "\n- docs/: `" + p2_path + "`\n"), add_fm(p2_path))),
+            be(p2_path, False))), ["D4.form"]),
+        ("s38", "D4.form", mut(first_plan(chain(
+            sec_sub("\n- tests/: none\n", "\n- tests/: `" + bs_path + "`\n"), add_fm(bs_path)))), ["D4.form"]),
+        ("s39", "D4.form", mut(first_plan(chain(
+            sec_sub("\n- docs/: none\n", "\n- docs/: `/docs/ems_v2/x.json`\n"), add_fm("/docs/ems_v2/x.json")))),
+         ["D4.form"]),
+        ("s40", "D4.form", mut(first_plan(chain(
+            after_planning_line(", `.planning/phases/./x.md`"), add_fm(".planning/phases/./x.md")))), ["D4.form"]),
+        ("s41", "D3.census", mut(census_add(".planning/phases/60.1-inserted/60.1-01-PLAN.md", "---\nplan: 01\n")),
+         ["D3.census"]),
+        # D5, D6
+        ("s42", "D5.mdrt", mut(add_mdrt), ["D5.mdrt"]),
+        ("s43", "D5.q9", mut(add_added), ["D5.q9", "D8.noadd"]),
+        ("s44", "D5.quiet", mut(setkey("quiet_code", 1)), ["D5.quiet"]),
+        ("s45", "D6.cr", mut(lambda t: t.__setitem__("rule", t["rule"] + b"\r")), ["D6.cr"]),
+        # D7
+        ("s46", "D7.parse", mut(setkey("manifest_rev", b"{")), ["D7.parse"]),
+        ("s47", "D7.shape", mut(setkey("manifest_rev", b"{}")), ["D7.shape"]),
+        ("s48", "D7.base_diff", mut(lambda t: t.__setitem__("manifest_rev", t["manifest_base"] + b" ")),
+         ["D7.base_diff"]),
+        ("s49", "D7.object", mut(manifest_case("shard-3", True, good_facts)), ["D7.object", "D7.lines"]),
+        ("s50", "D7.rowline", mut(list_end_case), ["D7.rowline", "D7.lines", "D7.sorted"]),
+        ("s51", "D7.lines", mut(combine(sorted_insert, trailing_space)), ["D7.lines"]),
+        ("s52", "D7.shard", mut(manifest_case("shard-2", False, good_facts)), ["D7.shard"]),
+        ("s53", "D7.sorted", mut(first_entry_case), ["D7.sorted"]),
+        ("s54", "D7.facts", mut(combine(sorted_insert, setkey("row_facts", {}))), ["D7.facts"]),
+        ("s55", "D7.in_tree", mut(manifest_case("shard-3", False, facts(in_tree=False))), ["D7.in_tree"]),
+        ("s56", "D7.add_commit", mut(manifest_case("shard-3", False, facts(add_commit=None))), ["D7.add_commit"]),
+        ("s57", "D7.at_add", mut(manifest_case("shard-3", False, facts(at_add=False))), ["D7.at_add"]),
+        ("s58", "D7.at_parent", mut(manifest_case("shard-3", False, facts(at_parent=True))), ["D7.at_parent"]),
+        # D8
+        ("s59", "D8.noadd", mut(d8_noadd), ["D8.noadd"]),
+        ("s60", "D8.baseline", mut(d8_case("m15")), ["D8.baseline"]),
+        ("s61", "D8.verify", mut(d8_case("m16")), ["D8.verify"]),
+        # D9
+        ("s62", "D9.existing", mut(whole_add("M\texamples/pilot_request.json")), ["D9.existing"]),
+        ("s63", "D9.q9", mut(whole_add("A\tconftest.py")), ["D9.q9", "D9.listed"]),
+        ("s64", "D9.listed", mut(whole_add("A\tdocs/ems_v2/anything.json")), ["D9.listed"]),
+        # D3 census and D1, further cases
+        ("s65", "D3.census", mut(census_add(rulings_60, "---\nphase: 60\n")), ["D3.census"]),
+        ("s66", "D3.census", mut(census_add(PH + "/59-08-PLAN.md", "---\nplan: 08\n")), ["D3.census"]),
+        ("s67", "D1.selline", mut(dup_line("Q9", '**Option selected (verbatim):** "')), ["D1.selline", "D1.pin"]),
+        ("s68", "D3.census", mut(census_add(rulings_60, "# Phase 60 -- planning rulings\n<task type=\"auto\">\n")),
+         ["D3.census"]),
+        ("s69", "D3.census", mut(census_add(rulings_60, "# Phase 60 -- planning rulings\n" + HEADING + "\n")),
+         ["D3.census"]),
+        ("s70", "D3.census", mut(census_add(rulings_60, chr(0xFEFF) + "---\r\nphase: 60\r\n")), ["D3.census"]),
+        ("s71", "D3.census", mut(census_add(rulings_60, "# Phase 60 -- planning rulings\n  <task type=\"auto\">\n")),
+         ["D3.census"]),
+    ]
+    assert len(strict) == 71
+
+    # Census control (W3): a frontmatter-less rulings record named <phase>-RULINGS-PLAN.md is clean.
+    control = copy.deepcopy(base)
+    census_add(rulings_60, "# Phase 60 -- planning rulings\n")(control)
+    control_problems = check(control)
+    control_ok = not control_problems
+    print("census-control OK" if control_ok else f"census-control FAIL {control_problems[0]}")
+
+    for name, sid, build, expected in strict:
+        reason = ""
+        try:
+            m = build()
+            armed = check(m)
+            got = sorted(sids(armed))
+            want = sorted(expected)
+            if sid not in expected:
+                reason = f"target {sid} not in the expected sids"
+            elif got != want:
+                reason = f"armed sids {got}, expected {want}"
+            else:
+                dm = copy.deepcopy(m)
+                dm["off"] = frozenset({sid})
+                dis = sorted(sids(check(dm)))
+                want_dis = [s for s in want if s != sid]
+                if dis != want_dis or not len(dis) < len(want):
+                    reason = f"disarmed sids {dis}, expected {want_dis}"
+                elif check(m) != armed:
+                    reason = "restored run differs from the armed run"
+        except Exception as exc:  # an exception is a FAIL, never a catch
+            reason = f"exception {exc!r}"
+        if reason:
+            print(f"{name} FAIL {reason}")
+        else:
+            passed += 1
+            print(f"{name} {sid} armed disarmed restored")
+
+    # Coverage: the gated sids equal SUBRULES, and every reachable sid is the target of a strict mutant.
+    src = Path(__file__).read_bytes().decode("utf-8")
+    gated = set(re.findall(r'_g\(off, "([A-Za-z0-9]+\.[a-z0-9_]+)"\)', src))
+    targets = {sid for _, sid, _, _ in strict}
+    reachable = set(SUBRULES) - set(UNREACHABLE)
+    detail = []
+    if len(SUBRULES) != len(set(SUBRULES)):
+        detail.append("SUBRULES holds a duplicate")
+    if gated != set(SUBRULES):
+        detail.append(f"gated vs SUBRULES differ: {sorted(gated ^ set(SUBRULES))}")
+    if not set(UNREACHABLE) <= set(SUBRULES):
+        detail.append(f"UNREACHABLE outside SUBRULES: {sorted(set(UNREACHABLE) - set(SUBRULES))}")
+    if reachable - targets:
+        detail.append(f"no mutant for {sorted(reachable - targets)}")
+    if targets - set(SUBRULES):
+        detail.append(f"mutant target outside SUBRULES: {sorted(targets - set(SUBRULES))}")
+    coverage_ok = not detail
+    if coverage_ok:
+        print(f"COVERAGE OK sub-rules={len(SUBRULES)} mutated={len(targets & reachable)} unreachable={len(UNREACHABLE)}")
+    else:
+        print(f"COVERAGE FAIL {'; '.join(detail)}")
+
+    total = 18 + 71
     print(f"SELF-TEST {passed}/{total}")
-    return 0 if passed == total else 1
+    return 0 if passed == total and coverage_ok and control_ok else 1
 
 
 def main(argv: list[str]) -> int:

@@ -16,6 +16,13 @@ v2 gives `owner`, `tier`, `service_criticality` and `data_classification` the th
 
 Every one of the eight `classification_vocabulary.fields` takes exactly the states of `classification_vocabulary.states` (`KNOWN_TRUE`, `KNOWN_FALSE`, `UNKNOWN`). The copy gives no fact any other value form, so no SC3 "other value form" finding arises.
 
+## The per-control fields (verbatim)
+
+- `controls[].classification_prerequisites`, on each of the 80 controls: `production`, `internet_exposed`, `contains_customer_data`, `ai_enabled`, `owner`, `tier`, `service_criticality`, `data_classification`
+- `controls[].classification_unknown_treatment`, on each of the 80 controls: `APPLICABILITY_UNRESOLVED`
+
+Each of the eight questions in `60-QUESTION-SHEET.md` quotes both fields. Each option states only what the v2 resolution table assigns. No agent states how v2 combines the resolution table with `classification_unknown_treatment` (plan 60-09, WR60-02).
+
 ## How the developer rules on it
 
 The developer selected "Finding, then ask state (Recommended)" for D60-01 (`60-CONTEXT.md`). Each of the four facts' questions in `60-QUESTION-SHEET.md` repeats that v2 defines no meaning for it. The developer's state for each is recorded in `60-EFACT02-RULING.md`. No agent supplies, paraphrases or proposes a meaning.

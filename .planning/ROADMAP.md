@@ -2769,7 +2769,12 @@ verified here)
   5. The ten EREG-01 test files rerun at the phase's end show no outcome change against the Phase 59
      baseline, or each change is put to the developer per test with the ruling recorded verbatim; a
      written record states the EREG-01 result for each of phases 59, 60 and 61.
-**Plans**: TBD
+**Plans**: 5 plans (61-01..61-05), 5 strictly sequential waves (each of 61-01..03 adds a shard-3 row to tests/suite_shards.json); 61-04 (pre-freeze code review, R61E-01) and 61-05 (phase-end runs, EREG-01 record) are orchestrator-run, not autonomous; decisions D61-01..06 in 61-CONTEXT.md; refusal rules beyond D61-05 are agent recommendations, labelled in 61-01
+- [ ] 61-01-PLAN.md -- src/hayes_verify/ems_v2_decision_reader.py test-first + tests/test_ems_v2_decision_reader.py: three consumption rules over tmp_path repos, refusal rules DR01-DR22 with in-memory load-bearing legs, shard-3 row (EREAD-01, EREG-01, SC1)
+- [ ] 61-02-PLAN.md -- tests/test_ems_v2_decision_reader_purity.py: import allowlist + environment-name check (D61-04), not-wired walk (Q8), crash-matrix sweeps and hygiene, planted violators, shard-3 row (EREAD-01, EREG-01, SC4)
+- [ ] 61-03-PLAN.md -- tests/test_ems_v2_decision_view.py + docs/ems_v2/ems_v2_decision_view_riskmvp_42aa362c.md: pre-registered figures 59/18/3 and 21/0/59, byte regeneration, shard-3 row (EVIEW-01, SC2, SC3)
+- [ ] 61-04-PLAN.md -- code review into 61-REVIEW.md before the freeze, R61E-01 on the findings; gap plans 61-06+ if any (EREAD-01, EVIEW-01) -- not autonomous
+- [ ] 61-05-PLAN.md -- phase end: runs A-D, compare with the Phase 59 baseline, SC4 diffs, dispatch check, per-test rulings, 61-EREG01-RECORD.md for Phases 59-61 (EREG-01, SC4, SC5) -- not autonomous
 
 ## Progress
 
@@ -2838,7 +2843,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 7/7 | Complete | 2026-11-20 |
 | 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 8/8 | Complete | 2026-11-21 |
 | 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 13/13 | Complete | 2026-11-21 |
-| 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 0/TBD | Not started | - |
+| 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 0/5 | Planned | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -508,18 +508,18 @@ def render_record(ruling_text: str) -> bytes:
 | A4 | Placing the eight selections in a skeleton filled in place (versus creating the file at the checkpoint) is preferable | Q5 | Low; both satisfy D60-08; the skeleton adds a committed "not performed" state and a tested renderer |
 | A5 | "Nothing fires" in Q1 holds when files exist, because no file was added in research (protected worktree) | Q1 | A red existing test at the first creating commit; mitigated by running Run B + `test_demo0_component_discovery.py` per plan and an in-memory rehearsal of the predicates |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does the ruling file exist as a skeleton before the checkpoint, or only after?**
+1. **Does the ruling file exist as a skeleton before the checkpoint, or only after?** RESOLVED: skeleton (60-03).
    - What we know: D60-04 says the ruling is committed alone and "until the checkpoint is performed, the correct record is that it has not been performed." Phase 23 used a skeleton with `NOT YET ASKED/RULED`.
    - What is unclear: CONTEXT does not say which. Both satisfy D60-08.
    - Recommendation: skeleton committed in the test plan (so the parser and renderer have a real "not performed" artefact), filled in place at the checkpoint, and the filled file committed alone. The planner may instead choose absence = not performed; if so `state_of(None)` must return UNASKED and R1-R3 apply only when the file exists.
-2. **Where does the D60-01 finding record go, and does it need a ruling of its own?**
+2. **Where does the D60-01 finding record go, and does it need a ruling of its own?** RESOLVED: script-generated in the phase directory, no ninth question (60-01).
    - What we know: D60-01 already selected "Finding, then ask state"; the finding quotes the copy; the developer's answers (the states) are the rulings. SC3 says "recorded as a finding put to the developer, with the developer's ruling recorded verbatim".
    - Recommendation: the finding is a committed, script-generated record in the phase directory (quotes tested equal to the copy) that the eight questions repeat; the developer's ruling for it is D60-01 itself plus the eight answers. Do not invent a ninth question. If the planner reads SC3 as needing a separate acknowledgement, that is a planning ruling to ask the developer (`60-RULINGS-PLAN.md`), not an agent decision.
-3. **Does the coupling test tolerate the one-commit gap (Pitfall 3)?**
+3. **Does the coupling test tolerate the one-commit gap (Pitfall 3)?** RESOLVED: no; no pytest in the ruling commit's verify (60-06 Task 3).
    - Recommendation: no; skip pytest in the ruling commit's verify and run it in the record plan. Confirm in the plan text.
-4. **One test file or two?** Two files (classification/schema/record; questions/finding) keep each under about 600 lines and need two shard rows; one file needs one. Planner's call. The dispatch check requires every new path listed.
+4. **One test file or two?** RESOLVED: two (60-01, 60-02). Two files (classification/schema/record; questions/finding) keep each under about 600 lines and need two shard rows; one file needs one. Planner's call. The dispatch check requires every new path listed.
 
 ## Environment Availability
 

@@ -35,19 +35,19 @@ plus `.planning/` records. No existing `src/`, `schemas/`, `tests/` or `scripts/
 
 ### EGOV / EVER / EPIN — Verify and vendor (Phase 59)
 
-- [ ] **EGOV-01**: `.planning/v6.4-DISPATCH-RULE.md` records the v6.4 dispatch rule, stating Q9 "New
+- [x] **EGOV-01**: `.planning/v6.4-DISPATCH-RULE.md` records the v6.4 dispatch rule, stating Q9 "New
   files only" with the exact permitted paths above (any edit to an existing file, or any existing test a
   new file turns red, is a finding for the developer) and Q11 (a baseline measured before the first
   edit; any test whose outcome changes against it put to the developer per test, never repaired
   silently); a committed check asserts that every v6.4 plan carries its permitted-paths section.
   [Q9, Q11]
-- [ ] **EVER-01**: The output of the developer's three EMS verify steps (`--validate --at-pin` at
+- [x] **EVER-01**: The output of the developer's three EMS verify steps (`--validate --at-pin` at
   `1544dc1`; plain `--validate` at `87a46d1` or later; the notice check, per EMS
   `docs/DEMO3_W1_REQ_001_NOTICE_2_0_3.md` "How to verify"), run by the developer with `!` and never by
   an agent, is committed verbatim by script in a Phase 59 record; a committed check asserts three PASS
   results and the pin sha `1544dc19ba235d732c832d1651895550ed5a265d`. A non-PASS stops for the
   developer. [E1, E5, Q10]
-- [ ] **EPIN-01**: Only after EVER-01's check passes: a byte-copy of the 2.0.3 authority, shown by the
+- [x] **EPIN-01**: Only after EVER-01's check passes: a byte-copy of the 2.0.3 authority, shown by the
   developer with `!`, is committed under `tests/fixtures/ems_v2/` with its git blob id; a test checks it
   against `../ems` at the pin when pytest runs; and a committed pin record under `docs/ems_v2/` declares
   `1544dc19ba235d732c832d1651895550ed5a265d` the current Hayes applicability pin. The shipped v1 chain
@@ -109,9 +109,9 @@ plus `.planning/` records. No existing `src/`, `schemas/`, `tests/` or `scripts/
 
 | Requirement | Phase | Status |
 |---|---|---|
-| EGOV-01 | Phase 59 | Pending |
-| EVER-01 | Phase 59 | Pending |
-| EPIN-01 | Phase 59 | Pending |
+| EGOV-01 | Phase 59 | Complete (c7fb8fe14d: v6.4-DISPATCH-RULE.md; 59-DISPATCH-CHECK PLANS 8 PROBLEMS 0, SELF-TEST 99/99 at e99e08733c) |
+| EVER-01 | Phase 59 | Complete (42d8dc050d: 59-EVER01-RECORD.md, paste disclosed under D59-01; b550b89523: tests/test_ems_v2_verify_record.py) |
+| EPIN-01 | Phase 59 | Complete (544f011779: copy, blob e8637ed0aa, sidecar and pin record under docs/ems_v2/ per R59-02; dc362449fb: tests/test_ems_v2_pin_copy.py) |
 | EFACT-01 | Phase 60 | Pending |
 | EFACT-02 | Phase 60 | Pending |
 | EREAD-01 | Phase 61 | Pending |

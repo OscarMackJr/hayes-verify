@@ -363,7 +363,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 `.planning/EMS-2.0.3-REPIN-RULING.md` (E1-E5; E3 superseded by E4) and
 `.planning/v6.4-MILESTONE-START-RULINGS.md` (Q1-Q14).
 
-- [ ] **Phase 59: Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record** - The
+- [x] **Phase 59: Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record** - The
   developer's three EMS verify steps are recorded verbatim and checked for PASS; only then is the 2.0.3
   authority byte-copied with its blob id and a pin record written, the v1 chain unedited
 - [ ] **Phase 60: Target Classification -- Schema & RiskMVP Eight-Fact Record** - A new three-state schema
@@ -2692,13 +2692,15 @@ byte-copy is committed under `tests/fixtures/ems_v2/` with its git blob id, and 
      permitted paths.
   5. The ten EREG-01 test files rerun at the phase's end show no outcome change against the baseline, or
      each change is put to the developer per test and the ruling recorded verbatim, never repaired.
-**Plans**: 6 plans (59-01..59-06), 6 strictly sequential waves; 59-02 (EREG-01 baseline), 59-03 Task 1 (verify record), 59-04 (three blocking developer checkpoints and the copy) and 59-06 (phase-end runs, per-test rulings) are orchestrator-run, not autonomous; decisions D59-01..04 in 59-CONTEXT.md, planning rulings R59-01..03 in 59-RULINGS-PLAN.md
-- [ ] 59-01-PLAN.md -- v6.4 dispatch rule + 59-DISPATCH-CHECK.py.txt, self-test 18/18 (EGOV-01, SC1, SC4)
-- [ ] 59-02-PLAN.md -- EREG-01 baseline: runs A (ten files) and B (sweep watchlist), transcript by code, before any tests/ file (EREG-01) -- not autonomous
-- [ ] 59-03-PLAN.md -- the developer's verify paste committed alone, then tests/test_ems_v2_verify_record.py + its shard-3 row (EVER-01, SC2) -- Task 1 not autonomous
-- [ ] 59-04-PLAN.md -- developer fetch, cat-file, ls-tree and cmd copy into docs/ems_v2/; blob-id check; copy, sidecar and pin record (EPIN-01, SC3) -- not autonomous
-- [ ] 59-05-PLAN.md -- tests/test_ems_v2_pin_copy.py + its shard-3 row (EPIN-01, SC3)
-- [ ] 59-06-PLAN.md -- phase-end runs A and B compared with the baseline; per-test rulings if any change (EREG-01, SC4, SC5) -- not autonomous
+**Plans**: 8 plans (59-01..59-08), 8 strictly sequential waves (59-07 and 59-08 are gap_closure from code-review rounds 1 and 2, R59E-01 and R59E-04); 59-02 (EREG-01 baseline), 59-03 Task 1 (verify record), 59-04 (three blocking developer checkpoints and the copy) and 59-06 (phase-end runs, per-test rulings) are orchestrator-run, not autonomous; decisions D59-01..04 in 59-CONTEXT.md, planning rulings R59-01..03 in 59-RULINGS-PLAN.md
+- [x] 59-01-PLAN.md -- v6.4 dispatch rule + 59-DISPATCH-CHECK.py.txt, self-test 18/18 (EGOV-01, SC1, SC4)
+- [x] 59-02-PLAN.md -- EREG-01 baseline: runs A (ten files) and B (sweep watchlist), transcript by code, before any tests/ file (EREG-01) -- not autonomous
+- [x] 59-03-PLAN.md -- the developer's verify paste committed alone, then tests/test_ems_v2_verify_record.py + its shard-3 row (EVER-01, SC2) -- Task 1 not autonomous
+- [x] 59-04-PLAN.md -- developer fetch, cat-file, ls-tree and cmd copy into docs/ems_v2/; blob-id check; copy, sidecar and pin record (EPIN-01, SC3) -- not autonomous
+- [x] 59-05-PLAN.md -- tests/test_ems_v2_pin_copy.py + its shard-3 row (EPIN-01, SC3)
+- [x] 59-06-PLAN.md -- phase-end runs A and B compared with the baseline; per-test rulings if any change (EREG-01, SC4, SC5) -- not autonomous
+- [x] 59-07-PLAN.md -- gap closure WR59-01..09 (R59E-01): the three committed checks and the two v6.4 tests strengthened additively (EGOV-01, EVER-01, EPIN-01, EREG-01)
+- [x] 59-08-PLAN.md -- gap closure WR59R2-01..05 (R59E-04): DISPATCH-CHECK SELF-TEST 99/99, EREG-COMPARE 29/29 with the pinned run set; SC5 re-run under R59E-08, CHANGES 0 (EGOV-01, EVER-01, EPIN-01, EREG-01)
 
 ### Phase 60: Target Classification -- Schema & RiskMVP Eight-Fact Record
 **Goal**: The target description carries the eight classification facts (E4) in a new record, never in a
@@ -2821,7 +2823,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 56. Records -- Dispatch Rule, 55-07/08/09 SUMMARYs, ROADMAP Lines & Full-Sha Disclosure | v6.3 | 4/4 | Complete | 2026-11-19 |
 | 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 10/10 | Complete | 2026-11-19 |
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 7/7 | Complete | 2026-11-20 |
-| 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 0/6 | Planned | - |
+| 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 8/8 | Complete | 2026-11-21 |
 | 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 0/TBD | Not started | - |
 | 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 0/TBD | Not started | - |
 

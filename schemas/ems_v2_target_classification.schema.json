@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/ems_v2_target_classification.schema.json",
+  "title": "EMS v2 target classification record (EFACT-01)",
+  "description": "The eight EMS v2 classification facts of one target, each KNOWN_TRUE, KNOWN_FALSE or UNKNOWN as the developer gave them at the Phase 60 checkpoint (EFACT-01, EFACT-02). It constrains shape only; the RiskMVP identity and values are pinned by tests/test_ems_v2_target_classification.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "target", "ruling_record", "facts"],
+  "$defs": {
+    "state": { "enum": ["KNOWN_TRUE", "KNOWN_FALSE", "UNKNOWN"] }
+  },
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "commit"],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+      }
+    },
+    "ruling_record": {
+      "type": "string",
+      "pattern": "^\\.planning/phases/60-[a-z0-9-]+/60-[A-Z0-9-]+\\.md$"
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "production",
+        "internet_exposed",
+        "contains_customer_data",
+        "ai_enabled",
+        "owner",
+        "tier",
+        "service_criticality",
+        "data_classification"
+      ],
+      "properties": {
+        "production": { "$ref": "#/$defs/state" },
+        "internet_exposed": { "$ref": "#/$defs/state" },
+        "contains_customer_data": { "$ref": "#/$defs/state" },
+        "ai_enabled": { "$ref": "#/$defs/state" },
+        "owner": { "$ref": "#/$defs/state" },
+        "tier": { "$ref": "#/$defs/state" },
+        "service_criticality": { "$ref": "#/$defs/state" },
+        "data_classification": { "$ref": "#/$defs/state" }
+      }
+    }
+  }
+}

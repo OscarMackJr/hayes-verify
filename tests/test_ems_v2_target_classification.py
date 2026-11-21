@@ -16,6 +16,7 @@ from __future__ import annotations
 import ast
 import copy
 import functools
+import hashlib
 import json
 import os
 import re
@@ -33,9 +34,8 @@ from hayes_verify.demo1a_profile_consumption_gate import blob_at_commit
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 SCHEMA_REL: Final[str] = "schemas/ems_v2_target_classification.schema.json"
 SCHEMA_PATH: Final[Path] = REPO_ROOT / SCHEMA_REL
-RECORD_PATH: Final[Path] = REPO_ROOT / (
-    "docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json"
-)
+RECORD_REL: Final[str] = "docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json"
+RECORD_PATH: Final[Path] = REPO_ROOT / RECORD_REL
 RULING_PATH: Final[str] = (
     ".planning/phases/60-target-classification-schema-riskmvp-eight-fact-record/"
     "60-EFACT02-RULING.md"
@@ -1130,6 +1130,240 @@ def test_the_ruling_on_disk_is_the_committed_blob() -> None:
     assert blob is not None
     disk = RULING_FILE.read_bytes()
     assert reader.read_blob_bytes(blob, repository_root=REPO_ROOT) == disk
+
+
+def render_record(ruling_text: str) -> bytes:
+    """The only writer of the record bytes; the facts come only from fact_states."""
+    if state_of(ruling_text) != "COMPLETE":
+        raise ValueError("the ruling is not COMPLETE; no record is rendered")
+    states = fact_states(ruling_text)
+    record = {
+        "schema_version": "1.0.0",
+        "target": {"repository": REPOSITORY, "commit": COMMIT},
+        "ruling_record": RULING_PATH,
+        "facts": {fact: states[fact] for fact in FACTS},
+    }
+    return (json.dumps(record, indent=2, ensure_ascii=True) + "\n").encode("utf-8")
+
+
+def write_record() -> None:
+    """The plan 60-07 writer: renders from the ruling on disk, never overwrites other bytes."""
+    data = render_record(RULING_FILE.read_bytes().decode("utf-8"))
+    if RECORD_PATH.exists():
+        if RECORD_PATH.read_bytes() != data:
+            raise ValueError("the record exists with other bytes")
+        print("RECORD_UNCHANGED")
+        return
+    _atomic_write(RECORD_PATH, data)
+    print("RECORD_WRITTEN " + hashlib.sha256(data).hexdigest())
+
+
+def _rule_r8(ruling_text: str, record: bytes | None) -> list[str]:
+    state = state_of(ruling_text)
+    if state == "INVALID":
+        return ["R8: the ruling record is INVALID"]
+    if state == "COMPLETE" and record is None:
+        return ["R8: the ruling is COMPLETE but the record is absent"]
+    if state != "COMPLETE" and record is not None:
+        return [f"R8: the ruling is {state} but a record exists"]
+    if record is None:
+        return []
+    try:
+        parsed = json.loads(record.decode("utf-8"))
+    except ValueError as error:
+        return [f"R8: the record is not JSON: {error}"]
+    validator = Draft202012Validator(load_schema())
+    problems = [f"R8: schema: {error.message}" for error in validator.iter_errors(parsed)]
+    facts = parsed.get("facts") if isinstance(parsed, dict) else None
+    if facts != fact_states(ruling_text):
+        problems.append("R8: the record facts differ from the ruling's selected values")
+    return problems
+
+
+def _rule_r9(ruling_text: str, record: bytes | None) -> list[str]:
+    if record is None or state_of(ruling_text) != "COMPLETE":
+        return []
+    if record != render_record(ruling_text):
+        return ["R9: the record bytes differ from render_record(ruling)"]
+    return []
+
+
+RECORD_RULES: Final[dict[str, Callable[[str, bytes | None], list[str]]]] = {
+    "R8": _rule_r8,
+    "R9": _rule_r9,
+}
+
+
+def record_problems(ruling_text: str, record: bytes | None) -> list[str]:
+    """Run every record rule in table order; no rule masks another."""
+    problems: list[str] = []
+    for rule in list(RECORD_RULES.values()):
+        problems.extend(rule(ruling_text, record))
+    return problems
+
+
+def _assert_record_rule_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tag: str, ruling: str, control: bytes, mutant: bytes
+) -> None:
+    assert not _has_tag(record_problems(ruling, control), tag)
+    assert mutant != control
+    assert _has_tag(record_problems(ruling, mutant), tag)
+    with monkeypatch.context() as patch:
+        patch.setitem(RECORD_RULES, tag, lambda *args: [])
+        assert not _has_tag(record_problems(ruling, mutant), tag)
+    assert _has_tag(record_problems(ruling, mutant), tag)
+
+
+def test_the_record_coupling_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    ruling = _all("UNKNOWN")
+    control = render_record(ruling)
+    old = b'"tier": "UNKNOWN"'
+    assert old in control
+    mutant = control.replace(old, b'"tier": "KNOWN_TRUE"', 1)
+    _assert_record_rule_load_bearing(monkeypatch, "R8", ruling, control, mutant)
+
+
+def test_the_record_bytes_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    ruling = _all("UNKNOWN")
+    control = render_record(ruling)
+    mutant = control.replace(b"\n", b"\r\n")
+    assert not _has_tag(record_problems(ruling, mutant), "R8")
+    _assert_record_rule_load_bearing(monkeypatch, "R9", ruling, control, mutant)
+
+
+def test_the_record_rules_table_is_exactly_r8_r9() -> None:
+    assert tuple(RECORD_RULES) == ("R8", "R9")
+
+
+def _rendered() -> bytes:
+    return render_record(_all("UNKNOWN"))
+
+
+def _record_one_value_changed() -> bytes:
+    return _rendered().replace(b'"tier": "UNKNOWN"', b'"tier": "KNOWN_TRUE"', 1)
+
+
+def _record_keys_reordered() -> bytes:
+    parsed = json.loads(_rendered().decode("utf-8"))
+    swapped = {key: parsed[key] for key in ("target", "schema_version", "ruling_record", "facts")}
+    return (json.dumps(swapped, indent=2, ensure_ascii=True) + "\n").encode("utf-8")
+
+
+def _record_wrong_ruling_path() -> bytes:
+    other = RULING_PATH.replace("60-EFACT02-RULING.md", "60-EFACT02-RULING-COPY.md")
+    assert other != RULING_PATH
+    return _rendered().replace(RULING_PATH.encode("utf-8"), other.encode("utf-8"), 1)
+
+
+def _record_extra_key() -> bytes:
+    parsed = json.loads(_rendered().decode("utf-8"))
+    parsed["owner_name"] = "someone"
+    return (json.dumps(parsed, indent=2, ensure_ascii=True) + "\n").encode("utf-8")
+
+
+CouplingCase = tuple[str, Callable[[], str], Callable[[], bytes | None], frozenset[str]]
+COUPLING: Final[tuple[CouplingCase, ...]] = (
+    ("unasked_no_record", skeleton_text, lambda: None, frozenset()),
+    ("unasked_with_record", skeleton_text, _rendered, frozenset({"R8"})),
+    ("partial_no_record", _one("owner"), lambda: None, frozenset()),
+    ("partial_with_record", _one("owner"), _rendered, frozenset({"R8"})),
+    ("complete_no_record", lambda: _all("UNKNOWN"), lambda: None, frozenset({"R8"})),
+    ("complete_rendered_record", lambda: _all("UNKNOWN"), _rendered, frozenset()),
+    (
+        "complete_record_one_value_changed",
+        lambda: _all("UNKNOWN"),
+        _record_one_value_changed,
+        frozenset({"R8", "R9"}),
+    ),
+    (
+        "complete_record_crlf",
+        lambda: _all("UNKNOWN"),
+        lambda: _rendered().replace(b"\n", b"\r\n"),
+        frozenset({"R9"}),
+    ),
+    (
+        "complete_record_keys_reordered",
+        lambda: _all("UNKNOWN"),
+        _record_keys_reordered,
+        frozenset({"R9"}),
+    ),
+    (
+        "complete_record_wrong_ruling_path",
+        lambda: _all("UNKNOWN"),
+        _record_wrong_ruling_path,
+        frozenset({"R9"}),
+    ),
+    (
+        "complete_record_extra_key",
+        lambda: _all("UNKNOWN"),
+        _record_extra_key,
+        frozenset({"R8", "R9"}),
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    ("ruling", "record", "tags"),
+    [pytest.param(*case[1:], id=case[0]) for case in COUPLING],
+)
+def test_the_record_coupling_rehearsal(
+    ruling: Callable[[], str], record: Callable[[], bytes | None], tags: frozenset[str]
+) -> None:
+    problems = record_problems(ruling(), record())
+    assert {problem.split(":")[0] for problem in problems} == set(tags)
+
+
+def test_the_coupling_rehearsal_has_the_pre_registered_eleven_cases() -> None:
+    assert len(COUPLING) == 11
+    assert len({case[0] for case in COUPLING}) == 11
+
+
+def test_render_record_refuses_a_ruling_that_is_not_complete() -> None:
+    forms = [skeleton_text()]
+    forms += [_one(fact)() for fact in FACTS]
+    forms.append(_edit_question())
+    for form in forms:
+        with pytest.raises(ValueError):
+            render_record(form)
+    assert state_of(forms[-1]) == "INVALID"
+
+
+def test_every_rendered_record_validates_against_the_schema() -> None:
+    validator = Draft202012Validator(load_schema())
+    mixed = next(case for case in REHEARSAL if case[0] == "mixed")[1]()
+    for ruling in (_all("KNOWN_TRUE"), _all("KNOWN_FALSE"), _all("UNKNOWN"), mixed):
+        data = render_record(ruling)
+        assert list(validator.iter_errors(json.loads(data.decode("utf-8")))) == []
+        assert data.endswith(b"\n") and b"\r" not in data
+
+
+def test_the_record_names_the_target_and_the_ruling() -> None:
+    parsed = json.loads(_rendered().decode("utf-8"))
+    assert list(parsed) == ["schema_version", "target", "ruling_record", "facts"]
+    assert parsed["target"] == {"repository": REPOSITORY, "commit": COMMIT}
+    assert parsed["ruling_record"] == RULING_PATH
+    assert (REPO_ROOT / parsed["ruling_record"]).is_file()
+
+
+def _record_disk_bytes() -> bytes | None:
+    return RECORD_PATH.read_bytes() if RECORD_PATH.exists() else None
+
+
+def test_the_committed_record_matches_the_ruling() -> None:
+    ruling = RULING_FILE.read_bytes().decode("utf-8")
+    assert record_problems(ruling, _record_disk_bytes()) == []
+
+
+def test_the_record_presence_matches_head() -> None:
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    blob = blob_at_commit(head, RECORD_REL, repository_root=REPO_ROOT)
+    disk = _record_disk_bytes()
+    if state_of(RULING_FILE.read_bytes().decode("utf-8")) == "COMPLETE":
+        assert blob is not None and disk is not None
+        assert reader.read_blob_bytes(blob, repository_root=REPO_ROOT) == disk
+    else:
+        assert blob is None
+        assert disk is None
 
 
 def test_the_module_never_bypasses_a_check() -> None:

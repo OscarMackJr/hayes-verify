@@ -366,7 +366,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 59: Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record** - The
   developer's three EMS verify steps are recorded verbatim and checked for PASS; only then is the 2.0.3
   authority byte-copied with its blob id and a pin record written, the v1 chain unedited
-- [ ] **Phase 60: Target Classification -- Schema & RiskMVP Eight-Fact Record** - A new three-state schema
+- [x] **Phase 60: Target Classification -- Schema & RiskMVP Eight-Fact Record** - A new three-state schema
   and a RiskMVP record carry the eight classification facts, each value given by the developer one at a
   time at a blocking checkpoint
 - [ ] **Phase 61: Decision Reader -- Consumption Rules & Decision View** - A new reader applies the three
@@ -2739,9 +2739,9 @@ form, that is a finding for the developer at this phase, not an agent choice.
 - [x] 60-11-PLAN.md -- re-review to 60-REVIEW-R2.md, gate STOP_R2_WARNINGS_TO_DEVELOPER, R60E-02..04 ruled (EFACT-01, EFACT-02) -- not autonomous
 - [x] 60-12-PLAN.md -- gap closure WR60R2-01..04 (R60E-02..04): typed none / empty answer, one LF rule, finding line 13, S7 halves (EFACT-01, EFACT-02)
 - [x] 60-13-PLAN.md -- re-review to 60-REVIEW-R3.md, gate STOP_R3_WARNINGS_TO_DEVELOPER, R60E-05 ruled; WR60R3-01 closed by the 60-06 gate edit (EFACT-01, EFACT-02) -- not autonomous
-- [ ] 60-06-PLAN.md -- the blocking checkpoint: eight AskUserQuestion calls, one fact each; ruling committed alone; partial pauses (EFACT-02, SC2) -- not autonomous
-- [ ] 60-07-PLAN.md -- RiskMVP record docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json written by script from the COMPLETE ruling, committed alone (EFACT-01, EFACT-02, SC1, SC2)
-- [ ] 60-08-PLAN.md -- phase end: runs A-D, compare with the Phase 59 baseline, SC4 diff, dispatch check (EREG-01, SC4) -- not autonomous
+- [x] 60-06-PLAN.md -- the blocking checkpoint: eight AskUserQuestion calls, one fact each; ruling committed alone; partial pauses (EFACT-02, SC2) -- not autonomous
+- [x] 60-07-PLAN.md -- RiskMVP record docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json written by script from the COMPLETE ruling, committed alone (EFACT-01, EFACT-02, SC1, SC2)
+- [x] 60-08-PLAN.md -- phase end: runs A-D, compare with the Phase 59 baseline, SC4 diff, dispatch check (EREG-01, SC4) -- not autonomous
 
 ### Phase 61: Decision Reader -- Consumption Rules & Decision View
 **Goal**: Hayes reads the published v2 authority shape at the pin and shows each control's decision as
@@ -2837,7 +2837,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 57. Nyquist Validation of Phases 52, 53 & 55 | v6.3 | 10/10 | Complete | 2026-11-19 |
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 7/7 | Complete | 2026-11-20 |
 | 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 8/8 | Complete | 2026-11-21 |
-| 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 10/13 | In Progress | - |
+| 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 13/13 | Complete | 2026-11-21 |
 | 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

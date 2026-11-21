@@ -1,9 +1,9 @@
 ---
 phase: 60
 slug: target-classification-schema-riskmvp-eight-fact-record
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: validated
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-11-21
 ---
 
@@ -48,14 +48,14 @@ created: 2026-11-21
 
 | Req / SC | Behavior | Test Type | Automated Command | File Exists | Status |
 |----------|----------|-----------|-------------------|-------------|--------|
-| EFACT-01 / SC1 | schema is valid Draft 2020-12; omitting any one of 8 facts rejects; a value outside the three states rejects; extra key at root or on facts rejects; each constraint load-bearing | unit | quick run `-k schema` | ❌ W0 | ⬜ pending |
-| EFACT-01 / SC1 | the RiskMVP record validates once the ruling is COMPLETE; it is absent in UNASKED/PARTIAL | unit | quick run `-k record` | ❌ W0 | ⬜ pending |
-| EFACT-01 | record identity equals the RiskMVP URL and full commit; literals cross-checked against `tests/demo3_w1_builder.py` by `ast` (no import) | unit | quick run `-k identity` | ❌ W0 | ⬜ pending |
-| EFACT-02 / SC2 | ruling parser rules, each with `test_<rule>_is_load_bearing` (in memory); rehearsal over skeleton, partial, complete, Other, duplicate, missing | unit | quick run `-k ruling` | ❌ W0 | ⬜ pending |
-| EFACT-02 / SC2 | record values equal the recorded answers; a partial ruling fills only the facts it names | unit | quick run `-k coupling` | ❌ W0 | ⬜ pending |
-| EFACT-02 / D60-03 | generated question and effect text equals the committed sheet; quotes are substrings of the copy; resolution-table mutants change or refuse the output | unit | quick run (questions file) | ❌ W0 | ⬜ pending |
-| SC3 | the copy gives only the three states for all 8 facts; the undefined four equal `fields_not_usable_in_rules`; the finding record quotes equal the copy | unit | quick run `-k finding` | ❌ W0 | ⬜ pending |
-| SC4 / EREG-01 | dispatch check `PROBLEMS 0`; MDRT diff only `M tests/suite_shards.json`; runs A and B `CHANGES 0` | command | phase-gate commands above | ✅ (Phase 59) | ⬜ pending |
+| EFACT-01 / SC1 | schema is valid Draft 2020-12; omitting any one of 8 facts rejects; a value outside the three states rejects; extra key at root or on facts rejects; each constraint load-bearing | unit | quick run `-k schema` | ✅ | ✅ green |
+| EFACT-01 / SC1 | the RiskMVP record validates once the ruling is COMPLETE; it is absent in UNASKED/PARTIAL | unit | quick run `-k record` | ✅ | ✅ green |
+| EFACT-01 | record identity equals the RiskMVP URL and full commit; literals cross-checked against `tests/demo3_w1_builder.py` by `ast` (no import) | unit | quick run `-k identity` | ✅ | ✅ green |
+| EFACT-02 / SC2 | ruling parser rules, each with `test_<rule>_is_load_bearing` (in memory); rehearsal over skeleton, partial, complete, Other, duplicate, missing | unit | quick run `-k ruling` | ✅ | ✅ green |
+| EFACT-02 / SC2 | record values equal the recorded answers; a partial ruling fills only the facts it names | unit | quick run `-k coupling` | ✅ | ✅ green |
+| EFACT-02 / D60-03 | generated question and effect text equals the committed sheet; quotes are substrings of the copy; resolution-table mutants change or refuse the output | unit | quick run (questions file) | ✅ | ✅ green |
+| SC3 | the copy gives only the three states for all 8 facts; the undefined four equal `fields_not_usable_in_rules`; the finding record quotes equal the copy | unit | quick run `-k finding` | ✅ | ✅ green |
+| SC4 / EREG-01 | dispatch check `PROBLEMS 0`; MDRT diff only `M tests/suite_shards.json`; runs A and B `CHANGES 0` | command | phase-gate commands above | ✅ (Phase 59) | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -63,10 +63,10 @@ created: 2026-11-21
 
 ## Wave 0 Requirements
 
-- [ ] `schemas/ems_v2_target_classification.schema.json`
-- [ ] `tests/test_ems_v2_target_classification.py` — schema, record, identity, ruling parser, coupling
-- [ ] `tests/test_ems_v2_target_questions.py` — generator, question sheet, finding record
-- [ ] a shard-3 row in `tests/suite_shards.json` for each new test file, in the same commit (R59-01, R59-03)
+- [x] `schemas/ems_v2_target_classification.schema.json`
+- [x] `tests/test_ems_v2_target_classification.py` — schema, record, identity, ruling parser, coupling
+- [x] `tests/test_ems_v2_target_questions.py` — generator, question sheet, finding record
+- [x] a shard-3 row in `tests/suite_shards.json` for each new test file, in the same commit (R59-01, R59-03)
 
 *No framework install is needed.*
 
@@ -83,11 +83,11 @@ created: 2026-11-21
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 30 s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 30 s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** validated 2026-11-21 (rows measured at 26cdfb7460: run C 222 passed, run D 13 passed, runs A/B CHANGES 0; 60-VERIFICATION.md 4/4)

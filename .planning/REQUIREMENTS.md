@@ -56,13 +56,13 @@ plus `.planning/` records. No existing `src/`, `schemas/`, `tests/` or `scripts/
 
 ### EFACT — Target classification (Phase 60)
 
-- [ ] **EFACT-01**: A new schema `schemas/ems_v2_target_classification.schema.json` requires all eight
+- [x] **EFACT-01**: A new schema `schemas/ems_v2_target_classification.schema.json` requires all eight
   facts (`production`, `internet_exposed`, `contains_customer_data`, `ai_enabled`, `owner`, `tier`,
   `service_criticality`, `data_classification`), each `KNOWN_TRUE`, `KNOWN_FALSE` or `UNKNOWN`, and a
   committed record carries them for RiskMVP at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`. No pinned
   schema or contract is edited. If the vendored v2 document gives a fact another value form, that is a
   finding for the developer at the phase, not an agent choice. [Q7, E4]
-- [ ] **EFACT-02**: Each of the eight values is given by the developer one at a time at a blocking human
+- [x] **EFACT-02**: Each of the eight values is given by the developer one at a time at a blocking human
   checkpoint, never auto-approved, and recorded verbatim; no agent infers or defaults a value; a fact
   left `UNKNOWN` keeps a rule-based control at `APPLICABILITY_UNRESOLVED`. [E4, Q7]
 
@@ -112,8 +112,8 @@ plus `.planning/` records. No existing `src/`, `schemas/`, `tests/` or `scripts/
 | EGOV-01 | Phase 59 | Complete (c7fb8fe14d: v6.4-DISPATCH-RULE.md; 59-DISPATCH-CHECK PLANS 8 PROBLEMS 0, SELF-TEST 99/99 at e99e08733c) |
 | EVER-01 | Phase 59 | Complete (42d8dc050d: 59-EVER01-RECORD.md, paste disclosed under D59-01; b550b89523: tests/test_ems_v2_verify_record.py) |
 | EPIN-01 | Phase 59 | Complete (544f011779: copy, blob e8637ed0aa, sidecar and pin record under docs/ems_v2/ per R59-02; dc362449fb: tests/test_ems_v2_pin_copy.py) |
-| EFACT-01 | Phase 60 | Pending |
-| EFACT-02 | Phase 60 | Pending |
+| EFACT-01 | Phase 60 | Complete (f28e3aceec + 147ea67e89: schemas/ems_v2_target_classification.schema.json and tests/test_ems_v2_target_classification.py; 505ab3eb08: docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json; 60-VERIFICATION.md SC1 verified) |
+| EFACT-02 | Phase 60 | Complete (26c03b482f: 60-EFACT02-RULING.md, eight answers through the orchestrator's own AskUserQuestion, committed alone; authorship confirmed by the developer at V60-01, a1865c6373; test_the_committed_record_matches_the_ruling) |
 | EREAD-01 | Phase 61 | Pending |
 | EVIEW-01 | Phase 61 | Pending |
 | EREG-01 | Phases 59-61 (verified in Phase 61) | Pending |

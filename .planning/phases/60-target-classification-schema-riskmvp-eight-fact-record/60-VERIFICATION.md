@@ -1,7 +1,7 @@
 ---
 phase: 60-target-classification-schema-riskmvp-eight-fact-record
 verified: 2026-11-21T21:00:00Z
-status: human_needed
+status: passed
 score: 4/4 roadmap success criteria verified (SC2 verified as far as a machine can; authorship is the human checkpoint)
 overrides_applied: 0
 re_verification: false
@@ -214,3 +214,12 @@ No gap. All four roadmap success criteria hold on evidence produced in this run,
 
 _Verified: 2026-11-21_
 _Verifier: Claude (gsd-verifier)_
+
+## Human verification performed (orchestrator, 2026-11-21)
+
+The developer ruled on V60-01..03 through the orchestrator's own `AskUserQuestion`. The rulings are recorded verbatim in `60-VERIFICATION-RULINGS.md` and were committed alone at `a1865c6373`.
+- V60-01, "Yes, as recorded": the eight KNOWN_TRUE answers are the developer's own, which closes the human_verification item.
+- V60-02, "Accept as disclosed (Recommended)": disclosed items 1, 2, 4 and 5 are accepted residuals.
+- V60-03, "Leave, note superseded (Recommended)": the clause in `60-CONTEXT.md:53`, `60-RESEARCH.md:17` and `60-01-PLAN.md:218` is superseded by R60E-03 and left unedited.
+
+The status changed from `human_needed` to `passed` on that basis. The orchestrator made this change by hand. Nothing in the verifier's findings above is altered.

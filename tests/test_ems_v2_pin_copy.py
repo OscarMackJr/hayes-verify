@@ -71,11 +71,20 @@ CopyRule = Callable[[dict[str, object], str], list[str]]
 PinRule = Callable[[str, dict[str, list[str]]], list[str]]
 OrderRule = Callable[[dict[str, str | None], list[str]], list[str]]
 
+# Sub-rule gating (59-07, WR59-07): every sub-check runs only while its sub-rule id is not set in
+# OFF; the load-bearing cases below disarm one id at a time through monkeypatch.
+OFF: dict[str, bool] = {}
+
+
+def _on(sid: str) -> bool:
+    return not OFF.get(sid, False)
+
+
 def _rule_c1(facts: dict[str, object], recorded: str) -> list[str]:
     value = sidecar_value(str(facts["sidecar"]))
     if value is None:
-        return ["C1: the sidecar is not exactly one 40-hex line"]
-    if value != recorded:
+        return ["C1: the sidecar is not exactly one 40-hex line"] if _on("C1.form") else []
+    if value != recorded and _on("C1.value"):
         return [f"C1: the sidecar names {value}, not the recorded blob {recorded}"]
     return []
 
@@ -84,14 +93,14 @@ def _rule_c2(facts: dict[str, object], recorded: str) -> list[str]:
     disk = facts["disk"]
     assert isinstance(disk, bytes)
     computed = git_blob_id(disk)
-    if computed != sidecar_value(str(facts["sidecar"])):
+    if computed != sidecar_value(str(facts["sidecar"])) and _on("C2.blob"):
         return [f"C2: the copy's computed blob id {computed} is not the sidecar's"]
     return []
 
 
 def _rule_c3(facts: dict[str, object], recorded: str) -> list[str]:
     head_blob = facts["head_blob"]
-    if head_blob != recorded:
+    if head_blob != recorded and _on("C3.head"):
         return [f"C3: HEAD holds blob {head_blob!r} at the copy path, not {recorded}"]
     return []
 
@@ -99,8 +108,9 @@ def _rule_c3(facts: dict[str, object], recorded: str) -> list[str]:
 def _rule_c4(facts: dict[str, object], recorded: str) -> list[str]:
     ems_blob = facts["ems_blob"]
     if ems_blob is None:
-        return ["C4: the EMS clone does not resolve the authority path at the pin"]
-    if ems_blob != recorded:
+        message = "C4: the EMS clone does not resolve the authority path at the pin"
+        return [message] if _on("C4.none") else []
+    if ems_blob != recorded and _on("C4.value"):
         return [f"C4: EMS holds blob {ems_blob} at the pin, not {recorded}"]
     return []
 
@@ -108,51 +118,64 @@ def _rule_c4(facts: dict[str, object], recorded: str) -> list[str]:
 def _rule_c5(facts: dict[str, object], recorded: str) -> list[str]:
     ems_bytes = facts["ems_bytes"]
     if ems_bytes is None:
-        return ["C5: the EMS clone cannot read the recorded blob"]
-    if ems_bytes != facts["disk"]:
+        return ["C5: the EMS clone cannot read the recorded blob"] if _on("C5.none") else []
+    if ems_bytes != facts["disk"] and _on("C5.bytes"):
         return ["C5: the EMS blob bytes differ from the vendored copy's bytes"]
     return []
 
 
-def _single(values: dict[str, list[str]], key: str, expected: str, tag: str) -> list[str]:
+def _single(
+    values: dict[str, list[str]], key: str, expected: str, tag: str, *, on: bool
+) -> list[str]:
     found = values.get(key, [])
-    if found != [expected]:
+    if found != [expected] and on:
         return [f"{tag}: `{key}:` lines are {found!r}, not exactly [{expected!r}]"]
     return []
 
 
 def _rule_p1(text: str, values: dict[str, list[str]]) -> list[str]:
-    return _single(values, "current_hayes_applicability_pin", PIN, "P1")
+    return _single(values, "current_hayes_applicability_pin", PIN, "P1", on=_on("P1.current"))
 
 
 def _rule_p2(text: str, values: dict[str, list[str]]) -> list[str]:
-    problems = _single(values, "v1_chain_pin", V1_PIN, "P2")
-    for name in ("CONFIRMED_EMS_PIN", "RECORDED_EMS_PIN", "unedited (Q5)"):
-        if name not in text:
-            problems.append(f"P2: the pin record does not name {name}")
+    problems = _single(values, "v1_chain_pin", V1_PIN, "P2", on=_on("P2.v1pin"))
+    if "CONFIRMED_EMS_PIN" not in text and _on("P2.confirmed"):
+        problems.append("P2: the pin record does not name CONFIRMED_EMS_PIN")
+    if "RECORDED_EMS_PIN" not in text and _on("P2.recorded"):
+        problems.append("P2: the pin record does not name RECORDED_EMS_PIN")
+    if "unedited (Q5)" not in text and _on("P2.unedited"):
+        problems.append("P2: the pin record does not name unedited (Q5)")
     return problems
 
 
 def _rule_p3(text: str, values: dict[str, list[str]]) -> list[str]:
     if "87a46d1" in text:
-        return ["P3: the pin record cites 87a46d1"]
+        return ["P3: the pin record cites 87a46d1"] if _on("P3.no87") else []
     return []
 
 
 def _rule_p4(text: str, values: dict[str, list[str]]) -> list[str]:
     return (
-        _single(values, "vendored_copy", COPY_PATH, "P4")
-        + _single(values, "git_blob", RECORDED_BLOB, "P4")
-        + _single(values, "ems_authority_path", EMS_AUTHORITY_PATH_V2, "P4")
+        _single(values, "vendored_copy", COPY_PATH, "P4", on=_on("P4.copy"))
+        + _single(values, "git_blob", RECORDED_BLOB, "P4", on=_on("P4.blob"))
+        + _single(values, "ems_authority_path", EMS_AUTHORITY_PATH_V2, "P4", on=_on("P4.path"))
     )
 
 
 def _rule_p5(text: str, values: dict[str, list[str]]) -> list[str]:
     return (
-        _single(values, "verify_record", VERIFY_RECORD_PATH, "P5")
-        + _single(values, "verify_check", VERIFY_TEST_PATH, "P5")
-        + _single(values, "verify_record_commit", VERIFY_RECORD_COMMIT, "P5")
-        + _single(values, "verify_check_commit", VERIFY_CHECK_COMMIT, "P5")
+        _single(values, "verify_record", VERIFY_RECORD_PATH, "P5", on=_on("P5.record"))
+        + _single(values, "verify_check", VERIFY_TEST_PATH, "P5", on=_on("P5.check"))
+        + _single(
+            values,
+            "verify_record_commit",
+            VERIFY_RECORD_COMMIT,
+            "P5",
+            on=_on("P5.record_commit"),
+        )
+        + _single(
+            values, "verify_check_commit", VERIFY_CHECK_COMMIT, "P5", on=_on("P5.check_commit")
+        )
     )
 
 
@@ -164,28 +187,66 @@ def _index(adds: dict[str, str | None], chain: list[str], path: str) -> int | No
 
 
 def _later(
-    adds: dict[str, str | None], chain: list[str], tag: str, later: str, earlier: str
+    adds: dict[str, str | None],
+    chain: list[str],
+    tag: str,
+    later: str,
+    earlier: str,
+    *,
+    on_missing: bool,
+    on_order: bool,
 ) -> list[str]:
     later_index = _index(adds, chain, later)
     earlier_index = _index(adds, chain, earlier)
     if later_index is None or earlier_index is None:
-        return [f"{tag}: no first-add commit on the chain for {later} or {earlier}"]
-    if later_index <= earlier_index:
+        message = f"{tag}: no first-add commit on the chain for {later} or {earlier}"
+        return [message] if on_missing else []
+    if later_index <= earlier_index and on_order:
         return [f"{tag}: {later} was not added after {earlier}"]
     return []
 
 
 def _rule_o1(adds: dict[str, str | None], chain: list[str]) -> list[str]:
-    return _later(adds, chain, "O1", COPY_PATH, VERIFY_RECORD_PATH)
+    return _later(
+        adds,
+        chain,
+        "O1",
+        COPY_PATH,
+        VERIFY_RECORD_PATH,
+        on_missing=_on("O1.missing"),
+        on_order=_on("O1.order"),
+    )
 
 
 def _rule_o2(adds: dict[str, str | None], chain: list[str]) -> list[str]:
-    return _later(adds, chain, "O2", COPY_PATH, VERIFY_TEST_PATH)
+    return _later(
+        adds,
+        chain,
+        "O2",
+        COPY_PATH,
+        VERIFY_TEST_PATH,
+        on_missing=_on("O2.missing"),
+        on_order=_on("O2.order"),
+    )
 
 
 def _rule_o3(adds: dict[str, str | None], chain: list[str]) -> list[str]:
-    return _later(adds, chain, "O3", PIN_RECORD_PATH, VERIFY_RECORD_PATH) + _later(
-        adds, chain, "O3", PIN_RECORD_PATH, VERIFY_TEST_PATH
+    return _later(
+        adds,
+        chain,
+        "O3",
+        PIN_RECORD_PATH,
+        VERIFY_RECORD_PATH,
+        on_missing=_on("O3.record.missing"),
+        on_order=_on("O3.record.order"),
+    ) + _later(
+        adds,
+        chain,
+        "O3",
+        PIN_RECORD_PATH,
+        VERIFY_TEST_PATH,
+        on_missing=_on("O3.test.missing"),
+        on_order=_on("O3.test.order"),
     )
 
 
@@ -477,3 +538,353 @@ def test_the_module_never_bypasses_a_check() -> None:
     tokens = ("pytest." + "sk" + "ip", "sk" + "ipif", "importorsk" + "ip", "x" + "fail")
     for token in tokens:
         assert token not in source, token
+
+
+# 59-07 (R59E-01, WR59-07): one load-bearing case per sub-rule. A case's sid names its rules table
+# by its tag letter (C: COPY_RULES, P: PIN_RULES, O: ORDER_RULES). Each case arms exactly one
+# problem string of its rule, loses it when only its sub-rule id is disarmed in OFF, and has it
+# again once restored.
+
+SUB_RULES: Final[tuple[str, ...]] = (
+    "C1.form",
+    "C1.value",
+    "C2.blob",
+    "C3.head",
+    "C4.none",
+    "C4.value",
+    "C5.none",
+    "C5.bytes",
+    "P1.current",
+    "P2.v1pin",
+    "P2.confirmed",
+    "P2.recorded",
+    "P2.unedited",
+    "P3.no87",
+    "P4.copy",
+    "P4.blob",
+    "P4.path",
+    "P5.record",
+    "P5.check",
+    "P5.record_commit",
+    "P5.check_commit",
+    "O1.missing",
+    "O1.order",
+    "O2.missing",
+    "O2.order",
+    "O3.record.missing",
+    "O3.record.order",
+    "O3.test.missing",
+    "O3.test.order",
+)
+UNMUTATED: Final[dict[str, str]] = {}
+
+
+def _text_swap(text: str, old: str, new: str) -> str:
+    """Replace the first occurrence of `old`; the text must change."""
+    mutant = text.replace(old, new, 1)
+    assert mutant != text, old
+    return mutant
+
+
+def _with(base: dict[str, object], **changes: object) -> dict[str, object]:
+    mutant = dict(base)
+    mutant.update(changes)
+    return mutant
+
+
+def _adds_with(changes: dict[str, str | None]) -> Callable[[dict[str, str | None]], object]:
+    def build(adds: dict[str, str | None]) -> dict[str, str | None]:
+        mutant = dict(adds)
+        mutant.update(changes)
+        return mutant
+
+    return build
+
+
+FLIPPED_BLOB: Final[str] = _flip_last_hex(SYNTHETIC_BLOB)
+MOVED_BYTES: Final[bytes] = SYNTHETIC_BYTES[:-2] + b"X" + SYNTHETIC_BYTES[-1:]
+
+
+def _single_message(tag: str, key: str, found: str, expected: str) -> str:
+    return f"{tag}: `{key}:` lines are {[found]!r}, not exactly [{expected!r}]"
+
+
+def _no_add(tag: str, later: str, earlier: str) -> str:
+    return f"{tag}: no first-add commit on the chain for {later} or {earlier}"
+
+
+def _not_after(tag: str, later: str, earlier: str) -> str:
+    return f"{tag}: {later} was not added after {earlier}"
+
+
+PinSubCase = tuple[str, str, Callable[..., object], str]
+
+PIN_SUB_CASES: Final[list[PinSubCase]] = [
+    (
+        "C1.form",
+        "C1.form",
+        lambda f: _with(f, sidecar="not-hex\n"),
+        "C1: the sidecar is not exactly one 40-hex line",
+    ),
+    (
+        "C1.value",
+        "C1.value",
+        lambda f: _with(f, sidecar=FLIPPED_BLOB + "\n"),
+        f"C1: the sidecar names {FLIPPED_BLOB}, not the recorded blob {SYNTHETIC_BLOB}",
+    ),
+    (
+        "C2.blob",
+        "C2.blob",
+        lambda f: _with(f, disk=SYNTHETIC_BYTES + b" "),
+        f"C2: the copy's computed blob id {git_blob_id(SYNTHETIC_BYTES + b' ')} is not the "
+        + "sidecar's",
+    ),
+    (
+        "C3.head",
+        "C3.head",
+        lambda f: _with(f, head_blob=None),
+        f"C3: HEAD holds blob None at the copy path, not {SYNTHETIC_BLOB}",
+    ),
+    (
+        "C4.none",
+        "C4.none",
+        lambda f: _with(f, ems_blob=None),
+        "C4: the EMS clone does not resolve the authority path at the pin",
+    ),
+    (
+        "C4.value",
+        "C4.value",
+        lambda f: _with(f, ems_blob=FLIPPED_BLOB),
+        f"C4: EMS holds blob {FLIPPED_BLOB} at the pin, not {SYNTHETIC_BLOB}",
+    ),
+    (
+        "C5.none",
+        "C5.none",
+        lambda f: _with(f, ems_bytes=None),
+        "C5: the EMS clone cannot read the recorded blob",
+    ),
+    (
+        "C5.bytes",
+        "C5.bytes",
+        lambda f: _with(f, ems_bytes=MOVED_BYTES),
+        "C5: the EMS blob bytes differ from the vendored copy's bytes",
+    ),
+    (
+        "P1.current",
+        "P1.current",
+        lambda t: _text_swap(t, PIN, _flip_last_hex(PIN)),
+        _single_message("P1", "current_hayes_applicability_pin", _flip_last_hex(PIN), PIN),
+    ),
+    (
+        "P2.v1pin",
+        "P2.v1pin",
+        lambda t: _text_swap(
+            t, "v1_chain_pin: " + V1_PIN, "v1_chain_pin: " + _flip_last_hex(V1_PIN)
+        ),
+        _single_message("P2", "v1_chain_pin", _flip_last_hex(V1_PIN), V1_PIN),
+    ),
+    (
+        "P2.confirmed",
+        "P2.confirmed",
+        lambda t: _text_swap(t, "CONFIRMED_EMS_PIN", "CONFIRMED_PIN"),
+        "P2: the pin record does not name CONFIRMED_EMS_PIN",
+    ),
+    (
+        "P2.recorded",
+        "P2.recorded",
+        lambda t: _text_swap(t, "RECORDED_EMS_PIN", "RECORDED_PIN"),
+        "P2: the pin record does not name RECORDED_EMS_PIN",
+    ),
+    (
+        "P2.unedited",
+        "P2.unedited",
+        lambda t: _text_swap(t, "unedited (Q5)", "untouched"),
+        "P2: the pin record does not name unedited (Q5)",
+    ),
+    (
+        "P3.no87",
+        "P3.no87",
+        lambda t: _text_swap(t, "rewiring it to 2.0.3", "rewiring it to 2.0.3 (not 87a46d1)"),
+        "P3: the pin record cites 87a46d1",
+    ),
+    (
+        "P4.copy",
+        "P4.copy",
+        lambda t: _text_swap(
+            t, "vendored_copy: " + COPY_PATH, "vendored_copy: docs/ems_v2/other.json"
+        ),
+        _single_message("P4", "vendored_copy", "docs/ems_v2/other.json", COPY_PATH),
+    ),
+    (
+        "P4.blob",
+        "P4.blob",
+        lambda t: _text_swap(
+            t, "git_blob: " + RECORDED_BLOB, "git_blob: " + _flip_last_hex(RECORDED_BLOB)
+        ),
+        _single_message("P4", "git_blob", _flip_last_hex(RECORDED_BLOB), RECORDED_BLOB),
+    ),
+    (
+        "P4.path",
+        "P4.path",
+        lambda t: _text_swap(
+            t,
+            "ems_authority_path: " + EMS_AUTHORITY_PATH_V2,
+            "ems_authority_path: registry/other.json",
+        ),
+        _single_message("P4", "ems_authority_path", "registry/other.json", EMS_AUTHORITY_PATH_V2),
+    ),
+    (
+        "P5.record",
+        "P5.record",
+        lambda t: _text_swap(t, "59-EVER01-RECORD.md", "59-EVER01-RECORX.md"),
+        _single_message(
+            "P5",
+            "verify_record",
+            VERIFY_RECORD_PATH.replace("59-EVER01-RECORD.md", "59-EVER01-RECORX.md"),
+            VERIFY_RECORD_PATH,
+        ),
+    ),
+    (
+        "P5.check",
+        "P5.check",
+        lambda t: _text_swap(
+            t, "verify_check: " + VERIFY_TEST_PATH, "verify_check: tests/test_ems_v2_other.py"
+        ),
+        _single_message("P5", "verify_check", "tests/test_ems_v2_other.py", VERIFY_TEST_PATH),
+    ),
+    (
+        "P5.record_commit",
+        "P5.record_commit",
+        lambda t: _text_swap(
+            t,
+            "verify_record_commit: " + VERIFY_RECORD_COMMIT,
+            "verify_record_commit: " + _flip_last_hex(VERIFY_RECORD_COMMIT),
+        ),
+        _single_message(
+            "P5",
+            "verify_record_commit",
+            _flip_last_hex(VERIFY_RECORD_COMMIT),
+            VERIFY_RECORD_COMMIT,
+        ),
+    ),
+    (
+        "P5.check_commit",
+        "P5.check_commit",
+        lambda t: _text_swap(
+            t,
+            "verify_check_commit: " + VERIFY_CHECK_COMMIT,
+            "verify_check_commit: " + _flip_last_hex(VERIFY_CHECK_COMMIT),
+        ),
+        _single_message(
+            "P5", "verify_check_commit", _flip_last_hex(VERIFY_CHECK_COMMIT), VERIFY_CHECK_COMMIT
+        ),
+    ),
+    (
+        "O1.missing",
+        "O1.missing",
+        _adds_with({COPY_PATH: None}),
+        _no_add("O1", COPY_PATH, VERIFY_RECORD_PATH),
+    ),
+    (
+        "O1.order",
+        "O1.order",
+        _adds_with({COPY_PATH: "c0"}),
+        _not_after("O1", COPY_PATH, VERIFY_RECORD_PATH),
+    ),
+    (
+        "O2.missing",
+        "O2.missing",
+        _adds_with({VERIFY_TEST_PATH: None}),
+        _no_add("O2", COPY_PATH, VERIFY_TEST_PATH),
+    ),
+    (
+        "O2.order",
+        "O2.order",
+        _adds_with({COPY_PATH: "c2"}),
+        _not_after("O2", COPY_PATH, VERIFY_TEST_PATH),
+    ),
+    (
+        "O3.record.missing",
+        "O3.record.missing",
+        _adds_with({VERIFY_RECORD_PATH: None}),
+        _no_add("O3", PIN_RECORD_PATH, VERIFY_RECORD_PATH),
+    ),
+    (
+        "O3.record.order",
+        "O3.record.order",
+        _adds_with({VERIFY_RECORD_PATH: "c2", VERIFY_TEST_PATH: "c1", PIN_RECORD_PATH: "c2"}),
+        _not_after("O3", PIN_RECORD_PATH, VERIFY_RECORD_PATH),
+    ),
+    (
+        "O3.test.missing",
+        "O3.test.missing",
+        _adds_with({VERIFY_TEST_PATH: None}),
+        _no_add("O3", PIN_RECORD_PATH, VERIFY_TEST_PATH),
+    ),
+    (
+        "O3.test.order",
+        "O3.test.order",
+        _adds_with({PIN_RECORD_PATH: "c2"}),
+        _not_after("O3", PIN_RECORD_PATH, VERIFY_TEST_PATH),
+    ),
+]
+
+
+def _sub_case_runners(
+    tag: str,
+) -> tuple[object, Callable[[object], list[str]], Callable[[object], list[str]]]:
+    """(unmutated input, the rule of `tag` read from its table now, the module's full check)."""
+    if tag.startswith("C"):
+        return (
+            _synthetic_facts(),
+            lambda facts: COPY_RULES[tag](facts, SYNTHETIC_BLOB),
+            lambda facts: copy_problems(facts, SYNTHETIC_BLOB),
+        )
+    if tag.startswith("P"):
+        return (
+            _pin_record_text(),
+            lambda text: PIN_RULES[tag](text, key_values(text)),
+            pin_record_problems,
+        )
+    assert tag.startswith("O"), tag
+    return (
+        _synthetic_adds(),
+        lambda adds: ORDER_RULES[tag](adds, SYNTHETIC_CHAIN),
+        lambda adds: add_order_problems(adds, SYNTHETIC_CHAIN),
+    )
+
+
+def _assert_sub_load_bearing(monkeypatch: pytest.MonkeyPatch, case: PinSubCase) -> None:
+    _, sid, build, expected = case
+    base, rule, full = _sub_case_runners(sid.split(".")[0])
+    assert rule(base) == []
+    assert full(base) == []
+    mutant = build(base)
+    assert mutant != base
+    assert rule(mutant) == [expected]
+    assert expected in full(mutant)
+    with monkeypatch.context() as patch:
+        patch.setitem(OFF, sid, True)
+        assert rule(mutant) == []
+        assert expected not in full(mutant)
+    assert rule(mutant) == [expected]
+    assert expected in full(mutant)
+
+
+@pytest.mark.parametrize("case", PIN_SUB_CASES, ids=[case[0] for case in PIN_SUB_CASES])
+def test_each_pin_copy_sub_rule_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, case: PinSubCase
+) -> None:
+    _assert_sub_load_bearing(monkeypatch, case)
+
+
+def test_every_pin_copy_sub_rule_has_a_load_bearing_case() -> None:
+    source = Path(__file__).read_bytes().decode("utf-8")
+    gated = re.findall(r'_on\("([^"]+)"\)', source)
+    assert set(gated) == set(SUB_RULES)
+    assert len(set(SUB_RULES)) == len(SUB_RULES) == 29
+    assert set(UNMUTATED) <= set(SUB_RULES)
+    cased = {case[1] for case in PIN_SUB_CASES}
+    assert cased <= set(SUB_RULES)
+    assert set(SUB_RULES) - set(UNMUTATED) <= cased
+    assert len({case[0] for case in PIN_SUB_CASES}) == len(PIN_SUB_CASES) == 29

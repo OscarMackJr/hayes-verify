@@ -52,6 +52,8 @@ PUBLICATION_SUBJECT: Final[str] = (
 
 HEX40: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
 KEY_LINE: Final[re.Pattern[str]] = re.compile(r"([a-z0-9_]+): (.*)")
+# 59-08 (WR59R2-05): a line that looks like a key line must be exactly `key: value`.
+KEY_LIKE: Final[re.Pattern[str]] = re.compile(r"^\s*[-*]?\s*[a-z0-9_]+\s*:")
 
 
 def git_blob_id(data: bytes) -> str:
@@ -77,6 +79,11 @@ OFF: dict[str, bool] = {}
 
 
 def _on(sid: str) -> bool:
+    return not OFF.get(sid, False)
+
+
+# 59-08 (WR59R2-05): the second gate spelling, covered by its own test over SUB_RULES_R2.
+def _on_r2(sid: str) -> bool:
     return not OFF.get(sid, False)
 
 
@@ -159,6 +166,11 @@ def _rule_p4(text: str, values: dict[str, list[str]]) -> list[str]:
         _single(values, "vendored_copy", COPY_PATH, "P4", on=_on("P4.copy"))
         + _single(values, "git_blob", RECORDED_BLOB, "P4", on=_on("P4.blob"))
         + _single(values, "ems_authority_path", EMS_AUTHORITY_PATH_V2, "P4", on=_on("P4.path"))
+        + [
+            f"P4: line {line!r} has a key but is not exactly '<key>: <value>'"
+            for line in text.split("\n")
+            if KEY_LIKE.match(line) and not KEY_LINE.fullmatch(line) and _on_r2("P4.keyform")
+        ]
     )
 
 
@@ -888,3 +900,51 @@ def test_every_pin_copy_sub_rule_has_a_load_bearing_case() -> None:
     assert cased <= set(SUB_RULES)
     assert set(SUB_RULES) - set(UNMUTATED) <= cased
     assert len({case[0] for case in PIN_SUB_CASES}) == len(PIN_SUB_CASES) == 29
+
+
+# 59-08 (R59E-04, WR59R2-05): the round-2 sub-rule, gated by `_on_r2`, with its own cases and
+# coverage test so the 59-07 table and its coverage test stay as they were.
+
+SUB_RULES_R2: Final[tuple[str, ...]] = ("P4.keyform",)
+BLOB_LINE: Final[str] = "git_blob: " + RECORDED_BLOB
+
+PIN_SUB_CASES_R2: Final[list[PinSubCase]] = [
+    (
+        "P4.keyform.space",
+        "P4.keyform",
+        lambda t: _text_swap(t, BLOB_LINE, BLOB_LINE + "\ngit_blob : " + "0" * 40),
+        "P4: line 'git_blob : " + "0" * 40 + "' has a key but is not exactly '<key>: <value>'",
+    ),
+    (
+        "P4.keyform.indent",
+        "P4.keyform",
+        lambda t: _text_swap(t, BLOB_LINE, BLOB_LINE + "\n  git_blob: " + "0" * 40),
+        "P4: line '  git_blob: " + "0" * 40 + "' has a key but is not exactly '<key>: <value>'",
+    ),
+    (
+        "P4.keyform.bullet",
+        "P4.keyform",
+        lambda t: _text_swap(t, BLOB_LINE, BLOB_LINE + "\n- git_blob: " + "0" * 40),
+        "P4: line '- git_blob: " + "0" * 40 + "' has a key but is not exactly '<key>: <value>'",
+    ),
+]
+
+
+@pytest.mark.parametrize("case", PIN_SUB_CASES_R2, ids=[case[0] for case in PIN_SUB_CASES_R2])
+def test_each_pin_copy_r2_sub_rule_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, case: PinSubCase
+) -> None:
+    _assert_sub_load_bearing(monkeypatch, case)
+
+
+def test_every_pin_copy_r2_sub_rule_has_a_load_bearing_case() -> None:
+    source = Path(__file__).read_bytes().decode("utf-8")
+    gated_r2 = re.findall(r'_on_r2\("([^"]+)"\)', source)
+    assert set(gated_r2) == set(SUB_RULES_R2)
+    assert not set(SUB_RULES_R2) & set(SUB_RULES)
+    every_gate = re.findall(r'_on(?:_r2)?\("([^"]+)"\)', source)
+    assert set(every_gate) == set(SUB_RULES) | set(SUB_RULES_R2)
+    assert len(set(SUB_RULES_R2)) == len(SUB_RULES_R2) == 1
+    cased = {case[1] for case in PIN_SUB_CASES_R2}
+    assert cased == set(SUB_RULES_R2)
+    assert len({case[0] for case in PIN_SUB_CASES_R2}) == len(PIN_SUB_CASES_R2) == 3

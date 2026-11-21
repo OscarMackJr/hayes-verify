@@ -7,13 +7,20 @@ Usage (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -B <this file> --baseline <path> --phase-end <path>
     ./.venv/Scripts/python.exe -B <this file> --self-test
 
-Output lines are FORMAT, EXIT, CHANGED, MISSING, ADDED and SKIPS, then `RUNS <labels>` and `CHANGES <n>`. A run that
-is only in the phase-end record (such as C) is printed as `UNCOMPARED` and is not counted. The exit code is 0 only for
-`CHANGES 0`.
+Output lines are FORMAT, EXIT, CHANGED, MISSING, ADDED, SKIPS and FINAL, then `RUNS <labels>` and `CHANGES <n>`. A
+run that is only in the phase-end record (such as C) is printed as `UNCOMPARED` and is not counted. The exit code is 0
+only for `CHANGES 0`.
+
+Plan 59-07 (WR59-08, WR59-06): every output line ends with its sub-rule id in brackets, ` [<sid>]`. FORMAT covers a
+record with no run (FORMAT.noruns), a run with no node and no skip (FORMAT.nonodes), a `# final:` whose counts
+disagree with the parsed nodes and skips (FORMAT.final), an unknown `# ` key inside a run (FORMAT.header), and the
+older duplicate-run, stray-line, duplicate-node, pytest_exit-count, final-count and absent-run checks. FINAL reports
+a `# final:` difference with the timing text removed. `CHANGES` counts every line, as before.
 """
 
 from __future__ import annotations
 
+import copy
 import re
 import sys
 from pathlib import Path
@@ -21,8 +28,57 @@ from pathlib import Path
 OUTCOMES = ("PASSED", "FAILED", "ERROR", "XFAIL", "XPASS")
 SKIP_RE = re.compile(r"SKIPPED \[(\d+)\] (.+?:\d+): .*")
 
+# Plan 59-07: the nine pre-registered `# ` keys inside a run; any other key is FORMAT.header.
+RUN_KEYS = ("command", "run_commit", "date", "window_utc", "worktree_diff_names", "worktree_diff_sha256",
+            "kernel_power_506_507", "pytest_exit", "final")
+TIMING_RE = re.compile(r"^(.*?) in [0-9.]+s( \(.*\))?$")
+FINAL_ITEM_RE = re.compile(r"([0-9]+) ([a-z]+)")
+# counted words of a `# final:` line, by outcome; SKIPPED is the sum of the SKIPPED counts
+FINAL_WORDS = {"passed": "PASSED", "failed": "FAILED", "error": "ERROR", "errors": "ERROR", "xfailed": "XFAIL",
+               "xpassed": "XPASS", "skipped": "SKIPPED"}
+FINAL_UNCOUNTED = ("warning", "warnings", "deselected", "rerun")
 
-def parse(text: str) -> dict:
+SUBRULES = (
+    "FORMAT.duprun", "FORMAT.stray0", "FORMAT.stray", "FORMAT.dupnode", "FORMAT.exitcount", "FORMAT.finalcount",
+    "FORMAT.noruns", "FORMAT.nonodes", "FORMAT.header", "FORMAT.final", "FORMAT.absent",
+    "EXIT", "CHANGED", "MISSING", "ADDED", "SKIPS", "FINAL",
+)
+UNREACHABLE: dict[str, str] = {}
+
+
+def _g(off, sid: str) -> bool:
+    """A sub-rule gate: true unless the sub-rule id is disarmed in `off`."""
+    return sid not in off
+
+
+def strip_timing(final: str) -> str:
+    """The `# final:` text without its ` in <n>s` / ` in <n>s (<h:m:s>)` timing."""
+    m = TIMING_RE.match(final.strip())
+    return m.group(1) if m else final.strip()
+
+
+def final_agrees(final: str, run: dict) -> bool:
+    """True when the per-outcome counts of the final text equal the parsed nodes and the skip sum."""
+    text = strip_timing(final)
+    want = {k: 0 for k in OUTCOMES + ("SKIPPED",)}
+    if text != "no tests ran":
+        for item in text.split(", "):
+            m = FINAL_ITEM_RE.fullmatch(item)
+            if not m:
+                return False
+            word = m.group(2)
+            if word in FINAL_WORDS:
+                want[FINAL_WORDS[word]] += int(m.group(1))
+            elif word not in FINAL_UNCOUNTED:
+                return False
+    have = {k: 0 for k in want}
+    for v in run["nodes"].values():
+        have[v] += 1
+    have["SKIPPED"] = sum(run["skips"].values())
+    return have == want
+
+
+def parse(text: str, off=frozenset()) -> dict:
     runs: dict = {}
     order: list = []
     problems: list = []
@@ -33,8 +89,8 @@ def parse(text: str) -> dict:
             continue
         if line.startswith("# run: "):
             label = line[len("# run: "):].strip()
-            if label in runs:
-                problems.append(f"duplicate run {label}")
+            if label in runs and _g(off, "FORMAT.duprun"):
+                problems.append(f"duplicate run {label} [FORMAT.duprun]")
             cur = {"exit": [], "final": [], "nodes": {}, "skips": {}}
             runs[label] = cur
             order.append(label)
@@ -42,7 +98,8 @@ def parse(text: str) -> dict:
         if cur is None:
             if line.startswith("# "):
                 continue
-            problems.append(f"stray line before any run: {line[:80]!r}")
+            if _g(off, "FORMAT.stray0"):
+                problems.append(f"stray line before any run: {line[:80]!r} [FORMAT.stray0]")
             continue
         if line.startswith("# pytest_exit: "):
             cur["exit"].append(line[len("# pytest_exit: "):].strip())
@@ -51,6 +108,9 @@ def parse(text: str) -> dict:
             cur["final"].append(line[len("# final: "):])
             continue
         if line.startswith("# "):
+            key = line[len("# "):].split(": ", 1)[0]
+            if key not in RUN_KEYS and _g(off, "FORMAT.header"):
+                problems.append(f"unknown header {key[:80]!r} inside run {order[-1]} [FORMAT.header]")
             continue
         m = SKIP_RE.fullmatch(line)
         if m:
@@ -60,23 +120,33 @@ def parse(text: str) -> dict:
         word, _, rest = line.partition(" ")
         if word in OUTCOMES and rest:
             node = rest.split(" - ", 1)[0]
-            if node in cur["nodes"]:
-                problems.append(f"duplicate node {node}")
+            if node in cur["nodes"] and _g(off, "FORMAT.dupnode"):
+                problems.append(f"duplicate node {node} [FORMAT.dupnode]")
             cur["nodes"][node] = word
             continue
-        problems.append(f"stray line: {line[:80]!r}")
+        if _g(off, "FORMAT.stray"):
+            problems.append(f"stray line: {line[:80]!r} [FORMAT.stray]")
+    if not order and _g(off, "FORMAT.noruns"):
+        problems.append("the record has no run [FORMAT.noruns]")
     for label in order:
         r = runs[label]
-        if len(r["exit"]) != 1:
-            problems.append(f"run {label} has {len(r['exit'])} pytest_exit lines")
-        if len(r["final"]) != 1:
-            problems.append(f"run {label} has {len(r['final'])} final lines")
+        if len(r["exit"]) != 1 and _g(off, "FORMAT.exitcount"):
+            problems.append(f"run {label} has {len(r['exit'])} pytest_exit lines [FORMAT.exitcount]")
+        if len(r["final"]) != 1 and _g(off, "FORMAT.finalcount"):
+            problems.append(f"run {label} has {len(r['final'])} final lines [FORMAT.finalcount]")
+        if not r["nodes"] and not r["skips"] and _g(off, "FORMAT.nonodes"):
+            problems.append(f"run {label} has no node and no skip line [FORMAT.nonodes]")
+        if len(r["final"]) == 1 and not final_agrees(r["final"][0], r) and _g(off, "FORMAT.final"):
+            problems.append(f"FORMAT.final: run {label} final {r['final'][0]!r} disagrees with the parsed lines"
+                            " [FORMAT.final]")
     return {"runs": runs, "order": order, "problems": problems}
 
 
 def leg_format(b, p):
+    off = b["off"]
     out = [f"FORMAT baseline {x}" for x in b["problems"]] + [f"FORMAT phase-end {x}" for x in p["problems"]]
-    out += [f"FORMAT run {x} absent from the phase-end record" for x in b["order"] if x not in p["runs"]]
+    out += [f"FORMAT run {x} absent from the phase-end record [FORMAT.absent]" for x in b["order"]
+            if x not in p["runs"] and _g(off, "FORMAT.absent")]
     return out
 
 
@@ -85,37 +155,59 @@ def _pairs(b, p):
 
 
 def leg_exit(b, p):
-    return [f"EXIT {x} {o['exit']} -> {n['exit']}" for x, o, n in _pairs(b, p) if o["exit"] != n["exit"]]
+    off = b["off"]
+    return [f"EXIT {x} {o['exit']} -> {n['exit']} [EXIT]" for x, o, n in _pairs(b, p)
+            if o["exit"] != n["exit"] and _g(off, "EXIT")]
 
 
 def leg_changed(b, p):
-    return [f"CHANGED {x} {k} {o['nodes'][k]} -> {n['nodes'][k]}" for x, o, n in _pairs(b, p)
-            for k in o["nodes"] if k in n["nodes"] and o["nodes"][k] != n["nodes"][k]]
+    off = b["off"]
+    return [f"CHANGED {x} {k} {o['nodes'][k]} -> {n['nodes'][k]} [CHANGED]" for x, o, n in _pairs(b, p)
+            for k in o["nodes"] if k in n["nodes"] and o["nodes"][k] != n["nodes"][k] and _g(off, "CHANGED")]
 
 
 def leg_missing(b, p):
-    return [f"MISSING {x} {k} {o['nodes'][k]}" for x, o, n in _pairs(b, p) for k in o["nodes"] if k not in n["nodes"]]
+    off = b["off"]
+    return [f"MISSING {x} {k} {o['nodes'][k]} [MISSING]" for x, o, n in _pairs(b, p) for k in o["nodes"]
+            if k not in n["nodes"] and _g(off, "MISSING")]
 
 
 def leg_added(b, p):
-    return [f"ADDED {x} {k} {n['nodes'][k]}" for x, o, n in _pairs(b, p) for k in n["nodes"] if k not in o["nodes"]]
+    off = b["off"]
+    return [f"ADDED {x} {k} {n['nodes'][k]} [ADDED]" for x, o, n in _pairs(b, p) for k in n["nodes"]
+            if k not in o["nodes"] and _g(off, "ADDED")]
 
 
 def leg_skips(b, p):
+    off = b["off"]
     out = []
     for x, o, n in _pairs(b, p):
         for k in sorted(set(o["skips"]) | set(n["skips"])):
-            if o["skips"].get(k, 0) != n["skips"].get(k, 0):
-                out.append(f"SKIPS {x} {k} {o['skips'].get(k, 0)} -> {n['skips'].get(k, 0)}")
+            if o["skips"].get(k, 0) != n["skips"].get(k, 0) and _g(off, "SKIPS"):
+                out.append(f"SKIPS {x} {k} {o['skips'].get(k, 0)} -> {n['skips'].get(k, 0)} [SKIPS]")
+    return out
+
+
+def leg_final(b, p):
+    """FINAL (plan 59-07, WR59-08): a `# final:` difference, with the timing text removed."""
+    off = b["off"]
+    out = []
+    for x, o, n in _pairs(b, p):
+        if len(o["final"]) == 1 and len(n["final"]) == 1:
+            old, new = strip_timing(o["final"][0]), strip_timing(n["final"][0])
+            if old != new and _g(off, "FINAL"):
+                out.append(f"FINAL {x} {old!r} -> {new!r} [FINAL]")
     return out
 
 
 LEGS = {"FORMAT": leg_format, "EXIT": leg_exit, "CHANGED": leg_changed, "MISSING": leg_missing,
-        "ADDED": leg_added, "SKIPS": leg_skips}
+        "ADDED": leg_added, "SKIPS": leg_skips, "FINAL": leg_final}
 
 
-def compare(btext: str, ptext: str, legs: dict) -> tuple[list[str], list[str]]:
-    b, p = parse(btext), parse(ptext)
+def compare(btext: str, ptext: str, legs: dict, off=frozenset()) -> tuple[list[str], list[str]]:
+    b, p = parse(btext, off), parse(ptext, off)
+    b["off"] = off
+    p["off"] = off
     lines: list[str] = []
     for leg in legs.values():
         lines += leg(b, p)
@@ -153,12 +245,15 @@ def self_test() -> int:
         ("m5", "ADDED", SYN.replace("PASSED tests/b.py::t1\n", "PASSED tests/b.py::t1\nPASSED tests/b.py::t9\n")),
         ("m6", "SKIPS", SYN.replace("SKIPPED [1] tests/x.py:10: r", "SKIPPED [2] tests/x.py:10: r")),
     ]
+    total = 6 + 18
     ok = 0
     try:
         ctl, _ = compare(SYN, SYN, LEGS)
         if ctl:
             print("FAIL control:", ctl)
-            print("SELF-TEST 0/6")
+            # the kept m-table's own tally, then the whole self-test's
+            print("M-TABLE SELF-TEST 0/6")
+            print(f"SELF-TEST 0/{total}")
             return 1
         for name, kind, text in mutants:
             armed = any(l.startswith(kind + " ") for l in compare(SYN, text, LEGS)[0])
@@ -173,8 +268,127 @@ def self_test() -> int:
                 print(f"FAIL {name} {kind} armed={armed} disarmed={disarmed} restored={restored}")
     except Exception as exc:
         print(f"FAIL exception {type(exc).__name__}: {exc}")
-    print(f"SELF-TEST {ok}/6")
-    return 0 if ok == 6 else 1
+    # the kept m-table's own tally (m1-m6 unchanged); the SELF-TEST line below counts m1-m6 and e1-e18
+    print(f"M-TABLE SELF-TEST {ok}/6")
+    m_ok = ok == 6
+
+    # ------------------------------------------------ strict sub-rule self-test (plan 59-07, WR59-06/08)
+    # Each strict mutant is (name, target sid, (baseline text, phase-end text), expected sid multiset). Armed: the
+    # sids of every compare line equal the expected multiset. Disarmed: off = {target}; exactly the target's
+    # occurrences are lost. Restored: the armed run again, line for line. An exception is a FAIL.
+
+    def sids(lines: list[str]) -> list[str]:
+        out = []
+        for line in lines:
+            mm = re.search(r" \[([A-Za-z0-9_.]+)\]$", line)
+            out.append(mm.group(1) if mm else "<no-sid>")
+        return out
+
+    def sub(text: str, old: str, new: str) -> str:
+        if text.count(old) != 1:
+            raise ValueError(f"mutant not applicable: {old[:40]!r} not unique")
+        return text.replace(old, new, 1)
+
+    a_final = "# final: 2 passed, 1 skipped\n"
+    b_final = "# final: 1 passed\n"
+    a_block = SYN[SYN.index("# run: A\n"):SYN.index("# run: B\n")]
+    m1_text, m2_text, m3_text, m4_text, m5_text, m6_text = (t for _, _, t in mutants)
+
+    # Controls: SYN against SYN, and SYN against SYN with only the timing of A's final differing.
+    controls = [
+        ("identity", SYN, SYN),
+        ("timing", sub(SYN, a_final, "# final: 2 passed, 1 skipped in 1.00s\n"),
+         sub(SYN, a_final, "# final: 2 passed, 1 skipped in 2.50s (0:00:02)\n")),
+    ]
+    control_ok = True
+    for cname, bt, pt in controls:
+        try:
+            got = compare(bt, pt, LEGS)[0]
+        except Exception as exc:  # an exception is a FAIL
+            got = [f"exception {exc!r}"]
+        if got:
+            control_ok = False
+            print(f"FAIL control {cname}: {got}")
+
+    nonode = "# run: A\n# pytest_exit: 5\n# final: no tests ran in 0.01s\n"
+    a_wrong = sub(SYN, a_final, "# final: 3 passed, 1 skipped\n")
+    strict = [
+        ("e1", "FORMAT.noruns", ("", ""), ["FORMAT.noruns", "FORMAT.noruns"]),
+        ("e2", "FORMAT.noruns", ("# record: x\n", "# record: y\n"), ["FORMAT.noruns", "FORMAT.noruns"]),
+        ("e3", "FORMAT.nonodes", (nonode, nonode), ["FORMAT.nonodes", "FORMAT.nonodes"]),
+        ("e4", "FORMAT.final", (a_wrong, a_wrong), ["FORMAT.final", "FORMAT.final"]),
+        ("e5", "FORMAT.header", (SYN, sub(SYN, "PASSED tests/a.py::t1\n",
+                                          "PASSED tests/a.py::t1\n# FAILED tests/a.py::u - boom\n")),
+         ["FORMAT.header"]),
+        ("e6", "FORMAT.finalcount", (SYN, m1_text), ["FORMAT.finalcount"]),
+        ("e7", "FORMAT.absent", (SYN, SYN[:SYN.index("# run: B\n")]), ["FORMAT.absent"]),
+        ("e8", "FINAL", (SYN, sub(SYN, a_final, "# final: 2 passed, 1 skipped, 1 warning\n")), ["FINAL"]),
+        ("e9", "EXIT", (SYN, m2_text), ["EXIT"]),
+        ("e10", "CHANGED", (SYN, sub(m3_text, a_final, "# final: 1 failed, 1 passed, 1 skipped\n")),
+         ["CHANGED", "FINAL"]),
+        ("e11", "MISSING", (SYN, sub(m4_text, a_final, "# final: 1 passed, 1 skipped\n")), ["MISSING", "FINAL"]),
+        ("e12", "ADDED", (SYN, sub(m5_text, b_final, "# final: 2 passed\n")), ["ADDED", "FINAL"]),
+        ("e13", "SKIPS", (SYN, sub(m6_text, a_final, "# final: 2 passed, 2 skipped\n")), ["SKIPS", "FINAL"]),
+        ("e14", "FORMAT.duprun", (SYN, sub(SYN, a_block, a_block + a_block)), ["FORMAT.duprun"]),
+        ("e15", "FORMAT.stray0", (SYN, "garbage\n" + SYN), ["FORMAT.stray0"]),
+        ("e16", "FORMAT.stray", (SYN, sub(SYN, "PASSED tests/a.py::t1\n", "PASSED tests/a.py::t1\ngarbage\n")),
+         ["FORMAT.stray"]),
+        ("e17", "FORMAT.dupnode", (SYN, sub(SYN, "PASSED tests/a.py::t1\n",
+                                           "PASSED tests/a.py::t1\nPASSED tests/a.py::t1\n")), ["FORMAT.dupnode"]),
+        ("e18", "FORMAT.exitcount", (SYN, sub(SYN, "# pytest_exit: 0\nPASSED tests/a.py::t1\n",
+                                             "# pytest_exit: 0\n# pytest_exit: 0\nPASSED tests/a.py::t1\n")),
+         ["FORMAT.exitcount", "EXIT"]),
+    ]
+    passed = ok
+    for name, sid, (bt, pt), expected in strict:
+        reason = ""
+        try:
+            want = sorted(expected)
+            armed = compare(bt, pt, LEGS)[0]
+            got = sorted(sids(armed))
+            if sid not in expected:
+                reason = f"target {sid} not in the expected sids {want}"
+            elif got != want:
+                reason = f"armed sids {got}, expected {want}"
+            else:
+                dis = sorted(sids(compare(copy.deepcopy(bt), copy.deepcopy(pt), LEGS, off=frozenset({sid}))[0]))
+                want_dis = [x for x in want if x != sid]
+                if dis != want_dis or not len(dis) < len(want):
+                    reason = f"disarmed sids {dis}, expected {want_dis}"
+                elif compare(bt, pt, LEGS)[0] != armed:
+                    reason = "restored run differs from the armed run"
+        except Exception as exc:  # an exception is a FAIL, never a catch
+            reason = f"exception {exc!r}"
+        if reason:
+            print(f"{name} FAIL {reason}")
+        else:
+            passed += 1
+            print(f"{name} {sid} armed disarmed restored")
+
+    # Coverage: the gated sids equal SUBRULES, and every reachable sid is the target of a strict mutant.
+    src = Path(__file__).read_bytes().decode("utf-8")
+    gated = set(re.findall(r'_g\(off, "([A-Z]+(?:\.[a-z0-9_]+)?)"\)', src))
+    targets = {sid for _, sid, _, _ in strict}
+    reachable = set(SUBRULES) - set(UNREACHABLE)
+    detail = []
+    if len(SUBRULES) != len(set(SUBRULES)):
+        detail.append("SUBRULES holds a duplicate")
+    if gated != set(SUBRULES):
+        detail.append(f"gated vs SUBRULES differ: {sorted(gated ^ set(SUBRULES))}")
+    if not set(UNREACHABLE) <= set(SUBRULES):
+        detail.append(f"UNREACHABLE outside SUBRULES: {sorted(set(UNREACHABLE) - set(SUBRULES))}")
+    if reachable - targets:
+        detail.append(f"no mutant for {sorted(reachable - targets)}")
+    if targets - set(SUBRULES):
+        detail.append(f"mutant target outside SUBRULES: {sorted(targets - set(SUBRULES))}")
+    coverage_ok = not detail
+    if coverage_ok:
+        print(f"COVERAGE OK sub-rules={len(SUBRULES)} mutated={len(targets & reachable)} unreachable={len(UNREACHABLE)}")
+    else:
+        print(f"COVERAGE FAIL {'; '.join(detail)}")
+
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if m_ok and control_ok and passed == total and coverage_ok else 1
 
 
 def main(argv: list[str]) -> int:

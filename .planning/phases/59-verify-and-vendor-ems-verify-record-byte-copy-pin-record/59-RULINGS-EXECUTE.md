@@ -96,3 +96,23 @@ A commit between C3 and C4 would have broken the E3 verify's `C4^ = C3` check.
 - A first substitution attempt wrote a raw CR byte instead of the two-character escape `\r`. Git Bash ignores CR bytes in a script, so the clause ran as `tr -d ''` and still failed. It was regenerated with the escape.
 
 Correction, by the orchestrator after the answer: the question said Task 6's verify had the identical clause. It does not. Task 6's one multi-line printf builds the sorted path list from git's own LF output, not from Python's stdout. Task 6's verify therefore ran without any R59E-03 substitution. Its only substitution was the R59E-02-caused seventh expected path, `59-RULINGS-EXECUTE.md`, and it printed `TASK6_OK` (59-07-SUMMARY.md, C6 4fbe1634ee).
+
+---
+
+## R59E-04 -- The round-2 review findings
+
+Asked through the orchestrator's own `AskUserQuestion` in the main session on 2026-11-21, alone, `multiSelect` false. Before asking, the orchestrator reproduced WR59R2-04 with the reviewer's `scratchpad/rev59r2/probe_d1rev_r2.py`. It printed `mutant (rulings read at HEAD) self-test: 0 SELF-TEST 89/89` and `mutant --end 4bb17d43 D1 problems: []`.
+
+**Question as asked:** R59E-04: the round-2 review (59-REVIEW-R2.md, 6c360c1c9d) found 0 Critical, 5 Warning and 6 Info. Of round 1's nine warnings, 7 are closed and WR59-04 and WR59-08 are partly closed. Every real-tree gate holds. None of the new warnings lets today's committed state pass wrongly; each needs a future file or record to exploit it. They are: WR59R2-01, a 60-RULINGS-PLAN.md holding '## Task 1' or '<TASK>' escapes the permitted-paths check; WR59R2-02, a path can be listed in a plan after it was added; WR59R2-03, the comparison script doesn't enforce which runs are compared; WR59R2-04, the D1.rev check can never fire, so two threat rows name an inert check, which CLAUDE.md forbids (I reproduced it: 89/89 still with the rulings read at HEAD); WR59R2-05, near-variant duplicate keys pass. Phases 60 and 61 rely on these checks. What next?
+
+**Options offered, in order:**
+
+- `Gap-close all 5, no further review (Recommended)` -- "A second gap plan, 59-08, fixes WR59R2-01..05 additively with sub-rule mutants. It is verified by the same gates and the historical-end checks, with no round-3 review: R59E-01 granted one re-review, and this is the R57E-02 precedent. The Info items stay as information."
+- `Fix WR59R2-04 only` -- "59-08 fixes only the inert D1.rev check, so no threat row names a check that cannot fire. WR59R2-01..03 and 05 and the Info items are carried to the milestone audit as known gaps."
+- `Carry all, close Phase 59` -- "No 59-08. All 11 findings are carried to the milestone audit. The threat rows naming D1.rev are recorded as relying on D1.pin."
+
+**Option selected (verbatim):** "Gap-close all 5, no further review (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Scope as read by the orchestrator.** 59-08 is the second gap plan, executor-run, with `gap_closure: true`. It fixes WR59R2-01..05 additively, in the same five files as 59-07. Its gates are 59-07's, plus the dispatch check at 59-07's end commit (fc5c2441bd and 6c360c1c9d). There is no round-3 review. IN59R2-01..06 stay as information.

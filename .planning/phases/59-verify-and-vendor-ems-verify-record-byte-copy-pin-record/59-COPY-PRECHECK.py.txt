@@ -21,12 +21,23 @@ Legs (each problem starts with its tag):
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
+
+# Plan 59-07 (WR59-06, IN59-07 third bullet): every sub-check is gated by a sub-rule id (sid) and every problem
+# ends with ` [<sid>]`. The facts' `off` set disarms single sub-rules; the strict self-test proves each one
+# load-bearing (armed = the exact sid multiset, disarmed = only the target's occurrences lost, restored = armed).
+SUBRULES = (
+    "K1.path", "K1.empty", "K2.blob", "K3.hash", "K4.utf8", "K5.undecodable", "K5.offender",
+    "K6.json", "K6.undecodable", "K6.kind", "K7.ignore", "K7.attr", "K7.autocrlf",
+)
+UNREACHABLE: dict[str, str] = {}
 
 ROOT = Path(__file__).resolve().parents[3]
 for _p in (ROOT, ROOT / "tests", ROOT / "src"):
@@ -73,52 +84,73 @@ def _text(f: dict) -> str | None:
         return None
 
 
+def _g(off, sid: str) -> bool:
+    """A sub-rule gate: true unless the sub-rule id is disarmed in `off`."""
+    return sid not in off
+
+
 def k1(f):
-    if not f["path"].startswith("docs/ems_v2/") or not f["data"]:
-        return [f"K1 path {f['path']!r} not under docs/ems_v2/ or bytes empty"]
-    return []
+    off = f.get("off", frozenset())
+    p = []
+    if not f["path"].startswith("docs/ems_v2/") and _g(off, "K1.path"):
+        p.append(f"K1 path {f['path']!r} not under docs/ems_v2/ or bytes empty [K1.path]")
+    if not f["data"] and _g(off, "K1.empty"):
+        p.append(f"K1 path {f['path']!r} not under docs/ems_v2/ or bytes empty [K1.empty]")
+    return p
 
 
 def k2(f):
+    off = f.get("off", frozenset())
     d = f["data"]
     got = hashlib.sha1(b"blob %d\x00" % len(d) + d).hexdigest()
-    return [] if got == f["blob"] else [f"K2 computed blob {got} != {f['blob']}"]
+    if got == f["blob"]:
+        return []
+    return [f"K2 computed blob {got} != {f['blob']} [K2.blob]"] if _g(off, "K2.blob") else []
 
 
 def k3(f):
-    return [] if f["hash_object"] == f["blob"] else [f"K3 hash-object {f['hash_object']!r} != {f['blob']}"]
+    off = f.get("off", frozenset())
+    if f["hash_object"] == f["blob"]:
+        return []
+    return [f"K3 hash-object {f['hash_object']!r} != {f['blob']} [K3.hash]"] if _g(off, "K3.hash") else []
 
 
 def k4(f):
-    return [] if _text(f) is not None else ["K4 bytes are not strict UTF-8"]
+    off = f.get("off", frozenset())
+    if _text(f) is not None:
+        return []
+    return ["K4 bytes are not strict UTF-8 [K4.utf8]"] if _g(off, "K4.utf8") else []
 
 
 def k5(f):
+    off = f.get("off", frozenset())
     t = _text(f)
     if t is None:
-        return ["K5 not decodable, credential predicate not applied"]
-    return ["K5 credential sweep predicate matches"] if _is_offender(t) else []
+        return ["K5 not decodable, credential predicate not applied [K5.undecodable]"] if _g(off, "K5.undecodable") else []
+    return ["K5 credential sweep predicate matches [K5.offender]"] if _is_offender(t) and _g(off, "K5.offender") else []
 
 
 def k6(f):
+    off = f.get("off", frozenset())
     t = _text(f)
     try:
         doc = json.loads(t) if t is not None else None
     except ValueError as exc:
-        return [f"K6 not JSON: {exc}"]
+        return [f"K6 not JSON: {exc} [K6.json]"] if _g(off, "K6.json") else []
     if t is None:
-        return ["K6 not decodable"]
-    return ["K6 acceptance-kind predicate matches"] if _is_acceptance_kind(doc) else []
+        return ["K6 not decodable [K6.undecodable]"] if _g(off, "K6.undecodable") else []
+    return ["K6 acceptance-kind predicate matches [K6.kind]"] if _is_acceptance_kind(doc) and _g(off, "K6.kind") else []
 
 
 def k7(f):
+    off = f.get("off", frozenset())
     p = []
-    if f["check_ignore"] != 1:
-        p.append(f"K7 check-ignore exit {f['check_ignore']} (want 1)")
-    if f["check_attr"]:
-        p.append(f"K7 check-attr not empty: {f['check_attr']!r}")
-    if f["autocrlf"] != "false":
-        p.append(f"K7 core.autocrlf {f['autocrlf']!r} (want 'false')")
+    if f["check_ignore"] != 1 and _g(off, "K7.ignore"):
+        p.append(f"K7 check-ignore exit {f['check_ignore']} (want 1) [K7.ignore]")
+    if f["check_attr"] and _g(off, "K7.attr"):
+        p.append(f"K7 check-attr not empty: {f['check_attr']!r} [K7.attr]")
+    if f["autocrlf"] != "false" and _g(off, "K7.autocrlf"):
+        p.append(f"K7 core.autocrlf {f['autocrlf']!r} (want 'false') [K7.autocrlf]")
     return p
 
 
@@ -192,8 +224,109 @@ def self_test() -> int:
                 print(f"FAIL {name} {tag} armed={armed} disarmed={disarmed} restored={restored}")
     except Exception as exc:
         print(f"FAIL exception {type(exc).__name__}: {exc}")
-    print(f"SELF-TEST {ok}/9")
-    return 0 if ok == 9 else 1
+    # the kept m-table's own tally (m1-m9 unchanged); the SELF-TEST line below counts m1-m9 and k1-k16
+    print(f"M-TABLE SELF-TEST {ok}/9")
+    m_ok = ok == 9
+
+    # ------------------------------------------------ strict sub-rule self-test (plan 59-07, WR59-06)
+    # Each strict mutant is (name, target sid, facts, expected sid multiset). Armed: the sids of every problem
+    # equal the expected multiset. Disarmed: a deep copy with off = {target}; exactly the target's occurrences are
+    # lost. Restored: the armed run again, problem for problem. An exception is a FAIL.
+
+    def sids(ps: list[str]) -> list[str]:
+        out = []
+        for p in ps:
+            mm = re.search(r" \[([A-Za-z0-9_.]+)\]$", p)
+            out.append(mm.group(1) if mm else "<no-sid>")
+        return out
+
+    def strict_facts(target: str, change) -> dict:
+        f = _base()
+        change(f)
+        if target not in ("K2.blob", "K3.hash"):
+            # keep the blob facts consistent with the mutated bytes, as the m-loop does
+            d = f["data"]
+            b = hashlib.sha1(b"blob %d\x00" % len(d) + d).hexdigest()
+            f["blob"] = b
+            f["hash_object"] = b
+        return f
+
+    def data(b: bytes):
+        return lambda f: f.update(data=b)
+
+    m4_bytes = b'{"a": "\xff"}\n'
+    strict = [
+        ("k1", "K1.path", lambda f: f.update(path="docs/x.json"), ["K1.path"]),
+        ("k2", "K1.empty", data(b""), ["K1.empty", "K6.json"]),
+        ("k3", "K2.blob", lambda f: f.update(blob="0" * 40, hash_object="0" * 40), ["K2.blob"]),
+        ("k4", "K3.hash", lambda f: f.update(hash_object="1" * 40), ["K3.hash"]),
+        ("k5", "K4.utf8", data(m4_bytes), ["K4.utf8", "K5.undecodable", "K6.undecodable"]),
+        ("k6", "K5.undecodable", data(m4_bytes), ["K4.utf8", "K5.undecodable", "K6.undecodable"]),
+        ("k7", "K6.undecodable", data(m4_bytes), ["K4.utf8", "K5.undecodable", "K6.undecodable"]),
+        ("k8", "K5.offender", data(json.dumps({"t": "gh" + "p_" + alnum}).encode()), ["K5.offender"]),
+        ("k9", "K5.offender", data(json.dumps({"k": pem}).encode()), ["K5.offender"]),
+        ("k10", "K6.json", data(b"not json\n"), ["K6.json"]),
+        ("k11", "K6.kind", data(json.dumps({"record_kind": "X_" + "ACCEPTANCE_RECORD"}).encode()), ["K6.kind"]),
+        ("k12", "K6.kind", data(json.dumps({"acceptance_state": 1}).encode()), ["K6.kind"]),
+        ("k13", "K7.ignore", lambda f: f.update(check_ignore=0), ["K7.ignore"]),
+        ("k14", "K7.attr", lambda f: f.update(check_attr="x: text: set"), ["K7.attr"]),
+        ("k15", "K7.autocrlf", lambda f: f.update(autocrlf="true"), ["K7.autocrlf"]),
+        ("k16", "K7.autocrlf", lambda f: f.update(autocrlf=""), ["K7.autocrlf"]),
+    ]
+    passed = ok
+    for name, sid, change, expected in strict:
+        reason = ""
+        try:
+            f = strict_facts(sid, change)
+            want = sorted(expected)
+            armed = problems(f, LEGS)
+            got = sorted(sids(armed))
+            if sid not in expected:
+                reason = f"target {sid} not in the expected sids {want}"
+            elif got != want:
+                reason = f"armed sids {got}, expected {want}"
+            else:
+                dm = copy.deepcopy(f)
+                dm["off"] = frozenset({sid})
+                dis = sorted(sids(problems(dm, LEGS)))
+                want_dis = [x for x in want if x != sid]
+                if dis != want_dis or not len(dis) < len(want):
+                    reason = f"disarmed sids {dis}, expected {want_dis}"
+                elif problems(f, LEGS) != armed:
+                    reason = "restored run differs from the armed run"
+        except Exception as exc:  # an exception is a FAIL, never a catch
+            reason = f"exception {exc!r}"
+        if reason:
+            print(f"{name} FAIL {reason}")
+        else:
+            passed += 1
+            print(f"{name} {sid} armed disarmed restored")
+
+    # Coverage: the gated sids equal SUBRULES, and every reachable sid is the target of a strict mutant.
+    src = Path(__file__).read_bytes().decode("utf-8")
+    gated = set(re.findall(r'_g\(off, "([A-Za-z0-9]+\.[a-z0-9_]+)"\)', src))
+    targets = {sid for _, sid, _, _ in strict}
+    reachable = set(SUBRULES) - set(UNREACHABLE)
+    detail = []
+    if len(SUBRULES) != len(set(SUBRULES)):
+        detail.append("SUBRULES holds a duplicate")
+    if gated != set(SUBRULES):
+        detail.append(f"gated vs SUBRULES differ: {sorted(gated ^ set(SUBRULES))}")
+    if not set(UNREACHABLE) <= set(SUBRULES):
+        detail.append(f"UNREACHABLE outside SUBRULES: {sorted(set(UNREACHABLE) - set(SUBRULES))}")
+    if reachable - targets:
+        detail.append(f"no mutant for {sorted(reachable - targets)}")
+    if targets - set(SUBRULES):
+        detail.append(f"mutant target outside SUBRULES: {sorted(targets - set(SUBRULES))}")
+    coverage_ok = not detail
+    if coverage_ok:
+        print(f"COVERAGE OK sub-rules={len(SUBRULES)} mutated={len(targets & reachable)} unreachable={len(UNREACHABLE)}")
+    else:
+        print(f"COVERAGE FAIL {'; '.join(detail)}")
+
+    total = 9 + 16
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if m_ok and passed == total and coverage_ok else 1
 
 
 def main(argv: list[str]) -> int:

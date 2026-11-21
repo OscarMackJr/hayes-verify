@@ -171,3 +171,22 @@ Asked through the orchestrator's own `AskUserQuestion` in the main session on 20
 **Option selected (verbatim):** "Yes, within R59E-05 (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+---
+
+## R59E-08 -- SC5 gap: the phase-end run of the ten files predates 59-07 and 59-08
+
+Asked through the orchestrator's own `AskUserQuestion` in the main session on 2026-11-21, one question, `multiSelect` false, after the Phase 59 verifier returned gaps_found (4/5, SC5 partial; report uncommitted at the time of asking). Before asking, the orchestrator measured `git diff --name-only 8afa7803ff HEAD` outside `.planning/`: only `tests/test_ems_v2_pin_copy.py` and `tests/test_ems_v2_verify_record.py`.
+
+### R59E-08
+
+**Question as asked:** Phase 59's verifier passed 4 of 5 success criteria. The gap is SC5: the end-of-phase run of the ten EREG-01 regression test files was taken at 8afa7803ff, during 59-06. Plans 59-07 and 59-08 came after that run. Outside .planning/, those two plans changed only tests/test_ems_v2_pin_copy.py and tests/test_ems_v2_verify_record.py. The verifier found that none of the ten files reads either of them, and no ruling covers the stale run. How should SC5 be closed?
+
+**Options offered, in order:**
+
+- `Re-run the ten files (Recommended)` -- "The orchestrator re-runs run A (the ten files) at HEAD in the background, using the 59-06 method, and compares it with the baseline using the 59-EREG-COMPARE script. Any change in outcome comes back to you test by test and is not repaired. The verifier then runs again."
+- `Accept the 8afa7803ff run` -- "Record your ruling verbatim: the 59-06 phase-end run stands as SC5's evidence, because what changed after it is not read by the ten files. The verifier then runs again with the ruling cited, and nothing is re-run."
+
+**Option selected (verbatim):** "Re-run the ten files (Recommended)"
+
+**Free-text notes (verbatim):** none

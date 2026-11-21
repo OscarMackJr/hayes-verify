@@ -1,0 +1,801 @@
+"""
+src/hayes_verify/ems_v2_decision_reader.py -- the EMS 2.0.3 decision reader (plan 61-01, EREAD-01).
+
+It reads the vendored v2 authority copy and a target classification record as bytes and shows each
+control's decision as published (E4): NO_RULE_WILL_BE_PUBLISHED is a decision (APPLICABLE for every
+target), NOT_YET_DECIDED is undecided (APPLICABILITY_UNRESOLVED), and UNKNOWN never resolves to
+NOT_APPLICABLE. Every result is looked up in the copy's own `not_applicable_semantics.resolution`
+rows by (decision state, condition); no result is written here by hand. The per-control
+`classification_prerequisites`, `classification_unknown_treatment` and
+`default_applicability_result` are copied and shown, never applied (D61-01).
+
+The core is a pure function over bytes (D61-04); only `load_inputs` touches the filesystem. On any
+shape problem the whole read is refused with every problem listed, and no row is returned (D61-05).
+The module is not wired into any evaluator, profile, run service or CLI (Q8). It rules on nothing.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Final, NamedTuple
+
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+
+AUTHORITY_PATH: Final[str] = "docs/ems_v2/ems_v2_applicability_authority_2_0_3.json"
+SIDECAR_PATH: Final[str] = AUTHORITY_PATH + ".git-blob"
+RECORD_PATH: Final[str] = "docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json"
+SCHEMA_PATH: Final[str] = "schemas/ems_v2_target_classification.schema.json"
+
+DECISION_STATES: Final[tuple[str, ...]] = (
+    "RULE_PUBLISHED",
+    "NO_RULE_WILL_BE_PUBLISHED",
+    "NOT_YET_DECIDED",
+)
+RULE_PUBLISHED: Final[str] = "RULE_PUBLISHED"
+ALWAYS: Final[str] = "ALWAYS"
+ALL_MET: Final[str] = "ALL_NAMED_FIELDS_KNOWN_AND_ALL_CONDITIONS_MET"
+NOT_ALL_MET: Final[str] = "ALL_NAMED_FIELDS_KNOWN_AND_NOT_ALL_CONDITIONS_MET"
+ANY_UNKNOWN: Final[str] = "ANY_NAMED_FIELD_UNKNOWN"
+REQUIRED_PAIRS: Final[tuple[tuple[str, str], ...]] = (
+    ("NOT_YET_DECIDED", ALWAYS),
+    ("NO_RULE_WILL_BE_PUBLISHED", ALWAYS),
+    (RULE_PUBLISHED, ALL_MET),
+    (RULE_PUBLISHED, NOT_ALL_MET),
+    (RULE_PUBLISHED, ANY_UNKNOWN),
+)
+CONTROL_FIELDS: Final[tuple[str, ...]] = (
+    "control_id",
+    "control_name",
+    "not_applicable_decision_state",
+    "not_applicable_rule",
+    "default_applicability_result",
+    "classification_prerequisites",
+    "classification_unknown_treatment",
+)
+STRING_CONTROL_FIELDS: Final[tuple[str, ...]] = (
+    "control_id",
+    "control_name",
+    "default_applicability_result",
+    "classification_unknown_treatment",
+)
+SEMANTICS_LISTS: Final[tuple[str, ...]] = (
+    "decision_states",
+    "resolution",
+    "rule_condition_fields",
+    "fields_not_usable_in_rules",
+    "condition_states",
+)
+SEMANTICS_FLAGS: Final[tuple[str, ...]] = (
+    "decision_state_governs_resolved_result",
+    "unknown_is_never_not_applicable",
+)
+HEX_DIGITS: Final[bytes] = b"0123456789abcdef"
+
+
+class DecisionReaderRefusal(ValueError):
+    """The read is refused; `problems` lists every problem found (D61-05)."""
+
+    def __init__(self, problems: list[str] | tuple[str, ...]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems: tuple[str, ...] = tuple(problems)
+
+
+class ReaderInputs(NamedTuple):
+    authority_bytes: bytes
+    sidecar_bytes: bytes
+    record_bytes: bytes
+    schema_bytes: bytes
+    authority_path: str
+    record_path: str
+
+
+class Parsed(NamedTuple):
+    inputs: ReaderInputs
+    doc: dict
+    record: dict
+    schema: dict
+
+
+class Decision(NamedTuple):
+    control_id: str
+    control_name: str
+    decision_state: str
+    result: str
+    resolution_condition: str
+    not_applicable_rule: str
+    default_applicability_result: str
+
+
+class DecisionRead(NamedTuple):
+    authority_path: str
+    authority_blob: str
+    authority_id: str
+    authority_version: str
+    record_path: str
+    target_repository: str
+    target_commit: str
+    facts: tuple[tuple[str, str], ...]
+    prerequisites: tuple[str, ...]
+    unknown_treatment: str
+    state_counts: tuple[tuple[str, int], ...]
+    result_counts: tuple[tuple[str, int], ...]
+    decisions: tuple[Decision, ...]
+
+
+def blob_id(data: bytes) -> str:
+    """The git blob object id of `data` (sha1 over the `blob <len>\\0` header and the bytes)."""
+    return hashlib.sha1(b"blob %d\x00" % len(data) + data).hexdigest()
+
+
+def _parse_object(name: str, data: bytes) -> tuple[dict | None, list[str]]:
+    try:
+        text = data.decode("utf-8", errors="strict")
+    except UnicodeDecodeError as error:
+        return None, [f"DR00: {name}: not strict UTF-8 ({error.reason})"]
+    try:
+        value = json.loads(text)
+    except ValueError as error:
+        return None, [f"DR00: {name}: not JSON ({error})"]
+    if not isinstance(value, dict):
+        return None, [f"DR00: {name}: not a JSON object"]
+    return value, []
+
+
+def parse_inputs(inputs: ReaderInputs) -> tuple[Parsed | None, list[str]]:
+    """Strict UTF-8 and JSON object parse of the authority, record and schema bytes (DR00)."""
+    doc, problems = _parse_object("authority", inputs.authority_bytes)
+    record, record_problems = _parse_object("record", inputs.record_bytes)
+    schema, schema_problems = _parse_object("schema", inputs.schema_bytes)
+    problems = problems + record_problems + schema_problems
+    if doc is None or record is None or schema is None:
+        return None, problems
+    return Parsed(inputs=inputs, doc=doc, record=record, schema=schema), []
+
+
+def compact_rule(rule: object) -> str:
+    """The copy's rule as compact JSON with sorted keys, or the word `none` for null."""
+    if rule is None:
+        return "none"
+    return json.dumps(rule, sort_keys=True, separators=(",", ":"))
+
+
+# --- shape helpers: each returns None when its shape is not met (the owning rule reports it) ---
+
+
+def _semantics(parsed: Parsed) -> dict | None:
+    value = parsed.doc.get("not_applicable_semantics")
+    return value if isinstance(value, dict) else None
+
+
+def _sem_list(parsed: Parsed, key: str) -> list | None:
+    sem = _semantics(parsed)
+    if sem is None:
+        return None
+    value = sem.get(key)
+    return value if isinstance(value, list) else None
+
+
+def _str_list(value: object) -> list[str] | None:
+    if isinstance(value, list) and all(isinstance(item, str) for item in value):
+        return value
+    return None
+
+
+def _controls(parsed: Parsed) -> list[dict] | None:
+    """The controls, if they are a non-empty list of objects each holding the read fields typed."""
+    controls = parsed.doc.get("controls")
+    if not isinstance(controls, list) or not controls:
+        return None
+    for control in controls:
+        if not isinstance(control, dict):
+            return None
+        if any(field not in control for field in CONTROL_FIELDS):
+            return None
+        if any(not isinstance(control[field], str) for field in STRING_CONTROL_FIELDS):
+            return None
+        if _str_list(control["classification_prerequisites"]) is None:
+            return None
+    return controls
+
+
+def _conditions(rule: object) -> list[tuple[str, str]] | None:
+    """The (field, state) pairs of a rule whose conditions are objects of exactly two strings."""
+    if not isinstance(rule, dict):
+        return None
+    conditions = rule.get("conditions")
+    if not isinstance(conditions, list):
+        return None
+    pairs: list[tuple[str, str]] = []
+    for condition in conditions:
+        if not isinstance(condition, dict) or sorted(condition) != ["field", "state"]:
+            return None
+        field, state = condition["field"], condition["state"]
+        if not isinstance(field, str) or not isinstance(state, str):
+            return None
+        pairs.append((field, state))
+    return pairs
+
+
+def _published_rules(parsed: Parsed) -> list[tuple[str, list[tuple[str, str]]]]:
+    """(control_id, conditions) for every RULE_PUBLISHED control whose rule has a readable shape."""
+    controls = _controls(parsed)
+    if controls is None:
+        return []
+    found: list[tuple[str, list[tuple[str, str]]]] = []
+    for control in controls:
+        if control["not_applicable_decision_state"] != RULE_PUBLISHED:
+            continue
+        pairs = _conditions(control["not_applicable_rule"])
+        if pairs is not None:
+            found.append((control["control_id"], pairs))
+    return found
+
+
+def _row_pair(row: object) -> tuple[str, str] | None:
+    if not isinstance(row, dict):
+        return None
+    state, condition = row.get("decision_state"), row.get("condition")
+    if isinstance(state, str) and isinstance(condition, str):
+        return (state, condition)
+    return None
+
+
+def _schema_problems(schema: dict, record: dict) -> list[str]:
+    """The schema's own check, then the record against it; every failure as a DR15 problem."""
+    try:
+        Draft202012Validator.check_schema(schema)
+    except SchemaError as error:
+        return [f"DR15: the schema is not a valid 2020-12 schema ({error.message})"]
+    try:
+        errors = sorted(
+            Draft202012Validator(schema).iter_errors(record),
+            key=lambda e: (str(list(e.path)), e.message),
+        )
+    except Exception as error:  # noqa: BLE001 -- a rule is total: report, never raise
+        return [f"DR15: the record could not be validated ({type(error).__name__})"]
+    return [
+        f"DR15: the record fails the schema at {list(error.path)!r}: {error.message}"
+        for error in errors
+    ]
+
+
+def _same(value: object, choices: list | tuple) -> bool:
+    """Whole-value equality with one of `choices` (never a substring test)."""
+    return any(value == choice for choice in choices)
+
+
+# --- the refusal rules DR01..DR22 (each total: problems or [], never an exception) ---
+
+
+def _dr01_semantics_keys(parsed: Parsed) -> list[str]:
+    """The semantics keys the reader reads are present and typed."""
+    problems: list[str] = []
+    sem = _semantics(parsed)
+    if sem is None:
+        problems.append("DR01: not_applicable_semantics is not an object")
+    else:
+        problems.extend(
+            f"DR01: not_applicable_semantics.{key} is not a list"
+            for key in SEMANTICS_LISTS
+            if not isinstance(sem.get(key), list)
+        )
+        if not isinstance(sem.get("condition_combination"), str):
+            problems.append("DR01: not_applicable_semantics.condition_combination is not a string")
+        minimum = sem.get("min_conditions")
+        if isinstance(minimum, bool) or not isinstance(minimum, int) or minimum < 1:
+            problems.append("DR01: not_applicable_semantics.min_conditions is not an int >= 1")
+        problems.extend(
+            f"DR01: not_applicable_semantics.{key} is not a boolean"
+            for key in SEMANTICS_FLAGS
+            if not isinstance(sem.get(key), bool)
+        )
+    if _str_list(parsed.doc.get("applicability_vocabulary")) is None:
+        problems.append("DR01: applicability_vocabulary is not a list of strings")
+    problems.extend(
+        f"DR01: {key} is not a string"
+        for key in ("authority_id", "version")
+        if not isinstance(parsed.doc.get(key), str)
+    )
+    return problems
+
+
+def _dr02_decision_states(parsed: Parsed) -> list[str]:
+    """`decision_states` is exactly the three states the reader knows."""
+    states = _sem_list(parsed, "decision_states")
+    if states is None or states == list(DECISION_STATES):
+        return []
+    return [f"DR02: decision_states is {states!r}, not {list(DECISION_STATES)!r}"]
+
+
+def _dr03_state_outside_the_three(parsed: Parsed) -> list[str]:
+    """Every control's decision state is one of `decision_states`."""
+    states = _sem_list(parsed, "decision_states")
+    controls = _controls(parsed)
+    if states is None or controls is None:
+        return []
+    return [
+        f"DR03: {control['control_id']} has not_applicable_decision_state "
+        f"{control['not_applicable_decision_state']!a}, outside decision_states"
+        for control in controls
+        if not _same(control["not_applicable_decision_state"], states)
+    ]
+
+
+def _dr04_control_fields(parsed: Parsed) -> list[str]:
+    """`controls` is a non-empty list of objects holding the seven read fields, typed."""
+    controls = parsed.doc.get("controls")
+    if not isinstance(controls, list):
+        return ["DR04: controls is not a list"]
+    if not controls:
+        return ["DR04: controls is empty"]
+    problems: list[str] = []
+    for index, control in enumerate(controls):
+        if not isinstance(control, dict):
+            problems.append(f"DR04: controls[{index}] is not an object")
+            continue
+        missing = [field for field in CONTROL_FIELDS if field not in control]
+        if missing:
+            problems.append(f"DR04: controls[{index}] lacks {missing!r}")
+        wrong = [
+            field
+            for field in STRING_CONTROL_FIELDS
+            if field in control and not isinstance(control[field], str)
+        ]
+        prerequisites = control.get("classification_prerequisites")
+        if "classification_prerequisites" in control and _str_list(prerequisites) is None:
+            wrong.append("classification_prerequisites")
+        if wrong:
+            problems.append(f"DR04: controls[{index}] has ill-typed {wrong!r}")
+    return problems
+
+
+def _dr05_field_outside_condition_fields(parsed: Parsed) -> list[str]:
+    """A published rule names only fields of `rule_condition_fields`."""
+    fields = _sem_list(parsed, "rule_condition_fields")
+    if fields is None:
+        return []
+    return [
+        f"DR05: {control_id} names {field!a}, outside rule_condition_fields"
+        for control_id, pairs in _published_rules(parsed)
+        for field, _ in pairs
+        if not _same(field, fields)
+    ]
+
+
+def _dr06_field_not_usable(parsed: Parsed) -> list[str]:
+    """A published rule names no field of `fields_not_usable_in_rules`."""
+    fields = _sem_list(parsed, "fields_not_usable_in_rules")
+    if fields is None:
+        return []
+    return [
+        f"DR06: {control_id} names {field!a}, which is not usable in rules"
+        for control_id, pairs in _published_rules(parsed)
+        for field, _ in pairs
+        if _same(field, fields)
+    ]
+
+
+def _dr07_rule_shape(parsed: Parsed) -> list[str]:
+    """A published rule is an object with the copy's combination and enough well-formed
+    conditions."""
+    sem = _semantics(parsed)
+    controls = _controls(parsed)
+    if sem is None or controls is None:
+        return []
+    combination = sem.get("condition_combination")
+    minimum = sem.get("min_conditions")
+    if not isinstance(combination, str) or isinstance(minimum, bool):
+        return []
+    if not isinstance(minimum, int):
+        return []
+    problems: list[str] = []
+    for control in controls:
+        if control["not_applicable_decision_state"] != RULE_PUBLISHED:
+            continue
+        control_id = control["control_id"]
+        rule = control["not_applicable_rule"]
+        if not isinstance(rule, dict):
+            problems.append(f"DR07: {control_id} is RULE_PUBLISHED without a rule object")
+            continue
+        if rule.get("combination") != combination:
+            problems.append(f"DR07: {control_id} has combination {rule.get('combination')!a}")
+        pairs = _conditions(rule)
+        if pairs is None:
+            problems.append(
+                f"DR07: {control_id} conditions are not a list of objects with exactly the "
+                "string keys field and state"
+            )
+        elif len(pairs) < minimum:
+            problems.append(f"DR07: {control_id} has {len(pairs)} conditions, fewer than {minimum}")
+    return problems
+
+
+def _dr08_repeated_field(parsed: Parsed) -> list[str]:
+    """A field appears at most once within one rule."""
+    problems: list[str] = []
+    for control_id, pairs in _published_rules(parsed):
+        names = [field for field, _ in pairs]
+        repeated = sorted({field for field in names if names.count(field) > 1})
+        if repeated:
+            problems.append(f"DR08: {control_id} names {repeated!r} more than once")
+    return problems
+
+
+def _dr09_condition_state(parsed: Parsed) -> list[str]:
+    """Every condition state is one of `condition_states`."""
+    states = _sem_list(parsed, "condition_states")
+    if states is None:
+        return []
+    return [
+        f"DR09: {control_id} has condition state {state!a}, outside condition_states"
+        for control_id, pairs in _published_rules(parsed)
+        for _, state in pairs
+        if not _same(state, states)
+    ]
+
+
+def _dr10_rule_without_publication(parsed: Parsed) -> list[str]:
+    """Only a RULE_PUBLISHED control carries a rule."""
+    controls = _controls(parsed)
+    if controls is None:
+        return []
+    return [
+        f"DR10: {control['control_id']} carries a rule without being RULE_PUBLISHED"
+        for control in controls
+        if control["not_applicable_decision_state"] != RULE_PUBLISHED
+        and control["not_applicable_rule"] is not None
+    ]
+
+
+def _dr11_missing_resolution_row(parsed: Parsed) -> list[str]:
+    """Each of the five required (decision_state, condition) pairs has a resolution row."""
+    rows = _sem_list(parsed, "resolution")
+    if rows is None:
+        return []
+    pairs = [_row_pair(row) for row in rows]
+    return [
+        f"DR11: no resolution row for {pair!r}"
+        for pair in REQUIRED_PAIRS
+        if not _same(pair, pairs)
+    ]
+
+
+def _dr12_extra_resolution_row(parsed: Parsed) -> list[str]:
+    """No resolution pair is repeated, and every row's pair is one of the five required."""
+    rows = _sem_list(parsed, "resolution")
+    if rows is None:
+        return []
+    problems: list[str] = []
+    seen: list[tuple[str, str]] = []
+    for index, row in enumerate(rows):
+        pair = _row_pair(row)
+        if pair is None or not _same(pair, REQUIRED_PAIRS):
+            problems.append(f"DR12: resolution[{index}] {pair!a} is not a required pair")
+        elif _same(pair, seen):
+            problems.append(f"DR12: resolution[{index}] repeats {pair!r}")
+        else:
+            seen.append(pair)
+    return problems
+
+
+def _dr13_resolution_result(parsed: Parsed) -> list[str]:
+    """Every resolution row's result is one of `applicability_vocabulary`."""
+    rows = _sem_list(parsed, "resolution")
+    vocabulary = _str_list(parsed.doc.get("applicability_vocabulary"))
+    if rows is None or vocabulary is None:
+        return []
+    problems: list[str] = []
+    for row in rows:
+        pair = _row_pair(row)
+        if pair is None:
+            continue
+        result = row.get("result")
+        if not _same(result, vocabulary):
+            problems.append(
+                f"DR13: the {pair!r} row has result {result!a}, "
+                "outside applicability_vocabulary"
+            )
+    return problems
+
+
+def _dr14_semantics_flags(parsed: Parsed) -> list[str]:
+    """The flags the reader relies on are exactly true."""
+    sem = _semantics(parsed)
+    if sem is None:
+        return []
+    return [
+        f"DR14: not_applicable_semantics.{flag} is not true"
+        for flag in SEMANTICS_FLAGS
+        if isinstance(sem.get(flag), bool) and sem.get(flag) is not True
+    ]
+
+
+def _dr15_record_schema(parsed: Parsed) -> list[str]:
+    """The record is valid against the target classification schema, itself a valid schema."""
+    return _schema_problems(parsed.schema, parsed.record)
+
+
+def _dr16_control_order(parsed: Parsed) -> list[str]:
+    """`control_id`s are strictly ascending (no repeat, no out-of-order pair)."""
+    controls = _controls(parsed)
+    if controls is None:
+        return []
+    ids = [control["control_id"] for control in controls]
+    return [
+        f"DR16: {first!a} is followed by {second!a}, not strictly ascending"
+        for first, second in [(ids[i - 1], ids[i]) for i in range(1, len(ids))]
+        if not first < second
+    ]
+
+
+def _sidecar_form(data: bytes) -> bool:
+    """Exactly 40 lowercase hex characters then one LF."""
+    return (
+        len(data) == 41
+        and data[40:] == b"\n"
+        and all(HEX_DIGITS.count(byte) == 1 for byte in data[:40])
+    )
+
+
+def _dr17_sidecar_form(parsed: Parsed) -> list[str]:
+    """The sidecar is exactly 40 lowercase hex characters then one LF."""
+    if _sidecar_form(parsed.inputs.sidecar_bytes):
+        return []
+    return ["DR17: the sidecar is not exactly 40 lowercase hex characters then one LF"]
+
+
+def _dr18_blob(parsed: Parsed) -> list[str]:
+    """The blob id of the authority bytes is the one the sidecar names (DR17's form only)."""
+    data = parsed.inputs.sidecar_bytes
+    if not _sidecar_form(data):
+        return []
+    recorded = data[:40].decode("ascii")
+    actual = blob_id(parsed.inputs.authority_bytes)
+    if actual == recorded:
+        return []
+    return [f"DR18: the authority bytes are blob {actual}, the sidecar names {recorded}"]
+
+
+def _dr19_uniform_prerequisites(parsed: Parsed) -> list[str]:
+    """Every control carries the same prerequisites and the same unknown treatment."""
+    controls = _controls(parsed)
+    if controls is None:
+        return []
+    first = controls[0]
+    problems: list[str] = []
+    for control in controls[1:]:
+        for field in ("classification_prerequisites", "classification_unknown_treatment"):
+            if control[field] != first[field]:
+                problems.append(
+                    f"DR19: {control['control_id']} {field} differs from "
+                    f"{first['control_id']}'s"
+                )
+    return problems
+
+
+def _cell_text_ok(value: str) -> bool:
+    return all(0x20 <= ord(char) <= 0x7E and char != "|" for char in value)
+
+
+def _dr20_cell_text(parsed: Parsed) -> list[str]:
+    """Every value rendered into a view cell is printable ASCII without `|` (never escaped)."""
+    controls = _controls(parsed)
+    if controls is None:
+        return []
+    problems: list[str] = []
+    for control in controls:
+        cells = (
+            ("control_id", control["control_id"]),
+            ("control_name", control["control_name"]),
+            ("decision_state", control["not_applicable_decision_state"]),
+            ("default_applicability_result", control["default_applicability_result"]),
+            ("not_applicable_rule", compact_rule(control["not_applicable_rule"])),
+        )
+        problems.extend(
+            f"DR20: {control['control_id']!a} {name} holds a character a view cell "
+            "cannot carry"
+            for name, value in cells
+            if isinstance(value, str) and not _cell_text_ok(value)
+        )
+    return problems
+
+
+def _dr21_cr_byte(parsed: Parsed) -> list[str]:
+    """Neither the authority nor the record bytes hold a CR byte (refused, never normalised)."""
+    problems: list[str] = []
+    if parsed.inputs.authority_bytes.count(b"\r"):
+        problems.append("DR21: the authority bytes hold a CR byte")
+    if parsed.inputs.record_bytes.count(b"\r"):
+        problems.append("DR21: the record bytes hold a CR byte")
+    return problems
+
+
+def _dr22_fact_presence(parsed: Parsed) -> list[str]:
+    """Every rule condition field a published rule names is a fact of the record."""
+    fields = _sem_list(parsed, "rule_condition_fields")
+    facts = parsed.record.get("facts")
+    if fields is None or not isinstance(facts, dict):
+        return []
+    return [
+        f"DR22: {control_id} names {field!a}, which the record's facts do not hold"
+        for control_id, pairs in _published_rules(parsed)
+        for field, _ in pairs
+        if _same(field, fields) and field not in facts
+    ]
+
+
+REFUSAL_RULES: dict[str, Callable[[Parsed], list[str]]] = {
+    "DR01": _dr01_semantics_keys,
+    "DR02": _dr02_decision_states,
+    "DR03": _dr03_state_outside_the_three,
+    "DR04": _dr04_control_fields,
+    "DR05": _dr05_field_outside_condition_fields,
+    "DR06": _dr06_field_not_usable,
+    "DR07": _dr07_rule_shape,
+    "DR08": _dr08_repeated_field,
+    "DR09": _dr09_condition_state,
+    "DR10": _dr10_rule_without_publication,
+    "DR11": _dr11_missing_resolution_row,
+    "DR12": _dr12_extra_resolution_row,
+    "DR13": _dr13_resolution_result,
+    "DR14": _dr14_semantics_flags,
+    "DR15": _dr15_record_schema,
+    "DR16": _dr16_control_order,
+    "DR17": _dr17_sidecar_form,
+    "DR18": _dr18_blob,
+    "DR19": _dr19_uniform_prerequisites,
+    "DR20": _dr20_cell_text,
+    "DR21": _dr21_cr_byte,
+    "DR22": _dr22_fact_presence,
+}
+
+
+def reader_problems(inputs: ReaderInputs) -> list[str]:
+    """DR00 problems if parsing fails; else every rule of `REFUSAL_RULES`, none masking another."""
+    parsed, problems = parse_inputs(inputs)
+    if parsed is None:
+        return problems
+    for tag in sorted(REFUSAL_RULES):
+        problems.extend(REFUSAL_RULES[tag](parsed))
+    return problems
+
+
+def resolution_table(doc: dict) -> dict[tuple[str, str], str]:
+    """The copy's resolution rows keyed by (decision_state, condition)."""
+    rows = doc["not_applicable_semantics"]["resolution"]
+    return {(row["decision_state"], row["condition"]): row["result"] for row in rows}
+
+
+def condition_key(rule: dict, facts: dict, condition_states: list) -> str:
+    """The resolution condition of a RULE_PUBLISHED control's rule for these facts.
+
+    Every named field is checked for a state outside `condition_states` before any condition is
+    compared (statement 6, `no_short_circuit`); comparison is whole-value equality only.
+    """
+    named = [condition["field"] for condition in rule["conditions"]]
+    unknown = [field for field in named if not _same(facts[field], condition_states)]
+    if unknown:
+        return ANY_UNKNOWN
+    if all(facts[c["field"]] == c["state"] for c in rule["conditions"]):
+        return ALL_MET
+    return NOT_ALL_MET
+
+
+def read_decisions(inputs: ReaderInputs) -> DecisionRead:
+    """Every control's decision, resolved through the copy's rows; refuse on any problem."""
+    problems = reader_problems(inputs)
+    if problems:
+        raise DecisionReaderRefusal(problems)
+    parsed, _ = parse_inputs(inputs)
+    assert parsed is not None
+    doc, record = parsed.doc, parsed.record
+    sem = doc["not_applicable_semantics"]
+    table = resolution_table(doc)
+    facts = record["facts"]
+    decisions: list[Decision] = []
+    for control in doc["controls"]:
+        state = control["not_applicable_decision_state"]
+        rule = control["not_applicable_rule"]
+        if state == RULE_PUBLISHED:
+            condition = condition_key(rule, facts, sem["condition_states"])
+        else:
+            condition = ALWAYS
+        decisions.append(
+            Decision(
+                control_id=control["control_id"],
+                control_name=control["control_name"],
+                decision_state=state,
+                result=table[(state, condition)],
+                resolution_condition=condition,
+                not_applicable_rule=compact_rule(rule),
+                default_applicability_result=control["default_applicability_result"],
+            )
+        )
+    first = doc["controls"][0]
+    state_counts = tuple(
+        (name, sum(1 for c in doc["controls"] if c["not_applicable_decision_state"] == name))
+        for name in sem["decision_states"]
+    )
+    result_counts = tuple(
+        (name, sum(1 for d in decisions if d.result == name))
+        for name in doc["applicability_vocabulary"]
+    )
+    return DecisionRead(
+        authority_path=inputs.authority_path,
+        authority_blob=inputs.sidecar_bytes[:40].decode("ascii"),
+        authority_id=doc["authority_id"],
+        authority_version=doc["version"],
+        record_path=inputs.record_path,
+        target_repository=record["target"]["repository"],
+        target_commit=record["target"]["commit"],
+        facts=tuple((name, value) for name, value in facts.items()),
+        prerequisites=tuple(first["classification_prerequisites"]),
+        unknown_treatment=first["classification_unknown_treatment"],
+        state_counts=state_counts,
+        result_counts=result_counts,
+        decisions=tuple(decisions),
+    )
+
+
+VIEW_COLUMNS: Final[tuple[str, ...]] = (
+    "control_id",
+    "control_name",
+    "decision_state",
+    "result",
+    "resolution_condition",
+    "not_applicable_rule",
+    "default_applicability_result",
+)
+
+
+def render_decision_view(read: DecisionRead) -> bytes:
+    """The decision view (D61-03, D61-06): ASCII, LF only, one trailing LF."""
+    lines: list[str] = [
+        f"# EMS {read.authority_version} decision view (Hayes)",
+        "",
+        (
+            "Written by code (render_decision_view in src/hayes_verify/ems_v2_decision_reader.py) "
+            "from the vendored copy and the target record named below. It rules on nothing."
+        ),
+        "",
+        f"authority_copy: {read.authority_path}",
+        f"authority_blob: {read.authority_blob}",
+        f"authority_id: {read.authority_id}",
+        f"authority_version: {read.authority_version}",
+        f"target_record: {read.record_path}",
+        f"target_repository: {read.target_repository}",
+        f"target_commit: {read.target_commit}",
+    ]
+    lines.extend(f"fact_{name}: {state}" for name, state in read.facts)
+    lines.append("classification_prerequisites: " + ", ".join(read.prerequisites))
+    lines.append(f"classification_unknown_treatment: {read.unknown_treatment}")
+    lines.append(f"controls: {len(read.decisions)}")
+    lines.extend(f"decision_state_{name}: {count}" for name, count in read.state_counts)
+    lines.extend(f"result_{name}: {count}" for name, count in read.result_counts)
+    lines.append("")
+    lines.append(
+        "classification_prerequisites, classification_unknown_treatment and "
+        "default_applicability_result are copied from the copy and are not applied (D61-01)."
+    )
+    lines.append("")
+    lines.append("| " + " | ".join(VIEW_COLUMNS) + " |")
+    lines.append("|" + "---|" * len(VIEW_COLUMNS))
+    for decision in read.decisions:
+        lines.append("| " + " | ".join(decision) + " |")
+    return ("\n".join(lines) + "\n").encode("ascii")
+
+
+def load_inputs(repo_root: Path) -> ReaderInputs:
+    """The thin loader (D61-04): the four files' bytes, read through pathlib only."""
+    return ReaderInputs(
+        authority_bytes=(repo_root / AUTHORITY_PATH).read_bytes(),
+        sidecar_bytes=(repo_root / SIDECAR_PATH).read_bytes(),
+        record_bytes=(repo_root / RECORD_PATH).read_bytes(),
+        schema_bytes=(repo_root / SCHEMA_PATH).read_bytes(),
+        authority_path=AUTHORITY_PATH,
+        record_path=RECORD_PATH,
+    )

@@ -1,0 +1,652 @@
+"""EREAD-01 and SC1 (plan 61-01): the EMS 2.0.3 decision reader and its consumption rules.
+
+It tests `hayes_verify.ems_v2_decision_reader` over the vendored v2 copy and the Phase 60 record,
+and over synthetic throwaway repositories written under pytest's `tmp_path` (D22-08): the three
+consumption rules (NO_RULE_WILL_BE_PUBLISHED is a decision, NOT_YET_DECIDED is undecided, UNKNOWN
+never yields NOT_APPLICABLE), that every result follows the copy's resolution rows, and that every
+shape problem refuses the whole read. Each refusal rule DR01-DR22 has an in-memory load-bearing leg:
+the control is clean, a mutant arms the rule and trips only it, the rule is disarmed through
+`monkeypatch.context()` on `REFUSAL_RULES`, then restored. It reads no planning record and rules
+on nothing.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_ems_v2_decision_reader.py
+"""
+
+from __future__ import annotations
+
+import ast
+import hashlib
+import itertools
+import json
+from collections.abc import Callable
+from functools import lru_cache
+from pathlib import Path
+from typing import Final
+
+import pytest
+
+import hayes_verify.ems_v2_decision_reader as reader
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+STATES: Final[tuple[str, ...]] = ("KNOWN_TRUE", "KNOWN_FALSE", "UNKNOWN")
+FACTS: Final[tuple[str, ...]] = (
+    "production",
+    "internet_exposed",
+    "contains_customer_data",
+    "ai_enabled",
+    "owner",
+    "tier",
+    "service_criticality",
+    "data_classification",
+)
+RULE_FIELDS: Final[tuple[str, ...]] = FACTS[:4]
+NO_RULE: Final[str] = "NO_RULE_WILL_BE_PUBLISHED"
+NOT_YET: Final[str] = "NOT_YET_DECIDED"
+PUBLISHED: Final[str] = "RULE_PUBLISHED"
+APPLICABLE: Final[str] = "APPLICABLE"
+NOT_APPLICABLE: Final[str] = "NOT_APPLICABLE"
+UNRESOLVED: Final[str] = "APPLICABILITY_UNRESOLVED"
+ALWAYS: Final[str] = "ALWAYS"
+ALL_MET: Final[str] = "ALL_NAMED_FIELDS_KNOWN_AND_ALL_CONDITIONS_MET"
+NOT_ALL_MET: Final[str] = "ALL_NAMED_FIELDS_KNOWN_AND_NOT_ALL_CONDITIONS_MET"
+ANY_UNKNOWN: Final[str] = "ANY_NAMED_FIELD_UNKNOWN"
+
+# Pre-registered figures (61-01 Common rules), literals, never derived from the reader.
+ALL_IDS: Final[tuple[str, ...]] = tuple(f"EMS-CTRL-{n:03d}" for n in range(1, 81))
+NO_RULE_IDS: Final[tuple[str, ...]] = tuple(
+    f"EMS-CTRL-{n:03d}"
+    for n in (9, 10, 11, 12, 13, 14, 15, 17, 18, 19, 20, 21, 22, 33, 42, 62, 75, 79)
+)
+RULE_IDS: Final[tuple[str, ...]] = ("EMS-CTRL-030", "EMS-CTRL-039", "EMS-CTRL-052")
+NOT_YET_IDS: Final[tuple[str, ...]] = tuple(
+    cid for cid in ALL_IDS if cid not in NO_RULE_IDS and cid not in RULE_IDS
+)
+PRODUCTION_RULE: Final[str] = (
+    '{"combination":"ALL_CONDITIONS_MUST_MATCH",'
+    '"conditions":[{"field":"production","state":"KNOWN_FALSE"}]}'
+)
+AI_RULE: Final[str] = (
+    '{"combination":"ALL_CONDITIONS_MUST_MATCH",'
+    '"conditions":[{"field":"ai_enabled","state":"KNOWN_FALSE"}]}'
+)
+RULE_TEXTS: Final[dict[str, str]] = {
+    "EMS-CTRL-030": PRODUCTION_RULE,
+    "EMS-CTRL-039": PRODUCTION_RULE,
+    "EMS-CTRL-052": AI_RULE,
+}
+STATE_COUNTS: Final[dict[str, int]] = {PUBLISHED: 3, NO_RULE: 18, NOT_YET: 59}
+
+Inputs = reader.ReaderInputs
+Mutate = Callable[[reader.ReaderInputs], reader.ReaderInputs]
+Edit = Callable[[dict], None]
+
+
+def git_blob_id(data: bytes) -> str:
+    """The git blob object id of `data` (as `tests/test_ems_v2_pin_copy.py::git_blob_id`)."""
+    return hashlib.sha1(b"blob %d\x00" % len(data) + data).hexdigest()
+
+
+def _has_tag(problems: list[str], tag: str) -> bool:
+    return any(problem.startswith(tag + ":") for problem in problems)
+
+
+@lru_cache(maxsize=1)
+def real_inputs() -> reader.ReaderInputs:
+    return reader.load_inputs(REPO_ROOT)
+
+
+def _with_bytes(inputs: Inputs, **fields: object) -> Inputs:
+    return inputs._replace(**fields)
+
+
+def _with_doc(inputs: Inputs, edit: Edit) -> Inputs:
+    """The copy edited in memory, re-serialised, with the sidecar recomputed for the new bytes."""
+    doc = json.loads(inputs.authority_bytes)
+    edit(doc)
+    data = (json.dumps(doc, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    sidecar = (git_blob_id(data) + "\n").encode("ascii")
+    return _with_bytes(inputs, authority_bytes=data, sidecar_bytes=sidecar)
+
+
+def _with_record(inputs: Inputs, edit: Edit) -> Inputs:
+    """The record edited in memory, re-serialised with its key order kept."""
+    record = json.loads(inputs.record_bytes)
+    edit(record)
+    data = (json.dumps(record, indent=2) + "\n").encode("utf-8")
+    return _with_bytes(inputs, record_bytes=data)
+
+
+def _throwaway_repo(tmp_path: Path, inputs: Inputs) -> Path:
+    """The four inputs written at their loader paths under `tmp_path` (a D22-08 throwaway repo)."""
+    for relative, data in (
+        (reader.AUTHORITY_PATH, inputs.authority_bytes),
+        (reader.SIDECAR_PATH, inputs.sidecar_bytes),
+        (reader.RECORD_PATH, inputs.record_bytes),
+        (reader.SCHEMA_PATH, inputs.schema_bytes),
+    ):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    return tmp_path
+
+
+def _read_in_repo(tmp_path: Path, inputs: Inputs) -> reader.DecisionRead:
+    return reader.read_decisions(reader.load_inputs(_throwaway_repo(tmp_path, inputs)))
+
+
+def _facts(inputs: Inputs | None = None, **changes: str) -> Inputs:
+    """The record with the named facts changed."""
+
+    def edit(record: dict) -> None:
+        for name, state in changes.items():
+            assert name in record["facts"], name
+            record["facts"][name] = state
+
+    return _with_record(inputs or real_inputs(), edit)
+
+
+def _all_facts(state: str) -> Inputs:
+    return _facts(**{name: state for name in FACTS})
+
+
+def _results(read: reader.DecisionRead) -> dict[str, tuple[str, str, str]]:
+    return {
+        d.control_id: (d.decision_state, d.resolution_condition, d.result)
+        for d in read.decisions
+    }
+
+
+def _counts(read: reader.DecisionRead) -> tuple[int, int, int]:
+    """(unresolved, applicable, not applicable)."""
+    counts = dict(read.result_counts)
+    return (counts[UNRESOLVED], counts[APPLICABLE], counts[NOT_APPLICABLE])
+
+
+def _control(doc: dict, control_id: str) -> dict:
+    for control in doc["controls"]:
+        if control["control_id"] == control_id:
+            return control
+    raise AssertionError(control_id)
+
+
+def _first_in_state(doc: dict, state: str) -> dict:
+    for control in doc["controls"]:
+        if control["not_applicable_decision_state"] == state:
+            return control
+    raise AssertionError(state)
+
+
+def _row(doc: dict, state: str, condition: str) -> dict:
+    for row in doc["not_applicable_semantics"]["resolution"]:
+        if row["decision_state"] == state and row["condition"] == condition:
+            return row
+    raise AssertionError((state, condition))
+
+
+def _assert_load_bearing(monkeypatch: pytest.MonkeyPatch, tag: str, mutate: Mutate) -> None:
+    """Control clean, armed (and only this tag), refused, disarmed, restored (61-01 Common)."""
+    control = reader.reader_problems(real_inputs())
+    assert not _has_tag(control, tag), control
+    mutant = mutate(real_inputs())
+    assert mutant != real_inputs()
+    armed = reader.reader_problems(mutant)
+    assert armed, tag
+    assert all(problem.startswith(tag + ":") for problem in armed), armed
+    with pytest.raises(reader.DecisionReaderRefusal) as caught:
+        reader.read_decisions(mutant)
+    assert tag + ":" in str(caught.value)
+    with monkeypatch.context() as patch:
+        patch.setitem(reader.REFUSAL_RULES, tag, lambda parsed: [])
+        assert not _has_tag(reader.reader_problems(mutant), tag)
+    assert _has_tag(reader.reader_problems(mutant), tag)
+
+
+# --- consumption rules over the real copy and throwaway repositories -----------------------------
+
+
+def test_the_real_copy_and_record_have_no_problem() -> None:
+    assert reader.reader_problems(real_inputs()) == []
+
+
+def test_no_rule_published_is_a_decision_never_not_applicable(tmp_path: Path) -> None:
+    read = _read_in_repo(tmp_path, _all_facts("KNOWN_FALSE"))
+    results = _results(read)
+    for cid in NO_RULE_IDS:
+        assert results[cid] == (NO_RULE, ALWAYS, APPLICABLE), cid
+    assert _counts(read) == (59, 18, 3)
+    assert [cid for cid, row in results.items() if row[0] == NO_RULE] == list(NO_RULE_IDS)
+    assert all(row[2] != NOT_APPLICABLE for row in results.values() if row[0] == NO_RULE)
+
+
+def test_not_yet_decided_shows_undecided(tmp_path: Path) -> None:
+    for index, state in enumerate(STATES):
+        read = _read_in_repo(tmp_path / str(index), _all_facts(state))
+        results = _results(read)
+        assert [cid for cid, row in results.items() if row[0] == NOT_YET] == list(NOT_YET_IDS)
+        for cid in NOT_YET_IDS:
+            assert results[cid] == (NOT_YET, ALWAYS, UNRESOLVED), (state, cid)
+
+
+def test_unknown_named_field_is_unresolved(tmp_path: Path) -> None:
+    read = _read_in_repo(tmp_path, _facts(production="UNKNOWN"))
+    results = _results(read)
+    for cid in ("EMS-CTRL-030", "EMS-CTRL-039"):
+        assert results[cid] == (PUBLISHED, ANY_UNKNOWN, UNRESOLVED), cid
+    assert results["EMS-CTRL-052"] == (PUBLISHED, NOT_ALL_MET, APPLICABLE)
+    assert _counts(read) == (61, 19, 0)
+
+
+def test_unknown_named_field_is_unresolved_even_when_another_condition_fails(
+    tmp_path: Path,
+) -> None:
+    production = {"field": "production", "state": "KNOWN_FALSE"}
+    ai_enabled = {"field": "ai_enabled", "state": "KNOWN_FALSE"}
+    facts = _facts(production="KNOWN_TRUE", ai_enabled="UNKNOWN")
+    for index, order in enumerate(([production, ai_enabled], [ai_enabled, production])):
+
+        def edit(doc: dict, order: list[dict] = order) -> None:
+            _control(doc, "EMS-CTRL-030")["not_applicable_rule"]["conditions"] = order
+
+        read = _read_in_repo(tmp_path / str(index), _with_doc(facts, edit))
+        assert _results(read)["EMS-CTRL-030"] == (PUBLISHED, ANY_UNKNOWN, UNRESOLVED), index
+
+
+def test_unknown_never_resolves_to_not_applicable() -> None:
+    doc = json.loads(real_inputs().authority_bytes)
+    named = {
+        control["control_id"]: [c["field"] for c in control["not_applicable_rule"]["conditions"]]
+        for control in doc["controls"]
+        if control["not_applicable_rule"] is not None
+    }
+    assert sorted(named) == list(RULE_IDS)
+    seen_not_applicable = 0
+    assignments = list(itertools.product(STATES, repeat=len(RULE_FIELDS)))
+    assert len(assignments) == 81
+    for assignment in assignments:
+        facts = dict(zip(RULE_FIELDS, assignment, strict=True))
+        read = reader.read_decisions(_facts(**facts))
+        for decision in read.decisions:
+            if decision.decision_state != PUBLISHED:
+                assert decision.result != NOT_APPLICABLE, (assignment, decision)
+                continue
+            if any(facts[field] == "UNKNOWN" for field in named[decision.control_id]):
+                assert decision.result != NOT_APPLICABLE, (assignment, decision)
+                assert decision.result == UNRESOLVED, (assignment, decision)
+            seen_not_applicable += decision.result == NOT_APPLICABLE
+    assert seen_not_applicable > 0
+
+
+def test_rule_published_all_conditions_met_is_not_applicable(tmp_path: Path) -> None:
+    read = _read_in_repo(tmp_path, _facts(production="KNOWN_FALSE", ai_enabled="KNOWN_FALSE"))
+    results = _results(read)
+    for cid in RULE_IDS:
+        assert results[cid] == (PUBLISHED, ALL_MET, NOT_APPLICABLE), cid
+
+
+def test_rule_published_not_all_conditions_met_is_applicable(tmp_path: Path) -> None:
+    read = _read_in_repo(tmp_path, real_inputs())
+    results = _results(read)
+    for cid in RULE_IDS:
+        assert results[cid] == (PUBLISHED, NOT_ALL_MET, APPLICABLE), cid
+    assert _counts(read) == (59, 21, 0)
+    assert dict(read.state_counts) == STATE_COUNTS
+    assert [d.control_id for d in read.decisions] == list(ALL_IDS)
+    for decision in read.decisions:
+        assert decision.not_applicable_rule == RULE_TEXTS.get(decision.control_id, "none")
+        assert decision.default_applicability_result == UNRESOLVED
+    record = json.loads(real_inputs().record_bytes)
+    assert read.target_commit == record["target"]["commit"]
+    assert read.target_repository == record["target"]["repository"]
+    assert read.facts == tuple(record["facts"].items())
+    assert read.authority_blob == real_inputs().sidecar_bytes.decode("ascii")[:40]
+    assert read.authority_path == reader.AUTHORITY_PATH
+    assert read.record_path == reader.RECORD_PATH
+    assert read.authority_version == "2.0.3"
+
+
+def test_the_result_follows_the_copy_resolution_rows() -> None:
+    doc = json.loads(real_inputs().authority_bytes)
+    vocabulary = doc["applicability_vocabulary"]
+    reach = {
+        ("NOT_YET_DECIDED", ALWAYS): real_inputs(),
+        (NO_RULE, ALWAYS): real_inputs(),
+        (PUBLISHED, ALL_MET): _facts(production="KNOWN_FALSE", ai_enabled="KNOWN_FALSE"),
+        (PUBLISHED, NOT_ALL_MET): real_inputs(),
+        (PUBLISHED, ANY_UNKNOWN): _facts(production="UNKNOWN"),
+    }
+    assert len(doc["not_applicable_semantics"]["resolution"]) == 5
+    for row in doc["not_applicable_semantics"]["resolution"]:
+        pair = (row["decision_state"], row["condition"])
+        facts = reach[pair]
+        base = _results(reader.read_decisions(facts))
+        new = vocabulary[(vocabulary.index(row["result"]) + 1) % len(vocabulary)]
+        assert new != row["result"]
+
+        def edit(mutant: dict, pair: tuple[str, str] = pair, new: str = new) -> None:
+            _row(mutant, *pair)["result"] = new
+
+        changed = _results(reader.read_decisions(_with_doc(facts, edit)))
+        under = [cid for cid, value in base.items() if value[:2] == pair]
+        assert under, pair
+        for cid, value in base.items():
+            if value[:2] == pair:
+                assert changed[cid] == (*pair, new), (pair, cid)
+            else:
+                assert changed[cid] == value, (pair, cid)
+
+
+def test_prerequisites_unknown_treatment_and_default_are_shown_not_applied() -> None:
+    def edit(doc: dict) -> None:
+        for control in doc["controls"]:
+            control["classification_unknown_treatment"] = APPLICABLE
+            control["default_applicability_result"] = NOT_APPLICABLE
+
+    base = reader.read_decisions(real_inputs())
+    mutant = reader.read_decisions(_with_doc(real_inputs(), edit))
+    assert len(mutant.decisions) == 80
+    assert [d.result for d in mutant.decisions] == [d.result for d in base.decisions]
+    assert all(d.default_applicability_result == NOT_APPLICABLE for d in mutant.decisions)
+    assert mutant.unknown_treatment == APPLICABLE
+    assert base.unknown_treatment == UNRESOLVED
+    assert base.prerequisites == FACTS
+
+
+def test_unparsable_inputs_are_refused() -> None:
+    inputs = real_inputs()
+    cases = (
+        _with_bytes(inputs, authority_bytes=b"\xff"),
+        _with_bytes(inputs, record_bytes=b"{"),
+        _with_bytes(inputs, schema_bytes=b"[]"),
+        _with_bytes(inputs, authority_bytes=b"\xef\xbb\xbf" + inputs.authority_bytes),
+    )
+    for mutant in cases:
+        problems = reader.reader_problems(mutant)
+        assert len(problems) == 1 and problems[0].startswith("DR00:"), problems
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        assert caught.value.problems == tuple(problems)
+
+
+def test_a_refusal_lists_every_problem_and_returns_nothing() -> None:
+    def edit(doc: dict) -> None:
+        _first_in_state(doc, NOT_YET)["not_applicable_decision_state"] = "DEFERRED"
+        _row(doc, NO_RULE, ALWAYS)["result"] = "EXEMPT"
+
+    mutant = _with_doc(real_inputs(), edit)
+    result = None
+    with pytest.raises(reader.DecisionReaderRefusal) as caught:
+        result = reader.read_decisions(mutant)
+    assert result is None
+    problems = caught.value.problems
+    assert {problem.split(":")[0] for problem in problems} == {"DR03", "DR13"}
+    assert "DR03:" in str(caught.value) and "DR13:" in str(caught.value)
+
+
+def test_the_refusal_table_is_exactly_dr01_to_dr22() -> None:
+    tags = [f"DR{n:02d}" for n in range(1, 23)]
+    assert sorted(reader.REFUSAL_RULES) == tags
+    tree = ast.parse(Path(__file__).read_bytes().decode("ascii"))
+    legs = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name.endswith("_rule_is_load_bearing")
+    ]
+    assert len(legs) == 22
+    owners: dict[str, set[str]] = {}
+    for leg in legs:
+        found: set[str] = set()
+        for node in ast.walk(leg):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "_assert_load_bearing"
+            ):
+                argument = node.args[1]
+                assert isinstance(argument, ast.Constant), leg.name
+                found.add(argument.value)
+        assert len(found) == 1, (leg.name, found)
+        for tag in found:
+            owners.setdefault(tag, set()).add(leg.name)
+    assert sorted(owners) == tags
+    assert all(len(names) == 1 for names in owners.values()), owners
+
+
+def test_the_module_never_bypasses_a_check() -> None:
+    source = Path(__file__).read_bytes().decode("utf-8")
+    tokens = ("pytest." + "sk" + "ip", "sk" + "ipif", "importorsk" + "ip", "x" + "fail")
+    for token in tokens:
+        assert token not in source, token
+
+
+# --- the 22 load-bearing legs (in memory only) -------------------------------------------------
+
+
+def _doc_mutant(edit: Edit) -> Mutate:
+    return lambda inputs: _with_doc(inputs, edit)
+
+
+def _sem(doc: dict) -> dict:
+    return doc["not_applicable_semantics"]
+
+
+def _rule_030(doc: dict) -> dict:
+    return _control(doc, "EMS-CTRL-030")["not_applicable_rule"]
+
+
+def test_the_semantics_keys_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    _assert_load_bearing(monkeypatch, "DR01", _doc_mutant(lambda d: _sem(d).pop("resolution")))
+    _assert_load_bearing(
+        monkeypatch, "DR01", _doc_mutant(lambda d: d.pop("applicability_vocabulary"))
+    )
+
+
+def test_the_decision_states_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        _sem(doc)["decision_states"].append("MAYBE_LATER")
+
+    _assert_load_bearing(monkeypatch, "DR02", _doc_mutant(edit))
+
+
+def test_the_state_outside_the_three_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        _first_in_state(doc, NOT_YET)["not_applicable_decision_state"] = "DEFERRED"
+
+    _assert_load_bearing(monkeypatch, "DR03", _doc_mutant(edit))
+
+
+def test_the_control_fields_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def drop_default(doc: dict) -> None:
+        _first_in_state(doc, NOT_YET).pop("default_applicability_result")
+
+    def replace_by_string(doc: dict) -> None:
+        doc["controls"][0] = "EMS-CTRL-001"
+
+    def empty(doc: dict) -> None:
+        doc["controls"] = []
+
+    def ill_typed(doc: dict) -> None:
+        _first_in_state(doc, NOT_YET)["control_name"] = 7
+
+    for edit in (drop_default, replace_by_string, empty, ill_typed):
+        _assert_load_bearing(monkeypatch, "DR04", _doc_mutant(edit))
+
+
+def test_the_field_outside_condition_fields_rule_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def edit(doc: dict) -> None:
+        _rule_030(doc)["conditions"][0]["field"] = "region"
+
+    _assert_load_bearing(monkeypatch, "DR05", _doc_mutant(edit))
+
+
+def test_the_field_not_usable_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        _sem(doc)["rule_condition_fields"].append("owner")
+        _rule_030(doc)["conditions"][0]["field"] = "owner"
+
+    _assert_load_bearing(monkeypatch, "DR06", _doc_mutant(edit))
+
+
+def test_the_rule_shape_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def null_rule(doc: dict) -> None:
+        _control(doc, "EMS-CTRL-030")["not_applicable_rule"] = None
+
+    def other_combination(doc: dict) -> None:
+        _rule_030(doc)["combination"] = "ANY_CONDITION"
+
+    def no_conditions(doc: dict) -> None:
+        _rule_030(doc)["conditions"] = []
+
+    def extra_key(doc: dict) -> None:
+        _rule_030(doc)["conditions"][0]["note"] = "x"
+
+    for edit in (null_rule, other_combination, no_conditions, extra_key):
+        _assert_load_bearing(monkeypatch, "DR07", _doc_mutant(edit))
+
+
+def test_the_repeated_field_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        conditions = _rule_030(doc)["conditions"]
+        conditions.extend(json.loads(json.dumps(conditions)))
+
+    _assert_load_bearing(monkeypatch, "DR08", _doc_mutant(edit))
+
+
+def test_the_condition_state_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        _control(doc, "EMS-CTRL-052")["not_applicable_rule"]["conditions"][0]["state"] = "UNKNOWN"
+
+    _assert_load_bearing(monkeypatch, "DR09", _doc_mutant(edit))
+
+
+def test_the_rule_without_publication_rule_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def edit(doc: dict) -> None:
+        rule = json.loads(json.dumps(_rule_030(doc)))
+        _control(doc, "EMS-CTRL-009")["not_applicable_rule"] = rule
+
+    _assert_load_bearing(monkeypatch, "DR10", _doc_mutant(edit))
+
+
+def test_the_missing_resolution_row_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        _sem(doc)["resolution"].remove(_row(doc, NO_RULE, ALWAYS))
+
+    _assert_load_bearing(monkeypatch, "DR11", _doc_mutant(edit))
+
+
+def test_the_extra_resolution_row_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def duplicate(doc: dict) -> None:
+        _sem(doc)["resolution"].append(dict(_row(doc, NOT_YET, ALWAYS)))
+
+    def extra_pair(doc: dict) -> None:
+        row = dict(_row(doc, NOT_YET, ALWAYS))
+        row["condition"] = ANY_UNKNOWN
+        _sem(doc)["resolution"].append(row)
+
+    for edit in (duplicate, extra_pair):
+        _assert_load_bearing(monkeypatch, "DR12", _doc_mutant(edit))
+
+
+def test_the_resolution_result_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        _row(doc, NO_RULE, ALWAYS)["result"] = "EXEMPT"
+
+    _assert_load_bearing(monkeypatch, "DR13", _doc_mutant(edit))
+
+
+def test_the_semantics_flags_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    for flag in ("decision_state_governs_resolved_result", "unknown_is_never_not_applicable"):
+
+        def edit(doc: dict, flag: str = flag) -> None:
+            _sem(doc)[flag] = False
+
+        _assert_load_bearing(monkeypatch, "DR14", _doc_mutant(edit))
+
+
+def test_the_record_schema_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def record_key(inputs: Inputs) -> Inputs:
+        return _with_record(inputs, lambda record: record.update(note="x"))
+
+    def schema_type(inputs: Inputs) -> Inputs:
+        schema = json.loads(inputs.schema_bytes)
+        schema["type"] = 7
+        return _with_bytes(inputs, schema_bytes=(json.dumps(schema) + "\n").encode("utf-8"))
+
+    _assert_load_bearing(monkeypatch, "DR15", record_key)
+    _assert_load_bearing(monkeypatch, "DR15", schema_type)
+
+
+def test_the_control_order_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def duplicate_id(doc: dict) -> None:
+        doc["controls"][1]["control_id"] = doc["controls"][0]["control_id"]
+
+    def swap(doc: dict) -> None:
+        controls = doc["controls"]
+        controls[0], controls[1] = controls[1], controls[0]
+
+    for edit in (duplicate_id, swap):
+        _assert_load_bearing(monkeypatch, "DR16", _doc_mutant(edit))
+
+
+def test_the_sidecar_form_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def upper(inputs: Inputs) -> Inputs:
+        return _with_bytes(inputs, sidecar_bytes=inputs.sidecar_bytes.upper())
+
+    def second_lf(inputs: Inputs) -> Inputs:
+        return _with_bytes(inputs, sidecar_bytes=inputs.sidecar_bytes + b"\n")
+
+    _assert_load_bearing(monkeypatch, "DR17", upper)
+    _assert_load_bearing(monkeypatch, "DR17", second_lf)
+
+
+def test_the_blob_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def other(inputs: Inputs) -> Inputs:
+        return _with_bytes(inputs, sidecar_bytes=(git_blob_id(b"other") + "\n").encode("ascii"))
+
+    _assert_load_bearing(monkeypatch, "DR18", other)
+
+
+def test_the_uniform_prerequisites_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def drop_prerequisite(doc: dict) -> None:
+        _first_in_state(doc, NOT_YET)["classification_prerequisites"].pop()
+
+    def other_treatment(doc: dict) -> None:
+        _first_in_state(doc, NOT_YET)["classification_unknown_treatment"] = APPLICABLE
+
+    for edit in (drop_prerequisite, other_treatment):
+        _assert_load_bearing(monkeypatch, "DR19", _doc_mutant(edit))
+
+
+def test_the_cell_text_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    for suffix in (" | x", "\nx", " caf\u00e9"):
+
+        def edit(doc: dict, suffix: str = suffix) -> None:
+            _first_in_state(doc, NOT_YET)["control_name"] += suffix
+
+        _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(edit))
+
+
+def test_the_cr_byte_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def authority_crlf(inputs: Inputs) -> Inputs:
+        data = inputs.authority_bytes.replace(b"\n", b"\r\n")
+        sidecar = (git_blob_id(data) + "\n").encode("ascii")
+        return _with_bytes(inputs, authority_bytes=data, sidecar_bytes=sidecar)
+
+    def record_crlf(inputs: Inputs) -> Inputs:
+        return _with_bytes(inputs, record_bytes=inputs.record_bytes.replace(b"\n", b"\r\n"))
+
+    _assert_load_bearing(monkeypatch, "DR21", authority_crlf)
+    _assert_load_bearing(monkeypatch, "DR21", record_crlf)
+
+
+def test_the_fact_presence_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    def edit(doc: dict) -> None:
+        _sem(doc)["rule_condition_fields"].append("region")
+        _rule_030(doc)["conditions"][0]["field"] = "region"
+
+    _assert_load_bearing(monkeypatch, "DR22", _doc_mutant(edit))

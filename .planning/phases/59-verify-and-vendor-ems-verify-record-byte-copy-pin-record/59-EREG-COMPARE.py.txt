@@ -5,6 +5,7 @@ before any phase-end run exists, so it cannot be tuned to the result.
 
 Usage (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -B <this file> --baseline <path> --phase-end <path>
+    ./.venv/Scripts/python.exe -B <this file> --baseline <path> --phase-end <path> [--runs A,B] [--uncompared C]
     ./.venv/Scripts/python.exe -B <this file> --self-test
 
 Output lines are FORMAT, EXIT, CHANGED, MISSING, ADDED, SKIPS and FINAL, then `RUNS <labels>` and `CHANGES <n>`. A
@@ -16,11 +17,20 @@ record with no run (FORMAT.noruns), a run with no node and no skip (FORMAT.nonod
 disagree with the parsed nodes and skips (FORMAT.final), an unknown `# ` key inside a run (FORMAT.header), and the
 older duplicate-run, stray-line, duplicate-node, pytest_exit-count, final-count and absent-run checks. FINAL reports
 a `# final:` difference with the timing text removed. `CHANGES` counts every line, as before.
+
+Plan 59-08 (WR59R2-03): a RUNSET leg, last, refuses a compared run set other than the pinned one (FORMAT.runs), a
+phase-end-only run not declared uncompared (FORMAT.runset), a baseline whose sha256 is not the pinned one
+(FORMAT.baseline), and byte-identical inputs (FORMAT.identical). The 4-argument form is pinned to the Phase 59 run set
+and baseline (`PHASE59_PIN`: runs A B, uncompared C, the committed baseline's sha256). The CLI options `--runs` and
+`--uncompared` (each at most once, comma-separated labels) replace the run-set pins, so a later phase pins its own run
+set without editing this check; the baseline sha256 pin is the constant and has no option. Any other option prints the
+usage line and exits 2.
 """
 
 from __future__ import annotations
 
 import copy
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -42,8 +52,15 @@ SUBRULES = (
     "FORMAT.duprun", "FORMAT.stray0", "FORMAT.stray", "FORMAT.dupnode", "FORMAT.exitcount", "FORMAT.finalcount",
     "FORMAT.noruns", "FORMAT.nonodes", "FORMAT.header", "FORMAT.final", "FORMAT.absent",
     "EXIT", "CHANGED", "MISSING", "ADDED", "SKIPS", "FINAL",
+    "FORMAT.runs", "FORMAT.runset", "FORMAT.baseline", "FORMAT.identical",
 )
 UNREACHABLE: dict[str, str] = {}
+
+# Plan 59-08 (WR59R2-03): the Phase 59 run-set and baseline pin. The sha256 is that of the committed
+# 59-EREG-BASELINE-RUN.txt (measured; the file holds no CR and equals its blob).
+PHASE59_PIN = {"runs": ("A", "B"), "uncompared": ("C",),
+               "baseline_sha256": "a6e2926d17e58b3e8c35f8f875f78fabf69751a8860e9616f0f1b2bf0c7d93f7"}
+LABEL_RE = re.compile(r"[A-Z][A-Z0-9]*")
 
 
 def _g(off, sid: str) -> bool:
@@ -200,14 +217,42 @@ def leg_final(b, p):
     return out
 
 
+def leg_runset(b, p):
+    """RUNSET (plan 59-08, WR59R2-03): the compared run set, the uncompared runs, the baseline identity and
+    identical inputs, judged against the pin `compare` was given. Unpinned (every m-table and e1-e18 run), it is
+    silent."""
+    off = b["off"]
+    pinned = b.get("pinned")
+    if pinned is None:
+        return []
+    out = []
+    compared = [x for x in b["order"] if x in p["runs"]]
+    want = list(pinned["runs"])
+    if compared != want and _g(off, "FORMAT.runs"):
+        out.append(f"FORMAT compared runs {compared} are not the pre-registered {want} [FORMAT.runs]")
+    for x in p["order"]:
+        if x not in b["runs"] and x not in pinned["uncompared"] and _g(off, "FORMAT.runset"):
+            out.append(f"FORMAT run {x} is only in the phase-end record and is not declared uncompared"
+                       " [FORMAT.runset]")
+    if b["sha256"] != pinned["baseline_sha256"] and _g(off, "FORMAT.baseline"):
+        out.append(f"FORMAT baseline sha256 {b['sha256']} is not the pinned {pinned['baseline_sha256']}"
+                   " [FORMAT.baseline]")
+    if b["sha256"] == p["sha256"] and _g(off, "FORMAT.identical"):
+        out.append("FORMAT the baseline and phase-end records are identical [FORMAT.identical]")
+    return out
+
+
 LEGS = {"FORMAT": leg_format, "EXIT": leg_exit, "CHANGED": leg_changed, "MISSING": leg_missing,
-        "ADDED": leg_added, "SKIPS": leg_skips, "FINAL": leg_final}
+        "ADDED": leg_added, "SKIPS": leg_skips, "FINAL": leg_final, "RUNSET": leg_runset}
 
 
-def compare(btext: str, ptext: str, legs: dict, off=frozenset()) -> tuple[list[str], list[str]]:
+def compare(btext: str, ptext: str, legs: dict, off=frozenset(), pinned=None) -> tuple[list[str], list[str]]:
     b, p = parse(btext, off), parse(ptext, off)
     b["off"] = off
     p["off"] = off
+    b["pinned"] = pinned
+    b["sha256"] = hashlib.sha256(btext.encode("utf-8")).hexdigest()
+    p["sha256"] = hashlib.sha256(ptext.encode("utf-8")).hexdigest()
     lines: list[str] = []
     for leg in legs.values():
         lines += leg(b, p)
@@ -245,7 +290,7 @@ def self_test() -> int:
         ("m5", "ADDED", SYN.replace("PASSED tests/b.py::t1\n", "PASSED tests/b.py::t1\nPASSED tests/b.py::t9\n")),
         ("m6", "SKIPS", SYN.replace("SKIPPED [1] tests/x.py:10: r", "SKIPPED [2] tests/x.py:10: r")),
     ]
-    total = 6 + 18
+    total = 6 + 18 + 5
     ok = 0
     try:
         ctl, _ = compare(SYN, SYN, LEGS)
@@ -365,10 +410,68 @@ def self_test() -> int:
             passed += 1
             print(f"{name} {sid} armed disarmed restored")
 
+    # ------------------------------------------------ strict pinned self-test (plan 59-08, WR59R2-03)
+    # Each entry is (name, target sid, (baseline text, phase-end text), pin, expected sid multiset), judged by the
+    # same armed / disarmed / restored logic with compare(..., pinned=pin). The pinned control gives no line.
+    syn_sha = hashlib.sha256(SYN.encode("utf-8")).hexdigest()
+    pin_syn = {"runs": ("A", "B"), "uncompared": ("C",), "baseline_sha256": syn_sha}
+    c_block = "# run: C\n# pytest_exit: 0\nPASSED tests/c.py::t1\n# final: 1 passed\n"
+    strict_pinned: list = []
+    try:
+        e23_cli = parse_cli(["--baseline", "b", "--phase-end", "p", "--runs", "A", "--uncompared", "C"])
+        if e23_cli is None:
+            raise ValueError("mutant not applicable: parse_cli refused the e23 arguments")
+        # the baseline sha256 override is made here, in the self-test, never by an option
+        e23_pin = dict(e23_cli["pinned"], baseline_sha256=syn_sha)
+        strict_pinned = [
+            ("e19", "FORMAT.runs", (SYN[:SYN.index("# run: B\n")], SYN), pin_syn,
+             ["FORMAT.runs", "FORMAT.runset", "FORMAT.baseline"]),
+            ("e20", "FORMAT.runset", (SYN, SYN + c_block), dict(pin_syn, uncompared=()), ["FORMAT.runset"]),
+            ("e21", "FORMAT.baseline", (sub(SYN, "# record: synthetic\n", "# record: synthetic2\n"), SYN), pin_syn,
+             ["FORMAT.baseline"]),
+            ("e22", "FORMAT.identical", (SYN, SYN), pin_syn, ["FORMAT.identical"]),
+            ("e23", "FORMAT.runs", (SYN, sub(SYN, "# record: synthetic\n", "# record: other\n")), e23_pin,
+             ["FORMAT.runs"]),
+        ]
+    except Exception as exc:  # an exception is a FAIL, never a catch
+        print(f"FAIL strict_pinned exception {exc!r}")
+    try:
+        got = compare(SYN, SYN + c_block, LEGS, pinned=pin_syn)[0]
+    except Exception as exc:  # an exception is a FAIL
+        got = [f"exception {exc!r}"]
+    if got:
+        control_ok = False
+        print(f"FAIL control pinned: {got}")
+    for name, sid, (bt, pt), pin, expected in strict_pinned:
+        reason = ""
+        try:
+            want = sorted(expected)
+            armed = compare(bt, pt, LEGS, pinned=pin)[0]
+            got = sorted(sids(armed))
+            if sid not in expected:
+                reason = f"target {sid} not in the expected sids {want}"
+            elif got != want:
+                reason = f"armed sids {got}, expected {want}"
+            else:
+                dis = sorted(sids(compare(copy.deepcopy(bt), copy.deepcopy(pt), LEGS, off=frozenset({sid}),
+                                          pinned=copy.deepcopy(pin))[0]))
+                want_dis = [x for x in want if x != sid]
+                if dis != want_dis or not len(dis) < len(want):
+                    reason = f"disarmed sids {dis}, expected {want_dis}"
+                elif compare(bt, pt, LEGS, pinned=pin)[0] != armed:
+                    reason = "restored run differs from the armed run"
+        except Exception as exc:  # an exception is a FAIL, never a catch
+            reason = f"exception {exc!r}"
+        if reason:
+            print(f"{name} FAIL {reason}")
+        else:
+            passed += 1
+            print(f"{name} {sid} armed disarmed restored")
+
     # Coverage: the gated sids equal SUBRULES, and every reachable sid is the target of a strict mutant.
     src = Path(__file__).read_bytes().decode("utf-8")
     gated = set(re.findall(r'_g\(off, "([A-Z]+(?:\.[a-z0-9_]+)?)"\)', src))
-    targets = {sid for _, sid, _, _ in strict}
+    targets = {sid for _, sid, _, _ in strict} | {sid for _, sid, _, _, _ in strict_pinned}
     reachable = set(SUBRULES) - set(UNREACHABLE)
     detail = []
     if len(SUBRULES) != len(set(SUBRULES)):
@@ -391,13 +494,56 @@ def self_test() -> int:
     return 0 if m_ok and control_ok and passed == total and coverage_ok else 1
 
 
+def _labels(value: str) -> tuple | None:
+    """Comma-separated run labels, each fullmatching LABEL_RE; None when any label does not."""
+    out = tuple(x for x in value.split(",") if x)
+    return out if all(LABEL_RE.fullmatch(x) for x in out) else None
+
+
+def parse_cli(argv: list[str]) -> dict | None:
+    """The 4-argument form followed by `--runs <labels>` and/or `--uncompared <labels>`, each at most once (plan
+    59-08, WR59R2-03, checker W2). Pure: starts from a copy of PHASE59_PIN, so the defaults are the Phase 59
+    values. `--runs` needs at least one label; `--uncompared` may be empty. Any other option (a `--baseline-sha256`
+    included: the baseline pin is the constant) returns None."""
+    if len(argv) < 4 or argv[0] != "--baseline" or argv[2] != "--phase-end" or (len(argv) - 4) % 2:
+        return None
+    pinned = dict(PHASE59_PIN)
+    seen: set = set()
+    for i in range(4, len(argv), 2):
+        key, value = argv[i], argv[i + 1]
+        if key in seen:
+            return None
+        seen.add(key)
+        if key == "--runs":
+            labels = _labels(value)
+            if not labels:
+                return None
+            pinned["runs"] = labels
+        elif key == "--uncompared":
+            labels = _labels(value)
+            if labels is None:
+                return None
+            pinned["uncompared"] = labels
+        else:
+            return None
+    return {"baseline": argv[1], "phase_end": argv[3], "pinned": pinned}
+
+
 def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         return self_test()
     if len(argv) == 4 and argv[0] == "--baseline" and argv[2] == "--phase-end":
         bt = Path(argv[1]).read_bytes().decode("utf-8")
         pt = Path(argv[3]).read_bytes().decode("utf-8")
-        lines, tail = compare(bt, pt, LEGS)
+        lines, tail = compare(bt, pt, LEGS, pinned=PHASE59_PIN)
+        for l in lines + tail:
+            print(l)
+        return 0 if not lines else 1
+    cli = parse_cli(argv)
+    if cli is not None:
+        bt = Path(cli["baseline"]).read_bytes().decode("utf-8")
+        pt = Path(cli["phase_end"]).read_bytes().decode("utf-8")
+        lines, tail = compare(bt, pt, LEGS, pinned=cli["pinned"])
         for l in lines + tail:
             print(l)
         return 0 if not lines else 1

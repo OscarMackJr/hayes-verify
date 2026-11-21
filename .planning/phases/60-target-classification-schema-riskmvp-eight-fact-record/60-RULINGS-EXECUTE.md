@@ -91,3 +91,34 @@ are copied exactly as the tool showed and returned them.
 - A further re-review writes to a new file, `60-REVIEW-R3.md`, with the prefixes `CR60R3-`, `WR60R3-` and `IN60R3-`.
   The 60-06 Task 1 gate is re-planned to read it.
 - No fact value has been asked or ruled. The eight-fact checkpoint (plan 60-06) has not been performed.
+
+## R60E-05 -- The re-review findings (R3)
+
+The orchestrator asked this through its own `AskUserQuestion` in the main session on 2026-11-21. It was asked alone,
+with `multiSelect` false and no subagent between the question and the answer. The option marked "(Recommended)" is the
+orchestrator's recommendation. The question, options and answer are copied below exactly as the tool showed and
+returned them.
+
+**Question as asked:** R60E-05 (plan 60-13). The re-review 60-REVIEW-R3.md (a0c83272f4) found 0 Critical, 1 Warning and 5 Info. WR60R2-01..04 are all closed. The one Warning, WR60R3-01, is in plan text, not code: the 60-06 pre-checkpoint gate never reads R3's warning count, and its "critical: 0" check matches any line of R3, not just the frontmatter. So a wrong agent-written gate line in 60-13-SUMMARY would pass. I confirmed both points in the 60-06 verify text. The line I actually committed reads STOP_R3_WARNINGS_TO_DEVELOPER, which is correct. How should WR60R3-01 be handled before the eight-fact checkpoint?
+
+**Header:** R60E-05
+
+**Options offered, in order:**
+- `Gap-close by plan edit (Recommended)` -- "Line-neutral edit to the 60-06 Task 1 verify: read critical and warning from R3's frontmatter only and require them to match the 60-13 gate line; re-check it with the reviewer's gate simulation cases; no code changes, so no further code re-review. Then the checkpoint."
+- `Carry the Warning` -- "Record WR60R3-01 as disclosed debt and go to the eight-fact checkpoint with the 60-06 gate as written."
+
+**Option selected (verbatim):** "Gap-close by plan edit (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Scope of R60E-05 as read by the orchestrator, stated so it can be corrected
+
+- WR60R3-01 is closed by a line-neutral edit to the 60-06 Task 1 verify, plus its action and acceptance lines:
+  - `critical` and `warning` are read from R3's frontmatter only;
+  - R3_CLEAN requires 0 and 0;
+  - the STOP_R3_WARNINGS line requires critical 0, warning above 0, and an R60E-05 selection that either begins
+    `"Carry` or is exactly `"Gap-close by plan edit (Recommended)"` with warning exactly 1 (the one ruled Warning).
+- The edit is re-checked against the reviewer's gate-simulation cases (SCRATCH `60-13-review/gate_sim.py`). No code
+  changes, so there is no further code re-review, as the selected option states.
+- IN60R3-01..05 stay as information.
+- No fact value has been asked or ruled. The eight-fact checkpoint (plan 60-06) has not been performed.

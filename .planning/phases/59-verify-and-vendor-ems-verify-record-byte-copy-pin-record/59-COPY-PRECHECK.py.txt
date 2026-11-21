@@ -1,0 +1,220 @@
+"""59-COPY-PRECHECK: the in-memory checks run on the EMS 2.0.3 authority copy before it is committed.
+
+Agent-written (plan 59-04 Task 1, orchestrator). It decides nothing, writes nothing, and its self-test runs in memory only.
+EPIN-01 and R59-02.
+
+Run with a full sha, never a bare interpreter (T-1-28):
+    ./.venv/Scripts/python.exe -B <this file> --copy docs/ems_v2/<name>.json --blob <40 hex>
+    ./.venv/Scripts/python.exe -B <this file> --scan-only <repo path>
+    ./.venv/Scripts/python.exe -B <this file> --self-test
+
+Legs (each problem starts with its tag):
+    K1  the path is under docs/ems_v2/ and the bytes are not empty
+    K2  sha1(b"blob <n>\\0" + bytes) equals --blob
+    K3  `git hash-object <path>` equals --blob
+    K4  the bytes decode as strict UTF-8
+    K5  the credential sweep's own `_is_offender(text)` is False
+    K6  the text parses as JSON and the acceptance-gate sweep's own `_is_acceptance_kind(document)` is False
+    K7  `git check-ignore -q` exits 1, `git check-attr -a` prints nothing, and core.autocrlf is `false`
+--scan-only runs K4 and K5, plus K6 when the path ends in .json.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import importlib.util
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+for _p in (ROOT, ROOT / "tests", ROOT / "src"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
+
+
+def _load(name: str, rel: str):
+    spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+try:
+    _is_offender = _load("p59_cred_sweep", "tests/test_aa4_suite_credential_sweep.py")._is_offender
+    _is_acceptance_kind = _load("p59_accept_gate", "tests/test_demo1b_acceptance_gate_record.py")._is_acceptance_kind
+except Exception as exc:  # a load failure is never a clean result
+    print(f"LOAD {type(exc).__name__}: {exc}")
+    sys.exit(2)
+
+
+def _git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True)
+
+
+def load(rel: str, blob: str | None) -> dict:
+    data = (ROOT / rel).read_bytes()
+    return {
+        "path": rel,
+        "data": data,
+        "blob": blob,
+        "hash_object": _git("hash-object", "--", rel).stdout.decode().strip(),
+        "check_ignore": _git("check-ignore", "-q", "--", rel).returncode,
+        "check_attr": _git("check-attr", "-a", "--", rel).stdout.decode().strip(),
+        "autocrlf": _git("config", "--get", "core.autocrlf").stdout.decode().strip(),
+    }
+
+
+def _text(f: dict) -> str | None:
+    try:
+        return f["data"].decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def k1(f):
+    if not f["path"].startswith("docs/ems_v2/") or not f["data"]:
+        return [f"K1 path {f['path']!r} not under docs/ems_v2/ or bytes empty"]
+    return []
+
+
+def k2(f):
+    d = f["data"]
+    got = hashlib.sha1(b"blob %d\x00" % len(d) + d).hexdigest()
+    return [] if got == f["blob"] else [f"K2 computed blob {got} != {f['blob']}"]
+
+
+def k3(f):
+    return [] if f["hash_object"] == f["blob"] else [f"K3 hash-object {f['hash_object']!r} != {f['blob']}"]
+
+
+def k4(f):
+    return [] if _text(f) is not None else ["K4 bytes are not strict UTF-8"]
+
+
+def k5(f):
+    t = _text(f)
+    if t is None:
+        return ["K5 not decodable, credential predicate not applied"]
+    return ["K5 credential sweep predicate matches"] if _is_offender(t) else []
+
+
+def k6(f):
+    t = _text(f)
+    try:
+        doc = json.loads(t) if t is not None else None
+    except ValueError as exc:
+        return [f"K6 not JSON: {exc}"]
+    if t is None:
+        return ["K6 not decodable"]
+    return ["K6 acceptance-kind predicate matches"] if _is_acceptance_kind(doc) else []
+
+
+def k7(f):
+    p = []
+    if f["check_ignore"] != 1:
+        p.append(f"K7 check-ignore exit {f['check_ignore']} (want 1)")
+    if f["check_attr"]:
+        p.append(f"K7 check-attr not empty: {f['check_attr']!r}")
+    if f["autocrlf"] != "false":
+        p.append(f"K7 core.autocrlf {f['autocrlf']!r} (want 'false')")
+    return p
+
+
+LEGS = {"K1": k1, "K2": k2, "K3": k3, "K4": k4, "K5": k5, "K6": k6, "K7": k7}
+
+
+def problems(f: dict, legs: dict, only: tuple[str, ...] | None = None) -> list[str]:
+    out: list[str] = []
+    for tag, leg in legs.items():
+        if only is None or tag in only:
+            out += leg(f)
+    return out
+
+
+def _base() -> dict:
+    d = b'{"a": 1}\n'
+    blob = hashlib.sha1(b"blob %d\x00" % len(d) + d).hexdigest()
+    return {"path": "docs/ems_v2/x.json", "data": d, "blob": blob, "hash_object": blob,
+            "check_ignore": 1, "check_attr": "", "autocrlf": "false"}
+
+
+def self_test() -> int:
+    alnum = "abcdefghijklmnopqrstuvwxyz0123456789"
+    pem_head = "-----BEGIN " + "RSA PRIVATE " + "KEY-----"
+    pem_tail = "-----END " + "RSA PRIVATE " + "KEY-----"
+    pem = pem_head + "\nMIIB" + "A" * 60 + "\n" + pem_tail + "\n"
+
+    def with_data(b: bytes) -> dict:
+        f = _base()
+        f["data"] = b
+        return f
+
+    def m(change):
+        f = _base()
+        change(f)
+        return f
+
+    mutants = [
+        ("m1", "K1", m(lambda f: f.update(data=b""))),
+        ("m2", "K2", m(lambda f: f.update(blob="0" * 40, hash_object="0" * 40))),
+        ("m3", "K3", m(lambda f: f.update(hash_object="1" * 40))),
+        ("m4", "K4", with_data(b'{"a": "\xff"}\n')),
+        ("m5", "K5", with_data(json.dumps({"t": "gh" + "p_" + alnum}).encode())),
+        ("m6", "K5", with_data(json.dumps({"k": pem}).encode())),
+        ("m7", "K6", with_data(json.dumps({"record_kind": "X_" + "ACCEPTANCE_RECORD"}).encode())),
+        ("m8", "K6", with_data(json.dumps({"acceptance_state": 1}).encode())),
+        ("m9", "K7", m(lambda f: f.update(check_attr="x: text: set"))),
+    ]
+    ok = 0
+    try:
+        if problems(_base(), LEGS):
+            print("FAIL control has problems:", problems(_base(), LEGS))
+            return 1
+        for name, tag, f in mutants:
+            if tag != "K1":
+                # keep the blob facts consistent with the mutated bytes so only the target leg fires
+                d = f["data"]
+                if tag not in ("K2", "K3"):
+                    b = hashlib.sha1(b"blob %d\x00" % len(d) + d).hexdigest()
+                    f["blob"] = b
+                    f["hash_object"] = b
+            armed = any(p.startswith(tag) for p in problems(f, LEGS))
+            dis = dict(LEGS)
+            dis[tag] = lambda _f: []
+            disarmed = not any(p.startswith(tag) for p in problems(f, dis))
+            restored = any(p.startswith(tag) for p in problems(f, LEGS))
+            if armed and disarmed and restored:
+                ok += 1
+                print(f"{name} armed disarmed restored")
+            else:
+                print(f"FAIL {name} {tag} armed={armed} disarmed={disarmed} restored={restored}")
+    except Exception as exc:
+        print(f"FAIL exception {type(exc).__name__}: {exc}")
+    print(f"SELF-TEST {ok}/9")
+    return 0 if ok == 9 else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 2 and argv[0] == "--scan-only":
+        rel = argv[1]
+        f = load(rel, None)
+        only = ("K4", "K5", "K6") if rel.endswith(".json") else ("K4", "K5")
+        ps = problems(f, LEGS, only)
+    elif len(argv) == 4 and argv[0] == "--copy" and argv[2] == "--blob":
+        f = load(argv[1], argv[3])
+        ps = problems(f, LEGS)
+    else:
+        print("usage: --copy <repo path> --blob <40hex> | --scan-only <repo path> | --self-test")
+        return 2
+    for p in ps:
+        print(f"PROBLEM {p}")
+    print(f"PROBLEMS {len(ps)}")
+    return 0 if not ps else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

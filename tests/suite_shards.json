@@ -107,6 +107,7 @@
         "tests/test_demo3_run_request_ruling_builder.py",
         "tests/test_demo3_run_request_ruling_record.py",
         "tests/test_demo3_seam_isolation.py",
+        "tests/test_ems_v2_pin_copy.py",
         "tests/test_ems_v2_verify_record.py",
         "tests/test_evaluation.py",
         "tests/test_github_branch_policy_family.py",

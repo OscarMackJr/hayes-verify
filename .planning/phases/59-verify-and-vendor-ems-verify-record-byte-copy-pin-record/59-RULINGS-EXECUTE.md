@@ -43,3 +43,23 @@ with the reviewer's in-memory probe, `scratchpad/rev59/probe_dispatch.py`:
   59-REVIEW.md is never overwritten. IN59-01..10 stay as information unless a fix touches them.
 - **What does not change.** No existing assertion that a finding does not name is changed. Any forced change to one goes
   to the developer.
+
+---
+
+## R59E-02 -- P4a in the 59-07 RED evidence
+
+Asked through the orchestrator's own `AskUserQuestion` in the main session on 2026-11-21, alone, `multiSelect` false. Before asking, the orchestrator re-read `$SCRATCH/59-07-red-dispatch.txt` (BEFORE P4a CAUGHT; every other BEFORE line NOT_CAUGHT; every AFTER line CAUGHT) and re-ran the C1 self-test (`SELF-TEST 89/89`).
+
+**Question as asked:** R59E-02: segment E1 of gap plan 59-07 is committed (C1 629263298b; dispatch self-test 89/89, PROBLEMS 0 at HEAD and at all five historical ends). But the Task 2 verify stops at RED_P4a. The plan pre-registered that the reviewer's probe P4a (Q9 matching forced true) would be NOT_CAUGHT before the fix. Measured, the old check already caught it: mutant m11 fails, SELF-TEST 17/18. The reviewer's own probe output said the same: 'P4a q9_match->True: (1, SELF-TEST 17/18)'. So the expectation was the planner's error, not a gap in the check. The other ten probes went from NOT_CAUGHT before to CAUGHT after. As information, the executor split P4a: its D4 half alone was NOT_CAUGHT before and is CAUGHT after (by s30). How should this be recorded?
+
+**Options offered, in order:**
+
+- `Record as measured, go on (Recommended)` -- "The 59-07 SUMMARY records P4a as 'BEFORE CAUGHT (m11), AFTER CAUGHT', states that the pre-registered expectation was wrong, and notes the D4-only split. Segment E2 then continues from C1. The plan, the probe and the verify are not edited."
+- `Add a D4-only P4a, then go on` -- "Also add the D4-only half of P4a to the committed RED evidence as P4a-d4 (NOT_CAUGHT before, CAUGHT after), recorded in the SUMMARY, then continue with E2."
+- `Stop here` -- "Stop 59-07 after C1 and decide later."
+
+**Option selected (verbatim):** "Record as measured, go on (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Scope as read by the orchestrator.** The Task 2 verify's RED_P4a stop is closed by this ruling only for P4a. Every other part of the Task 2 verify must still pass as written. The orchestrator runs the Task 2 verify with the P4a check alone set aside, and records that run in the 59-07 SUMMARY.

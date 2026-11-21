@@ -409,8 +409,11 @@ WHAT_THIS_IS: Final[str] = (
 )
 PROVENANCE: Final[str] = (
     "Through the orchestrator's own AskUserQuestion in the main session, this fact alone, "
-    "multiSelect false, no subagent between question and answer; recorded by record_answer "
-    "from the tool's own strings."
+    "multiSelect false, no subagent between question and answer. Header, question and options: "
+    "copied by apply_answer from the ask file, equal to question_for (rule R6). Selected label "
+    "and notes: written by the orchestrator from the tool result and checked by apply_answer "
+    "against the tool's answer string (rules T1-T3); typed text equal to a label reads as that "
+    "label unless the tool result reports it as typed."
 )
 NOT_ASKED: Final[str] = "NOT YET ASKED"
 NOT_RULED: Final[str] = "NOT YET RULED"
@@ -721,24 +724,85 @@ def _as_pairs(options: list[Any]) -> list[tuple[str, str]]:
     return pairs
 
 
-def apply_answer(fact: str, ask_path: str, selected_path: str, notes_path: str) -> None:
-    """Writer for the orchestrator at plan 60-06: record one answer from three files."""
+def _rule_t1(selected: str, notes: str, answer: str) -> list[str]:
+    if selected in questions.STATES and answer != selected:
+        return [
+            (
+                f"T1: the selected file holds {selected!r} but the tool answer is {answer!r}; "
+                "recorded as a finding"
+            )
+        ]
+    return []
+
+
+def _rule_t2(selected: str, notes: str, answer: str) -> list[str]:
+    if selected == OTHER and answer.strip() in ("", "none"):
+        return [f"T2: an Other answer has no text in the answer file: {answer!r}"]
+    return []
+
+
+def _rule_t3(selected: str, notes: str, answer: str) -> list[str]:
+    if notes != "none" and notes.strip() in ("", "none"):
+        return [f"T3: the notes file holds {notes!r}; write exactly 'none' or the verbatim text"]
+    return []
+
+
+TRANSCRIPTION_RULES: Final[dict[str, Callable[[str, str, str], list[str]]]] = {
+    "T1": _rule_t1,
+    "T2": _rule_t2,
+    "T3": _rule_t3,
+}
+
+
+def transcription_problems(selected: str, notes: str, answer: str) -> list[str]:
+    """Run every transcription rule in table order; no rule masks another."""
+    problems: list[str] = []
+    for rule in list(TRANSCRIPTION_RULES.values()):
+        problems.extend(rule(selected, notes, answer))
+    return problems
+
+
+def apply_answer(
+    fact: str,
+    ask_path: str,
+    selected_path: str,
+    notes_path: str,
+    answer_path: str,
+    *,
+    ruling_file: Path | None = None,
+) -> None:
+    """Writer for the orchestrator at plan 60-06: record one answer from five files.
+
+    The fifth file is the tool's answer string for this one question, exactly as returned. A
+    label is recorded as a state only when the selected file holds a label equal to that string;
+    any other answer string is recorded verbatim as an Other finding and the fact stays
+    unanswered (rule T1). An Other with no text (T2) or a malformed notes file (T3) is refused.
+    """
+    target = RULING_FILE if ruling_file is None else ruling_file
     ask = json.loads(Path(ask_path).read_bytes().decode("utf-8"))
     selected = Path(selected_path).read_bytes().decode("utf-8").removesuffix("\n")
     notes = Path(notes_path).read_bytes().decode("utf-8")
-    before = RULING_FILE.read_bytes().decode("utf-8")
-    after = record_answer(
-        before,
-        fact,
-        ask["header"],
-        ask["question"],
-        _as_pairs(ask["options"]),
-        selected,
-        notes,
-    )
+    answer = Path(answer_path).read_bytes().decode("utf-8")
+    problems = transcription_problems(selected, notes, answer)
+    refusals = [problem for problem in problems if not _has_tag([problem], "T1")]
+    if refusals:
+        raise ValueError("; ".join(refusals))
+    effective = selected
+    if len(refusals) != len(problems):
+        print(f"T1 {fact}: recorded as a finding")
+        effective = OTHER
+    before = target.read_bytes().decode("utf-8")
+    header, question = ask["header"], ask["question"]
+    options = _as_pairs(ask["options"])
+    if effective == OTHER:
+        after = record_answer(before, fact, header, question, options, OTHER, answer)
+        if notes != "none":
+            after = record_answer(after, fact, header, question, options, OTHER, notes)
+    else:
+        after = record_answer(before, fact, header, question, options, effective, notes)
     assert ruling_problems(after) == []
-    _atomic_write(RULING_FILE, after.encode("utf-8"))
-    print(f"ANSWERED {fact} {selected}")
+    _atomic_write(target, after.encode("utf-8"))
+    print(f"ANSWERED {fact} {effective}")
     print(f"STATE {state_of(after)}")
 
 
@@ -861,7 +925,7 @@ def _rule_r4(parsed: dict[str, Any]) -> list[str]:
     return problems
 
 
-def _rule_r5(parsed: dict[str, Any]) -> list[str]:
+def _r5_notes_lines(parsed: dict[str, Any]) -> list[str]:
     found, problems = _parse_findings(parsed["findings"])
     for heading, name, number, body in parsed["sections"]:
         fields, _ = _fields(body)
@@ -879,6 +943,33 @@ def _rule_r5(parsed: dict[str, Any]) -> list[str]:
         ):
             problems.append(f"R5: {heading}: the notes line names no notes finding")
     return problems
+
+
+def _r5_unreferenced(parsed: dict[str, Any]) -> list[str]:
+    found, _ = _parse_findings(parsed["findings"])
+    counts: dict[tuple[str, int], int] = {}
+    for _heading, name, number, body in parsed["sections"]:
+        fields, _ = _fields(body)
+        notes = fields.get("notes")
+        if not _is_answered(fields) or notes is None:
+            continue
+        match = SEE_LINE.fullmatch(notes)
+        if match and int(match.group(1)) == number:
+            key = (name, int(match.group(2)))
+            counts[key] = counts.get(key, 0) + 1
+    problems: list[str] = []
+    for item in found:
+        label = f"F60-0{item['number']}-{item['ordinal']}"
+        count = counts.get((item["fact"], item["ordinal"]), 0)
+        if count > 1:
+            problems.append(f"R5: {label} is referenced twice")
+        elif count == 0 and item["kind"] == KIND_NOTES:
+            problems.append(f"R5: {label} is a notes finding no section references")
+    return problems
+
+
+def _rule_r5(parsed: dict[str, Any]) -> list[str]:
+    return _r5_notes_lines(parsed) + _r5_unreferenced(parsed)
 
 
 def _rule_r6(parsed: dict[str, Any]) -> list[str]:
@@ -1451,3 +1542,204 @@ def test_the_module_never_bypasses_a_check() -> None:
     tokens = ("pytest." + "sk" + "ip", "sk" + "ipif", "importorsk" + "ip", "x" + "fail")
     for token in tokens:
         assert token not in source, token
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 60-10 (R60E-01): the transcription rules T1-T3 (WR60-01, WR60-04), the narrowed
+# provenance, and the unreferenced-notes half of R5 (WR60-05). Fixture-only: temp files; nothing
+# here rules a fact or writes the committed ruling record.
+# ---------------------------------------------------------------------------------------------
+
+
+def _assert_transcription_rule_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+    tag: str,
+    control: tuple[str, str, str],
+    mutant: tuple[str, str, str],
+) -> None:
+    assert not _has_tag(transcription_problems(*control), tag)
+    assert mutant != control
+    assert _has_tag(transcription_problems(*mutant), tag)
+    with monkeypatch.context() as patch:
+        patch.setitem(TRANSCRIPTION_RULES, tag, lambda *args: [])
+        assert not _has_tag(transcription_problems(*mutant), tag)
+    assert _has_tag(transcription_problems(*mutant), tag)
+
+
+def test_the_selected_label_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    control = ("KNOWN_FALSE", "none", "KNOWN_FALSE")
+    mutant = ("KNOWN_FALSE", "none", "known false")
+    _assert_transcription_rule_load_bearing(monkeypatch, "T1", control, mutant)
+
+
+def test_the_other_text_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    control = ("Other", "none", "it depends")
+    mutant = ("Other", "none", "")
+    _assert_transcription_rule_load_bearing(monkeypatch, "T2", control, mutant)
+
+
+def test_the_notes_form_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    control = ("UNKNOWN", "none", "UNKNOWN")
+    mutant = ("UNKNOWN", "none\n", "UNKNOWN")
+    _assert_transcription_rule_load_bearing(monkeypatch, "T3", control, mutant)
+
+
+def test_the_transcription_rules_table_is_exactly_t1_to_t3() -> None:
+    assert tuple(TRANSCRIPTION_RULES) == ("T1", "T2", "T3")
+    assert transcription_problems("Other", "none", "KNOWN_FALSE") == []
+    assert transcription_problems("KNOWN_FALSE", "none", "KNOWN_FALSE") == []
+
+
+def _apply(
+    directory: Path, fact: str, selected: str, notes: str, answer: str, ruling: Path
+) -> None:
+    """Write the three small files and run apply_answer on a temp ruling file."""
+    names = ("selected", "notes", "answer")
+    for name, value in zip(names, (selected + "\n", notes, answer), strict=True):
+        (directory / f"60-10-{name}.txt").write_bytes(value.encode("utf-8"))
+    number = FACTS.index(fact) + 1
+    apply_answer(
+        fact,
+        str(directory / f"60-06-ask-F60-0{number}.json"),
+        str(directory / "60-10-selected.txt"),
+        str(directory / "60-10-notes.txt"),
+        str(directory / "60-10-answer.txt"),
+        ruling_file=ruling,
+    )
+
+
+def _temp_ruling(directory: Path) -> Path:
+    ruling = directory / "ruling.md"
+    ruling.write_bytes(skeleton_text().encode("utf-8"))
+    write_ask_files(directory)
+    return ruling
+
+
+def _findings_of(ruling: Path) -> list[dict[str, Any]]:
+    text = ruling.read_bytes().decode("utf-8")
+    return _parse_findings(parse_ruling(text)["findings"])[0]
+
+
+def test_apply_answer_checks_the_selected_file_against_the_tool_answer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ruling = _temp_ruling(tmp_path)
+
+    def states() -> dict[str, str | None]:
+        return fact_states(ruling.read_bytes().decode("utf-8"))
+
+    _apply(tmp_path, "tier", OTHER, "none", "KNOWN_FALSE", ruling)
+    assert states()["tier"] is None
+    found = _findings_of(ruling)
+    assert [(item["kind"], item["text"]) for item in found] == [(KIND_OTHER, "KNOWN_FALSE")]
+
+    _apply(tmp_path, "owner", "KNOWN_FALSE", "none", "KNOWN_FALSE", ruling)
+    assert states()["owner"] == "KNOWN_FALSE"
+    parsed = parse_ruling(ruling.read_bytes().decode("utf-8"))
+    owner = next(body for _h, name, _n, body in parsed["sections"] if name == "owner")
+    assert _fields(owner)[0]["asked"] == PROVENANCE
+
+    capsys.readouterr()
+    _apply(tmp_path, "production", "KNOWN_FALSE", "none", "known false", ruling)
+    assert states()["production"] is None
+    assert [item["text"] for item in _findings_of(ruling)][-1] == "known false"
+    assert any(line.startswith("T1 production") for line in capsys.readouterr().out.split("\n"))
+
+    mixed = "KNOWN_FALSE, only for the batch jobs"
+    _apply(tmp_path, "contains_customer_data", "KNOWN_FALSE", "none", mixed, ruling)
+    assert states()["contains_customer_data"] is None
+    assert [item["text"] for item in _findings_of(ruling)][-1] == mixed
+
+    count = len(_findings_of(ruling))
+    _apply(tmp_path, "service_criticality", OTHER, "see the ops doc", "it depends", ruling)
+    assert states()["service_criticality"] is None
+    last = _findings_of(ruling)[count:]
+    assert [(item["kind"], item["text"]) for item in last] == [
+        (KIND_OTHER, "it depends"),
+        (KIND_OTHER, "see the ops doc"),
+    ]
+
+    before = ruling.read_bytes()
+    with pytest.raises(ValueError, match="T2:"):
+        _apply(tmp_path, "ai_enabled", OTHER, "none", "", ruling)
+    assert ruling.read_bytes() == before
+
+
+def test_apply_answer_refuses_a_notes_file_that_is_not_exactly_none_or_text(
+    tmp_path: Path,
+) -> None:
+    ruling = _temp_ruling(tmp_path)
+    before = ruling.read_bytes()
+    bad = (
+        ("owner", "UNKNOWN", "none\n", "UNKNOWN"),
+        ("tier", OTHER, "none\n", "it depends"),
+        ("tier", OTHER, "", "it depends"),
+        ("tier", OTHER, "  \n", "it depends"),
+        ("owner", "UNKNOWN", " none", "UNKNOWN"),
+    )
+    for fact, selected, notes, answer in bad:
+        with pytest.raises(ValueError, match="T3:"):
+            _apply(tmp_path, fact, selected, notes, answer, ruling)
+        assert ruling.read_bytes() == before, (fact, notes)
+    _apply(tmp_path, "owner", "UNKNOWN", "none", "UNKNOWN", ruling)
+    text = ruling.read_bytes().decode("utf-8")
+    parsed = parse_ruling(text)
+    owner = next(body for _h, name, _n, body in parsed["sections"] if name == "owner")
+    assert _fields(owner)[0]["notes"] == "none"
+    assert _findings_of(ruling) == []
+    _apply(tmp_path, "internet_exposed", "UNKNOWN", "two owners", "UNKNOWN", ruling)
+    parsed = parse_ruling(ruling.read_bytes().decode("utf-8"))
+    body = next(body for _h, name, _n, body in parsed["sections"] if name == "internet_exposed")
+    assert _fields(body)[0]["notes"] == "see Finding F60-02-1"
+    found = _findings_of(ruling)
+    assert [(item["kind"], item["text"]) for item in found] == [(KIND_NOTES, "two owners")]
+
+
+def test_the_provenance_names_where_each_field_came_from() -> None:
+    for part in ("apply_answer", "ask file", "question_for (rule R6)", "rules T1-T3", "typed"):
+        assert part in PROVENANCE, part
+    assert "from the tool's own strings" not in PROVENANCE
+
+
+def _orphan_form() -> str:
+    text = _all("UNKNOWN")
+    lines = text.split("\n")[:-1]
+    lines, _ordinal = _add_finding(
+        lines, lines.index(FINDINGS_HEADING), "owner", KIND_NOTES, "the owner is X"
+    )
+    return "\n".join(lines) + "\n"
+
+
+def _twice_form() -> str:
+    text = _form(("owner", "UNKNOWN", "two owners"))
+    block = section_block(text, "owner")
+    return text.replace(block, block + block, 1)
+
+
+def _r5_problems(text: str) -> list[str]:
+    return [problem for problem in ruling_problems(text) if problem.startswith("R5:")]
+
+
+def test_the_unreferenced_notes_half_of_r5_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    orphan, twice = _orphan_form(), _twice_form()
+    orphan_problem = "R5: F60-05-1 is a notes finding no section references"
+    twice_problem = "R5: F60-05-1 is referenced twice"
+    assert _r5_problems(_with_findings()) == []
+    assert _r5_problems(orphan) == [orphan_problem]
+    assert twice_problem in _r5_problems(twice)
+    with monkeypatch.context() as patch:
+        patch.setitem(RULING_RULES, "R5", _r5_notes_lines)
+        assert _r5_problems(orphan) == []
+        assert _r5_problems(twice) == []
+    assert _r5_problems(orphan) == [orphan_problem]
+    assert twice_problem in _r5_problems(twice)
+
+
+def test_an_unreferenced_notes_finding_fails_r5_and_render_record_refuses() -> None:
+    orphan = _orphan_form()
+    assert state_of(orphan) == "INVALID"
+    assert "R5" in {problem.split(":")[0] for problem in ruling_problems(orphan)}
+    with pytest.raises(ValueError):
+        render_record(orphan)

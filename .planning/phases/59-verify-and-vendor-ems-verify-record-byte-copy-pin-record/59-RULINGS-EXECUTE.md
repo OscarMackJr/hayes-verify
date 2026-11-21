@@ -134,3 +134,40 @@ Asked through the orchestrator's own `AskUserQuestion` in the main session on 20
 **Option selected (verbatim):** "Re-target to absent names (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+---
+
+## R59E-06 and R59E-07 -- Q4's before value, and the guard mask
+
+Asked through the orchestrator's own `AskUserQuestion` in the main session on 2026-11-21, in one call with two questions, `multiSelect` false. They were asked after the 59-08 E1 executor stopped before C1. Its RED output `$SCRATCH/59-08-red-dispatch.txt` read `BEFORE Q4 CAUGHT`, with `INFO Q4 BEFORE self_test(None) rc=1 last='SELF-TEST 88/89'` and `INFO Q4 BEFORE load(4bb17d4313) D1 []`.
+
+**As applied.** In E1, the RED script gained a `BEFORE Q4-D1 NOT_CAUGHT` / `AFTER Q4-D1 CAUGHT` scenario; the original Q4 and INFO lines are kept. The Task 2 verify ran with the one token `Q4` changed to `Q4-D1` in its RED loop (`59-08-t2-verify-r59e06.sh`), and printed `TASK2_OK`. C1 is 64eaa56b6a5a33ad07b6c886703a6b56c157bd72.
+
+**When this was committed.** It was committed alone at the C1->C2 segment boundary, not at the moment of the ruling. A commit before C1 would have broken E1's strict chain check, which requires C1's parent to be PLAN_BASE.
+
+### R59E-06
+
+**Question as asked:** R59E-06: segment E1 of 59-08 stopped before committing; nothing changed, and the tree is back at the plan base. Every measured value matches the plan except one, the 'before the fix' value of RED probe Q4 (D1.rev). The plan counts Q4 as caught before the fix if either the old self-test fails or D1 raises a problem at 4bb17d43. The D1 part shows not caught (D1 []), which matches the reviewer's finding. The old self-test does fail, but only for two unrelated reasons. First, s66 breaks with 59-08 in the tree, which is what R59E-05 fixes. Second, its coverage line reads the edited file in the working tree. So the defined result reads CAUGHT. After the fix, Q4 is caught by D1.rev itself. How should Q4's 'before' be judged?
+
+**Options offered, in order:**
+
+- `Judge Q4 on its D1 part only (Recommended)` -- "Q4's before value is the D1 result at 4bb17d43: D1 [], so NOT_CAUGHT. The SUMMARY records the full measured lines, including the self-test failures and why they are unrelated. The Task 2 verify runs with Q4 judged that way, saved and diffed in SCRATCH. E1 then commits C1."
+- `Re-run Q4 at an older commit` -- "Run Q4's 'before' self-test at a commit without 59-08-PLAN.md, with the module file bound to the plan-base bytes. This adds a new measurement procedure, recorded in the SUMMARY."
+- `Stop here` -- "Stop 59-08 and decide later."
+
+**Option selected (verbatim):** "Judge Q4 on its D1 part only (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+### R59E-07
+
+**Question as asked:** R59E-07: the E1 executor also masked the seven R59E-05 entries' target paths in the existing-code guard's string-literal survival check. The plan named only the AST-shape comparison. Without the mask, the ruled re-targets always show as lost literals. With it, the guard still catches a changed s66 text, a changed s65 expected set, a changed s23 target and a changed m5, all tested in memory. Is this inside R59E-05's 'exactly those entries are exempted'?
+
+**Options offered, in order:**
+
+- `Yes, within R59E-05 (Recommended)` -- "Accept the mask for literal survival on exactly those seven entries' target argument, recorded in the SUMMARY with the four in-memory controls."
+- `No, find another way` -- "Do not mask literal survival. The plan must handle the lost literals another way, which needs a plan change."
+
+**Option selected (verbatim):** "Yes, within R59E-05 (Recommended)"
+
+**Free-text notes (verbatim):** none

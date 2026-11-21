@@ -63,3 +63,36 @@ Asked through the orchestrator's own `AskUserQuestion` in the main session on 20
 **Free-text notes (verbatim):** none
 
 **Scope as read by the orchestrator.** The Task 2 verify's RED_P4a stop is closed by this ruling only for P4a. Every other part of the Task 2 verify must still pass as written. The orchestrator runs the Task 2 verify with the P4a check alone set aside, and records that run in the 59-07 SUMMARY.
+
+---
+
+## R59E-03 -- The multi-line comparison clause under CRLF stdout
+
+Asked through the orchestrator's own `AskUserQuestion` in the main session on 2026-11-21, alone, `multiSelect` false.
+Before asking, the orchestrator measured `$SCRATCH/59-07-e-real.txt` with `od -c`: it holds
+`UNCOMPARED C PASSED=33\r\nRUNS A B\r\nCHANGES 0\r\n`. `tr -d '\r'` makes it equal the expected three lines
+(`EQUAL_MODULO_CR`). The 59-06 phase-end output `59-06-cmp-final.txt` has the same CRLF bytes, and both C2 and C3
+self-tests re-ran clean, at 25/25 and 24/24.
+
+**When this was committed.** This section was committed alone after the 59-07 SUMMARY, not at the moment of the ruling.
+A commit between C3 and C4 would have broken the E3 verify's `C4^ = C3` check.
+
+**Question as asked:** R59E-03: segment E2 of 59-07 is committed. C2 8054ae9718 is the copy precheck, self-test 25/25. C3 e84c75c5b5 is the comparison script, self-test 24/24. The copy precheck prints PROBLEMS 0 on the copy, and the comparison gives CHANGES 0 against the baseline. The RED probes all went from NOT_CAUGHT before to CAUGHT after. But the Task 3 verify stops at one clause, which compares the comparison script's three output lines with a multi-line printf. Python on Windows writes CRLF to stdout, so the CRs inside the lines never match. I measured it with od: with the CRs stripped, the output equals the expected lines exactly. The pre-fix script and the 59-06 phase-end output have the same CRLF bytes. Every other clause passes, both those before the stop and those after it. Task 6's verify has the identical clause. How should this be handled?
+
+**Options offered, in order:**
+
+- `Compare with CRs stripped (Recommended)` -- "Run that one clause in Task 3 and in Task 6 as `tr -d '\r' < <file>`, then compare it with the same printf text. Nothing else in either verify changes. Both substitutions are saved and diffed in SCRATCH and recorded in the 59-07 SUMMARY. E3 then continues from C3."
+- `Record as measured only` -- "Do not run a substituted clause. The SUMMARY records the stop and the CR-stripped equality as measured, and E3 continues."
+- `Stop here` -- "Stop 59-07 after C3 and decide later."
+
+**Option selected (verbatim):** "Compare with CRs stripped (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**As applied.** For Task 3, `59-07-t3-verify-r59e03.sh` is the R59E-02 one-liner with that single clause substituted.
+
+- The diff is in `59-07-t3-verify-r59e03-diff.txt`.
+- It printed `TASK3_OK`.
+- A first substitution attempt wrote a raw CR byte instead of the two-character escape `\r`. Git Bash ignores CR bytes in a script, so the clause ran as `tr -d ''` and still failed. It was regenerated with the escape.
+
+Correction, by the orchestrator after the answer: the question said Task 6's verify had the identical clause. It does not. Task 6's one multi-line printf builds the sorted path list from git's own LF output, not from Python's stdout. Task 6's verify therefore ran without any R59E-03 substitution. Its only substitution was the R59E-02-caused seventh expected path, `59-RULINGS-EXECUTE.md`, and it printed `TASK6_OK` (59-07-SUMMARY.md, C6 4fbe1634ee).

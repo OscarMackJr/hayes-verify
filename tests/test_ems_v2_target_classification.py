@@ -653,11 +653,14 @@ def record_answer(
     options: list[tuple[str, str]],
     selected: str,
     notes: str,
+    *,
+    other_text: str | None = None,
 ) -> str:
     """Record one answer verbatim. A state fills the section; Other adds a finding only.
 
     Nothing here strips, folds, matches or maps the text: a value that is not one of the three
-    exact labels, or Other, is refused.
+    exact labels, or Other, is refused. With Other and `other_text` given, the finding text is
+    `other_text` as it is (a typed `none` or blank text is text, not the notes sentinel, R60E-04).
     """
     if fact not in FACTS:
         raise ValueError(f"unknown fact {fact!r}")
@@ -683,9 +686,15 @@ def record_answer(
     if "\r" in notes:
         raise ValueError("notes may not contain a carriage return")
     if selected == OTHER:
-        if notes in ("", "none"):
-            raise ValueError("an Other answer needs its verbatim text as notes")
-        lines, _ordinal = _add_finding(lines, findings_at[0], fact, KIND_OTHER, notes)
+        if other_text is None:
+            if notes in ("", "none"):
+                raise ValueError("an Other answer needs its verbatim text as notes")
+            finding = notes
+        else:
+            if other_text == "" or "\r" in other_text:
+                raise ValueError("other_text may not be empty or contain a carriage return")
+            finding = other_text
+        lines, _ordinal = _add_finding(lines, findings_at[0], fact, KIND_OTHER, finding)
         return "\n".join(lines) + "\n"
     if notes == "":
         raise ValueError("notes are 'none' or the verbatim text")
@@ -736,8 +745,14 @@ def _rule_t1(selected: str, notes: str, answer: str) -> list[str]:
 
 
 def _rule_t2(selected: str, notes: str, answer: str) -> list[str]:
-    if selected == OTHER and answer.strip() in ("", "none"):
-        return [f"T2: an Other answer has no text in the answer file: {answer!r}"]
+    effective_other = selected == OTHER or (selected in questions.STATES and answer != selected)
+    if effective_other and answer == "":
+        return [
+            (
+                f"T2: the answer string is empty: {answer!r}; "
+                "nothing is recorded and the fact is asked again"
+            )
+        ]
     return []
 
 
@@ -776,32 +791,45 @@ def apply_answer(
     The fifth file is the tool's answer string for this one question, exactly as returned. A
     label is recorded as a state only when the selected file holds a label equal to that string;
     any other answer string is recorded verbatim as an Other finding and the fact stays
-    unanswered (rule T1). An Other with no text (T2) or a malformed notes file (T3) is refused.
+    unanswered (rule T1). A typed `none` or blank text is text and is recorded; an empty answer
+    records nothing and the fact is asked again (rule T2, R60E-04); neither raises. A malformed
+    notes file (T3) is refused. One read rule: exactly one trailing LF is removed from the
+    selected file and from the answer file; the notes file is read exactly.
     """
     target = RULING_FILE if ruling_file is None else ruling_file
     ask = json.loads(Path(ask_path).read_bytes().decode("utf-8"))
     selected = Path(selected_path).read_bytes().decode("utf-8").removesuffix("\n")
     notes = Path(notes_path).read_bytes().decode("utf-8")
-    answer = Path(answer_path).read_bytes().decode("utf-8")
+    answer = Path(answer_path).read_bytes().decode("utf-8").removesuffix("\n")
     problems = transcription_problems(selected, notes, answer)
-    refusals = [problem for problem in problems if not _has_tag([problem], "T1")]
+    on_t1 = [problem for problem in problems if _has_tag([problem], "T1")]
+    on_t2 = [problem for problem in problems if _has_tag([problem], "T2")]
+    refusals = [problem for problem in problems if problem not in on_t1 + on_t2]
     if refusals:
         raise ValueError("; ".join(refusals))
-    effective = selected
-    if len(refusals) != len(problems):
-        print(f"T1 {fact}: recorded as a finding")
-        effective = OTHER
     before = target.read_bytes().decode("utf-8")
+    if on_t2:
+        print(f"T2 {fact}: the answer string is empty; nothing recorded; ask again")
+        print(f"STATE {state_of(before)}")
+        return
+    effective = OTHER if on_t1 else selected
     header, question = ask["header"], ask["question"]
     options = _as_pairs(ask["options"])
     if effective == OTHER:
-        after = record_answer(before, fact, header, question, options, OTHER, answer)
+        after = record_answer(
+            before, fact, header, question, options, OTHER, "none", other_text=answer
+        )
         if notes != "none":
             after = record_answer(after, fact, header, question, options, OTHER, notes)
     else:
         after = record_answer(before, fact, header, question, options, effective, notes)
     assert ruling_problems(after) == []
     _atomic_write(target, after.encode("utf-8"))
+    if on_t1:
+        print(
+            f"T1 {fact}: the answer string differs from the selected label; "
+            "recorded verbatim as an Other finding"
+        )
     print(f"ANSWERED {fact} {effective}")
     print(f"STATE {state_of(after)}")
 
@@ -1660,8 +1688,9 @@ def test_apply_answer_checks_the_selected_file_against_the_tool_answer(
     ]
 
     before = ruling.read_bytes()
-    with pytest.raises(ValueError, match="T2:"):
-        _apply(tmp_path, "ai_enabled", OTHER, "none", "", ruling)
+    capsys.readouterr()
+    _apply(tmp_path, "ai_enabled", OTHER, "none", "", ruling)
+    assert any(line.startswith("T2 ai_enabled") for line in capsys.readouterr().out.split("\n"))
     assert ruling.read_bytes() == before
 
 
@@ -1743,3 +1772,84 @@ def test_an_unreferenced_notes_finding_fails_r5_and_render_record_refuses() -> N
     assert "R5" in {problem.split(":")[0] for problem in ruling_problems(orphan)}
     with pytest.raises(ValueError):
         render_record(orphan)
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 60-12 (R60E-02, R60E-04): WR60R2-01 a typed none is recorded and an empty answer is
+# re-asked, on both paths, and neither raises; WR60R2-02 one LF rule for the selected and answer
+# files. Fixture-only: temp files; nothing here rules a fact or writes the committed record.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_apply_answer_records_a_typed_none_and_re_asks_an_empty_answer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ruling = _temp_ruling(tmp_path)
+
+    def run(fact: str, selected: str, answer: str) -> tuple[list[str], bytes]:
+        before = ruling.read_bytes()
+        capsys.readouterr()
+        _apply(tmp_path, fact, selected, "none", answer, ruling)
+        return capsys.readouterr().out.split("\n"), before
+
+    def state(fact: str) -> str | None:
+        return fact_states(ruling.read_bytes().decode("utf-8"))[fact]
+
+    def last() -> tuple[str, str]:
+        item = _findings_of(ruling)[-1]
+        return item["kind"], item["text"]
+
+    out, _ = run("owner", OTHER, "none")
+    assert state("owner") is None
+    assert last() == (KIND_OTHER, "none")
+    assert "ANSWERED owner Other" in out
+
+    out, _ = run("tier", "KNOWN_FALSE", "none")
+    assert state("tier") is None
+    assert last() == (KIND_OTHER, "none")
+    t1 = [i for i, line in enumerate(out) if line.startswith("T1 tier")]
+    done = [i for i, line in enumerate(out) if line == "ANSWERED tier Other"]
+    assert len(t1) == 1 and len(done) == 1 and t1[0] < done[0]
+
+    for fact, selected in (("production", OTHER), ("contains_customer_data", "KNOWN_FALSE")):
+        out, before = run(fact, selected, "")
+        assert ruling.read_bytes() == before
+        assert state(fact) is None
+        assert any(line.startswith(f"T2 {fact}") for line in out)
+        assert not any(line.startswith(("T1 ", "ANSWERED")) for line in out)
+
+    out, before = run("internet_exposed", OTHER, "\n")
+    assert ruling.read_bytes() == before
+    assert any(line.startswith("T2 internet_exposed") for line in out)
+
+    for fact, selected in (("service_criticality", OTHER), ("data_classification", "KNOWN_TRUE")):
+        run(fact, selected, "  ")
+        assert state(fact) is None
+        assert last() == (KIND_OTHER, "  ")
+
+
+def test_apply_answer_reads_the_selected_and_answer_files_the_same_way(tmp_path: Path) -> None:
+    ruling = _temp_ruling(tmp_path)
+    _apply(tmp_path, "production", "KNOWN_FALSE", "none", "KNOWN_FALSE\n", ruling)
+    assert fact_states(ruling.read_bytes().decode("utf-8"))["production"] == "KNOWN_FALSE"
+    assert _findings_of(ruling) == []
+    _apply(tmp_path, "owner", "KNOWN_FALSE", "none", "KNOWN_FALSE\n\n", ruling)
+    assert fact_states(ruling.read_bytes().decode("utf-8"))["owner"] is None
+    assert [(item["kind"], item["text"]) for item in _findings_of(ruling)] == [
+        (KIND_OTHER, "KNOWN_FALSE\n")
+    ]
+
+
+def test_the_empty_answer_on_the_t1_path_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    control = ("KNOWN_FALSE", "none", "KNOWN_FALSE")
+    mutant = ("KNOWN_FALSE", "none", "")
+
+    def other_only(selected: str, notes: str, answer: str) -> list[str]:
+        return _rule_t2(OTHER, notes, answer) if selected == OTHER else []
+
+    assert not _has_tag(transcription_problems(*control), "T2")
+    assert _has_tag(transcription_problems(*mutant), "T2")
+    with monkeypatch.context() as patch:
+        patch.setitem(TRANSCRIPTION_RULES, "T2", other_only)
+        assert not _has_tag(transcription_problems(*mutant), "T2")
+    assert _has_tag(transcription_problems(*mutant), "T2")

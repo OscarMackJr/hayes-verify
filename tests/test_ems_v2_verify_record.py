@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
@@ -83,6 +84,30 @@ def _section_values(lines: list[str], heading: str, prefix: str) -> dict[str, st
     return values
 
 
+def _section_lists(lines: list[str], heading: str, prefix: str) -> dict[str, list[str]]:
+    """Every value of every `key: value` line starting with `prefix`, across every `heading`
+    section, in order (WR59-09: a repeated key or section is kept, never overwritten)."""
+    values: dict[str, list[str]] = {}
+    inside = False
+    for line in lines:
+        if line.startswith("## "):
+            inside = line == heading
+            continue
+        if inside and line.startswith(prefix) and ": " in line:
+            key, _, value = line.partition(": ")
+            values.setdefault(key, []).append(value)
+    return values
+
+
+# Sub-rule gating (59-07, WR59-07): every sub-check runs only while its sub-rule id is not set in
+# OFF; the load-bearing cases below disarm one id at a time through monkeypatch.
+OFF: dict[str, bool] = {}
+
+
+def _on(sid: str) -> bool:
+    return not OFF.get(sid, False)
+
+
 def parse_record(text: str) -> dict[str, object]:
     """Split the record into its parts. Never raises; a missing part comes back empty."""
     lines = text.split("\n")
@@ -113,6 +138,10 @@ def parse_record(text: str) -> dict[str, object]:
         "blocks": blocks,
         "results": _section_values(outside_lines, "## Results", "step_"),
         "figures": _section_values(outside_lines, "## Figures", "paste_"),
+        "results_all": _section_lists(outside_lines, "## Results", "step_"),
+        "figures_all": _section_lists(outside_lines, "## Figures", "paste_"),
+        "results_headings": sum(1 for line in outside_lines if line == "## Results"),
+        "figures_headings": sum(1 for line in outside_lines if line == "## Figures"),
     }
 
 
@@ -131,21 +160,40 @@ def _dict(parsed: dict[str, object], key: str) -> dict[str, str]:
     return value
 
 
+def _lists(parsed: dict[str, object], key: str) -> dict[str, list[str]]:
+    value = parsed[key]
+    assert isinstance(value, dict)
+    return value
+
+
+def _count(parsed: dict[str, object], key: str) -> int:
+    value = parsed[key]
+    assert isinstance(value, int)
+    return value
+
+
 def _rule_v1(parsed: dict[str, object]) -> list[str]:
     fences = parsed["fences"]
     assert isinstance(fences, list)
     if len(fences) != 1:
-        return [f"V1: expected exactly one fenced paste, found {len(fences)}"]
+        message = f"V1: expected exactly one fenced paste, found {len(fences)}"
+        return [message] if _on("V1.count") else []
     body = str(fences[0]).encode("utf-8")
     figures = _dict(parsed, "figures")
     problems: list[str] = []
     digest = hashlib.sha256(body).hexdigest()
-    if digest != PASTE_SHA256:
+    if digest != PASTE_SHA256 and _on("V1.pinned"):
         problems.append(f"V1: paste sha256 {digest} is not the pinned {PASTE_SHA256}")
-    if digest != figures.get("paste_sha256"):
+    if digest != figures.get("paste_sha256") and _on("V1.figure_sha"):
         problems.append("V1: paste sha256 differs from the paste_sha256 figure")
-    if str(len(body)) != figures.get("paste_bytes"):
+    if str(len(body)) != figures.get("paste_bytes") and _on("V1.bytes"):
         problems.append(f"V1: paste is {len(body)} bytes, not the paste_bytes figure")
+    headings = _count(parsed, "figures_headings")
+    if headings != 1 and _on("V1.headings"):
+        problems.append(f"V1: the record has {headings} '## Figures' headings, not one")
+    for key, found in _lists(parsed, "figures_all").items():
+        if len(found) > 1 and _on("V1.duplicate"):
+            problems.append(f"V1: '{key}' appears {len(found)} times in ## Figures")
     return problems
 
 
@@ -154,24 +202,29 @@ def _rule_v2(parsed: dict[str, object]) -> list[str]:
     assert isinstance(blocks, list)
     commands = tuple(command for command, _ in blocks)
     if commands != EXPECTED_COMMANDS:
-        return [f"V2: the paste's commands {commands!r} are not the five expected, in order"]
+        return [
+            f"V2: the paste's commands {commands!r} are not the five expected, in order"
+        ] if _on("V2.commands") else []
     return []
 
 
 def _rule_v3(parsed: dict[str, object]) -> list[str]:
     _, output = _block(parsed, 0)
     if len(output) != 1:
-        return [f"V3: --validate --at-pin printed {len(output)} lines, not one JSON line"]
+        return [
+            f"V3: --validate --at-pin printed {len(output)} lines, not one JSON line"
+        ] if _on("V3.lines") else []
     try:
         payload = json.loads(output[0])
     except ValueError:
-        return ["V3: --validate --at-pin output is not JSON"]
+        return ["V3: --validate --at-pin output is not JSON"] if _on("V3.json") else []
     if not isinstance(payload, dict):
-        return ["V3: --validate --at-pin output is not a JSON object"]
+        message = "V3: --validate --at-pin output is not a JSON object"
+        return [message] if _on("V3.object") else []
     problems: list[str] = []
-    if payload.get("status") != "PASS":
+    if payload.get("status") != "PASS" and _on("V3.status"):
         problems.append("V3: --validate --at-pin status is not PASS")
-    if payload.get("mode") != "AT_PIN":
+    if payload.get("mode") != "AT_PIN" and _on("V3.mode"):
         problems.append("V3: --validate --at-pin mode is not AT_PIN")
     deferred = payload.get("deferred")
     if not (
@@ -179,7 +232,7 @@ def _rule_v3(parsed: dict[str, object]) -> list[str]:
         and len(deferred) == 1
         and isinstance(deferred[0], str)
         and deferred[0].startswith("PUBLICATION_RECORD_BINDING")
-    ):
+    ) and _on("V3.deferred"):
         problems.append("V3: deferred is not exactly one PUBLICATION_RECORD_BINDING item")
     return problems
 
@@ -187,9 +240,10 @@ def _rule_v3(parsed: dict[str, object]) -> list[str]:
 def _rule_v4(parsed: dict[str, object]) -> list[str]:
     _, output = _block(parsed, 1)
     problems: list[str] = []
-    if not (output and output[0].startswith("Previous HEAD position was 1544dc1 ")):
+    at_pin = output and output[0].startswith("Previous HEAD position was 1544dc1 ")
+    if not at_pin and _on("V4.head"):
         problems.append("V4: --validate --at-pin did not run with HEAD at 1544dc1")
-    if not PIN.startswith("1544dc1"):
+    if not PIN.startswith("1544dc1") and _on("V4.abbrev"):
         problems.append("V4: the pin does not abbreviate to 1544dc1")
     return problems
 
@@ -198,11 +252,12 @@ def _rule_v5(parsed: dict[str, object]) -> list[str]:
     command, output = _block(parsed, 1)
     _, validate_output = _block(parsed, 2)
     problems: list[str] = []
-    if not any(line.startswith("HEAD is now at 87a46d1") for line in output):
+    moved = any(line.startswith("HEAD is now at 87a46d1") for line in output)
+    if not moved and _on("V5.head"):
         problems.append("V5: HEAD did not move to 87a46d1")
-    if RECORD_COMMIT not in command:
+    if RECORD_COMMIT not in command and _on("V5.commit"):
         problems.append(f"V5: the checkout does not name {RECORD_COMMIT}")
-    if validate_output != ["PASS"]:
+    if validate_output != ["PASS"] and _on("V5.validate"):
         problems.append(f"V5: plain --validate printed {validate_output!r}, not ['PASS']")
     return problems
 
@@ -215,9 +270,9 @@ def _rule_v6(parsed: dict[str, object]) -> list[str]:
         f"Switched to branch '{EMS_BRANCH}'",
     )
     problems: list[str] = []
-    if not any(line in switched for line in output):
+    if not any(line in switched for line in output) and _on("V6.branch"):
         problems.append(f"V6: the notice check did not run on {EMS_BRANCH}")
-    if notice_output != ["PASS"]:
+    if notice_output != ["PASS"] and _on("V6.notice"):
         problems.append(f"V6: the notice check printed {notice_output!r}, not ['PASS']")
     return problems
 
@@ -226,7 +281,7 @@ def _rule_v7(parsed: dict[str, object]) -> list[str]:
     outside_lines = parsed["outside_lines"]
     assert isinstance(outside_lines, list)
     if "pin: " + PIN not in outside_lines:
-        return [f"V7: the record does not name the full pin {PIN}"]
+        return [f"V7: the record does not name the full pin {PIN}"] if _on("V7.pin") else []
     return []
 
 
@@ -234,20 +289,27 @@ def _rule_v8(parsed: dict[str, object]) -> list[str]:
     outside_lines = parsed["outside_lines"]
     assert isinstance(outside_lines, list)
     problems: list[str] = []
-    if DISC_TERMINAL not in outside_lines:
+    if DISC_TERMINAL not in outside_lines and _on("V8.terminal"):
         problems.append("V8: the own-terminal disclosure (D59-01) is missing")
-    if DISC_TRANSCRIBED not in outside_lines:
+    if DISC_TRANSCRIBED not in outside_lines and _on("V8.transcribed"):
         problems.append("V8: the transcribed-through-model-text disclosure (D59-01) is missing")
     return problems
 
 
 def _rule_v9(parsed: dict[str, object]) -> list[str]:
     results = _dict(parsed, "results")
-    return [
+    problems = [
         f"V9: {key} is {results.get(key)!r}, not 'PASS'"
         for key in RESULT_KEYS
-        if results.get(key) != "PASS"
+        if results.get(key) != "PASS" and _on("V9.results")
     ]
+    headings = _count(parsed, "results_headings")
+    if headings != 1 and _on("V9.headings"):
+        problems.append(f"V9: the record has {headings} '## Results' headings, not one")
+    for key, found in _lists(parsed, "results_all").items():
+        if len(found) > 1 and _on("V9.duplicate"):
+            problems.append(f"V9: '{key}' appears {len(found)} times in ## Results")
+    return problems
 
 
 Rule = Callable[[dict[str, object]], list[str]]
@@ -353,3 +415,312 @@ def test_the_disclosures_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -
 def test_the_results_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
     old = "step_c_notice_check: PASS"
     _assert_load_bearing(monkeypatch, "V9", old, "step_c_notice_check: NOT PASS")
+
+
+# 59-07 (R59E-01, WR59-07, WR59-09): one load-bearing case per sub-rule. Each case arms exactly
+# one problem string of its rule, loses it when only its sub-rule id is disarmed in OFF, and has
+# it again once restored.
+
+SUB_RULES: Final[tuple[str, ...]] = (
+    "V1.count",
+    "V1.pinned",
+    "V1.figure_sha",
+    "V1.bytes",
+    "V1.headings",
+    "V1.duplicate",
+    "V2.commands",
+    "V3.lines",
+    "V3.json",
+    "V3.object",
+    "V3.status",
+    "V3.mode",
+    "V3.deferred",
+    "V4.head",
+    "V4.abbrev",
+    "V5.head",
+    "V5.commit",
+    "V5.validate",
+    "V6.branch",
+    "V6.notice",
+    "V7.pin",
+    "V8.terminal",
+    "V8.transcribed",
+    "V9.results",
+    "V9.headings",
+    "V9.duplicate",
+)
+UNMUTATED: Final[dict[str, str]] = {
+    "V4.abbrev": "IN59-02: a tautology over two constants; stays information",
+}
+
+
+def _swap(text: str, old: str, new: str) -> str:
+    """Replace the first occurrence of `old`; the text must change."""
+    mutant = text.replace(old, new, 1)
+    assert mutant != text, old
+    return mutant
+
+
+def _flip_last(value: str) -> str:
+    return value[:-1] + ("0" if value[-1] != "0" else "1")
+
+
+def _pinned_mutant(text: str) -> str:
+    """`feat(13-03)` -> `feat(13-04)` in the paste, with the figure set to the mutant's sha256."""
+    mutant = _swap(text, "feat(13-03)", "feat(13-04)")
+    fences = parse_record(mutant)["fences"]
+    assert isinstance(fences, list) and len(fences) == 1
+    digest = hashlib.sha256(str(fences[0]).encode("utf-8")).hexdigest()
+    return _swap(mutant, "paste_sha256: " + PASTE_SHA256, "paste_sha256: " + digest)
+
+
+def _pinned_mutant_digest() -> str:
+    fences = parse_record(_pinned_mutant(_record_text()))["fences"]
+    assert isinstance(fences, list) and len(fences) == 1
+    return hashlib.sha256(str(fences[0]).encode("utf-8")).hexdigest()
+
+
+V2_MUTANT_COMMANDS: Final[tuple[str, ...]] = (
+    EXPECTED_COMMANDS[:3] + ("git checkout " + EMS_BRANCH + "-x",) + EXPECTED_COMMANDS[4:]
+)
+
+SubCase = tuple[str, str, Callable[[str], str], str]
+
+VERIFY_SUB_CASES: Final[list[SubCase]] = [
+    (
+        "V1.count",
+        "V1.count",
+        lambda t: _swap(
+            t, FENCE + "\n(.venv)", PASTE_HEADING + "\n\n```\nx\n```\n\n" + FENCE + "\n(.venv)"
+        ),
+        "V1: expected exactly one fenced paste, found 2",
+    ),
+    (
+        "V1.pinned",
+        "V1.pinned",
+        _pinned_mutant,
+        f"V1: paste sha256 {_pinned_mutant_digest()} is not the pinned {PASTE_SHA256}",
+    ),
+    (
+        "V1.figure_sha",
+        "V1.figure_sha",
+        lambda t: _swap(
+            t, "paste_sha256: " + PASTE_SHA256, "paste_sha256: " + _flip_last(PASTE_SHA256)
+        ),
+        "V1: paste sha256 differs from the paste_sha256 figure",
+    ),
+    (
+        "V1.bytes",
+        "V1.bytes",
+        lambda t: _swap(t, "paste_bytes: 1264", "paste_bytes: 1265"),
+        "V1: paste is 1264 bytes, not the paste_bytes figure",
+    ),
+    (
+        "V1.duplicate",
+        "V1.duplicate",
+        lambda t: _swap(t, "paste_bytes: 1264\n", "paste_bytes: 1264\npaste_bytes: 1264\n"),
+        "V1: 'paste_bytes' appears 2 times in ## Figures",
+    ),
+    (
+        "V1.headings",
+        "V1.headings",
+        lambda t: _swap(t, "## Results\n", "## Figures\n\n## Results\n"),
+        "V1: the record has 2 '## Figures' headings, not one",
+    ),
+    (
+        "V2.commands",
+        "V2.commands",
+        lambda t: _swap(
+            t,
+            PROMPT + "git checkout " + EMS_BRANCH + "\n",
+            PROMPT + "git checkout " + EMS_BRANCH + "-x\n",
+        ),
+        f"V2: the paste's commands {V2_MUTANT_COMMANDS!r} are not the five expected, in order",
+    ),
+    (
+        "V3.lines",
+        "V3.lines",
+        lambda t: _swap(t, 'it"]}\n', 'it"]}\nextra\n'),
+        "V3: --validate --at-pin printed 2 lines, not one JSON line",
+    ),
+    (
+        "V3.json",
+        "V3.json",
+        lambda t: _swap(t, '"PASS", "mode"', '"PASS" "mode"'),
+        "V3: --validate --at-pin output is not JSON",
+    ),
+    (
+        "V3.object",
+        "V3.object",
+        lambda t: _swap(
+            _swap(t, '{"status": "PASS"', '[{"status": "PASS"'), 'it"]}\n', 'it"]}]\n'
+        ),
+        "V3: --validate --at-pin output is not a JSON object",
+    ),
+    (
+        "V3.status",
+        "V3.status",
+        lambda t: _swap(t, '"status": "PASS"', '"status": "FAIL"'),
+        "V3: --validate --at-pin status is not PASS",
+    ),
+    (
+        "V3.mode",
+        "V3.mode",
+        lambda t: _swap(t, '"mode": "AT_PIN"', '"mode": "AT_HEAD"'),
+        "V3: --validate --at-pin mode is not AT_PIN",
+    ),
+    (
+        "V3.deferred",
+        "V3.deferred",
+        lambda t: _swap(t, '["PUBLICATION_RECORD_BINDING', '["OTHER_BINDING'),
+        "V3: deferred is not exactly one PUBLICATION_RECORD_BINDING item",
+    ),
+    (
+        "V4.head",
+        "V4.head",
+        lambda t: _swap(t, "was 1544dc1 feat(13-02)", "was 1544dc2 feat(13-02)"),
+        "V4: --validate --at-pin did not run with HEAD at 1544dc1",
+    ),
+    (
+        "V5.head",
+        "V5.head",
+        lambda t: _swap(t, "HEAD is now at 87a46d1", "HEAD is now at 87a46d2"),
+        "V5: HEAD did not move to 87a46d1",
+    ),
+    (
+        "V5.commit",
+        "V5.commit",
+        lambda t: _swap(
+            t, "git checkout " + RECORD_COMMIT, "git checkout " + _flip_last(RECORD_COMMIT)
+        ),
+        f"V5: the checkout does not name {RECORD_COMMIT}",
+    ),
+    (
+        "V5.validate",
+        "V5.validate",
+        lambda t: _swap(
+            t, AUTHORITY_SCRIPT + " --validate\nPASS\n", AUTHORITY_SCRIPT + " --validate\nFAIL\n"
+        ),
+        "V5: plain --validate printed ['FAIL'], not ['PASS']",
+    ),
+    (
+        "V6.branch",
+        "V6.branch",
+        lambda t: _swap(
+            t,
+            f"Switched to a new branch '{EMS_BRANCH}'",
+            "Switched to a new branch 'feature/other'",
+        ),
+        f"V6: the notice check did not run on {EMS_BRANCH}",
+    ),
+    (
+        "V6.notice",
+        "V6.notice",
+        lambda t: _swap(
+            t, NOTICE_SCRIPT + " --validate\nPASS\n", NOTICE_SCRIPT + " --validate\nFAIL\n"
+        ),
+        "V6: the notice check printed ['FAIL'], not ['PASS']",
+    ),
+    (
+        "V7.pin",
+        "V7.pin",
+        lambda t: _swap(t, "pin: " + PIN, "pin: " + PIN[:-1] + "e"),
+        f"V7: the record does not name the full pin {PIN}",
+    ),
+    (
+        "V8.terminal",
+        "V8.terminal",
+        lambda t: _swap(t, "not through !", "through !"),
+        "V8: the own-terminal disclosure (D59-01) is missing",
+    ),
+    (
+        "V8.transcribed",
+        "V8.transcribed",
+        lambda t: _swap(t, "so it was transcribed through model text", "so it was copied"),
+        "V8: the transcribed-through-model-text disclosure (D59-01) is missing",
+    ),
+    (
+        "V9.results.step_a",
+        "V9.results",
+        lambda t: _swap(t, "step_a_validate_at_pin: PASS", "step_a_validate_at_pin: FAIL"),
+        "V9: step_a_validate_at_pin is 'FAIL', not 'PASS'",
+    ),
+    (
+        "V9.results.step_b",
+        "V9.results",
+        lambda t: _swap(
+            t, "step_b_validate_at_87a46d1: PASS", "step_b_validate_at_87a46d1: FAIL"
+        ),
+        "V9: step_b_validate_at_87a46d1 is 'FAIL', not 'PASS'",
+    ),
+    (
+        "V9.results.step_c",
+        "V9.results",
+        lambda t: _swap(t, "step_c_notice_check: PASS", "step_c_notice_check: NOT PASS"),
+        "V9: step_c_notice_check is 'NOT PASS', not 'PASS'",
+    ),
+    (
+        "V9.duplicate",
+        "V9.duplicate",
+        lambda t: _swap(
+            t,
+            "step_c_notice_check: PASS",
+            "step_c_notice_check: FAIL\nstep_c_notice_check: PASS",
+        ),
+        "V9: 'step_c_notice_check' appears 2 times in ## Results",
+    ),
+    (
+        "V9.headings",
+        "V9.headings",
+        lambda t: _swap(t, PASTE_HEADING, "## Results\n\n" + PASTE_HEADING),
+        "V9: the record has 2 '## Results' headings, not one",
+    ),
+]
+
+
+def _assert_sub_load_bearing(monkeypatch: pytest.MonkeyPatch, case: SubCase) -> None:
+    _, sid, build, expected = case
+    rule = RULES[sid.split(".")[0]]
+    text = _record_text()
+    assert rule(parse_record(text)) == []
+    assert verify_record_problems(text) == []
+    mutant = build(text)
+    assert mutant != text
+    assert rule(parse_record(mutant)) == [expected]
+    assert expected in verify_record_problems(mutant)
+    with monkeypatch.context() as patch:
+        patch.setitem(OFF, sid, True)
+        assert rule(parse_record(mutant)) == []
+        assert expected not in verify_record_problems(mutant)
+    assert rule(parse_record(mutant)) == [expected]
+    assert expected in verify_record_problems(mutant)
+
+
+@pytest.mark.parametrize("case", VERIFY_SUB_CASES, ids=[case[0] for case in VERIFY_SUB_CASES])
+def test_each_verify_sub_rule_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, case: SubCase
+) -> None:
+    _assert_sub_load_bearing(monkeypatch, case)
+
+
+def test_every_verify_sub_rule_has_a_load_bearing_case() -> None:
+    source = Path(__file__).read_bytes().decode("utf-8")
+    gated = re.findall(r'_on\("([^"]+)"\)', source)
+    assert set(gated) == set(SUB_RULES)
+    assert len(set(SUB_RULES)) == len(SUB_RULES) == 26
+    assert set(UNMUTATED) <= set(SUB_RULES)
+    cased = {case[1] for case in VERIFY_SUB_CASES}
+    assert cased <= set(SUB_RULES)
+    assert set(SUB_RULES) - set(UNMUTATED) <= cased
+    assert len({case[0] for case in VERIFY_SUB_CASES}) == len(VERIFY_SUB_CASES) == 27
+
+
+def test_a_second_results_section_cannot_override_the_first() -> None:
+    text = _record_text()
+    second = "## Results\n\nstep_a_validate_at_pin: PASS\n\n" + PASTE_HEADING
+    mutant = text.replace(PASTE_HEADING, second, 1)
+    mutant = mutant.replace("step_a_validate_at_pin: PASS", "step_a_validate_at_pin: FAIL", 1)
+    assert mutant != text
+    problems = RULES["V9"](parse_record(mutant))
+    assert "V9: the record has 2 '## Results' headings, not one" in problems
+    assert "V9: 'step_a_validate_at_pin' appears 2 times in ## Results" in problems

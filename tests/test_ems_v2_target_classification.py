@@ -225,6 +225,54 @@ def _record_with_other_version() -> dict[str, Any]:
     return record
 
 
+def _target_props(schema: dict[str, Any]) -> dict[str, Any]:
+    props = schema["properties"]["target"]["properties"]
+    assert isinstance(props, dict)
+    return props
+
+
+def _drop_commit_max_length(schema: dict[str, Any]) -> None:
+    del _target_props(schema)["commit"]["maxLength"]
+
+
+def _drop_repository_newline_guard(schema: dict[str, Any]) -> None:
+    del _target_props(schema)["repository"]["not"]
+
+
+def _widen_repository_segments(schema: dict[str, Any]) -> None:
+    _target_props(schema)["repository"]["pattern"] = (
+        "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    )
+
+
+def _drop_ruling_newline_guard(schema: dict[str, Any]) -> None:
+    del schema["properties"]["ruling_record"]["not"]
+
+
+def _record_commit_with_lf() -> dict[str, Any]:
+    record = valid_record()
+    record["target"]["commit"] = COMMIT + "\n"
+    return record
+
+
+def _record_repository_with_lf() -> dict[str, Any]:
+    record = valid_record()
+    record["target"]["repository"] = REPOSITORY + "\n"
+    return record
+
+
+def _record_repository_dot_segments() -> dict[str, Any]:
+    record = valid_record()
+    record["target"]["repository"] = "https://github.com/../.."
+    return record
+
+
+def _record_ruling_with_lf() -> dict[str, Any]:
+    record = valid_record()
+    record["ruling_record"] = RULING_PATH + "\n"
+    return record
+
+
 SCHEMA_MUTANTS: Final[
     tuple[tuple[str, Callable[[dict[str, Any]], None], Callable[[], dict[str, Any]]], ...]
 ] = (
@@ -233,6 +281,18 @@ SCHEMA_MUTANTS: Final[
     ("facts additionalProperties true", _open_facts, _record_with_extra_fact),
     ("root additionalProperties true", _open_root, _record_with_extra_root_key),
     ("schema_version const removed", _drop_version_const, _record_with_other_version),
+    ("commit maxLength removed", _drop_commit_max_length, _record_commit_with_lf),
+    (
+        "repository newline guard removed",
+        _drop_repository_newline_guard,
+        _record_repository_with_lf,
+    ),
+    (
+        "repository segments may start with a dot",
+        _widen_repository_segments,
+        _record_repository_dot_segments,
+    ),
+    ("ruling_record newline guard removed", _drop_ruling_newline_guard, _record_ruling_with_lf),
 )
 
 
@@ -243,6 +303,26 @@ def test_the_schema_constraints_are_load_bearing() -> None:
         mutant = copy.deepcopy(load_schema())
         mutate(mutant)
         assert errors(mutant, record) == [], label
+
+
+def test_the_schema_rejects_a_trailing_newline_and_a_dot_segment() -> None:
+    schema = load_schema()
+    assert errors(schema, valid_record()) == []
+    forms: tuple[tuple[str, str, str], ...] = (
+        ("commit plus LF", "commit", COMMIT + "\n"),
+        ("repository plus LF", "repository", REPOSITORY + "\n"),
+        ("repository dot segments", "repository", "https://github.com/../.."),
+        ("repository leading dot owner", "repository", "https://github.com/.x/RiskMVP"),
+        ("repository dot name", "repository", "https://github.com/oscarmackjr-twg/.."),
+        ("ruling_record plus LF", "ruling_record", RULING_PATH + "\n"),
+    )
+    for label, key, value in forms:
+        record = valid_record()
+        if key == "ruling_record":
+            record[key] = value
+        else:
+            record["target"][key] = value
+        assert errors(schema, record), label
 
 
 def _walk_keys(node: Any) -> set[str]:

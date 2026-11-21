@@ -11,11 +11,15 @@
 # Writes nothing; the self-test mutates facts in memory only (each mutant armed, disarmed by swapping its leg
 # for a no-op in memory, and restored). An exception in a self-test leg is a FAIL, never a catch.
 # Every sub-check is gated by a literal sub-rule id (sid) and every problem ends with ` [<sid>]` (` [LOAD]` for
-# load problems). The strict self-test (s1-s71) arms each sub-rule's mutant against a pre-registered sid
+# load problems). The strict self-test (s1-s81) arms each sub-rule's mutant against a pre-registered sid
 # multiset, disarms only that sid through the facts' `off` set, and restores; COVERAGE requires every gated sid
-# to be in SUBRULES and every reachable sid to have a mutant.
+# to be in SUBRULES and every reachable sid to have a mutant. Three strict mutants (s76, s77, s81) compile this
+# file's own source with one replacement in memory and judge the facts that module loads from the repository.
+# Plan 59-08: D1.rev is derived from the revision each rulings read used, D1.blob compares the bytes read with the
+# blob at the checked revision, and D9.at_add reads the plans from git at the first parent of each add commit.
 # Ancestry is membership in `git rev-list <commit>` output; no other ancestry command is used.
-# Agent-written (plan 59-01 Task 2, EGOV-01; strengthened by plan 59-07, WR59-01..06). It rules on nothing.
+# Agent-written (plan 59-01 Task 2, EGOV-01; strengthened by plan 59-07, WR59-01..06, and by plan 59-08,
+# WR59R2-01, -02 and -04). It rules on nothing.
 from __future__ import annotations
 
 import copy
@@ -26,6 +30,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import types
 from collections import OrderedDict
 from pathlib import Path
 
@@ -98,7 +103,7 @@ PATH_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 WHOLE_PATHSPEC = [".", ":(exclude).planning/"]
 SUBRULES = (
     "D1.section", "D1.qline", "D1.selline", "D1.label", "D1.bullet", "D1.question", "D1.selected", "D1.desc",
-    "D1.pin", "D1.rev",
+    "D1.pin", "D1.rev", "D1.blob",
     "D2.scope", "D2.heading", "D2.glob", "D2.manifest", "D2.base", "D2.stop", "D2.rulepath", "D2.agent",
     "D3.min", "D3.census",
     "D4.heading", "D4.fewer", "D4.prefix", "D4.remainder", "D4.scripts", "D4.under", "D4.manifest_line", "D4.q9",
@@ -108,7 +113,7 @@ SUBRULES = (
     "D7.parse", "D7.shape", "D7.base_diff", "D7.object", "D7.rowline", "D7.lines", "D7.shard", "D7.sorted",
     "D7.facts", "D7.in_tree", "D7.add_commit", "D7.at_add", "D7.at_parent",
     "D8.noadd", "D8.baseline", "D8.verify",
-    "D9.existing", "D9.q9", "D9.listed",
+    "D9.existing", "D9.q9", "D9.listed", "D9.at_add",
 )
 UNREACHABLE = {"D4.manifest_line": "IN59-01: unreachable, p == MANIFEST implies d == tests/"}
 
@@ -137,6 +142,16 @@ def git_ok(args: list[str], lp: list[str]) -> bytes:
     return out
 
 
+def show_at(rev_used: str, path: str, lp: list[str]) -> tuple[bytes, str]:
+    """WR59R2-04: the bytes of <path> at <rev_used>, and the revision the read actually used."""
+    return git_ok(["show", f"{rev_used}:{path}"], lp), rev_used
+
+
+def blob_id(data: bytes) -> str:
+    """WR59R2-04: the git blob id of <data> (sha1 over the blob header and the bytes)."""
+    return hashlib.sha1(b"blob %d\x00" % len(data) + data).hexdigest()
+
+
 def plan_section_paths(text: str) -> list[str]:
     """Backticked paths on the six lines after the heading (used by load to decide which paths to probe)."""
     lines = [line.rstrip("\r") for line in text.split("\n")]
@@ -156,6 +171,17 @@ def first_add(path: str, rev: str, lp: list[str]) -> str | None:
     return lines[-1].strip() if lines else None
 
 
+def listed_at(rev_used: str, lp: list[str]) -> set[str]:
+    """WR59R2-02: the union of files_modified over every v6.4 plan (PLAN_RE) in git at <rev_used>."""
+    names = git_ok(["ls-tree", "-r", "--name-only", rev_used, ".planning/phases"], lp)
+    out: set[str] = set()
+    for rel in names.decode("utf-8").splitlines():
+        if PLAN_RE.match(rel):
+            text = git_ok(["show", f"{rev_used}:{rel}"], lp).decode("utf-8", errors="replace")
+            out.update(frontmatter_files(text) or [])
+    return out
+
+
 def manifest_rows(raw: bytes) -> set[str] | None:
     try:
         obj = json.loads(raw.decode("utf-8"))
@@ -168,9 +194,17 @@ def load(end: str | None) -> dict:
     lp: list[str] = []
     rev = end or "HEAD"
     # WR59-05: the rulings are read at the checked revision, as the rule and the plans are.
-    rulings = git_ok(["show", f"{rev}:{RULINGS}"], lp).decode("utf-8")
-    rulings_plan = git_ok(["show", f"{rev}:{RULINGS_PLAN}"], lp).decode("utf-8")
-    rulings_rev = rev
+    # WR59R2-04: rulings_rev is the revision each read actually used, and the blob of the bytes read is recorded
+    # beside the blob at the checked revision (D1.rev, D1.blob).
+    rulings_raw, rulings_spec = show_at(rev, RULINGS, lp)
+    plan_raw, plan_spec = show_at(rev, RULINGS_PLAN, lp)
+    rulings = rulings_raw.decode("utf-8")
+    rulings_plan = plan_raw.decode("utf-8")
+    rulings_rev = rulings_spec if rulings_spec == plan_spec else f"{rulings_spec} / {plan_spec}"
+    rulings_read: dict[str, dict] = {}
+    for path, raw, spec in ((RULINGS, rulings_raw, rulings_spec), (RULINGS_PLAN, plan_raw, plan_spec)):
+        at_rev = git_ok(["rev-parse", f"{rev}:{path}"], lp).decode("utf-8").strip()
+        rulings_read[path] = {"rev": spec, "blob": blob_id(raw), "blob_at_rev": at_rev}
     plans: dict[str, str] = {}
     census: list[list[str]] = []
     if end is None:
@@ -225,6 +259,17 @@ def load(end: str | None) -> dict:
             ["diff", "--name-status", "--no-renames", BASE, rev, "--", *WHOLE_PATHSPEC], lp
         ).decode("utf-8").splitlines() if x.strip()
     ]
+    # WR59R2-02: each added path must be listed by a v6.4 plan read from git at the first parent of its add
+    # commit, in both modes, so neither a later plan edit nor an uncommitted one can clear it (D9.at_add).
+    whole_add: dict[str, dict] = {}
+    listed_cache: dict[str, set[str]] = {}
+    for line in whole:
+        if line.startswith("A\t"):
+            p = line[2:]
+            c = first_add(p, rev, lp)
+            if c is not None and c not in listed_cache:
+                listed_cache[c] = listed_at(f"{c}^1", lp)
+            whole_add[p] = {"add_commit": c, "listed_at_parent": c is not None and p in listed_cache[c]}
 
     mdrt = [
         x for x in git_ok(
@@ -278,6 +323,8 @@ def load(end: str | None) -> dict:
         "census": census,
         "whole": whole,
         "rulings_rev": rulings_rev,
+        "rulings_read": rulings_read,
+        "whole_add": whole_add,
         "rev": rev,
         "load_problems": [x if x.endswith(" [LOAD]") else x + " [LOAD]" for x in lp],
     }
@@ -343,13 +390,20 @@ def is_census_candidate(rel: str) -> bool:
 
 
 def plan_like(text: str) -> bool:
-    """WR59-04: frontmatter first line, a `<task` line or the permitted-paths heading, after BOM and CR strip."""
+    """WR59-04: frontmatter first line, a `<task` line or the permitted-paths heading, after BOM and CR strip.
+
+    WR59R2-01: also GSD's own task counters, case-insensitive and anywhere in a line: a task element
+    (`<task[\\s>]`) or a `##` Task-number heading (`##\\s*Task\\s*\\d+`), over the stripped lines.
+    """
     if text.startswith("\ufeff"):
         text = text[1:]
     lines = text.replace("\r", "").split("\n")
     if lines and lines[0] == "---":
         return True
-    return any(line.strip().startswith("<task") or line.strip() == HEADING for line in lines)
+    if any(line.strip().startswith("<task") or line.strip() == HEADING for line in lines):
+        return True
+    joined = "\n".join(line.strip() for line in lines)
+    return bool(re.search(r"<task[\s>]", joined, re.I) or re.search(r"##\s*Task\s*\d+", joined, re.I))
 
 
 def parse_manifest(raw: bytes):
@@ -366,6 +420,13 @@ def leg_d1(t: dict) -> list[str]:
         problems.append(
             f"D1: rulings read at {t['rulings_rev']!r}, not at the checked revision {t['rev']!r} [D1.rev]"
         )
+    # WR59R2-04: the bytes read must be the blob at the checked revision.
+    for path, info in sorted(t.get("rulings_read", {}).items()):
+        if info["blob"] != info["blob_at_rev"] and _g(off, "D1.blob"):
+            problems.append(
+                f"D1: {path} bytes read are blob {info['blob']}, not the blob {info['blob_at_rev']}"
+                f" at the checked revision [D1.blob]"
+            )
     for rid, want in LABELS.items():
         body = section(t[LABEL_SOURCE[rid]], f"## {rid} -- ")
         if body is None:
@@ -693,6 +754,14 @@ def leg_d9(t: dict) -> list[str]:
     for p in adds:
         if p not in listed and _g(off, "D9.listed"):
             problems.append(f"D9: added path {p!r} is in no plan's files_modified [D9.listed]")
+    # WR59R2-02: listed by a v6.4 plan at the first parent of the add commit, read from git (whole_add facts).
+    for p in adds:
+        info = t.get("whole_add", {}).get(p)
+        if info is not None and not info["listed_at_parent"] and _g(off, "D9.at_add"):
+            problems.append(
+                f"D9: added path {p!r} is in no v6.4 plan's files_modified at the first parent"
+                f" of its add commit {info['add_commit']} [D9.at_add]"
+            )
     return problems
 
 
@@ -752,7 +821,7 @@ def self_test(end: str | None) -> int:
     if baseline:
         for p in baseline:
             print(f"BASELINE PROBLEM {p}")
-        print(f"SELF-TEST 0/{18 + 71}")
+        print(f"SELF-TEST 0/{18 + 71 + 10}")
         return 1
 
     def mut(fn):
@@ -1061,6 +1130,25 @@ def self_test(end: str | None) -> int:
     p2_path = "docs/ems_v2/../../src/hayes_verify/demo0_git_reader.py"
     bs_path = "tests/test_ems_v2_a" + chr(92) + "b.py"
     rulings_60 = ".planning/phases/60-x/60-RULINGS-PLAN.md"
+
+    # R59E-05 ("Re-target to absent names (Recommended)"): the census cases s41, s65, s66 and s68-s71 target names
+    # derived here to be absent from the plans, the census and the phase directories at the checked revision.
+    def phase_dirs() -> set[str]:
+        if end is None:
+            return {p.name for p in (ROOT / ".planning" / "phases").iterdir() if p.is_dir()}
+        code, out = git(["ls-tree", "-d", "--name-only", f"{end}:.planning/phases"])
+        if code != 0:
+            raise ValueError(f"mutant not applicable: phase directories at {end} unreadable (exit {code})")
+        return set(out.decode("utf-8").split())
+
+    dirs = phase_dirs()
+    known = {e[0] for e in base["census"]} | set(base["plans"])
+    next_plan = next(PH + f"/59-{k:02d}-PLAN.md" for k in range(1, 100) if PH + f"/59-{k:02d}-PLAN.md" not in known)
+    ins_k = next(k for k in range(1, 100) if not any(d.startswith(f"60.{k}-") for d in dirs))
+    inserted_plan = f".planning/phases/60.{ins_k}-inserted/60.{ins_k}-01-PLAN.md"
+    rul_dir = next(d for d in ["60-x"] + [f"60-x{k}" for k in range(2, 100)] if d not in dirs)
+    rulings_absent = f".planning/phases/{rul_dir}/60-RULINGS-PLAN.md"
+    print(f"ABSENT {next_plan} {inserted_plan} {rulings_absent}")
     sorted_insert = manifest_case("shard-3", False, good_facts)
 
     strict = [
@@ -1130,7 +1218,7 @@ def self_test(end: str | None) -> int:
          ["D4.form"]),
         ("s40", "D4.form", mut(first_plan(chain(
             after_planning_line(", `.planning/phases/./x.md`"), add_fm(".planning/phases/./x.md")))), ["D4.form"]),
-        ("s41", "D3.census", mut(census_add(".planning/phases/60.1-inserted/60.1-01-PLAN.md", "---\nplan: 01\n")),
+        ("s41", "D3.census", mut(census_add(inserted_plan, "---\nplan: 01\n")),
          ["D3.census"]),
         # D5, D6
         ("s42", "D5.mdrt", mut(add_mdrt), ["D5.mdrt"]),
@@ -1161,15 +1249,15 @@ def self_test(end: str | None) -> int:
         ("s63", "D9.q9", mut(whole_add("A\tconftest.py")), ["D9.q9", "D9.listed"]),
         ("s64", "D9.listed", mut(whole_add("A\tdocs/ems_v2/anything.json")), ["D9.listed"]),
         # D3 census and D1, further cases
-        ("s65", "D3.census", mut(census_add(rulings_60, "---\nphase: 60\n")), ["D3.census"]),
-        ("s66", "D3.census", mut(census_add(PH + "/59-08-PLAN.md", "---\nplan: 08\n")), ["D3.census"]),
+        ("s65", "D3.census", mut(census_add(rulings_absent, "---\nphase: 60\n")), ["D3.census"]),
+        ("s66", "D3.census", mut(census_add(next_plan, "---\nplan: 08\n")), ["D3.census"]),
         ("s67", "D1.selline", mut(dup_line("Q9", '**Option selected (verbatim):** "')), ["D1.selline", "D1.pin"]),
-        ("s68", "D3.census", mut(census_add(rulings_60, "# Phase 60 -- planning rulings\n<task type=\"auto\">\n")),
+        ("s68", "D3.census", mut(census_add(rulings_absent, "# Phase 60 -- planning rulings\n<task type=\"auto\">\n")),
          ["D3.census"]),
-        ("s69", "D3.census", mut(census_add(rulings_60, "# Phase 60 -- planning rulings\n" + HEADING + "\n")),
+        ("s69", "D3.census", mut(census_add(rulings_absent, "# Phase 60 -- planning rulings\n" + HEADING + "\n")),
          ["D3.census"]),
-        ("s70", "D3.census", mut(census_add(rulings_60, chr(0xFEFF) + "---\r\nphase: 60\r\n")), ["D3.census"]),
-        ("s71", "D3.census", mut(census_add(rulings_60, "# Phase 60 -- planning rulings\n  <task type=\"auto\">\n")),
+        ("s70", "D3.census", mut(census_add(rulings_absent, chr(0xFEFF) + "---\r\nphase: 60\r\n")), ["D3.census"]),
+        ("s71", "D3.census", mut(census_add(rulings_absent, "# Phase 60 -- planning rulings\n  <task type=\"auto\">\n")),
          ["D3.census"]),
     ]
     assert len(strict) == 71
@@ -1180,6 +1268,83 @@ def self_test(end: str | None) -> int:
     control_problems = check(control)
     control_ok = not control_problems
     print("census-control OK" if control_ok else f"census-control FAIL {control_problems[0]}")
+
+    # ------------------------------------------------ strict mutants s72-s81 (plan 59-08, WR59R2-01, -02, -04)
+    # s76, s77 and s81 compile this file's own source with one replacement (probe_module) and return the facts
+    # that module's load() reads from the repository. Every searched text below is built from two literals, so
+    # the self-test's own source never holds it and the exactly-once count sees only the code under test.
+
+    def probe_module(replacements: list[tuple[str, str]]):
+        text = Path(__file__).read_bytes().decode("utf-8")
+        for old, new in replacements:
+            n = text.count(old)
+            if n != 1:
+                raise ValueError(f"mutant not applicable: {old!r} occurs {n} times, not once")
+            text = text.replace(old, new)
+        mod = types.ModuleType("dispatch_check_probe")
+        mod.__file__ = __file__
+        exec(compile(text, __file__, "exec"), mod.__dict__)
+        return mod
+
+    late = "docs/ems_v2/late_listed.json"
+
+    def late_listed(t):
+        t["whole"] = t["whole"] + ["A\t" + late]
+        rel = sorted(t["plans"])[-1]
+        txt = t["plans"][rel]
+        i = txt.index("\n" + HEADING + "\n")
+        j = txt.index("\n- docs/: ", i)
+        k = txt.index("\n", j + 1)
+        line = txt[j + 1:k]
+        new_line = "- docs/: `" + late + "`" if line.endswith("none") else line + ", `" + late + "`"
+        t["plans"][rel] = add_fm(late)(txt[:j + 1] + new_line + txt[k:])
+        t["base_exists"][late] = False
+        t["whole_add"][late] = {"add_commit": "c9", "listed_at_parent": False}
+
+    def flip_blob(t):
+        t["rulings_read"][RULINGS]["blob"] = "0" * 40
+
+    def flip_listed(t):
+        t["whole_add"]["docs/ems_v2/EMS_2_0_3_PIN_RECORD.md"]["listed_at_parent"] = False
+
+    def s76_build():
+        return probe_module([
+            ("show_at(rev, " + "RULINGS, lp)", 'show_at("HEAD", ' + "RULINGS, lp)"),
+            ("show_at(rev, " + "RULINGS_PLAN, lp)", 'show_at("HEAD", ' + "RULINGS_PLAN, lp)"),
+        ]).load("4bb17d4313789856ac8ffb3ace0a8f7509944df5")
+
+    def s77_build():
+        return probe_module([
+            ('f"{rev_' + 'used}:{path}"', 'f"{BASE if path == RULINGS else rev_' + 'used}:{path}"'),
+        ]).load(end)
+
+    k_add = sum(1 for x in base["whole"] if x.startswith("A\t"))
+
+    def s81_build():
+        if k_add == 0:
+            raise ValueError("mutant not applicable: no added path outside .planning/")
+        return probe_module([('listed_at(f"{c}' + '^1", lp)', "listed_at(BASE" + ", lp)")]).load(end)
+
+    strict_r2 = [
+        ("s72", "D3.census", mut(census_add(
+            rulings_absent, "# Phase 60 plan\n\n## Task 1: edit examples\n\nEdit `examples/pilot_request.json`.\n")),
+         ["D3.census"]),
+        ("s73", "D3.census", mut(census_add(
+            rulings_absent, "# Phase 60 plan\n<TASK type=\"auto\">\nEdit examples/pilot_request.json\n</TASK>\n")),
+         ["D3.census"]),
+        ("s74", "D3.census", mut(census_add(
+            rulings_absent, "# Phase 60 plan\nTasks: <task type=\"auto\"> edit examples/pilot_request.json </task>\n")),
+         ["D3.census"]),
+        ("s75", "D3.census", mut(census_add(rulings_absent, "# Phase 60 plan\n##Task 1\n")), ["D3.census"]),
+        ("s76", "D1.rev", s76_build, ["D1.rev"]),
+        ("s77", "D1.blob", s77_build, ["D1.blob"]),
+        ("s78", "D1.blob", mut(flip_blob), ["D1.blob"]),
+        ("s79", "D9.at_add", mut(late_listed), ["D9.at_add"]),
+        ("s80", "D9.at_add", mut(flip_listed), ["D9.at_add"]),
+        ("s81", "D9.at_add", s81_build, ["D9.at_add"] * k_add),
+    ]
+    assert len(strict_r2) == 10
+    strict = strict + strict_r2
 
     for name, sid, build, expected in strict:
         reason = ""
@@ -1231,7 +1396,7 @@ def self_test(end: str | None) -> int:
     else:
         print(f"COVERAGE FAIL {'; '.join(detail)}")
 
-    total = 18 + 71
+    total = 18 + 71 + 10
     print(f"SELF-TEST {passed}/{total}")
     return 0 if passed == total and coverage_ok and control_ok else 1
 

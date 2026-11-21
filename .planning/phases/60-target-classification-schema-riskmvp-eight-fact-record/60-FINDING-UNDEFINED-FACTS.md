@@ -10,7 +10,7 @@ Written by `render_finding` in `tests/test_ems_v2_target_questions.py` from `doc
 
 ## What it states
 
-v2 gives `owner`, `tier`, `service_criticality` and `data_classification` the three states but no meaning, so no control's result depends on them.
+v2 gives `owner`, `tier`, `service_criticality` and `data_classification` the three states but no meaning.
 
 ## SC3: value forms
 

@@ -66,7 +66,7 @@ PER_CONTROL_NOTE: Final[str] = (
 )
 WHAT_IT_STATES: Final[str] = (
     "v2 gives `owner`, `tier`, `service_criticality` and `data_classification` the three "
-    "states but no meaning, so no control's result depends on them."
+    "states but no meaning."
 )
 UNDEFINED_TOKEN_COUNT: Final[int] = 82
 UNKNOWN_TREATMENT: Final[str] = "APPLICABILITY_UNRESOLVED"
@@ -483,20 +483,24 @@ def _rule_s6(doc: Doc, raw: bytes) -> list[str]:
     ]
 
 
+def _s7_rule_published_keys(doc: Doc, raw: bytes) -> list[str]:
+    return [
+        f"S7: the RULE_PUBLISHED row {row['condition']!r} is not keyed to named fields"
+        for row in _sem(doc)["resolution"]  # type: ignore[attr-defined]
+        if row["decision_state"] == "RULE_PUBLISHED" and NAMED_FIELD not in row["condition"]
+    ]
+
+
+def _s7_always_rows(doc: Doc, raw: bytes) -> list[str]:
+    return [
+        f"S7: the {row['decision_state']} row has condition {row['condition']!r}, not 'ALWAYS'"
+        for row in _sem(doc)["resolution"]  # type: ignore[attr-defined]
+        if row["decision_state"] != "RULE_PUBLISHED" and row["condition"] != "ALWAYS"
+    ]
+
+
 def _rule_s7(doc: Doc, raw: bytes) -> list[str]:
-    problems: list[str] = []
-    for row in _sem(doc)["resolution"]:  # type: ignore[attr-defined]
-        condition = row["condition"]
-        if row["decision_state"] == "RULE_PUBLISHED":
-            if NAMED_FIELD not in condition:
-                problems.append(
-                    f"S7: the RULE_PUBLISHED row {condition!r} is not keyed to named fields"
-                )
-        elif condition != "ALWAYS":
-            problems.append(
-                f"S7: the {row['decision_state']} row has condition {condition!r}, not 'ALWAYS'"
-            )
-    return problems
+    return _s7_rule_published_keys(doc, raw) + _s7_always_rows(doc, raw)
 
 
 def _rule_s8(doc: Doc, raw: bytes) -> list[str]:
@@ -930,3 +934,69 @@ def test_the_module_never_bypasses_a_check() -> None:
     tokens = ("pytest." + "sk" + "ip", "sk" + "ipif", "importorsk" + "ip", "x" + "fail")
     for token in tokens:
         assert token not in source, token
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 60-12 (R60E-02..03): WR60R2-04 the two halves of S7, WR60R2-03 the finding states no
+# effect of its own. Fixture-only: in-memory mutants of the copy; nothing is written.
+# ---------------------------------------------------------------------------------------------
+
+S7_RULE_PUBLISHED_PROBLEMS: Final[list[str]] = [
+    "S7: the RULE_PUBLISHED row 'ANY_DECLARED_FIELD_UNKNOWN' is not keyed to named fields"
+]
+S7_ALWAYS_PROBLEMS: Final[list[str]] = [
+    "S7: the NO_RULE_WILL_BE_PUBLISHED row has condition 'ANY_NAMED_FIELD_UNKNOWN', not 'ALWAYS'"
+]
+WHAT_IT_STATES_RULED: Final[str] = (
+    "v2 gives `owner`, `tier`, `service_criticality` and `data_classification` the three "
+    "states but no meaning."
+)
+
+
+def _s7_only(problems: list[str]) -> list[str]:
+    return [problem for problem in problems if problem.startswith("S7:")]
+
+
+def test_the_rule_published_keys_half_of_s7_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    doc, raw = load_copy()
+    assert _s7_only(copy_problems(doc, raw)) == []
+    mutant = copy.deepcopy(doc)
+    mutant_rows = _sem(mutant)["resolution"]
+    mutant_rows.append(  # type: ignore[attr-defined]
+        {
+            "decision_state": "RULE_PUBLISHED",
+            "condition": "ANY_DECLARED_FIELD_UNKNOWN",
+            "result": "APPLICABILITY_UNRESOLVED",
+        }
+    )
+    assert _s7_only(copy_problems(mutant, raw)) == S7_RULE_PUBLISHED_PROBLEMS
+    with monkeypatch.context() as patch:
+        patch.setitem(TREATMENT_RULES, "S7", _s7_always_rows)
+        assert _s7_only(copy_problems(mutant, raw)) == []
+    assert _s7_only(copy_problems(mutant, raw)) == S7_RULE_PUBLISHED_PROBLEMS
+
+
+def test_the_always_rows_half_of_s7_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    doc, raw = load_copy()
+    assert _s7_only(copy_problems(doc, raw)) == []
+    mutant = copy.deepcopy(doc)
+    for row in _sem(mutant)["resolution"]:  # type: ignore[attr-defined]
+        if row["decision_state"] == "NO_RULE_WILL_BE_PUBLISHED":
+            row["condition"] = "ANY_NAMED_FIELD_UNKNOWN"
+    assert _s7_only(copy_problems(mutant, raw)) == S7_ALWAYS_PROBLEMS
+    with monkeypatch.context() as patch:
+        patch.setitem(TREATMENT_RULES, "S7", _s7_rule_published_keys)
+        assert _s7_only(copy_problems(mutant, raw)) == []
+    assert _s7_only(copy_problems(mutant, raw)) == S7_ALWAYS_PROBLEMS
+
+
+def test_the_finding_states_no_effect_of_its_own() -> None:
+    doc, _ = load_copy()
+    assert WHAT_IT_STATES == WHAT_IT_STATES_RULED
+    committed = FINDING_PATH.read_bytes().decode("utf-8").split("\n")
+    assert committed.count(WHAT_IT_STATES) == 1
+    for line in render_finding(doc).decode("utf-8").split("\n"):
+        if "result" in line:
+            assert "resolution table" in line, line

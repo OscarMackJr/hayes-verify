@@ -28,3 +28,66 @@ the tool showed and returned them.
 - A re-review writes to `60-REVIEW-R2.md` with the prefix `WR60R2-`. Plan 60-06 does not start until that re-review
   reports `critical: 0` and each ruled ID appears in a committed gap-plan SUMMARY.
 - No fact value has been asked or ruled. The eight-fact checkpoint (plan 60-06) has not been performed.
+
+## R60E-02, R60E-03, R60E-04 -- relay path
+
+The orchestrator asked these three questions through its own `AskUserQuestion` in the main session on 2026-11-21, in
+one call of three questions, each `multiSelect` false, with no subagent between the questions and the answers. The
+option marked "(Recommended)" in each is the orchestrator's recommendation. The questions, options and answers below
+are copied exactly as the tool showed and returned them.
+
+## R60E-02 -- The re-review findings
+
+**Question as asked:** R60E-02 (plan 60-11). The re-review 60-REVIEW-R2.md (b696652e6f) found 0 Critical, 4 Warnings and 5 Info. WR60-01 and WR60-03..06 are closed; WR60-02 is partly open. New Warnings, all failing closed: WR60R2-01, a typed answer of exactly "none", or an empty answer, raises an error and stops the checkpoint instead of being recorded. WR60R2-02, apply_answer strips a trailing newline from the selected file but not the answer file, so a newline-terminated answer turns every click into a finding (I reproduced this myself: a KNOWN_TRUE click left production unanswered). WR60R2-03, the finding record still says no control's result depends on the four undefined facts. WR60R2-04, the S7 load-bearing test still passes with its RULE_PUBLISHED sub-check deleted. How should these four Warnings be handled before the eight-fact checkpoint?
+
+**Header:** R60E-02
+
+**Options offered, in order:**
+- `Gap-close all four Warnings (Recommended)` -- "Plan and run gap plans for WR60R2-01..04, re-review to a new file, then the checkpoint. Info items stay as information."
+- `Carry the Warnings` -- "Record WR60R2-01..04 as disclosed debt and go to the eight-fact checkpoint as things stand; the orchestrator then writes answer files with no trailing newline."
+
+**Option selected (verbatim):** "Gap-close all four Warnings (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R60E-03 -- The finding record's effect clause (WR60R2-03)
+
+**Question as asked:** R60E-03 (WR60R2-03). The committed finding record 60-FINDING-UNDEFINED-FACTS.md line 13 reads: "v2 gives `owner`, `tier`, `service_criticality` and `data_classification` the three states but no meaning, so no control's result depends on them." The last clause came from the agent-written summary of your D60-01 answer, not from the option you selected ("Finding, then ask state"). Every v2 control also lists all eight facts as prerequisites with classification_unknown_treatment APPLICABILITY_UNRESOLVED, which that clause does not mention. What should the finding record say?
+
+**Header:** R60E-03
+
+**Options offered, in order:**
+- `Remove that clause (Recommended)` -- "Line 13 ends at "but no meaning."; the record keeps only the verbatim copy quotes and states no effect of its own."
+- `Keep it as written` -- "Line 13 stays unchanged."
+
+**Option selected (verbatim):** "Remove that clause (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## R60E-04 -- A typed "none" or empty answer at the checkpoint (WR60R2-01)
+
+**Question as asked:** R60E-04 (WR60R2-01). At the eight-fact checkpoint, if you type free text instead of clicking a state, and that text is exactly "none" or is empty, how should it be handled? Either way, no state is recorded for that fact.
+
+**Header:** R60E-04
+
+**Options offered, in order:**
+- `Record verbatim, re-ask (Recommended)` -- "A typed "none" is recorded verbatim as a finding (D60-05) and the fact is asked again; an empty answer records nothing and the fact is asked again."
+- `Re-ask, record nothing` -- "Neither a typed "none" nor an empty answer is recorded; the fact is simply asked again."
+
+**Option selected (verbatim):** "Record verbatim, re-ask (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Scope of R60E-02..04 as read by the orchestrator, stated so it can be corrected
+
+- The gap plans close WR60R2-01, WR60R2-02, WR60R2-03 and WR60R2-04 from `60-REVIEW-R2.md`, and no other ID.
+  IN60R2-01..05 stay as information.
+- WR60R2-03 is closed as R60E-03 rules. Line 13 of `60-FINDING-UNDEFINED-FACTS.md` ends at "but no meaning.", and the
+  generator that writes the finding is changed to match.
+- WR60R2-01 is closed as R60E-04 rules:
+  - a typed "none" is recorded verbatim as a finding and the fact stays unanswered;
+  - an empty answer records nothing and the fact stays unanswered;
+  - either way the fact is asked again, and neither raises.
+- A further re-review writes to a new file, `60-REVIEW-R3.md`, with the prefixes `CR60R3-`, `WR60R3-` and `IN60R3-`.
+  The 60-06 Task 1 gate is re-planned to read it.
+- No fact value has been asked or ruled. The eight-fact checkpoint (plan 60-06) has not been performed.

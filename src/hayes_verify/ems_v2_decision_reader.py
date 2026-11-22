@@ -408,8 +408,14 @@ def _dr01_semantics_keys(parsed: Parsed) -> list[str]:
             for key in SEMANTICS_FLAGS
             if not isinstance(sem.get(key), bool)
         )
-    if _str_list(parsed.doc.get("applicability_vocabulary")) is None:
+    vocabulary = _str_list(parsed.doc.get("applicability_vocabulary"))
+    if vocabulary is None:
         problems.append("DR01: applicability_vocabulary is not a list of strings")
+    else:
+        # WR61-04: the view header lists one count per entry, so an entry may not repeat.
+        repeated = sorted({entry for entry in vocabulary if vocabulary.count(entry) > 1})
+        if repeated:
+            problems.append(f"DR01: applicability_vocabulary repeats {repeated!a}")
     problems.extend(
         f"DR01: {key} is not a string"
         for key in ("authority_id", "version")
@@ -717,12 +723,16 @@ def _cell_text_ok(value: str) -> bool:
 
 
 def _dr20_cell_text(parsed: Parsed) -> list[str]:
-    """Every value rendered into a view cell is printable ASCII without `|` (never escaped)."""
+    """Every string `render_decision_view` writes is printable ASCII without `|`, refused and
+    never escaped or normalised (WR61-04): each row cell; each header value (the two loader
+    paths, `authority_id`, `version`, the target repository and commit, each fact state, the
+    unknown treatment and each prerequisite, which may not hold ', ' as the header joins the
+    list with it); and each header key (each fact name, and each `applicability_vocabulary`
+    entry, which is also the result cell), which may not hold ': ' either. Each part reads only
+    what it needs; a value that is not a string is left to DR01, DR04 or DR15."""
     controls = _controls(parsed)
-    if controls is None:
-        return []
     problems: list[str] = []
-    for control in controls:
+    for control in controls if controls is not None else []:
         cells = (
             ("control_id", control["control_id"]),
             ("control_name", control["control_name"]),
@@ -736,6 +746,48 @@ def _dr20_cell_text(parsed: Parsed) -> list[str]:
             for name, value in cells
             if isinstance(value, str) and not _cell_text_ok(value)
         )
+    target = parsed.record.get("target")
+    target = target if isinstance(target, dict) else {}
+    facts = parsed.record.get("facts")
+    facts = facts if isinstance(facts, dict) else {}
+    values: list[tuple[str, object]] = [
+        ("the authority path", parsed.inputs.authority_path),
+        ("the record path", parsed.inputs.record_path),
+        ("authority_id", parsed.doc.get("authority_id")),
+        ("version", parsed.doc.get("version")),
+        ("the target repository", target.get("repository")),
+        ("the target commit", target.get("commit")),
+    ]
+    values.extend((f"the fact {name!a} state", state) for name, state in facts.items())
+    keys: list[tuple[str, object]] = [("the fact name", name) for name in facts]
+    vocabulary = _str_list(parsed.doc.get("applicability_vocabulary"))
+    keys.extend(
+        ("the applicability_vocabulary entry", entry)
+        for entry in (vocabulary if vocabulary is not None else [])
+    )
+    if controls is not None:
+        # DR19 makes the treatment and the prerequisites uniform; the header shows the first's.
+        first = controls[0]
+        values.append(
+            ("classification_unknown_treatment", first["classification_unknown_treatment"])
+        )
+        prerequisites = first["classification_prerequisites"]
+        values.extend(("a classification prerequisite", element) for element in prerequisites)
+        problems.extend(
+            f"DR20: the prerequisite {element!a} holds ', '"
+            for element in prerequisites
+            if ", " in element
+        )
+    problems.extend(
+        f"DR20: {what} holds a character the view cannot carry"
+        for what, value in values
+        if isinstance(value, str) and not _cell_text_ok(value)
+    )
+    problems.extend(
+        f"DR20: {what} {value!a} cannot be a view header key"
+        for what, value in keys
+        if isinstance(value, str) and (not _cell_text_ok(value) or ": " in value)
+    )
     return problems
 
 

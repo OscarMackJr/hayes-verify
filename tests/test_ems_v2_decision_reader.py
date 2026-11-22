@@ -558,6 +558,12 @@ def test_the_semantics_keys_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch
 
         _assert_load_bearing(monkeypatch, "DR01", _doc_mutant(drop_flag))
 
+    # WR61-04 (P9c): a repeated vocabulary entry would be counted twice in the view header.
+    def repeat_entry(doc: dict) -> None:
+        doc["applicability_vocabulary"].append(APPLICABLE)
+
+    _assert_load_bearing(monkeypatch, "DR01", _doc_mutant(repeat_entry))
+
 
 def test_the_decision_states_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
     def edit(doc: dict) -> None:
@@ -820,6 +826,69 @@ def test_the_cell_text_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> 
             _first_in_state(doc, NOT_YET)["control_name"] += suffix
 
         _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(edit))
+
+    # WR61-04 (P8a-P8e, P9a-P9b): every header value and key the view writes is checked too.
+    forged = "\nresult_" + NOT_APPLICABLE + ": 80"
+
+    def forge_authority_id(doc: dict) -> None:
+        doc["authority_id"] += forged
+
+    def version_lf(doc: dict) -> None:
+        doc["version"] += "\nauthority_blob: 0"
+
+    def version_non_ascii(doc: dict) -> None:
+        doc["version"] += chr(0xE9)
+
+    def treatment_lf(doc: dict) -> None:
+        for control in doc["controls"]:
+            control["classification_unknown_treatment"] += forged
+
+    def prerequisite_comma(doc: dict) -> None:
+        for control in doc["controls"]:
+            control["classification_prerequisites"] = ["production, tier"]
+
+    def treatment_non_ascii(doc: dict) -> None:
+        for control in doc["controls"]:
+            control["classification_unknown_treatment"] += chr(0xE9)
+
+    def vocabulary_pipe(doc: dict) -> None:
+        doc["applicability_vocabulary"].append(APPLICABLE + " | X")
+
+    def vocabulary_non_ascii(doc: dict) -> None:
+        doc["applicability_vocabulary"].append(APPLICABLE[:-1] + chr(0xE9))
+
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(forge_authority_id))
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(version_lf))
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(version_non_ascii))
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(treatment_lf))
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(prerequisite_comma))
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(treatment_non_ascii))
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(vocabulary_pipe))
+    _assert_load_bearing(monkeypatch, "DR20", _doc_mutant(vocabulary_non_ascii))
+
+    # The record halves use the permissive schema `{}`, which the committed schema is not, so
+    # only DR20 can refuse the text.
+    def target_lf(inputs: Inputs) -> Inputs:
+        def edit(record: dict) -> None:
+            record["target"]["repository"] += forged
+
+        return _with_record(_with_bytes(inputs, schema_bytes=b"{}\n"), edit)
+
+    def fact_state_lf(inputs: Inputs) -> Inputs:
+        def edit(record: dict) -> None:
+            record["facts"]["owner"] = "KNOWN_TRUE\nx"
+
+        return _with_record(_with_bytes(inputs, schema_bytes=b"{}\n"), edit)
+
+    def fact_name_colon(inputs: Inputs) -> Inputs:
+        def edit(record: dict) -> None:
+            record["facts"]["region: 1"] = "KNOWN_TRUE"
+
+        return _with_record(_with_bytes(inputs, schema_bytes=b"{}\n"), edit)
+
+    _assert_load_bearing(monkeypatch, "DR20", target_lf)
+    _assert_load_bearing(monkeypatch, "DR20", fact_state_lf)
+    _assert_load_bearing(monkeypatch, "DR20", fact_name_colon)
 
 
 def test_the_cr_byte_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:

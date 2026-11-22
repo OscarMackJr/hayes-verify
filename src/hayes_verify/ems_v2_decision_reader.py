@@ -210,6 +210,20 @@ def _parse_object(name: str, data: bytes) -> tuple[dict | None, list[str]]:
     return value, []
 
 
+def _class_name_text(kind: type) -> str:
+    """DR00 (WR61R4-01): the class of a refused argument, named in its problem as one ASCII line
+    with no code of its metaclass run. For a class whose metaclass is exactly `type`, `type`'s own
+    `__name__` is read, which no class can replace, and copied into an exact str with
+    `str.__str__`, since it may be a str subclass whose `__repr__` raises or holds a line break.
+    Any other metaclass decides what a read of a class attribute runs, so the class is named by
+    `type.__repr__`, which reads the class's own slots, never the metaclass's `__name__` or
+    `__repr__`; it returns an exact str, and `!a` escapes a line break its module or qualified
+    name may hold."""
+    if type(kind) is not type:
+        return f"{type.__repr__(kind)!a}"
+    return f"{str.__str__(kind.__name__)!a}"
+
+
 def _input_container_problems(inputs: object) -> list[str]:
     """DR00 (WR61R3-01, CR61R3-01): the argument is exactly a `ReaderInputs`, checked before any
     field is read. An object of another type has no fields to read, and a subclass could define a
@@ -217,7 +231,7 @@ def _input_container_problems(inputs: object) -> list[str]:
     An exact `ReaderInputs` built with another number of slots (`tuple.__new__`) is refused too,
     since a field read would raise IndexError (WR61R3-01)."""
     if type(inputs) is not ReaderInputs:
-        return [f"DR00: inputs is not a ReaderInputs ({type(inputs).__name__!a})"]
+        return [f"DR00: inputs is not a ReaderInputs ({_class_name_text(type(inputs))})"]
     if len(inputs) != len(ReaderInputs._fields):
         return [f"DR00: inputs holds {len(inputs)} fields, not {len(ReaderInputs._fields)}"]
     return []

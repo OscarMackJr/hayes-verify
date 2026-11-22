@@ -638,6 +638,102 @@ def test_each_input_field_is_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
     assert reads == {}, reads
 
 
+class _RaisingRepr(str):
+    """A str whose `__repr__` raises (WR61R4-01)."""
+
+    def __repr__(self) -> str:
+        raise RuntimeError("the repr of the class name was read")
+
+
+class _LineRepr(str):
+    """A str whose `__repr__` holds a line break and a forged problem line (WR61R4-01)."""
+
+    def __repr__(self) -> str:
+        return "'X'\nDR13: forged problem line"
+
+
+def _raise_on_name_read() -> object:
+    raise RuntimeError("the metaclass __name__ was read")
+
+
+def _raise_on_repr_read() -> object:
+    raise RuntimeError("the metaclass __repr__ was read")
+
+
+def _hostile_metaclass_inputs(name: Callable[[], object], module: object = "hostile") -> object:
+    """An instance of a class `Hostile` in module `module` whose metaclass defines `__name__` as a
+    property returning `name()` and a `__repr__` that raises (WR61R4-01): it is not a
+    `ReaderInputs`, and a read of its name or repr through the metaclass runs that code."""
+    body = {"__name__": property(lambda cls: name()), "__repr__": lambda cls: _raise_on_repr_read()}
+    meta = type("Meta", (type,), body)
+    return meta("Hostile", (), {"__module__": module})()
+
+
+def test_a_class_name_its_metaclass_controls_is_never_read() -> None:
+    """WR61R4-01: the DR00 container problem never reads a class name through the argument's
+    metaclass. A metaclass whose `__name__` raises, whose `__name__` has a repr that raises or holds
+    a line break, and whose `__repr__` raises is refused by both entry points with exactly one DR00
+    problem naming the class as `type.__repr__` does, on one line; a module name holding a line
+    break or a str subclass is escaped or copied, never run: never a RuntimeError, never a
+    second line."""
+    expected = "DR00: inputs is not a ReaderInputs (\"<class 'hostile.Hostile'>\")"
+    forged = "m" + chr(10) + "DR13: forged problem line"
+    escaped = "DR00: inputs is not a ReaderInputs (" + ascii(f"<class '{forged}.Hostile'>") + ")"
+    cases = (
+        (expected, _hostile_metaclass_inputs(_raise_on_name_read)),
+        (expected, _hostile_metaclass_inputs(lambda: _RaisingRepr("X"))),
+        (expected, _hostile_metaclass_inputs(lambda: _LineRepr("X"))),
+        (expected, _hostile_metaclass_inputs(_raise_on_name_read, _RaisingRepr("hostile"))),
+        (escaped, _hostile_metaclass_inputs(_raise_on_name_read, forged)),
+    )
+    for want, mutant in cases:
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        assert caught.value.problems == (want,), caught.value.problems
+        assert "\n" not in str(caught.value), caught.value
+        assert reader.reader_problems(mutant) == [want]
+
+
+def test_a_class_name_that_is_a_str_subclass_is_copied_before_its_repr() -> None:
+    """WR61R4-01: a class whose metaclass is `type` may still be named by a str subclass with its
+    own `__repr__`. The DR00 problem copies the name into an exact str first, so that repr is
+    never run: a `ReaderInputs` subclass and a plain class, each so named, are refused by both
+    entry points with exactly one DR00 problem naming `'X'`, on one line."""
+    expected = "DR00: inputs is not a ReaderInputs ('X')"
+    cases = []
+    for kind in (_RaisingRepr, _LineRepr):
+        cases.append(type(kind("X"), (reader.ReaderInputs,), {})(*real_inputs()))
+        cases.append(type(kind("X"), (), {})())
+    for mutant in cases:
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        assert caught.value.problems == (expected,), caught.value.problems
+        assert "\n" not in str(caught.value), caught.value
+        assert reader.reader_problems(mutant) == [expected]
+
+
+def test_the_class_name_read_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR61R4-01: `_class_name_text` alone keeps the class name read safe. Armed, a hostile
+    metaclass and a str-subclass name are each refused at DR00. Disarmed in memory to the round-3
+    read (`__name__` through `!a`), each raises the finding's RuntimeError; restored, both are
+    refused again."""
+    hostile = _hostile_metaclass_inputs(_raise_on_name_read)
+    named = type(_RaisingRepr("X"), (reader.ReaderInputs,), {})(*real_inputs())
+    assert reader.reader_problems(real_inputs()) == []
+    for mutant in (hostile, named):
+        with pytest.raises(reader.DecisionReaderRefusal, match="^DR00: inputs is not a Reader"):
+            reader.read_decisions(mutant)
+    with monkeypatch.context() as patch:
+        patch.setattr(reader, "_class_name_text", lambda kind: f"{kind.__name__!a}")
+        with pytest.raises(RuntimeError, match="^the metaclass __name__ was read$"):
+            reader.read_decisions(hostile)
+        with pytest.raises(RuntimeError, match="^the repr of the class name was read$"):
+            reader.reader_problems(named)
+    for mutant in (hostile, named):
+        with pytest.raises(reader.DecisionReaderRefusal, match="^DR00: inputs is not a Reader"):
+            reader.read_decisions(mutant)
+
+
 def test_a_refusal_lists_every_problem_and_returns_nothing() -> None:
     def edit(doc: dict) -> None:
         _first_in_state(doc, NOT_YET)["not_applicable_decision_state"] = "DEFERRED"

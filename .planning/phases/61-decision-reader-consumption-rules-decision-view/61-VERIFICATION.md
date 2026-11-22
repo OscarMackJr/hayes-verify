@@ -1,7 +1,7 @@
 ---
 phase: 61-decision-reader-consumption-rules-decision-view
 verified: 2026-11-22T23:30:00Z
-status: human_needed
+status: passed
 score: 5/5 roadmap success criteria verified (SC5 judged from the committed transcripts, as instructed; runs A and B were not re-run)
 overrides_applied: 0
 re_verification: false
@@ -181,3 +181,11 @@ No gap. All five success criteria hold on evidence produced in this run. SC5 res
 
 _Verified: 2026-11-22_
 _Verifier: Claude (gsd-verifier)_
+
+## Human verification performed (orchestrator, 2026-11-22)
+
+The developer ruled on V61-01..02 through the orchestrator's own `AskUserQuestion`. The rulings are recorded verbatim in `61-VERIFICATION-RULINGS.md` and were committed alone at `48637a642d`.
+- V61-01, "Ratify; record the bound (Recommended)": the 61-14 decisions are ratified as built and T-61-181 stays `accept`. Its rationale's "once" is recorded as wrong: the caller's code chooses the number of `__eq__` calls (measured 5, 1001 and 100001, IN61R5-01), and each case ends in a one-line DR00 refusal. `61-14-PLAN.md` is not edited.
+- V61-02, "Ratify all as built (Recommended)": the gap-plan agent recommendations listed at R61E-02..04 are ratified. This includes leaving the schema bytes unpinned in the pure core (IN61R2-03).
+
+The status changed from `human_needed` to `passed` on that basis. The orchestrator made this change by hand. Nothing in the verifier's findings above is altered.

@@ -369,7 +369,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 60: Target Classification -- Schema & RiskMVP Eight-Fact Record** - A new three-state schema
   and a RiskMVP record carry the eight classification facts, each value given by the developer one at a
   time at a blocking checkpoint
-- [ ] **Phase 61: Decision Reader -- Consumption Rules & Decision View** - A new reader applies the three
+- [x] **Phase 61: Decision Reader -- Consumption Rules & Decision View** - A new reader applies the three
   consumption rules exactly, a committed decision view covers the 80 controls without being wired in, and
   EREG-01 is verified
 
@@ -2770,21 +2770,21 @@ verified here)
      baseline, or each change is put to the developer per test with the ruling recorded verbatim; a
      written record states the EREG-01 result for each of phases 59, 60 and 61.
 **Plans**: 15 plans (61-01..61-15), 15 strictly sequential waves (gap plans 61-06..61-09 for R61E-01 with R61G-01/R61G-02, 61-10..61-11 for R61E-02, 61-12..61-13 for R61E-03, 61-14..61-15 for R61E-04, 61-05 re-waved to 15; each of 61-01..03 adds a shard-3 row to tests/suite_shards.json); 61-04 (pre-freeze code review, R61E-01) and 61-05 (phase-end runs, EREG-01 record) are orchestrator-run, not autonomous; decisions D61-01..06 in 61-CONTEXT.md; refusal rules beyond D61-05 are agent recommendations, labelled in 61-01
-- [ ] 61-01-PLAN.md -- src/hayes_verify/ems_v2_decision_reader.py test-first + tests/test_ems_v2_decision_reader.py: three consumption rules over tmp_path repos, refusal rules DR01-DR22 with in-memory load-bearing legs, shard-3 row (EREAD-01, EREG-01, SC1)
-- [ ] 61-02-PLAN.md -- tests/test_ems_v2_decision_reader_purity.py: import allowlist + environment-name check (D61-04), not-wired walk (Q8), crash-matrix sweeps and hygiene, planted violators, shard-3 row (EREAD-01, EREG-01, SC4)
-- [ ] 61-03-PLAN.md -- tests/test_ems_v2_decision_view.py + docs/ems_v2/ems_v2_decision_view_riskmvp_42aa362c.md: pre-registered figures 59/18/3 and 21/0/59, byte regeneration, shard-3 row (EVIEW-01, SC2, SC3)
-- [ ] 61-04-PLAN.md -- code review into 61-REVIEW.md before the freeze, R61E-01 on the findings; gap plans 61-06+ if any (EREAD-01, EVIEW-01) -- not autonomous
-- [ ] 61-06-PLAN.md -- gap: CR61-01, CR61-02 (DR13 five-row pin, R61G-01), WR61-01, WR61-02 in the reader; rotation test refused, TV leg (a) DR13 disarm in memory (R61G-02) (EREAD-01, EVIEW-01)
-- [ ] 61-07-PLAN.md -- gap: CR61-03 (no remote $ref), WR61-03, WR61-05, WR61-06 in the reader (EREAD-01)
-- [ ] 61-08-PLAN.md -- gap: WR61-04 rendered header and vocabulary text checks (EVIEW-01, EREAD-01)
-- [ ] 61-09-PLAN.md -- re-review into 61-REVIEW-R2.md, R61E-02 on the findings (EREAD-01, EVIEW-01) -- not autonomous
-- [ ] 61-10-PLAN.md -- gap: WR61R2-01 (check_schema exceptions refused, DR15), WR61R2-02 (vocabulary exactly the three results, DR13/DR20), WR61R2-03 (ReaderInputs exact types, DR00) (EREAD-01, EVIEW-01)
-- [ ] 61-11-PLAN.md -- re-review into 61-REVIEW-R3.md, R61E-03 on the findings (EREAD-01, EVIEW-01) -- not autonomous
-- [ ] 61-12-PLAN.md -- gap: CR61R3-01 (one checked read: exact ReaderInputs container and a single snapshot, DR00) and WR61R3-01 (non-ReaderInputs refused) (EREAD-01, EVIEW-01)
-- [ ] 61-13-PLAN.md -- re-review into 61-REVIEW-R4.md, R61E-04 on the findings (EREAD-01, EVIEW-01) -- not autonomous
-- [ ] 61-14-PLAN.md -- gap: WR61R4-01 (the DR00 container message names the class without running metaclass code: exact-str copy for type, type.__repr__ otherwise) (EREAD-01, EVIEW-01)
-- [ ] 61-15-PLAN.md -- re-review into 61-REVIEW-R5.md, R61E-05 on the findings (EREAD-01, EVIEW-01) -- not autonomous
-- [ ] 61-05-PLAN.md -- phase end: runs A-D, compare with the Phase 59 baseline, SC4 diffs, dispatch check, per-test rulings, 61-EREG01-RECORD.md for Phases 59-61 (EREG-01, SC4, SC5) -- not autonomous
+- [x] 61-01-PLAN.md -- src/hayes_verify/ems_v2_decision_reader.py test-first + tests/test_ems_v2_decision_reader.py: three consumption rules over tmp_path repos, refusal rules DR01-DR22 with in-memory load-bearing legs, shard-3 row (EREAD-01, EREG-01, SC1)
+- [x] 61-02-PLAN.md -- tests/test_ems_v2_decision_reader_purity.py: import allowlist + environment-name check (D61-04), not-wired walk (Q8), crash-matrix sweeps and hygiene, planted violators, shard-3 row (EREAD-01, EREG-01, SC4)
+- [x] 61-03-PLAN.md -- tests/test_ems_v2_decision_view.py + docs/ems_v2/ems_v2_decision_view_riskmvp_42aa362c.md: pre-registered figures 59/18/3 and 21/0/59, byte regeneration, shard-3 row (EVIEW-01, SC2, SC3)
+- [x] 61-04-PLAN.md -- code review into 61-REVIEW.md before the freeze, R61E-01 on the findings; gap plans 61-06+ if any (EREAD-01, EVIEW-01) -- not autonomous
+- [x] 61-06-PLAN.md -- gap: CR61-01, CR61-02 (DR13 five-row pin, R61G-01), WR61-01, WR61-02 in the reader; rotation test refused, TV leg (a) DR13 disarm in memory (R61G-02) (EREAD-01, EVIEW-01)
+- [x] 61-07-PLAN.md -- gap: CR61-03 (no remote $ref), WR61-03, WR61-05, WR61-06 in the reader (EREAD-01)
+- [x] 61-08-PLAN.md -- gap: WR61-04 rendered header and vocabulary text checks (EVIEW-01, EREAD-01)
+- [x] 61-09-PLAN.md -- re-review into 61-REVIEW-R2.md, R61E-02 on the findings (EREAD-01, EVIEW-01) -- not autonomous
+- [x] 61-10-PLAN.md -- gap: WR61R2-01 (check_schema exceptions refused, DR15), WR61R2-02 (vocabulary exactly the three results, DR13/DR20), WR61R2-03 (ReaderInputs exact types, DR00) (EREAD-01, EVIEW-01)
+- [x] 61-11-PLAN.md -- re-review into 61-REVIEW-R3.md, R61E-03 on the findings (EREAD-01, EVIEW-01) -- not autonomous
+- [x] 61-12-PLAN.md -- gap: CR61R3-01 (one checked read: exact ReaderInputs container and a single snapshot, DR00) and WR61R3-01 (non-ReaderInputs refused) (EREAD-01, EVIEW-01)
+- [x] 61-13-PLAN.md -- re-review into 61-REVIEW-R4.md, R61E-04 on the findings (EREAD-01, EVIEW-01) -- not autonomous
+- [x] 61-14-PLAN.md -- gap: WR61R4-01 (the DR00 container message names the class without running metaclass code: exact-str copy for type, type.__repr__ otherwise) (EREAD-01, EVIEW-01)
+- [x] 61-15-PLAN.md -- re-review into 61-REVIEW-R5.md, R61E-05 on the findings (EREAD-01, EVIEW-01) -- not autonomous
+- [x] 61-05-PLAN.md -- phase end: runs A-D, compare with the Phase 59 baseline, SC4 diffs, dispatch check, per-test rulings, 61-EREG01-RECORD.md for Phases 59-61 (EREG-01, SC4, SC5) -- not autonomous
 
 ## Progress
 
@@ -2853,7 +2853,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 58. Re-verification of Phases 52, 53 & 55 to -R2 Files | v6.3 | 7/7 | Complete | 2026-11-20 |
 | 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 8/8 | Complete | 2026-11-21 |
 | 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 13/13 | Complete | 2026-11-21 |
-| 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 0/5 | Planned | - |
+| 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 15/15 | Complete | 2026-11-22 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

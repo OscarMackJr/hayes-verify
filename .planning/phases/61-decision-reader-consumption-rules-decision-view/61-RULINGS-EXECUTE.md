@@ -67,3 +67,37 @@ reviewed file was edited.
   section `## R61E-03 -- ` in this file. 61-05 is re-waved line-neutrally after it.
 - 61-09-SUMMARY.md is not written until the 61-10+ PLAN files are committed. Its gate line will be
   `Gate: STOP_R2_GAP_CLOSURE -- new gap plans and a re-review to 61-REVIEW-R3.md before 61-05.`
+
+## R61E-03 -- The third-round review findings
+
+Written by script by the orchestrator (plan 61-11 Task 2) from the developer's answer as the tool returned it.
+
+Relay path: asked on 2026-11-22 through the orchestrator's own AskUserQuestion in the main session, alone
+(one question, multiSelect false), with no subagent between question and answer. The option marked
+"(Recommended)" was the orchestrator's recommendation. Review: `61-REVIEW-R3.md`, EV61-R3
+b6d1160990d14eb9d81b070eeb6c874ace2faa49 (critical 1, warning 1, info 3). Before asking, the orchestrator
+reproduced CR61R3-01 and WR61R3-01 with its own in-memory probe from the session scratchpad
+(`61-11-orch-repro.py`, output `61-11-orch-repro.txt`; urlopen replaced by a recorder that raises, 0 calls); no
+reviewed file was edited.
+
+**Question as asked:** R61E-03: how should the third-round review findings be handled? 61-REVIEW-R3.md (EV61-R3 b6d1160990) has 1 Critical, 1 Warning and 3 Info. WR61R2-01..03 are closed by EV61-I 91fb0e36ca, none of the nine round-1 IDs regressed, and no probe opened a URL. I reproduced both findings myself in memory (61-11-orch-repro.py). CR61R3-01: read_decisions runs the checks on one read of its input, then parses and resolves from later reads, which are not checked. A ReaderInputs subclass whose authority_bytes property returns the real copy for the first 3 to 5 reads and then a forged copy (NO_RULE row -> NOT_APPLICABLE) is accepted. 18 NO_RULE_WILL_BE_PUBLISHED controls then read NOT_APPLICABLE (E4 rule 1), and the header shows the checked copy's blob, not the copy that was resolved. The reviewer notes the input here is caller-supplied code, not data, so you may regrade it in the notes. WR61R3-01: None or a plain 6-tuple makes read_decisions raise AttributeError instead of refusing. The likely fix is one container check (type(inputs) is ReaderInputs) plus resolving from the Parsed object the rules checked. That looks additive; any forced change to an existing assertion comes back to you. Info: IN61R3-01, loosening the exact-type check to isinstance survives all 61 tests; IN61R3-02, narrowing DR15's catch, or the DR13 partition done another way, also survives; IN61R3-03, no-retrieval for a foreign-dialect nested $schema holds only because of the referencing library, and no test pins it. Agent recommendations (not rulings), which you may strike in the notes: the eight flags; the $id pin; the 32-level depth bound; the ': ' key ban; the loader-path checks; a permissive schema accepted; the DR13/DR20 partition; the exact-type DR00 check over all six fields.
+
+**Options offered, in order:**
+
+- `Gap-close Criticals and Warnings (Recommended)` -- "Gap plans 61-12 onward fix CR61R3-01 and WR61R3-01 additively. read_decisions refuses unless type(inputs) is ReaderInputs, and resolves from the one checked parse. Load-bearing legs and the post-commit runs follow, then a re-review to 61-REVIEW-R4.md (R61E-04) before 61-05. Info items stay information unless your notes name them."
+- `Gap-close Criticals; carry Warnings` -- "Gap plans fix CR61R3-01 only, and WR61R3-01 is carried as disclosed debt at the phase close. A re-review to 61-REVIEW-R4.md (R61E-04) still follows before 61-05."
+
+**Option selected (verbatim):** "Gap-close Criticals and Warnings (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Scope of R61E-03 as read by the orchestrator, stated so it can be corrected
+
+- Gap plans 61-12 onward close CR61R3-01 and WR61R3-01, and nothing else. IN61R3-01..03 stay information. The agent
+  recommendations stand, because no note struck any; they remain unratified. CR61R3-01 stays graded Critical,
+  because no note regraded it.
+- Every fix is additive. A forced change to an existing assertion comes back to the developer.
+- The gap plans end with a re-review to `61-REVIEW-R4.md` (prefixes `CR61R4-`, `WR61R4-`, `IN61R4-`) and its ruling
+  section `## R61E-04 -- ` in this file. 61-05 is re-waved line-neutrally after it.
+- 61-11-SUMMARY.md is not written until the 61-12+ PLAN files are committed. Its gate line will be
+  `Gate: STOP_R3_GAP_CLOSURE -- new gap plans and a re-review to 61-REVIEW-R4.md before 61-05.`

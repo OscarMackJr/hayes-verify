@@ -68,18 +68,18 @@ plus `.planning/` records. No existing `src/`, `schemas/`, `tests/` or `scripts/
 
 ### EREAD / EVIEW — Decision reader (Phase 61)
 
-- [ ] **EREAD-01**: A new module `src/hayes_verify/ems_v2_decision_reader.py` reads the v2 authority
+- [x] **EREAD-01**: A new module `src/hayes_verify/ems_v2_decision_reader.py` reads the v2 authority
   shape at the pin and applies the three consumption rules exactly: `NO_RULE_WILL_BE_PUBLISHED` is a
   decision, never "not applicable"; `NOT_YET_DECIDED` shows as undecided; `UNKNOWN` never resolves to
   not-applicable. It takes the EFACT-01 record as input. Tests use synthetic throwaway repos (the D22-08
   precedent) and the vendored copy. [E4, Q6, Q7]
-- [ ] **EVIEW-01**: A committed decision view under `docs/ems_v2/` over the 80 controls shows each
+- [x] **EVIEW-01**: A committed decision view under `docs/ems_v2/` over the 80 controls shows each
   control's decision state, and is regenerated and checked by a test; it is not wired into the
   evaluators or the run service. [Q8]
 
 ### EREG — Regression (each phase; verified in Phase 61)
 
-- [ ] **EREG-01**: No existing test changes outcome against a baseline measured before the first edit.
+- [x] **EREG-01**: No existing test changes outcome against a baseline measured before the first edit.
   Each phase runs its own tests plus the pin, applicability, demo1a/1b and run_service pin tests:
   `tests/test_run_service_pins.py`, `tests/test_demo1a_applicability_resolution.py`,
   `tests/test_run_service_applicability_pin.py`, `tests/test_demo3_w1_reach.py`,
@@ -114,9 +114,9 @@ plus `.planning/` records. No existing `src/`, `schemas/`, `tests/` or `scripts/
 | EPIN-01 | Phase 59 | Complete (544f011779: copy, blob e8637ed0aa, sidecar and pin record under docs/ems_v2/ per R59-02; dc362449fb: tests/test_ems_v2_pin_copy.py) |
 | EFACT-01 | Phase 60 | Complete (f28e3aceec + 147ea67e89: schemas/ems_v2_target_classification.schema.json and tests/test_ems_v2_target_classification.py; 505ab3eb08: docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json; 60-VERIFICATION.md SC1 verified) |
 | EFACT-02 | Phase 60 | Complete (26c03b482f: 60-EFACT02-RULING.md, eight answers through the orchestrator's own AskUserQuestion, committed alone; authorship confirmed by the developer at V60-01, a1865c6373; test_the_committed_record_matches_the_ruling) |
-| EREAD-01 | Phase 61 | Pending |
-| EVIEW-01 | Phase 61 | Pending |
-| EREG-01 | Phases 59-61 (verified in Phase 61) | Pending |
+| EREAD-01 | Phase 61 | Complete (75980ad9d9: src/hayes_verify/ems_v2_decision_reader.py and tests/test_ems_v2_decision_reader.py; e76eff2c36: tests/test_ems_v2_decision_reader_purity.py; review gap closures 8e1211d468, 28ef73d410, 9abc2bf555, 91fb0e36ca, 134967be60, d391c484ed; fifth review 0C/0W a14026f69e; 61-05 run C 289 passed, ea9e1b5b0d) |
+| EVIEW-01 | Phase 61 | Complete (4b01d7bb52: docs/ems_v2/ems_v2_decision_view_riskmvp_42aa362c.md and tests/test_ems_v2_decision_view.py, byte-regenerated; not wired: `git grep -l ems_v2_decision_reader -- src` lists only the module, 61-EREG-RESULT.md, ea9e1b5b0d) |
+| EREG-01 | Phases 59-61 (verified in Phase 61) | Complete (9ee825e38b: 61-EREG01-RECORD.md, RUNS A B / CHANGES 0 for Phases 59 (59-EREG-SC5-RESULT.md), 60 and 61; no finding in any phase, the rulings records 59/60/61-EREG-RULINGS.md say no question was asked) |
 
 ---
 *Requirements defined: 2026-11-20 under the EMS-2.0.3 re-pin rulings E1-E5 and the v6.4 start rulings

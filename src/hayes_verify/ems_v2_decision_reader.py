@@ -95,6 +95,14 @@ EXPECTED_RESOLUTION: Final[dict[tuple[str, str], str]] = {
     (RULE_PUBLISHED, ANY_UNKNOWN): "APPLICABILITY_UNRESOLVED",
 }
 HEX_DIGITS: Final[bytes] = b"0123456789abcdef"
+# DR00 (WR61-06): the deepest nesting an input may have, the root value at level 1.
+MAX_DEPTH: Final[int] = 32
+# DR15 (CR61-03): the committed schema's own `$id` (a URL, not a result), and the reference
+# keywords that must name a local `#` reference, so no validator ever retrieves anything.
+SCHEMA_ID: Final[str] = (
+    "https://hayes-verify.local/schemas/ems_v2_target_classification.schema.json"
+)
+REFERENCE_KEYS: Final[tuple[str, ...]] = ("$ref", "$dynamicRef", "$recursiveRef")
 
 
 class DecisionReaderRefusal(ValueError):
@@ -152,17 +160,53 @@ def blob_id(data: bytes) -> str:
     return hashlib.sha1(b"blob %d\x00" % len(data) + data).hexdigest()
 
 
+def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
+    """An object's pairs as a dict; a repeated key is refused, never collapsed (WR61-05)."""
+    found: dict = {}
+    for key, value in pairs:
+        if key in found:
+            raise ValueError(f"duplicate key {key!a}")
+        found[key] = value
+    return found
+
+
+def _no_constant(name: str) -> object:
+    """NaN, Infinity and -Infinity are not JSON; refused, never accepted (WR61-05)."""
+    raise ValueError(f"the constant {name} is not JSON")
+
+
+def _depth(value: object) -> int:
+    """The nesting depth of a parsed value, the root at level 1 (an explicit stack, never
+    recursion, WR61-06)."""
+    deepest = 0
+    stack: list[tuple[object, int]] = [(value, 1)]
+    while stack:
+        node, level = stack.pop()
+        deepest = max(deepest, level)
+        if isinstance(node, dict):
+            stack.extend((child, level + 1) for child in node.values())
+        elif isinstance(node, list):
+            stack.extend((child, level + 1) for child in node)
+    return deepest
+
+
 def _parse_object(name: str, data: bytes) -> tuple[dict | None, list[str]]:
     try:
         text = data.decode("utf-8", errors="strict")
     except UnicodeDecodeError as error:
         return None, [f"DR00: {name}: not strict UTF-8 ({error.reason})"]
     try:
-        value = json.loads(text)
+        value = json.loads(
+            text, object_pairs_hook=_no_duplicate_keys, parse_constant=_no_constant
+        )
+    except RecursionError:
+        return None, [f"DR00: {name}: nested too deeply to parse"]
     except ValueError as error:
         return None, [f"DR00: {name}: not JSON ({error})"]
     if not isinstance(value, dict):
         return None, [f"DR00: {name}: not a JSON object"]
+    if _depth(value) > MAX_DEPTH:
+        return None, [f"DR00: {name}: nested deeper than {MAX_DEPTH} levels"]
     return value, []
 
 
@@ -265,23 +309,73 @@ def _row_pair(row: object) -> tuple[str, str] | None:
     return None
 
 
+def _reference_problems(schema: dict) -> list[str]:
+    """Every reference keyword of the schema names a local `#` reference, and every `$id` is the
+    committed schema's (CR61-03): walked with an explicit stack, sorted problems."""
+    problems: list[str] = []
+    stack: list[object] = [schema]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack.extend(node)
+            continue
+        if not isinstance(node, dict):
+            continue
+        for key, value in node.items():
+            if key in REFERENCE_KEYS and not (isinstance(value, str) and value.startswith("#")):
+                problems.append(
+                    f"DR15: the schema holds {key} {value!a}, not a local '#' reference"
+                )
+            elif key == "$id" and value != SCHEMA_ID:
+                problems.append(f"DR15: the schema holds $id {value!a}, not {SCHEMA_ID!a}")
+            stack.append(value)
+    return sorted(problems)
+
+
+def _record_shape_problems(record: dict) -> list[str]:
+    """The record shape the reader reads, whatever the schema says (WR61-03)."""
+    problems: list[str] = []
+    facts = record.get("facts")
+    if not (
+        isinstance(facts, dict)
+        and all(isinstance(key, str) and isinstance(value, str) for key, value in facts.items())
+    ):
+        problems.append("DR15: the record's facts are not an object of string states")
+    target = record.get("target")
+    if not (
+        isinstance(target, dict)
+        and isinstance(target.get("repository"), str)
+        and isinstance(target.get("commit"), str)
+    ):
+        problems.append("DR15: the record's target lacks a string repository and commit")
+    return problems
+
+
 def _schema_problems(schema: dict, record: dict) -> list[str]:
-    """The schema's own check, then the record against it; every failure as a DR15 problem."""
+    """DR15 in three parts, every failure a DR15 problem: (1) the schema reference check
+    `_reference_problems` first, and on any problem no validator is built, so jsonschema's
+    remote-retrieving default registry is never reached (CR61-03); (2) the schema's own check,
+    then the record against it; (3) the record shape `_record_shape_problems`, appended on every
+    path so a permissive schema cannot let a malformed record through (WR61-03)."""
+    shape = _record_shape_problems(record)
+    references = _reference_problems(schema)
+    if references:
+        return references + shape
     try:
         Draft202012Validator.check_schema(schema)
     except SchemaError as error:
-        return [f"DR15: the schema is not a valid 2020-12 schema ({error.message})"]
+        return [f"DR15: the schema is not a valid 2020-12 schema ({error.message})"] + shape
     try:
         errors = sorted(
             Draft202012Validator(schema).iter_errors(record),
             key=lambda e: (str(list(e.path)), e.message),
         )
     except Exception as error:  # noqa: BLE001 -- a rule is total: report, never raise
-        return [f"DR15: the record could not be validated ({type(error).__name__})"]
+        return [f"DR15: the record could not be validated ({type(error).__name__})"] + shape
     return [
         f"DR15: the record fails the schema at {list(error.path)!r}: {error.message}"
         for error in errors
-    ]
+    ] + shape
 
 
 def _same(value: object, choices: list | tuple) -> bool:
@@ -554,7 +648,9 @@ def _dr14_semantics_flags(parsed: Parsed) -> list[str]:
 
 
 def _dr15_record_schema(parsed: Parsed) -> list[str]:
-    """The record is valid against the target classification schema, itself a valid schema."""
+    """The record is valid against the target classification schema, itself a valid schema, in
+    three parts: the schema reference check (no retrieval, CR61-03), the schema's own check and
+    the record against it, and the record shape whatever the schema (WR61-03)."""
     return _schema_problems(parsed.schema, parsed.record)
 
 

@@ -19,6 +19,9 @@ allowlist judges the module's own imports and its first-party closure only. It d
 D61-04's "no network". The reader itself imports no network code, and `-p tests.aa4_suite_netblock`
 blocks sockets in every run.
 
+That A4 reading missed jsonschema's live retrieval path for a remote schema reference (CR61-03),
+which `test_the_schema_reference_check_is_load_bearing` now covers.
+
 Planted violators are written under pytest's `tmp_path` or held in memory. It reads no planning
 record and rules on nothing.
 
@@ -30,10 +33,13 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
+import json
 import re
+import urllib.request
 from pathlib import Path
 from typing import Final
 
+import pytest
 import test_aa4_launcher_purity as purity
 import test_run_service_crash_matrix as crash
 
@@ -306,6 +312,56 @@ def test_the_module_hygiene_check_is_load_bearing() -> None:
         problems = hygiene_problems(variant)
         assert len(problems) == 1, (kind, problems)
         assert problems[0].startswith(kind + ":"), (kind, problems)
+
+
+def test_the_schema_reference_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CR61-03: no schema bytes make the reader fetch a reference (D61-04).
+
+    The A4 reading of the module docstring missed jsonschema's live retrieval path: a validator
+    built without a registry fetches a non-local reference through `urllib.request.urlopen`.
+    Here `urlopen` is an in-memory recorder that raises, so no socket or URL is ever opened.
+    Armed, a reference mutant is refused as DR15 with no recorded call; with
+    `_reference_problems` disarmed in memory the call is recorded; restored, none again.
+    """
+    calls: list[str] = []
+
+    def recorder(request: urllib.request.Request, *args: object, **kwargs: object) -> object:
+        calls.append(request.full_url)
+        raise OSError("no network in this test")
+
+    monkeypatch.setattr(urllib.request, "urlopen", recorder)
+    inputs = reader.load_inputs(REPO_ROOT)
+    assert reader.reader_problems(inputs) == []
+    assert calls == [], calls
+
+    def with_facts(node: dict) -> reader.ReaderInputs:
+        schema = json.loads(inputs.schema_bytes)
+        schema["properties"]["facts"] = node
+        return inputs._replace(schema_bytes=(json.dumps(schema) + "\n").encode("utf-8"))
+
+    remote = with_facts({"$ref": "https://example.invalid/state.json"})
+    mutants = (
+        remote,
+        with_facts({"$ref": "state.json"}),
+        with_facts({"$dynamicRef": "https://example.invalid/d.json"}),
+    )
+    for mutant in mutants:
+        problems = reader.reader_problems(mutant)
+        assert calls == [], calls
+        assert problems, problems
+        assert all(problem.startswith("DR15:") for problem in problems), problems
+        with pytest.raises(reader.DecisionReaderRefusal):
+            reader.read_decisions(mutant)
+        assert calls == [], calls
+        calls.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(reader, "_reference_problems", lambda schema: [])
+        reader.reader_problems(remote)
+        assert calls == ["https://example.invalid/state.json"], calls
+    calls.clear()
+    problems = reader.reader_problems(remote)
+    assert any(problem.startswith("DR15:") for problem in problems), problems
+    assert calls == [], calls
 
 
 def test_the_module_never_bypasses_a_check() -> None:

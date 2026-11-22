@@ -422,6 +422,64 @@ def test_unparsable_inputs_are_refused() -> None:
         assert caught.value.problems == tuple(problems)
 
 
+def _nested(depth: int) -> bytes:
+    """`depth` nested JSON objects around the number 1 (the number one level below the last)."""
+    return b'{"a":' * depth + b"1" + b"}" * depth
+
+
+def test_duplicate_keys_and_non_json_constants_are_refused() -> None:
+    """WR61-05: a repeated key is refused, never collapsed; NaN is refused, never accepted."""
+    inputs = real_inputs()
+
+    def authority_text(old: str, new: str) -> Inputs:
+        text = inputs.authority_bytes.decode("utf-8")
+        assert old in text, old
+        data = text.replace(old, new, 1).encode("utf-8")
+        sidecar = (git_blob_id(data) + "\n").encode("ascii")
+        return _with_bytes(inputs, authority_bytes=data, sidecar_bytes=sidecar)
+
+    def record_text(old: str, new: str) -> Inputs:
+        text = inputs.record_bytes.decode("utf-8")
+        assert old in text, old
+        return _with_bytes(inputs, record_bytes=text.replace(old, new, 1).encode("utf-8"))
+
+    state = '"not_applicable_decision_state": '
+    cases = (
+        authority_text(
+            state + '"' + NO_RULE + '"',
+            state + '"' + NOT_YET + '", ' + state + '"' + NO_RULE + '"',
+        ),
+        authority_text('"min_conditions": 1', '"min_conditions": 1, "x_nan": NaN'),
+        record_text('"facts": {', '"facts": {"owner": "UNKNOWN", '),
+    )
+    for mutant in cases:
+        assert mutant != inputs
+        problems = reader.reader_problems(mutant)
+        assert len(problems) == 1 and problems[0].startswith(
+            ("DR00: authority:", "DR00: record:")
+        ), problems
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        assert caught.value.problems == tuple(problems)
+
+
+def test_deeply_nested_inputs_are_refused() -> None:
+    """WR61-06: nesting deeper than 32 levels is refused at DR00; no RecursionError leaves."""
+    inputs = real_inputs()
+    fields = ("authority_bytes", "record_bytes", "schema_bytes")
+    cases = [_with_bytes(inputs, **{field: _nested(2000)}) for field in fields]
+    cases += [_with_bytes(inputs, **{field: _nested(200000)}) for field in fields]
+    cases.append(_with_bytes(inputs, authority_bytes=_nested(32)))
+    for mutant in cases:
+        problems = reader.reader_problems(mutant)
+        assert len(problems) == 1 and problems[0].startswith("DR00:"), problems
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        assert caught.value.problems == tuple(problems)
+    bound = reader.reader_problems(_with_bytes(inputs, authority_bytes=_nested(31)))
+    assert not any(problem.startswith("DR00:") for problem in bound), bound
+
+
 def test_a_refusal_lists_every_problem_and_returns_nothing() -> None:
     def edit(doc: dict) -> None:
         _first_in_state(doc, NOT_YET)["not_applicable_decision_state"] = "DEFERRED"
@@ -693,6 +751,25 @@ def test_the_record_schema_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch)
 
     _assert_load_bearing(monkeypatch, "DR15", record_key)
     _assert_load_bearing(monkeypatch, "DR15", schema_type)
+
+    # WR61-03 (P6a, P6b): a permissive schema never lets a malformed record through.
+    def permissive_empty_record(inputs: Inputs) -> Inputs:
+        return _with_bytes(inputs, schema_bytes=b"{}\n", record_bytes=b"{}\n")
+
+    def permissive_facts_list(inputs: Inputs) -> Inputs:
+        record = {"target": {"repository": "x", "commit": "y"}, "facts": ["production"]}
+        data = (json.dumps(record) + "\n").encode("utf-8")
+        return _with_bytes(inputs, schema_bytes=b"{}\n", record_bytes=data)
+
+    # CR61-03: a schema with another root $id is not the committed schema.
+    def other_schema_id(inputs: Inputs) -> Inputs:
+        schema = json.loads(inputs.schema_bytes)
+        schema["$id"] = "https://example.invalid/x.json"
+        return _with_bytes(inputs, schema_bytes=(json.dumps(schema) + "\n").encode("utf-8"))
+
+    _assert_load_bearing(monkeypatch, "DR15", permissive_empty_record)
+    _assert_load_bearing(monkeypatch, "DR15", permissive_facts_list)
+    _assert_load_bearing(monkeypatch, "DR15", other_schema_id)
 
 
 def test_the_control_order_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:

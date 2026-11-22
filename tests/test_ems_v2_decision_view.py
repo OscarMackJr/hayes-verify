@@ -26,6 +26,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
+import pytest
+
 import hayes_verify.ems_v2_decision_reader as reader
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -263,7 +265,7 @@ def _changed_rows(view: bytes, real: bytes) -> set[str]:
     return {cid for cid in before.keys() & after.keys() if before[cid] != after[cid]}
 
 
-def test_the_view_follows_the_copy_and_the_record() -> None:
+def test_the_view_follows_the_copy_and_the_record(monkeypatch: pytest.MonkeyPatch) -> None:
     real = _real()
     inputs = reader.load_inputs(REPO_ROOT)
 
@@ -272,7 +274,11 @@ def test_the_view_follows_the_copy_and_the_record() -> None:
             if row["decision_state"] == "RULE_PUBLISHED" and row["condition"] == NOT_ALL_MET:
                 row["result"] = "APPLICABILITY_UNRESOLVED"
 
-    leg_a = _render(_with_doc(inputs, unresolve))
+    with pytest.raises(reader.DecisionReaderRefusal, match="DR13:"):
+        _render(_with_doc(inputs, unresolve))
+    with monkeypatch.context() as patch:
+        patch.setitem(reader.REFUSAL_RULES, "DR13", lambda parsed: [])
+        leg_a = _render(_with_doc(inputs, unresolve))
     assert leg_a != real
     assert _changed_rows(leg_a, real) == set(RULE_IDS)
     for cid in RULE_IDS:

@@ -9,6 +9,9 @@ rows by (decision state, condition); no result is written here by hand. The per-
 `classification_prerequisites`, `classification_unknown_treatment` and
 `default_applicability_result` are copied and shown, never applied (D61-01).
 
+DR13 also refuses a copy whose five resolution rows differ from the 2.0.3 results held in its
+check table, which is never used to build a result (R61G-01).
+
 The core is a pure function over bytes (D61-04); only `load_inputs` touches the filesystem. On any
 shape problem the whole read is refused with every problem listed, and no row is returned (D61-05).
 The module is not wired into any evaluator, profile, run service or CLI (Q8). It rules on nothing.
@@ -72,7 +75,25 @@ SEMANTICS_LISTS: Final[tuple[str, ...]] = (
 SEMANTICS_FLAGS: Final[tuple[str, ...]] = (
     "decision_state_governs_resolved_result",
     "unknown_is_never_not_applicable",
+    "no_short_circuit",
+    "unknown_is_not_not_applicable",
+    "field_may_appear_once",
+    "absence_of_evidence_is_not_not_applicable",
+    "requires_explicit_controlled_rule",
+    "per_control_default_describes_result_absent_a_decision",
 )
+CONDITION_STATES: Final[tuple[str, ...]] = ("KNOWN_TRUE", "KNOWN_FALSE")
+CONDITION_COMBINATION: Final[str] = "ALL_CONDITIONS_MUST_MATCH"
+RULE_KEYS: Final[tuple[str, ...]] = ("combination", "conditions")
+# DR13's check table (R61G-01): the five 2.0.3 results, compared with the copy's rows by DR13 only.
+# No result is ever built from it; every result is read from the copy's rows (D61-01).
+EXPECTED_RESOLUTION: Final[dict[tuple[str, str], str]] = {
+    ("NOT_YET_DECIDED", ALWAYS): "APPLICABILITY_UNRESOLVED",
+    ("NO_RULE_WILL_BE_PUBLISHED", ALWAYS): "APPLICABLE",
+    (RULE_PUBLISHED, ALL_MET): "NOT_APPLICABLE",
+    (RULE_PUBLISHED, NOT_ALL_MET): "APPLICABLE",
+    (RULE_PUBLISHED, ANY_UNKNOWN): "APPLICABILITY_UNRESOLVED",
+}
 HEX_DIGITS: Final[bytes] = b"0123456789abcdef"
 
 
@@ -304,11 +325,16 @@ def _dr01_semantics_keys(parsed: Parsed) -> list[str]:
 
 
 def _dr02_decision_states(parsed: Parsed) -> list[str]:
-    """`decision_states` is exactly the three states the reader knows."""
+    """`decision_states` is exactly the three states the reader knows, and `condition_states`
+    exactly the two known fact states (so UNKNOWN is never a known state, E4 rule 3)."""
+    problems: list[str] = []
     states = _sem_list(parsed, "decision_states")
-    if states is None or states == list(DECISION_STATES):
-        return []
-    return [f"DR02: decision_states is {states!r}, not {list(DECISION_STATES)!r}"]
+    if states is not None and states != list(DECISION_STATES):
+        problems.append(f"DR02: decision_states is {states!r}, not {list(DECISION_STATES)!r}")
+    known = _sem_list(parsed, "condition_states")
+    if known is not None and known != list(CONDITION_STATES):
+        problems.append(f"DR02: condition_states is {known!a}, not {list(CONDITION_STATES)!a}")
+    return problems
 
 
 def _dr03_state_outside_the_three(parsed: Parsed) -> list[str]:
@@ -393,6 +419,10 @@ def _dr07_rule_shape(parsed: Parsed) -> list[str]:
     if not isinstance(minimum, int):
         return []
     problems: list[str] = []
+    if combination != CONDITION_COMBINATION:
+        problems.append(
+            f"DR07: condition_combination is {combination!a}, not {CONDITION_COMBINATION!a}"
+        )
     for control in controls:
         if control["not_applicable_decision_state"] != RULE_PUBLISHED:
             continue
@@ -401,6 +431,9 @@ def _dr07_rule_shape(parsed: Parsed) -> list[str]:
         if not isinstance(rule, dict):
             problems.append(f"DR07: {control_id} is RULE_PUBLISHED without a rule object")
             continue
+        keys = sorted(rule)
+        if keys != sorted(RULE_KEYS):
+            problems.append(f"DR07: {control_id} rule has keys {keys!a}, not {list(RULE_KEYS)!a}")
         if rule.get("combination") != combination:
             problems.append(f"DR07: {control_id} has combination {rule.get('combination')!a}")
         pairs = _conditions(rule)
@@ -483,7 +516,8 @@ def _dr12_extra_resolution_row(parsed: Parsed) -> list[str]:
 
 
 def _dr13_resolution_result(parsed: Parsed) -> list[str]:
-    """Every resolution row's result is one of `applicability_vocabulary`."""
+    """Every resolution row's result is one of `applicability_vocabulary`, and each required
+    row's result is the 2.0.3 result of the check table `EXPECTED_RESOLUTION` (R61G-01)."""
     rows = _sem_list(parsed, "resolution")
     vocabulary = _str_list(parsed.doc.get("applicability_vocabulary"))
     if rows is None or vocabulary is None:
@@ -498,6 +532,11 @@ def _dr13_resolution_result(parsed: Parsed) -> list[str]:
             problems.append(
                 f"DR13: the {pair!r} row has result {result!a}, "
                 "outside applicability_vocabulary"
+            )
+        if _same(pair, REQUIRED_PAIRS) and result != EXPECTED_RESOLUTION[pair]:
+            problems.append(
+                f"DR13: the {pair!r} row has result {result!a}, "
+                f"not the 2.0.3 result {EXPECTED_RESOLUTION[pair]!a}"
             )
     return problems
 

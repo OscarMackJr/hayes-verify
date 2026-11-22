@@ -77,6 +77,15 @@ RULE_TEXTS: Final[dict[str, str]] = {
     "EMS-CTRL-052": AI_RULE,
 }
 STATE_COUNTS: Final[dict[str, int]] = {PUBLISHED: 3, NO_RULE: 18, NOT_YET: 59}
+# The six semantics flags beyond the two of plan 61-01 (WR61-02, plan 61-06).
+NEW_FLAGS: Final[tuple[str, ...]] = (
+    "no_short_circuit",
+    "unknown_is_not_not_applicable",
+    "field_may_appear_once",
+    "absence_of_evidence_is_not_not_applicable",
+    "requires_explicit_controlled_rule",
+    "per_control_default_describes_result_absent_a_decision",
+)
 
 Inputs = reader.ReaderInputs
 Mutate = Callable[[reader.ReaderInputs], reader.ReaderInputs]
@@ -327,14 +336,58 @@ def test_the_result_follows_the_copy_resolution_rows() -> None:
         def edit(mutant: dict, pair: tuple[str, str] = pair, new: str = new) -> None:
             _row(mutant, *pair)["result"] = new
 
-        changed = _results(reader.read_decisions(_with_doc(facts, edit)))
         under = [cid for cid, value in base.items() if value[:2] == pair]
         assert under, pair
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(_with_doc(facts, edit))
+        assert len(caught.value.problems) == 1, caught.value.problems
+        assert caught.value.problems[0].startswith("DR13:"), caught.value.problems
+
+
+def test_the_result_follows_the_copy_rows_with_dr13_disarmed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    doc = json.loads(real_inputs().authority_bytes)
+    vocabulary = doc["applicability_vocabulary"]
+    reach = {
+        ("NOT_YET_DECIDED", ALWAYS): real_inputs(),
+        (NO_RULE, ALWAYS): real_inputs(),
+        (PUBLISHED, ALL_MET): _facts(production="KNOWN_FALSE", ai_enabled="KNOWN_FALSE"),
+        (PUBLISHED, NOT_ALL_MET): real_inputs(),
+        (PUBLISHED, ANY_UNKNOWN): _facts(production="UNKNOWN"),
+    }
+    under_counts = {
+        ("NOT_YET_DECIDED", ALWAYS): 59,
+        (NO_RULE, ALWAYS): 18,
+        (PUBLISHED, ALL_MET): 3,
+        (PUBLISHED, NOT_ALL_MET): 3,
+        (PUBLISHED, ANY_UNKNOWN): 2,
+    }
+    rows = doc["not_applicable_semantics"]["resolution"]
+    assert len(rows) == 5
+    for row in rows:
+        pair = (row["decision_state"], row["condition"])
+        facts = reach[pair]
+        base = _results(reader.read_decisions(facts))
+        new = vocabulary[(vocabulary.index(row["result"]) + 1) % len(vocabulary)]
+        assert new != row["result"]
+
+        def edit(mutant: dict, pair: tuple[str, str] = pair, new: str = new) -> None:
+            _row(mutant, *pair)["result"] = new
+
+        rotated = _with_doc(facts, edit)
+        with monkeypatch.context() as patch:
+            patch.setitem(reader.REFUSAL_RULES, "DR13", lambda parsed: [])
+            changed = _results(reader.read_decisions(rotated))
+        under = [cid for cid, value in base.items() if value[:2] == pair]
+        assert len(under) == under_counts[pair], (pair, len(under))
         for cid, value in base.items():
             if value[:2] == pair:
                 assert changed[cid] == (*pair, new), (pair, cid)
             else:
                 assert changed[cid] == value, (pair, cid)
+        with pytest.raises(reader.DecisionReaderRefusal):
+            reader.read_decisions(rotated)
 
 
 def test_prerequisites_unknown_treatment_and_default_are_shown_not_applied() -> None:
@@ -440,6 +493,12 @@ def test_the_semantics_keys_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch
     _assert_load_bearing(
         monkeypatch, "DR01", _doc_mutant(lambda d: d.pop("applicability_vocabulary"))
     )
+    for removed in NEW_FLAGS:
+
+        def drop_flag(doc: dict, removed: str = removed) -> None:
+            _sem(doc).pop(removed)
+
+        _assert_load_bearing(monkeypatch, "DR01", _doc_mutant(drop_flag))
 
 
 def test_the_decision_states_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -447,6 +506,19 @@ def test_the_decision_states_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatc
         _sem(doc)["decision_states"].append("MAYBE_LATER")
 
     _assert_load_bearing(monkeypatch, "DR02", _doc_mutant(edit))
+
+    def unknown_state(doc: dict) -> None:
+        _sem(doc)["condition_states"].append("UNKNOWN")
+
+    def unknown_rule(doc: dict) -> None:
+        unknown_state(doc)
+        _control(doc, "EMS-CTRL-052")["not_applicable_rule"]["conditions"][0]["state"] = "UNKNOWN"
+
+    def p1_composite(inputs: Inputs) -> Inputs:
+        return _facts(_with_doc(inputs, unknown_rule), ai_enabled="UNKNOWN")
+
+    _assert_load_bearing(monkeypatch, "DR02", _doc_mutant(unknown_state))
+    _assert_load_bearing(monkeypatch, "DR02", p1_composite)
 
 
 def test_the_state_outside_the_three_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -506,6 +578,18 @@ def test_the_rule_shape_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) ->
     for edit in (null_rule, other_combination, no_conditions, extra_key):
         _assert_load_bearing(monkeypatch, "DR07", _doc_mutant(edit))
 
+    def rename_everywhere(doc: dict) -> None:
+        _sem(doc)["condition_combination"] = "ANY_CONDITION_MAY_MATCH"
+        for control in doc["controls"]:
+            if control["not_applicable_rule"] is not None:
+                control["not_applicable_rule"]["combination"] = "ANY_CONDITION_MAY_MATCH"
+
+    def unless_key(doc: dict) -> None:
+        _rule_030(doc)["unless"] = [{"field": "tier", "state": "KNOWN_TRUE"}]
+
+    _assert_load_bearing(monkeypatch, "DR07", _doc_mutant(rename_everywhere))
+    _assert_load_bearing(monkeypatch, "DR07", _doc_mutant(unless_key))
+
 
 def test_the_repeated_field_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
     def edit(doc: dict) -> None:
@@ -557,6 +641,30 @@ def test_the_resolution_result_rule_is_load_bearing(monkeypatch: pytest.MonkeyPa
         _row(doc, NO_RULE, ALWAYS)["result"] = "EXEMPT"
 
     _assert_load_bearing(monkeypatch, "DR13", _doc_mutant(edit))
+    halves = (
+        ((NO_RULE, ALWAYS, NOT_APPLICABLE),),
+        ((NOT_YET, ALWAYS, NOT_APPLICABLE),),
+        ((PUBLISHED, ANY_UNKNOWN, NOT_APPLICABLE),),
+        ((PUBLISHED, NOT_ALL_MET, NOT_APPLICABLE),),
+        (
+            (NOT_YET, ALWAYS, NOT_APPLICABLE),
+            (NO_RULE, ALWAYS, NOT_APPLICABLE),
+            (PUBLISHED, ANY_UNKNOWN, NOT_APPLICABLE),
+        ),
+        (
+            (PUBLISHED, ALL_MET, APPLICABLE),
+            (PUBLISHED, NOT_ALL_MET, NOT_APPLICABLE),
+            (NO_RULE, ALWAYS, NOT_APPLICABLE),
+        ),
+        ((NOT_YET, ALWAYS, APPLICABLE),),
+    )
+    for changes in halves:
+
+        def set_rows(doc: dict, changes: tuple[tuple[str, str, str], ...] = changes) -> None:
+            for state, condition, result in changes:
+                _row(doc, state, condition)["result"] = result
+
+        _assert_load_bearing(monkeypatch, "DR13", _doc_mutant(set_rows))
 
 
 def test_the_semantics_flags_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -566,6 +674,12 @@ def test_the_semantics_flags_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatc
             _sem(doc)[flag] = False
 
         _assert_load_bearing(monkeypatch, "DR14", _doc_mutant(edit))
+    for falsified in NEW_FLAGS:
+
+        def falsify(doc: dict, falsified: str = falsified) -> None:
+            _sem(doc)[falsified] = False
+
+        _assert_load_bearing(monkeypatch, "DR14", _doc_mutant(falsify))
 
 
 def test_the_record_schema_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:

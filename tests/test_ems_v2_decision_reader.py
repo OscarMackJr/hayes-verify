@@ -521,6 +521,123 @@ def test_the_input_type_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -
         reader.read_decisions(mutant)
 
 
+def _forged_inputs() -> Inputs:
+    """The real inputs with the NO_RULE_WILL_BE_PUBLISHED row sent to NOT_APPLICABLE (the sidecar
+    recomputed) and a forged `result_` line after each path. Passed as itself it is refused."""
+
+    def edit(doc: dict) -> None:
+        _row(doc, NO_RULE, ALWAYS)["result"] = NOT_APPLICABLE
+
+    forged = "\nresult_" + NOT_APPLICABLE + ": 80"
+    mutant = _with_doc(real_inputs(), edit)
+    return _with_bytes(
+        mutant,
+        authority_path=reader.AUTHORITY_PATH + forged,
+        record_path=reader.RECORD_PATH + forged,
+    )
+
+
+def _lying_inputs(name: str, reads: dict[str, int], limits: dict[str, int]) -> Inputs:
+    """An instance of a `ReaderInputs` subclass `name` whose six fields are properties, each read
+    counted in `reads`: a field named in `limits` gives the real value for its first `limits[field]`
+    reads and the `_forged_inputs()` value after that; any other field always gives the real value
+    (the CR61R3-01 probe shapes: exact bytes and exact str on every read)."""
+    honest, later = real_inputs(), _forged_inputs()
+
+    def field(index: int, field_name: str) -> property:
+        def value(self: object) -> object:
+            reads[field_name] = reads.get(field_name, 0) + 1
+            limit = limits.get(field_name, reads[field_name])
+            return (honest if reads[field_name] <= limit else later)[index]
+
+        return property(value)
+
+    body = {key: field(index, key) for index, key in enumerate(reader.ReaderInputs._fields)}
+    return type(name, (reader.ReaderInputs,), body)(*honest)
+
+
+def test_inputs_that_are_not_exactly_reader_inputs_are_refused() -> None:
+    """WR61R3-01, CR61R3-01: only an exact `ReaderInputs` is read. A subclass (whose fields may
+    answer a later read differently), a duck type, a plain tuple and None are each refused at DR00
+    with exactly one problem before any field is read: never an AttributeError, never a read. An
+    exact `ReaderInputs` with 0, 5 or 7 slots is refused the same way, never an IndexError."""
+    inputs = real_inputs()
+    reads: dict[str, int] = {}
+    every = {key: 1 for key in reader.ReaderInputs._fields}
+    cases = (
+        ("Plain", type("Plain", (reader.ReaderInputs,), {})(*inputs)),
+        ("Nth", _lying_inputs("Nth", reads, {"authority_bytes": 4})),
+        ("C4", _lying_inputs("C4", reads, {"record_path": 2})),
+        ("Lying", _lying_inputs("Lying", reads, every)),
+        ("Duck", type("Duck", (), inputs._asdict())()),
+        ("tuple", tuple(inputs)),
+        ("NoneType", None),
+    )
+    for name, mutant in cases:
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        problems = list(caught.value.problems)
+        assert problems == [f"DR00: inputs is not a ReaderInputs ({name!a})"], problems
+        assert reader.reader_problems(mutant) == problems
+    assert reads == {}, reads
+    slots = tuple(inputs) + (inputs.record_path,)
+    for size in (0, 5, 7):
+        short = tuple.__new__(reader.ReaderInputs, slots[:size])
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(short)
+        problems = list(caught.value.problems)
+        assert problems == [f"DR00: inputs holds {size} fields, not 6"], problems
+        assert reader.reader_problems(short) == problems
+
+
+def test_the_input_container_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR61R3-01: the DR00 container check alone refuses an argument that is not exactly a
+    `ReaderInputs`. Disarmed in memory, a plain subclass is read and None raises AttributeError (the
+    finding's non-refusal exception); restored, both are refused again."""
+    plain = type("Plain", (reader.ReaderInputs,), {})(*real_inputs())
+    assert reader.reader_problems(real_inputs()) == []
+    for name, mutant in (("Plain", plain), ("NoneType", None)):
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        assert caught.value.problems == (f"DR00: inputs is not a ReaderInputs ({name!a})",)
+    with monkeypatch.context() as patch:
+        patch.setattr(reader, "_input_container_problems", lambda inputs: [])
+        view = reader.render_decision_view(reader.read_decisions(plain))
+        with pytest.raises(AttributeError):
+            reader.read_decisions(None)
+    assert view == reader.render_decision_view(reader.read_decisions(real_inputs()))
+    for mutant in (plain, None):
+        with pytest.raises(reader.DecisionReaderRefusal, match="^DR00: inputs is not a Reader"):
+            reader.read_decisions(mutant)
+
+
+def test_each_input_field_is_read_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CR61R3-01: the rules and the read share one snapshot of the input, each field read once.
+    Armed, a subclass whose every field answers each later read with a forged copy is refused
+    before any field is read. With the container check disarmed in memory it is read as the real
+    copy (the same view bytes), each field read exactly once per call; restored, refused again."""
+    reads: dict[str, int] = {}
+    once_each = {key: 1 for key in reader.ReaderInputs._fields}
+    lying = _lying_inputs("Lying", reads, once_each)
+    with pytest.raises(reader.DecisionReaderRefusal) as caught:
+        reader.read_decisions(lying)
+    assert caught.value.problems == ("DR00: inputs is not a ReaderInputs ('Lying')",), caught.value
+    assert reads == {}, reads
+    expected = reader.render_decision_view(reader.read_decisions(real_inputs()))
+    with monkeypatch.context() as patch:
+        patch.setattr(reader, "_input_container_problems", lambda inputs: [])
+        assert reader.reader_problems(lying) == []
+        assert reads == once_each, reads
+        reads.clear()
+        view = reader.render_decision_view(reader.read_decisions(lying))
+        assert reads == once_each, reads
+    assert view == expected
+    reads.clear()
+    with pytest.raises(reader.DecisionReaderRefusal, match="^DR00: inputs is not a ReaderInputs"):
+        reader.read_decisions(lying)
+    assert reads == {}, reads
+
+
 def test_a_refusal_lists_every_problem_and_returns_nothing() -> None:
     def edit(doc: dict) -> None:
         _first_in_state(doc, NOT_YET)["not_applicable_decision_state"] = "DEFERRED"

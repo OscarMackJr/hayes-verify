@@ -210,6 +210,19 @@ def _parse_object(name: str, data: bytes) -> tuple[dict | None, list[str]]:
     return value, []
 
 
+def _input_container_problems(inputs: object) -> list[str]:
+    """DR00 (WR61R3-01, CR61R3-01): the argument is exactly a `ReaderInputs`, checked before any
+    field is read. An object of another type has no fields to read, and a subclass could define a
+    field as a property that answers a later read differently: both are refused, never read.
+    An exact `ReaderInputs` built with another number of slots (`tuple.__new__`) is refused too,
+    since a field read would raise IndexError (WR61R3-01)."""
+    if type(inputs) is not ReaderInputs:
+        return [f"DR00: inputs is not a ReaderInputs ({type(inputs).__name__!a})"]
+    if len(inputs) != len(ReaderInputs._fields):
+        return [f"DR00: inputs holds {len(inputs)} fields, not {len(ReaderInputs._fields)}"]
+    return []
+
+
 def _input_type_problems(inputs: ReaderInputs) -> list[str]:
     """DR00 (WR61R2-03): the four byte fields are exactly bytes and the two paths exactly str.
     `ReaderInputs` is public and a NamedTuple checks no type, so this runs before anything is
@@ -230,18 +243,33 @@ def _input_type_problems(inputs: ReaderInputs) -> list[str]:
 
 
 def parse_inputs(inputs: ReaderInputs) -> tuple[Parsed | None, list[str]]:
-    """The field types (`_input_type_problems`), then strict UTF-8 and JSON object parse of the
-    authority, record and schema bytes (DR00)."""
-    type_problems = _input_type_problems(inputs)
+    """The container (`_input_container_problems`), then the field types (`_input_type_problems`),
+    then strict UTF-8 and JSON object parse of the authority, record and schema bytes (DR00).
+
+    Each field is read exactly once, into `snapshot`, a new exact `ReaderInputs`. Every later step,
+    every rule and the read itself see only the snapshot, so no input can answer one way to a check
+    and another way to the read (CR61R3-01)."""
+    container_problems = _input_container_problems(inputs)
+    if container_problems:
+        return None, container_problems
+    snapshot = ReaderInputs(
+        authority_bytes=inputs.authority_bytes,
+        sidecar_bytes=inputs.sidecar_bytes,
+        record_bytes=inputs.record_bytes,
+        schema_bytes=inputs.schema_bytes,
+        authority_path=inputs.authority_path,
+        record_path=inputs.record_path,
+    )
+    type_problems = _input_type_problems(snapshot)
     if type_problems:
         return None, type_problems
-    doc, problems = _parse_object("authority", inputs.authority_bytes)
-    record, record_problems = _parse_object("record", inputs.record_bytes)
-    schema, schema_problems = _parse_object("schema", inputs.schema_bytes)
+    doc, problems = _parse_object("authority", snapshot.authority_bytes)
+    record, record_problems = _parse_object("record", snapshot.record_bytes)
+    schema, schema_problems = _parse_object("schema", snapshot.schema_bytes)
     problems = problems + record_problems + schema_problems
     if doc is None or record is None or schema is None:
         return None, problems
-    return Parsed(inputs=inputs, doc=doc, record=record, schema=schema), []
+    return Parsed(inputs=snapshot, doc=doc, record=record, schema=schema), []
 
 
 def compact_rule(rule: object) -> str:
@@ -882,14 +910,21 @@ REFUSAL_RULES: dict[str, Callable[[Parsed], list[str]]] = {
 }
 
 
-def reader_problems(inputs: ReaderInputs) -> list[str]:
-    """DR00 problems if parsing fails; else every rule of `REFUSAL_RULES`, none masking another."""
+def _checked(inputs: ReaderInputs) -> tuple[Parsed | None, list[str]]:
+    """One parse of `inputs`, then every rule of `REFUSAL_RULES` over that parse, none masking
+    another. The parse is returned only when no problem was found, so a read built from it uses
+    the very snapshot the rules checked (CR61R3-01)."""
     parsed, problems = parse_inputs(inputs)
     if parsed is None:
-        return problems
+        return None, problems
     for tag in sorted(REFUSAL_RULES):
         problems.extend(REFUSAL_RULES[tag](parsed))
-    return problems
+    return (None if problems else parsed), problems
+
+
+def reader_problems(inputs: ReaderInputs) -> list[str]:
+    """DR00 problems if parsing fails; else every rule of `REFUSAL_RULES`, none masking another."""
+    return _checked(inputs)[1]
 
 
 def resolution_table(doc: dict) -> dict[tuple[str, str], str]:
@@ -914,12 +949,13 @@ def condition_key(rule: dict, facts: dict, condition_states: list) -> str:
 
 
 def read_decisions(inputs: ReaderInputs) -> DecisionRead:
-    """Every control's decision, resolved through the copy's rows; refuse on any problem."""
-    problems = reader_problems(inputs)
-    if problems:
+    """Every control's decision, resolved through the copy's rows; refuse on any problem.
+
+    The decisions and the header are built only from the one parse the rules checked; `inputs`
+    is never read again (CR61R3-01)."""
+    parsed, problems = _checked(inputs)
+    if problems or parsed is None:
         raise DecisionReaderRefusal(problems)
-    parsed, _ = parse_inputs(inputs)
-    assert parsed is not None
     doc, record = parsed.doc, parsed.record
     sem = doc["not_applicable_semantics"]
     table = resolution_table(doc)
@@ -953,11 +989,11 @@ def read_decisions(inputs: ReaderInputs) -> DecisionRead:
         for name in doc["applicability_vocabulary"]
     )
     return DecisionRead(
-        authority_path=inputs.authority_path,
-        authority_blob=inputs.sidecar_bytes[:40].decode("ascii"),
+        authority_path=parsed.inputs.authority_path,
+        authority_blob=parsed.inputs.sidecar_bytes[:40].decode("ascii"),
         authority_id=doc["authority_id"],
         authority_version=doc["version"],
-        record_path=inputs.record_path,
+        record_path=parsed.inputs.record_path,
         target_repository=record["target"]["repository"],
         target_commit=record["target"]["commit"],
         facts=tuple((name, value) for name, value in facts.items()),

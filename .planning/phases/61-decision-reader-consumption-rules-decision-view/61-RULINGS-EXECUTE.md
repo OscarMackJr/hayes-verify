@@ -33,3 +33,37 @@ reviewed file was edited. Review: `61-REVIEW.md`, EV61-R 9a77115ff5cf13432ded864
 - IN61-01, IN61-02 and IN61-03 stay information. DR16, DR19 and DR20 are kept, because no note struck them.
 - The gap plans end with a re-review to `61-REVIEW-R2.md` (prefixes `CR61R2-`, `WR61R2-`, `IN61R2-`) and its ruling
   section `## R61E-02 -- ` in this file. Plan 61-05 does not start until that closure is complete.
+
+## R61E-02 -- The re-review findings
+
+Written by script by the orchestrator (plan 61-09 Task 2) from the developer's answer as the tool returned it.
+
+Relay path: asked on 2026-11-22 through the orchestrator's own AskUserQuestion in the main session, alone
+(one question, multiSelect false), with no subagent between question and answer. The option marked
+"(Recommended)" was the orchestrator's recommendation. Review: `61-REVIEW-R2.md`, EV61-R2
+c3befae4394cc3da00f23dc6eee6e14d8a5ebe1d (critical 0, warning 3, info 4). Before asking, the orchestrator
+reproduced WR61R2-01, WR61R2-02 and WR61R2-03 with its own in-memory probe from the session scratchpad
+(`61-09-orch-repro.py`, output `61-09-orch-repro.txt`; urlopen replaced by a recorder that raises, 0 calls); no
+reviewed file was edited.
+
+**Question as asked:** R61E-02: how should the second-round review findings be handled? 61-REVIEW-R2.md (EV61-R2 c3befae439) has 0 Critical, 3 Warning and 4 Info. All nine ruled IDs (CR61-01..03, WR61-01..06) are judged closed by EV61-F 8e1211d468, EV61-G 28ef73d410 and EV61-H 9abc2bf555. Both R61G-01 residual inputs are now refused (DR13), and no URL is opened in any probe. I reproduced all three Warnings myself in memory (61-09-orch-repro.py), with no reviewed file edited. WR61R2-01: a schema pattern 'a{4294967296}' makes DR15 raise OverflowError instead of refusing; 600 nested groups give RecursionError. WR61R2-02: an extra applicability_vocabulary entry is accepted; 'NOT_APPLICABLE:80' renders an extra header line 'result_NOT_APPLICABLE:80: 0'. WR61R2-03: ReaderInputs fields are not type-checked; a PurePosixPath record_path holding a newline renders a forged 'result_NOT_APPLICABLE: 80' line above the real '... 0'. This is reachable only through the public NamedTuple, not through load_inputs. Possible forced test change: pinning the vocabulary may make the two 61-08 DR20 vocabulary halves (the '|' and non-ASCII entries) also trip a second rule. The planner will look for a placement that keeps them single-tag; any forced change comes back to you. Info: IN61R2-01, 7 of 19 gap checks can be deleted in memory without any test failing (the DR13 vocabulary half, the DR15 record-target shape, DR20 on the paths, the commit and the prerequisite text, $recursiveRef); IN61R2-02, 1e400 parses as infinity, but no field the reader uses can carry it; IN61R2-03, the agent recommendations; IN61R2-04, the 'literals only in DR13' property holds but no committed test checks it. Agent recommendations (not rulings), which you may strike in the notes: all eight semantics flags pinned; the $id pin; the 32-level depth bound; the ': ' header-key ban; the loader-path checks; a permissive schema with a well-shaped record accepted (IN61R2-03 calls this looser than D61-05). Criticals: none.
+
+**Options offered, in order:**
+
+- `Gap-close all Warnings (Recommended)` -- "Gap plans 61-10 onward fix WR61R2-01..03 additively. DR15 refuses any check_schema exception; the vocabulary is pinned to exactly the three results; ReaderInputs field types are checked at DR00. Each fix gets load-bearing legs. SRC_SWEEP and POST_ROW run after each commit, and a re-review to 61-REVIEW-R3.md (R61E-03) follows before 61-05. Info items stay information unless your notes name them."
+- `Carry the Warnings` -- "WR61R2-01..03 are carried as disclosed debt at the phase close. Gate R2_WARNINGS_CARRIED, so plan 61-05 (phase-end EREG runs) may start next. The agent recommendations stand unless your notes strike any; any note sends it back for re-planning."
+
+**Option selected (verbatim):** "Gap-close all Warnings (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Scope of R61E-02 as read by the orchestrator, stated so it can be corrected
+
+- Gap plans 61-10 onward close WR61R2-01, WR61R2-02 and WR61R2-03, and nothing else. IN61R2-01..04 stay
+  information. The agent recommendations stand, because no note struck any; they remain unratified.
+- Every fix is additive. A forced change to an existing assertion (for example, a 61-08 DR20 vocabulary half that
+  would also trip a second rule) comes back to the developer, since this question named it only as a possibility.
+- The gap plans end with a re-review to `61-REVIEW-R3.md` (prefixes `CR61R3-`, `WR61R3-`, `IN61R3-`) and its ruling
+  section `## R61E-03 -- ` in this file. 61-05 is re-waved line-neutrally after it.
+- 61-09-SUMMARY.md is not written until the 61-10+ PLAN files are committed. Its gate line will be
+  `Gate: STOP_R2_GAP_CLOSURE -- new gap plans and a re-review to 61-REVIEW-R3.md before 61-05.`

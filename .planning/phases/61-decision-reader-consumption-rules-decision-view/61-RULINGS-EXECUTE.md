@@ -134,3 +134,18 @@ reproduced WR61R4-01 with its own in-memory probe from the session scratchpad (`
   section `## R61E-05 -- ` in this file. 61-05 is re-waved line-neutrally after it.
 - 61-13-SUMMARY.md is not written until the 61-14+ PLAN files are committed. Its gate line will be
   `Gate: STOP_R4_GAP_CLOSURE -- new gap plans and a re-review to 61-REVIEW-R5.md before 61-05.`
+
+## R61E-05 -- The fifth-round review findings
+
+Written by script by the orchestrator (plan 61-15 Task 2). It rules on nothing.
+
+Review: `61-REVIEW-R5.md`, EV61-R5 a14026f69e56c16a6484679ad082704a2f9696cc (critical 0, warning 0, info 1).
+WR61R4-01 is judged closed by EV61-K d391c484ed, and none of the earlier ruled IDs regressed.
+
+No Critical and no Warning in 61-REVIEW-R5.md and no Info item regraded; no question was asked, so the checkpoint was not performed. Info items stay as information.
+
+The agent recommendations listed in the gap SUMMARY files stand unratified: no question was asked, so none of them is ruled.
+
+## Info triage by the orchestrator for R5 (not a ruling)
+
+- IN61R5-01: stays Info -- the review's rubric makes a Warning a refusal path that fails open: a non-refusal exception, input silently normalised, unchecked text that forges or corrupts the view, or a semantics value read but never checked. The finding shows none of these. Every measured outcome, including 1001 and 100001 calls, is a refusal with one exact, one-line DR00 problem, and no input is accepted. The repeated `__eq__` calls are the caller's own code, run inside the caller's own class namespace. The reviewer's point stands as information: the accepted threat T-61-181 in 61-14-PLAN.md says "once", which is not a bound, and its rationale should be read that way.

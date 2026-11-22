@@ -37,3 +37,28 @@ DR13 half applied (scratch `61-gp-orch-residual.py`, output `61-gp-orch-residual
   to asserting that each rotation is refused. That is the one test whose assertions may change, and this ruling
   widens R61E-01's permitted change to cover it. Every other change stays additive.
 - The planned "no other row shares the ALL_MET result" half may stay as an extra half of DR13, with its own mutant.
+
+## R61G-02 -- TV leg (a) under the R61G-01 pin
+
+Relay path: asked on 2026-11-21 through the orchestrator's own AskUserQuestion in the main session, alone
+(one question, multiSelect false), with no subagent between question and answer. The option marked
+"(Recommended)" was the orchestrator's recommendation. The planner raised it in revision round 1 (measured by its
+scratch `61-gp-proto2.py`). The orchestrator read the test at `tests/test_ems_v2_decision_view.py:266-281` and
+confirmed that leg (a) rewrites the RULE_PUBLISHED/NOT_ALL_MET row to APPLICABILITY_UNRESOLVED, which the R61G-01 pin
+refuses by construction.
+
+**Question as asked:** R61G-02 (planning, follows R61G-01). The five-row pin you chose for DR13 turns one more existing test red, which R61G-01's question did not name. The test is tests/test_ems_v2_decision_view.py::test_the_view_follows_the_copy_and_the_record, leg (a), lines 270-281. It renders a copy whose RULE_PUBLISHED/NOT_ALL_MET row is set to APPLICABILITY_UNRESOLVED and asserts that the view follows it (CTRL-030/-039/-052 read UNRESOLVED; header 18 APPLICABLE / 62 UNRESOLVED). Under the pin that copy is refused, so leg (a) can no longer render. The planner measured, with the pin applied in memory, that 53 of the 55 existing Phase 61 test nodes stay green. The other red node is the TR rotation test R61G-01 already covers. How should leg (a) change?
+
+**Options offered, in order:**
+
+- `Disarm DR13 in memory in TV leg (a) (Recommended)` -- "Leg (a) first asserts that the copy is refused (DR13). It then renders it with DR13 disarmed inside monkeypatch.context() via setitem(REFUSAL_RULES, 'DR13', ...), and keeps every existing assert. The test gains a monkeypatch argument and TV gains 'import pytest'. The view still proves it follows the copy's rows."
+- `Leg (a) asserts the refusal only` -- "Leg (a) asserts that the copy is refused (DR13) and drops its render assertions. Legs (b) onward are unchanged. The view's follows-the-copy proof then rests on the record leg (b) and the drop-control leg only."
+
+**Option selected (verbatim):** "Disarm DR13 in memory in TV leg (a) (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+Scope as read by the orchestrator, stated so it can be corrected: this ruling permits exactly the changes its
+selected option names in `test_the_view_follows_the_copy_and_the_record`: one refusal assertion, the in-memory DR13
+disarm around leg (a)'s render, a `monkeypatch` argument, and `import pytest` in TV. Every existing assertion is
+kept. No other existing test changes.

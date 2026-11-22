@@ -101,3 +101,36 @@ reviewed file was edited.
   section `## R61E-04 -- ` in this file. 61-05 is re-waved line-neutrally after it.
 - 61-11-SUMMARY.md is not written until the 61-12+ PLAN files are committed. Its gate line will be
   `Gate: STOP_R3_GAP_CLOSURE -- new gap plans and a re-review to 61-REVIEW-R4.md before 61-05.`
+
+## R61E-04 -- The fourth-round review findings
+
+Written by script by the orchestrator (plan 61-13 Task 2) from the developer's answer as the tool returned it.
+
+Relay path: asked on 2026-11-22 through the orchestrator's own AskUserQuestion in the main session, alone
+(one question, multiSelect false), with no subagent between question and answer. The option marked
+"(Recommended)" was the orchestrator's recommendation. Review: `61-REVIEW-R4.md`, EV61-R4
+32f0a726f4e0b4a3ae159e0b180396e206bd6022 (critical 0, warning 1, info 1). Before asking, the orchestrator
+reproduced WR61R4-01 with its own in-memory probe from the session scratchpad (`61-13-orch-repro.py`, output
+`61-13-orch-repro.txt`; urlopen replaced by a recorder that raises, 0 calls); no reviewed file was edited.
+
+**Question as asked:** R61E-04: how should the fourth-round review findings be handled? 61-REVIEW-R4.md (EV61-R4 32f0a726f4) has 0 Critical, 1 Warning and 1 Info. CR61R3-01 and WR61R3-01 are closed by EV61-J 134967be60. None of the nine round-1 IDs or the three round-2 IDs regressed, and no probe opened a URL. I reproduced the Warning myself in memory (61-13-orch-repro.py). WR61R4-01: the new DR00 container problem text formats type(inputs).__name__ through the argument's own metaclass. A metaclass whose __name__ property raises, or whose __name__ has a repr that raises, makes both reader_problems and read_decisions raise RuntimeError instead of refusing; that is the WR61R3-01 class again, through the gap's own message. A __name__ repr holding a newline puts a second line into the refusal text. The read is still refused, and refusal text is never rendered into the view. The input is caller-supplied code, so you may regrade it in the notes. The fix is one line that keeps every committed message: read the name via type.__dict__['__name__'].__get__(type(inputs)). The reviewer checked it in 61-13-rv-fixcheck.py, and it needs no change to an existing assertion. Info IN61R4-01: the two guards that refuse a read with problems (_checked returning None, read_decisions checking problems) each survive deletion alone; only deleting both is caught. There is no wrong output today. Agent recommendations (not rulings), which you may strike in the notes: the eight flags; the $id pin; the 32-level depth bound; the ': ' key ban; the loader-path checks; a permissive schema accepted; the DR13/DR20 partition; the exact-type DR00 field check; the one-read snapshot, _checked shared by both entry points, and the container slot-count check (61-12).
+
+**Options offered, in order:**
+
+- `Gap-close all Warnings (Recommended)` -- "Gap plan 61-14 onward fixes WR61R4-01 additively: the type name is read without going through the argument's metaclass, with a new test case for a raising and a lying metaclass. Post-commit runs follow, then a re-review to 61-REVIEW-R5.md (R61E-05) before 61-05. IN61R4-01 stays information unless your notes name it."
+- `Carry the Warnings` -- "WR61R4-01 is carried as disclosed debt at the phase close. Gate R4_WARNINGS_CARRIED, so plan 61-05 (the phase-end EREG runs and the EREG-01 record) may start next. The agent recommendations stand unless your notes strike any; any note sends it back for re-planning."
+
+**Option selected (verbatim):** "Gap-close all Warnings (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Scope of R61E-04 as read by the orchestrator, stated so it can be corrected
+
+- Gap plans 61-14 onward close WR61R4-01 and nothing else. IN61R4-01 stays information. The agent recommendations
+  stand, because no note struck any; they remain unratified. WR61R4-01 stays graded Warning, because no note
+  regraded it.
+- Every fix is additive. A forced change to an existing assertion comes back to the developer.
+- The gap plans end with a re-review to `61-REVIEW-R5.md` (prefixes `CR61R5-`, `WR61R5-`, `IN61R5-`) and its ruling
+  section `## R61E-05 -- ` in this file. 61-05 is re-waved line-neutrally after it.
+- 61-13-SUMMARY.md is not written until the 61-14+ PLAN files are committed. Its gate line will be
+  `Gate: STOP_R4_GAP_CLOSURE -- new gap plans and a re-review to 61-REVIEW-R5.md before 61-05.`

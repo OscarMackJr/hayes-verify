@@ -210,8 +210,31 @@ def _parse_object(name: str, data: bytes) -> tuple[dict | None, list[str]]:
     return value, []
 
 
+def _input_type_problems(inputs: ReaderInputs) -> list[str]:
+    """DR00 (WR61R2-03): the four byte fields are exactly bytes and the two paths exactly str.
+    `ReaderInputs` is public and a NamedTuple checks no type, so this runs before anything is
+    read: a path that is not a str could forge a header line, and other data could raise."""
+    fields = (
+        ("authority_bytes", inputs.authority_bytes, bytes),
+        ("sidecar_bytes", inputs.sidecar_bytes, bytes),
+        ("record_bytes", inputs.record_bytes, bytes),
+        ("schema_bytes", inputs.schema_bytes, bytes),
+        ("authority_path", inputs.authority_path, str),
+        ("record_path", inputs.record_path, str),
+    )
+    return [
+        f"DR00: {name} is not {kind.__name__}"
+        for name, value, kind in fields
+        if type(value) is not kind
+    ]
+
+
 def parse_inputs(inputs: ReaderInputs) -> tuple[Parsed | None, list[str]]:
-    """Strict UTF-8 and JSON object parse of the authority, record and schema bytes (DR00)."""
+    """The field types (`_input_type_problems`), then strict UTF-8 and JSON object parse of the
+    authority, record and schema bytes (DR00)."""
+    type_problems = _input_type_problems(inputs)
+    if type_problems:
+        return None, type_problems
     doc, problems = _parse_object("authority", inputs.authority_bytes)
     record, record_problems = _parse_object("record", inputs.record_bytes)
     schema, schema_problems = _parse_object("schema", inputs.schema_bytes)
@@ -356,7 +379,8 @@ def _schema_problems(schema: dict, record: dict) -> list[str]:
     `_reference_problems` first, and on any problem no validator is built, so jsonschema's
     remote-retrieving default registry is never reached (CR61-03); (2) the schema's own check,
     then the record against it; (3) the record shape `_record_shape_problems`, appended on every
-    path so a permissive schema cannot let a malformed record through (WR61-03)."""
+    path so a permissive schema cannot let a malformed record through (WR61-03). Any exception
+    the schema's own check raises, not only SchemaError, is a DR15 problem (WR61R2-01)."""
     shape = _record_shape_problems(record)
     references = _reference_problems(schema)
     if references:
@@ -365,6 +389,8 @@ def _schema_problems(schema: dict, record: dict) -> list[str]:
         Draft202012Validator.check_schema(schema)
     except SchemaError as error:
         return [f"DR15: the schema is not a valid 2020-12 schema ({error.message})"] + shape
+    except Exception as error:  # noqa: BLE001 -- a rule is total: report, never raise
+        return [f"DR15: the schema could not be checked ({type(error).__name__})"] + shape
     try:
         errors = sorted(
             Draft202012Validator(schema).iter_errors(record),
@@ -617,7 +643,10 @@ def _dr12_extra_resolution_row(parsed: Parsed) -> list[str]:
 
 def _dr13_resolution_result(parsed: Parsed) -> list[str]:
     """Every resolution row's result is one of `applicability_vocabulary`, and each required
-    row's result is the 2.0.3 result of the check table `EXPECTED_RESOLUTION` (R61G-01)."""
+    row's result is the 2.0.3 result of the check table `EXPECTED_RESOLUTION` (R61G-01). Every
+    vocabulary entry a view header key can carry is one of those results too (WR61R2-02), so
+    the header holds no `result_` line a row can never produce; an entry it cannot carry is
+    DR20's."""
     rows = _sem_list(parsed, "resolution")
     vocabulary = _str_list(parsed.doc.get("applicability_vocabulary"))
     if rows is None or vocabulary is None:
@@ -638,6 +667,12 @@ def _dr13_resolution_result(parsed: Parsed) -> list[str]:
                 f"DR13: the {pair!r} row has result {result!a}, "
                 f"not the 2.0.3 result {EXPECTED_RESOLUTION[pair]!a}"
             )
+    expected = set(EXPECTED_RESOLUTION.values())
+    problems.extend(
+        f"DR13: applicability_vocabulary entry {entry!a} is not a 2.0.3 result"
+        for entry in vocabulary
+        if _header_key_ok(entry) and entry not in expected
+    )
     return problems
 
 
@@ -722,6 +757,11 @@ def _cell_text_ok(value: str) -> bool:
     return all(0x20 <= ord(char) <= 0x7E and char != "|" for char in value)
 
 
+def _header_key_ok(value: str) -> bool:
+    """A view header key: cell text that holds no ': ' either (DR20; DR13 leaves the rest to it)."""
+    return _cell_text_ok(value) and ": " not in value
+
+
 def _dr20_cell_text(parsed: Parsed) -> list[str]:
     """Every string `render_decision_view` writes is printable ASCII without `|`, refused and
     never escaped or normalised (WR61-04): each row cell; each header value (the two loader
@@ -729,7 +769,8 @@ def _dr20_cell_text(parsed: Parsed) -> list[str]:
     unknown treatment and each prerequisite, which may not hold ', ' as the header joins the
     list with it); and each header key (each fact name, and each `applicability_vocabulary`
     entry, which is also the result cell), which may not hold ': ' either. Each part reads only
-    what it needs; a value that is not a string is left to DR01, DR04 or DR15."""
+    what it needs; a value that is not a string is left to DR00 (the two paths), DR01, DR04 or
+    DR15."""
     controls = _controls(parsed)
     problems: list[str] = []
     for control in controls if controls is not None else []:
@@ -786,7 +827,7 @@ def _dr20_cell_text(parsed: Parsed) -> list[str]:
     problems.extend(
         f"DR20: {what} {value!a} cannot be a view header key"
         for what, value in keys
-        if isinstance(value, str) and (not _cell_text_ok(value) or ": " in value)
+        if isinstance(value, str) and not _header_key_ok(value)
     )
     return problems
 

@@ -480,6 +480,47 @@ def test_deeply_nested_inputs_are_refused() -> None:
     assert not any(problem.startswith("DR00:") for problem in bound), bound
 
 
+def test_reader_inputs_of_the_wrong_type_are_refused() -> None:
+    """WR61R2-03: a `ReaderInputs` field of the wrong type is refused at DR00 before anything is
+    read, so a path that is not a str can no longer forge a header line."""
+    inputs = real_inputs()
+    forged = "\nresult_" + NOT_APPLICABLE + ": 80"
+    cases = (
+        ("authority_path", _with_bytes(inputs, authority_path=Path("docs/x.json" + forged))),
+        ("record_path", _with_bytes(inputs, record_path=Path(reader.RECORD_PATH + forged))),
+        ("record_path", _with_bytes(inputs, record_path=None)),
+        ("authority_bytes", _with_bytes(inputs, authority_bytes=inputs.authority_bytes.decode())),
+        ("schema_bytes", _with_bytes(inputs, schema_bytes=memoryview(inputs.schema_bytes))),
+        ("record_bytes", _with_bytes(inputs, record_bytes=bytearray(inputs.record_bytes))),
+        ("sidecar_bytes", _with_bytes(inputs, sidecar_bytes=inputs.sidecar_bytes.decode())),
+    )
+    for field, mutant in cases:
+        kind = "str" if field.endswith("_path") else "bytes"
+        with pytest.raises(reader.DecisionReaderRefusal) as caught:
+            reader.read_decisions(mutant)
+        problems = list(caught.value.problems)
+        assert problems == [f"DR00: {field} is not {kind}"], problems
+        assert reader.reader_problems(mutant) == problems
+
+
+def test_the_input_type_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR61R2-03: the DR00 type check alone refuses a path that is not a str. Disarmed in memory,
+    the same input renders a forged `result_` line above the real one; restored, it is refused."""
+    forged_line = "result_" + NOT_APPLICABLE + ": 80"
+    mutant = _with_bytes(real_inputs(), record_path=Path(reader.RECORD_PATH + "\n" + forged_line))
+    assert reader.reader_problems(real_inputs()) == []
+    with pytest.raises(reader.DecisionReaderRefusal, match="^DR00: record_path is not str$"):
+        reader.read_decisions(mutant)
+    with monkeypatch.context() as patch:
+        patch.setattr(reader, "_input_type_problems", lambda inputs: [])
+        view = reader.render_decision_view(reader.read_decisions(mutant))
+    lines = view.decode("ascii").split("\n")
+    assert forged_line in lines, lines
+    assert lines.index(forged_line) < lines.index("result_" + NOT_APPLICABLE + ": 0"), lines
+    with pytest.raises(reader.DecisionReaderRefusal, match="^DR00: record_path is not str$"):
+        reader.read_decisions(mutant)
+
+
 def test_a_refusal_lists_every_problem_and_returns_nothing() -> None:
     def edit(doc: dict) -> None:
         _first_in_state(doc, NOT_YET)["not_applicable_decision_state"] = "DEFERRED"
@@ -730,6 +771,15 @@ def test_the_resolution_result_rule_is_load_bearing(monkeypatch: pytest.MonkeyPa
 
         _assert_load_bearing(monkeypatch, "DR13", _doc_mutant(set_rows))
 
+    # WR61R2-02: a vocabulary entry a header key can carry is one of the 2.0.3 results; an extra
+    # entry would render a `result_<entry>: 0` line no row can produce. No row is changed.
+    for extra in (NOT_APPLICABLE + ":80", NOT_APPLICABLE + " ", "EXEMPT"):
+
+        def gain_entry(doc: dict, extra: str = extra) -> None:
+            doc["applicability_vocabulary"].append(extra)
+
+        _assert_load_bearing(monkeypatch, "DR13", _doc_mutant(gain_entry))
+
 
 def test_the_semantics_flags_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
     for flag in ("decision_state_governs_resolved_result", "unknown_is_never_not_applicable"):
@@ -776,6 +826,20 @@ def test_the_record_schema_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch)
     _assert_load_bearing(monkeypatch, "DR15", permissive_empty_record)
     _assert_load_bearing(monkeypatch, "DR15", permissive_facts_list)
     _assert_load_bearing(monkeypatch, "DR15", other_schema_id)
+
+    # WR61R2-01: a schema whose own check raises (a pattern no regex engine can build) is refused
+    # as DR15, never let out as an exception.
+    def facts_pattern(pattern: str) -> Mutate:
+        def mutate(inputs: Inputs) -> Inputs:
+            schema = json.loads(inputs.schema_bytes)
+            schema["properties"]["facts"]["pattern"] = pattern
+            data = (json.dumps(schema) + "\n").encode("utf-8")
+            return _with_bytes(inputs, schema_bytes=data)
+
+        return mutate
+
+    _assert_load_bearing(monkeypatch, "DR15", facts_pattern("a{4294967296}"))
+    _assert_load_bearing(monkeypatch, "DR15", facts_pattern("(" * 600 + "a" + ")" * 600))
 
 
 def test_the_control_order_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -889,6 +953,13 @@ def test_the_cell_text_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> 
     _assert_load_bearing(monkeypatch, "DR20", target_lf)
     _assert_load_bearing(monkeypatch, "DR20", fact_state_lf)
     _assert_load_bearing(monkeypatch, "DR20", fact_name_colon)
+
+    # WR61R2-03: a str loader path holding LF is DR20's (a path that is not a str is DR00's).
+    def forge_path(field: str, path: str) -> Mutate:
+        return lambda inputs: _with_bytes(inputs, **{field: path + forged})
+
+    _assert_load_bearing(monkeypatch, "DR20", forge_path("authority_path", reader.AUTHORITY_PATH))
+    _assert_load_bearing(monkeypatch, "DR20", forge_path("record_path", reader.RECORD_PATH))
 
 
 def test_the_cr_byte_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:

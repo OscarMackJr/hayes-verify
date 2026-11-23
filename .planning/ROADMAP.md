@@ -2879,7 +2879,15 @@ module lists do not change.
      lists are unchanged. `tests/test_run_service_pins.py` passes.
   5. Any WREG-01 outcome change against the Phase 62 baseline is named by a Phase 63 plan or put to the
      developer per test.
-**Plans**: TBD
+**Plans**: 6 plans (63-01..63-06), 6 strictly sequential waves; 63-06 (phase-end runs A/B/C/N, per-test rulings at a blocking checkpoint) is orchestrator-run, not autonomous; 63-04 (atomic swap) judges the uncommitted swap before committing and STOPs to the orchestrator on any unexpected red; decisions D63-01..05 in 63-CONTEXT.md, planning rulings R63-01..04 in 63-RULINGS-PLAN.md; constant names, the WSPLIT record path and no new test file are agent picks under the developer's delegation
+
+Plans:
+- [ ] 63-01-PLAN.md -- R63-03 appended to .planning/v6.5-DISPATCH-RULE.md (lines 1-196 byte-identical) + 63-DISPATCH-CHECK.py.txt (helper-line-only rule, self-test 93/93) (WBIND-01)
+- [ ] 63-02-PLAN.md -- tests/test_ems_v2_run_records_purity.py: construct gate for CR62R3-WR-01..03 (match, global/nonlocal, attribute stores), 7 round-3 plants, WRITER_ONLY pinned (D63-04) (WREC-01)
+- [ ] 63-03-PLAN.md -- tests/test_ems_v2_decision_reader_purity.py: exact 5-path tests list + reader outside every run_service closure, each with a load-bearing leg (D63-05) (WGATE-01, SC3)
+- [ ] 63-04-PLAN.md -- atomic swap C63-4 (7 paths: install f1570977, v1 fixture 149c4187, 2.0.3 constants, citation switch, sha pins, 4 B-node rewrites, R63-03 helper line); 98 carried reds sha-pinned; packet before/after (R63-04) (WBIND-01, WREC-01, WREG-01, SC1, SC4)
+- [ ] 63-05-PLAN.md -- leg 1 SVC_APPLICABILITY_FILE_DIGEST_MISMATCH, leg 2 SVC_APPLICABILITY_FILE_NOT_BOUND, test_each_pin_is_checked_in_its_own_place, docs/ems_v2/ems_v2_pin_split_record.md, profile byte pin (WBIND-01, WSPLIT-01, SC1, SC2)
+- [ ] 63-06-PLAN.md -- phase end: pre-registered expected set, runs A/B/C/N vs Phase 62 baseline, per-test rulings at a blocking checkpoint (WREG-01, SC5) -- not autonomous
 
 ### Phase 64: Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite
 **Goal**: With the 21 controls now APPLICABLE, their evaluators run. Every expected or golden output that
@@ -2973,7 +2981,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 13/13 | Complete | 2026-11-21 |
 | 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 15/15 | Complete | 2026-11-22 |
 | 62. Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File | v6.5 | 8/8 | Complete | 2026-11-23 |
-| 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 0/TBD | Not started | - |
+| 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 0/6 | Not started | - |
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

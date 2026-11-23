@@ -1,18 +1,18 @@
-"""Phase 43 plan 03: the pinned real-authority applicability records (D43-04, SVC-02).
+"""Phase 43 plan 03, re-bound by plan 63-04: the pinned applicability records (D63-01, SVC-02).
 
 What this proves. `docs/run_service/PINNED_APPLICABILITY_RECORDS.json` holds the 21 stamped
 real-authority records as canonical bytes whose sha256 is `PINNED_RECORDS_SHA256`. Every record
-carries the `EMS_AUTHORITY` stamp and cites exactly the confirmed triple (EMS commit, authority
-path, authority blob), so the set yields the package kind and the launcher's own citation check
-accepts it. A fresh resolution through `fixture_package_launcher.resolve_real_applicability` at
-the confirmed pin, read locally from the sibling EMS checkout, gives the same bytes, so drift
-fails. The file lives outside `evidence/`, `generated/` and `.planning/`.
+carries the `EMS_AUTHORITY` stamp and cites exactly the 2.0.3 applicability triple (EMS commit,
+authority path, authority blob) of the request module (D63-01), so the set yields the package kind
+and the run service's own citation check (`run_service_entry._pinned_records_bound`) accepts it.
+The installed file is byte-equal to the staged, builder-derived
+`docs/ems_v2/ems_v2_run_records_2_0_3.json` (D62-03), so drift fails. The file lives outside
+`evidence/`, `generated/` and `.planning/`.
 
-What this does not prove. It does not prove the EMS authority itself: it proves only that the
-committed bytes equal what the certified resolver reads at the pin. If the sibling EMS checkout's
-HEAD moves, the DEMO-0 provenance failures already listed in `EXPECTED_FAILED_IDS` recur; the
-resolution here reads the pinned commit, not HEAD. The `-m` command's own check of this file is
-plan 43-06's.
+What this does not prove. It does not prove the EMS authority itself, and it reads no EMS
+checkout: the live-EMS resolution at the v1 pin is gone (D63-01). The fresh derivation of the
+staged bytes is `tests/test_ems_v2_run_records.py::test_the_staged_records_equal_a_fresh_derivation`
+(offline, from the vendored 2.0.3 copy). The `-m` command's own check of this file is plan 43-06's.
 
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -27,17 +27,16 @@ import json
 from pathlib import Path
 from typing import Final
 
-import pytest
-
 import hayes_verify.demo3_control_collectors as collectors
 import hayes_verify.demo3_control_evaluators as evaluators
 import hayes_verify.run_service_chain as chain
-from hayes_verify import demo3_fixture_run, fixture_package_launcher
+import hayes_verify.run_service_entry as entry
+from hayes_verify import demo3_fixture_run
 from hayes_verify.run_service_request import (
+    APPLICABILITY_AUTHORITY_BLOB,
+    APPLICABILITY_AUTHORITY_PATH,
+    APPLICABILITY_EMS_COMMIT,
     APPROVED_CONTROL_IDS,
-    AUTHORITY_PATH,
-    CONFIRMED_AUTHORITY_BLOB,
-    CONFIRMED_EMS_COMMIT,
 )
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -47,10 +46,11 @@ PINNED_RELATIVE_PARTS: Final[tuple[str, ...]] = (
     "PINNED_APPLICABILITY_RECORDS.json",
 )
 PINNED_PATH: Final[Path] = REPO_ROOT.joinpath(*PINNED_RELATIVE_PARTS)
+STAGED_PATH: Final[Path] = REPO_ROOT / "docs" / "ems_v2" / "ems_v2_run_records_2_0_3.json"
 PINNED_RECORDS_SHA256: Final[str] = (
-    "149c4187faf3df6f8d30adefb2ebc1adfb686e0461eb5cc21845727ef53ed61d"
+    "f1570977fa0001bd24e4b72394d036fb712967dca34d4e3a71dc0cad7937ccc6"
 )
-PINNED_RECORDS_LENGTH: Final[int] = 13711
+PINNED_RECORDS_LENGTH: Final[int] = 15340
 
 
 def _pinned_bytes() -> bytes:
@@ -61,12 +61,14 @@ def _pinned_records() -> dict:
     return json.loads(_pinned_bytes().decode("utf-8"))
 
 
-@pytest.fixture(scope="module")
-def resolved_records() -> dict:
-    """One resolution per module (about 62 s), read locally from the sibling EMS checkout."""
-    return fixture_package_launcher.resolve_real_applicability(
-        ems_repository_root=REPO_ROOT.parent / "ems"
-    )
+def _wanted() -> list[dict[str, str]]:
+    return [
+        {
+            "blob": APPLICABILITY_AUTHORITY_BLOB,
+            "ems_commit": APPLICABILITY_EMS_COMMIT,
+            "path": APPLICABILITY_AUTHORITY_PATH,
+        }
+    ]
 
 
 def test_the_pinned_file_digest_is_the_constant() -> None:
@@ -84,32 +86,46 @@ def test_the_pinned_file_digest_is_the_constant() -> None:
 
 
 def test_the_pinned_records_are_bound_to_the_confirmed_triple() -> None:
+    """D63-01: the records cite the 2.0.3 applicability triple, and the run service's own
+    citation check accepts them; the launcher's v1 check is no longer the reference."""
     records = _pinned_records()
     assert len(records) == 21
     assert sorted(records) == sorted(APPROVED_CONTROL_IDS)
     assert list(records) == [binding[0] for binding in collectors.CONTROL_BINDINGS]
     assert evaluators.EMS_AUTHORITY == "EMS_AUTHORITY"
-    wanted = [
-        {
-            "blob": CONFIRMED_AUTHORITY_BLOB,
-            "ems_commit": CONFIRMED_EMS_COMMIT,
-            "path": AUTHORITY_PATH,
-        }
-    ]
+    wanted = _wanted()
     for control_id, record in records.items():
         assert record["applicability_source"] == evaluators.EMS_AUTHORITY, control_id
         assert record["applicability_rule_citations"] == wanted, control_id
     assert demo3_fixture_run.document_kind_of(records) == demo3_fixture_run.PACKAGE_KIND
-    assert fixture_package_launcher._citations_bound(records) is True
-    # The binding check is load-bearing: another blob on the first record, in memory only.
+    assert entry._pinned_records_bound(_pinned_bytes()) is True
+    # The binding check is load-bearing (D63-01): another blob on the first record, in memory only.
     other = copy.deepcopy(records)
     first = next(iter(other))
     other[first]["applicability_rule_citations"][0]["blob"] = "0" * 40
-    assert fixture_package_launcher._citations_bound(other) is False
+    assert entry._pinned_records_bound(chain.record_bytes(other)) is False
 
 
-def test_the_pinned_records_equal_a_fresh_resolution(resolved_records: dict) -> None:
-    assert chain.record_bytes(resolved_records) == _pinned_bytes()
+def test_the_pinned_records_equal_a_fresh_resolution() -> None:
+    """The installed bytes equal the staged bytes, which are canonical. The fresh derivation is
+    `tests/test_ems_v2_run_records.py::test_the_staged_records_equal_a_fresh_derivation`
+    (offline, from the vendored 2.0.3 copy); no EMS checkout is read here (D63-01)."""
+    assert _pinned_bytes() == STAGED_PATH.read_bytes()
+    staged = json.loads(STAGED_PATH.read_bytes().decode("utf-8"))
+    assert chain.record_bytes(staged) == _pinned_bytes()
+
+
+def test_the_installed_records_equal_the_staged_records_byte_for_byte() -> None:
+    """D62-03 on the installed file: staged in Phase 62, swapped in Phase 63, byte for byte."""
+    installed = _pinned_bytes()
+    assert installed == STAGED_PATH.read_bytes()
+    records = json.loads(installed.decode("utf-8"))
+    assert len(records) == 21
+    assert sorted(records) == sorted(APPROVED_CONTROL_IDS)
+    wanted = _wanted()
+    for control_id, record in records.items():
+        assert record["applicability_source"] == "EMS_AUTHORITY", control_id
+        assert record["applicability_rule_citations"] == wanted, control_id
 
 
 def test_the_pinned_file_is_outside_the_protected_trees() -> None:

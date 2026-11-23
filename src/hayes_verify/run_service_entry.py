@@ -154,7 +154,8 @@ writing nothing: each of the five path flags (and the retained-set flag, when gi
 non-empty, else exit 35 with nothing read (R43-15); the request
 and authorization files read and decoded, the instant and the commit (exit 35); the pinned
 applicability file under the repository root readable, its sha256 equal to
-`PINNED_APPLICABILITY_SHA256` and its records bound to the confirmed EMS triple (D43-04, exit 34);
+`PINNED_APPLICABILITY_SHA256` and its records bound to the 2.0.3 applicability triple
+(D63-01, exit 34);
 and the five bound files equal to `PINNED_BOUND_FILE_SHA256S` (R43-18, exit 34). It then calls
 `run` with the ledger's consumed set (D44-03), which may itself refuse before a run (a fixture
 unreadable at acceptance, exit 35, R43-03; unbound applicability records, exit 34, R43-17 and
@@ -218,7 +219,7 @@ PINNED_APPLICABILITY_RELATIVE_PATH: Final[str] = (
     "docs/run_service/PINNED_APPLICABILITY_RECORDS.json"
 )
 PINNED_APPLICABILITY_SHA256: Final[str] = (
-    "149c4187faf3df6f8d30adefb2ebc1adfb686e0461eb5cc21845727ef53ed61d"
+    "f1570977fa0001bd24e4b72394d036fb712967dca34d4e3a71dc0cad7937ccc6"
 )
 _PINNED_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (SVC_APPLICABILITY_FILE_UNREADABLE, "_pinned_file_readable"),
@@ -571,17 +572,17 @@ def _applicability_bound(
     the records name exactly the manifest's controls, and they are of the package kind.
 
     The citation loop is a copy of `fixture_package_launcher._citations_bound`, never imported;
-    the wanted citation is taken from the manifest's EMS pin (D43-04). Never raises.
+    the wanted citation is the 2.0.3 applicability triple from the request module (D63-01); the
+    manifest supplies only the control ids. Never raises.
     """
     if not isinstance(applicability_records, dict) or not applicability_records:
         return False
-    pin = manifest.get("ems_authority_pin") if isinstance(manifest, dict) else None
-    if not isinstance(pin, dict):
+    if not isinstance(manifest, dict):
         return False
     wanted = {
-        "ems_commit": pin.get("ems_commit"),
-        "path": pin.get("authority_path"),
-        "blob": pin.get("authority_blob"),
+        "ems_commit": request_contract.APPLICABILITY_EMS_COMMIT,
+        "path": request_contract.APPLICABILITY_AUTHORITY_PATH,
+        "blob": request_contract.APPLICABILITY_AUTHORITY_BLOB,
     }
     for record in applicability_records.values():
         if not isinstance(record, dict):
@@ -850,7 +851,7 @@ def _pinned_file_digest_matches(data: object) -> bool:
 
 def _pinned_records_bound(data: object) -> bool:
     """True when the records name exactly the approved controls, are of the package kind, and
-    every record's one citation is the confirmed EMS triple (D43-04). Never raises."""
+    every record's one citation is the 2.0.3 applicability triple (D63-01). Never raises."""
     if type(data) is not bytes:
         return False
     try:
@@ -863,9 +864,9 @@ def _pinned_records_bound(data: object) -> bool:
         return False
     wanted = [
         {
-            "ems_commit": request_contract.CONFIRMED_EMS_COMMIT,
-            "path": request_contract.AUTHORITY_PATH,
-            "blob": request_contract.CONFIRMED_AUTHORITY_BLOB,
+            "ems_commit": request_contract.APPLICABILITY_EMS_COMMIT,
+            "path": request_contract.APPLICABILITY_AUTHORITY_PATH,
+            "blob": request_contract.APPLICABILITY_AUTHORITY_BLOB,
         }
     ]
     for record in records.values():

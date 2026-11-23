@@ -179,7 +179,7 @@ def _envelope_of(out: str) -> dict:
 def _changed_blob_bytes() -> bytes:
     """The pinned file's bytes with one byte of its first citation blob changed."""
     data = PINNED_PATH.read_bytes()
-    blob = request_contract.CONFIRMED_AUTHORITY_BLOB
+    blob = request_contract.APPLICABILITY_AUTHORITY_BLOB
     changed = blob[:-1] + ("0" if blob[-1] != "0" else "1")
     planted = data.replace(blob.encode("ascii"), changed.encode("ascii"), 1)
     assert len(planted) == len(data)

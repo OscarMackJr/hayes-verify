@@ -10,7 +10,8 @@
 * R43-02 (iii): a dropped supplied class is FAILED with the demo3 cause FIXTURE_MANIFEST_UNUSABLE
   and 21 NOT_EVALUATED rows (T-43-39).
 * D43-04 / T-43-07b: the entry's copied citation check agrees with the launcher's original
-  `_citations_bound` on planted record sets, and its two extra conditions (the manifest's control
+  `_citations_bound`, with the launcher's wanted triple set in memory to the 2.0.3 triple
+  (D63-01), on planted record sets, and its two extra conditions (the manifest's control
   set and the package kind) are declared and asserted. Unbound records are refused before a run,
   exit 34, nothing written (R43-17, R43-19).
 
@@ -49,6 +50,14 @@ import hayes_verify.demo3_fixture_run as fixture_run
 import hayes_verify.fixture_package_launcher as launcher
 import hayes_verify.run_service_entry as entry
 from hayes_verify import run_service_chain as chain
+from hayes_verify.run_service_request import (
+    APPLICABILITY_AUTHORITY_BLOB,
+    APPLICABILITY_AUTHORITY_PATH,
+    APPLICABILITY_EMS_COMMIT,
+    AUTHORITY_PATH,
+    CONFIRMED_AUTHORITY_BLOB,
+    CONFIRMED_EMS_COMMIT,
+)
 
 MISSING_SOURCE_PLANTS: Final[tuple[str, ...]] = (
     "drop_every_repository_record",
@@ -251,7 +260,23 @@ def test_a_dropped_supplied_class_fails_with_its_demo3_cause(tmp_path: Path) -> 
 # ---------------------------------------------------------------------------------------------
 
 
-def test_the_applicability_check_agrees_with_the_launcher_original() -> None:
+def test_the_applicability_check_agrees_with_the_launcher_original(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # D63-01: the byte-pinned launcher still wants the v1 triple and refuses the 2.0.3 records.
+    assert (
+        launcher.resolution.CONFIRMED_EMS_PIN,
+        launcher.resolution.EMS_APPLICABILITY_AUTHORITY_PATH,
+        launcher.BOUND_AUTHORITY_BLOB,
+    ) == (CONFIRMED_EMS_COMMIT, AUTHORITY_PATH, CONFIRMED_AUTHORITY_BLOB)
+    assert launcher._citations_bound(_record_set("pinned")) is False
+    # The launcher's wanted triple is set, in memory only, to the 2.0.3 triple; the loops below
+    # then compare the two citation checks' shape over the same wanted triple.
+    monkeypatch.setattr(launcher.resolution, "CONFIRMED_EMS_PIN", APPLICABILITY_EMS_COMMIT)
+    monkeypatch.setattr(
+        launcher.resolution, "EMS_APPLICABILITY_AUTHORITY_PATH", APPLICABILITY_AUTHORITY_PATH
+    )
+    monkeypatch.setattr(launcher, "BOUND_AUTHORITY_BLOB", APPLICABILITY_AUTHORITY_BLOB)
     manifest = _bound_manifest()
     for name, (entry_value, launcher_value) in AGREEING_SETS.items():
         records = _record_set(name)

@@ -92,6 +92,11 @@ APPROVED_CONTROL_IDS: Final[tuple[str, ...]] = (
 )
 CONFIRMED_EMS_COMMIT: Final[str] = "62a8955dc28d9458cd1167fad314926e057c31fc"
 CONFIRMED_AUTHORITY_BLOB: Final[str] = "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b"
+APPLICABILITY_EMS_COMMIT: Final[str] = "1544dc19ba235d732c832d1651895550ed5a265d"
+APPLICABILITY_AUTHORITY_PATH: Final[str] = (
+    "registry/archive_assessment_applicability_authority_v2.json"
+)
+APPLICABILITY_AUTHORITY_BLOB: Final[str] = "e8637ed0aa94f616be1edcb96edb65a4d5a6843e"
 RUN_ID_PREFIX: Final[str] = "SVC-"
 
 SVC_REQUEST_NOT_AN_OBJECT: Final[str] = "SVC_REQUEST_NOT_AN_OBJECT"

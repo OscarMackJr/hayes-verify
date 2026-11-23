@@ -1,338 +1,401 @@
 {
   "EMS-CTRL-009": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-009",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-010": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-010",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-011": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-011",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-012": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-012",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-013": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-013",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-014": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-014",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-015": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-015",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-017": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-017",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-018": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-018",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-019": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-019",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-020": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-020",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-021": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-021",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-022": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-022",
     "ems_required_non_repository_authority": "PLATFORM",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-030": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-030",
     "ems_required_non_repository_authority": "SERVICE",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "RULE_PUBLISHED",
+      "resolution_condition": "ALL_NAMED_FIELDS_KNOWN_AND_NOT_ALL_CONDITIONS_MET"
+    }
   },
   "EMS-CTRL-033": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-033",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-039": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-039",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "RULE_PUBLISHED",
+      "resolution_condition": "ALL_NAMED_FIELDS_KNOWN_AND_NOT_ALL_CONDITIONS_MET"
+    }
   },
   "EMS-CTRL-042": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-042",
     "ems_required_non_repository_authority": "PLATFORM",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-052": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-052",
     "ems_required_non_repository_authority": "ORGANIZATION",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "RULE_PUBLISHED",
+      "resolution_condition": "ALL_NAMED_FIELDS_KNOWN_AND_NOT_ALL_CONDITIONS_MET"
+    }
   },
   "EMS-CTRL-062": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-062",
     "ems_required_non_repository_authority": "APPLICATION",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-075": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-075",
     "ems_required_non_repository_authority": "EMS",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   },
   "EMS-CTRL-079": {
-    "applicability": "APPLICABILITY_UNRESOLVED",
+    "applicability": "APPLICABLE",
     "applicability_rule_citations": [
       {
-        "blob": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
-        "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-        "path": "registry/archive_assessment_applicability_authority.json"
+        "blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+        "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+        "path": "registry/archive_assessment_applicability_authority_v2.json"
       }
     ],
     "applicability_source": "EMS_AUTHORITY",
-    "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+    "code": "RESOLVED_APPLICABLE",
     "control_id": "EMS-CTRL-079",
     "ems_required_non_repository_authority": "REPOSITORY_CONTENT_ONLY",
     "ems_unresolved_reason": "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED",
-    "resolution_basis": null
+    "resolution_basis": {
+      "decision_state": "NO_RULE_WILL_BE_PUBLISHED",
+      "resolution_condition": "ALWAYS"
+    }
   }
 }

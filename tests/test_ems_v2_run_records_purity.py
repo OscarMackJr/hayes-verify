@@ -13,7 +13,10 @@ the check can fail:
   nothing in the module;
 - hygiene: no discovery token or symbol, exactly the two pinned 40-hex literals, ASCII, LF, no
   tab, lines at most 100 characters, no bypass token, the docstring first line, no seam string,
-  no module-level `EXIT_` name.
+  no module-level `EXIT_` name;
+- filesystem scope (plan 62-07, CR62-WR-02): every filesystem-mutating or location-reading name
+  lies inside `write_staged`;
+- not wired (plan 62-07, CR62-WR-04): no other `src/hayes_verify` module names the builder.
 
 It reuses the reader gate's helpers (`tests/test_ems_v2_decision_reader_purity.py`) and the
 launcher gate's closure walk by module import, never by copy. Planted violators are written under
@@ -28,9 +31,11 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 from pathlib import Path
 from typing import Final
 
+import pytest
 import test_aa4_launcher_purity as purity
 import test_ems_v2_decision_reader_purity as rp
 
@@ -294,6 +299,129 @@ def test_the_builder_hygiene_check_is_load_bearing() -> None:
         problems = builder_hygiene_problems(variant)
         assert len(problems) == 1, (kind, problems)
         assert problems[0].startswith(kind + ":"), (kind, problems)
+
+
+FS_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "write_bytes",
+        "write_text",
+        "read_bytes",
+        "read_text",
+        "open",
+        "unlink",
+        "rename",
+        "replace",
+        "mkdir",
+        "rmdir",
+        "touch",
+        "home",
+        "cwd",
+        "chmod",
+        "symlink_to",
+        "hardlink_to",
+        "expanduser",
+        "resolve",
+        "absolute",
+        "exists",
+        "stat",
+        "iterdir",
+        "glob",
+        "rglob",
+        "load_inputs",
+    }
+)
+WRITER: Final[str] = "write_staged"
+
+
+def _in_writer(node: ast.AST, inside: set[int]) -> bool:
+    return id(node) in inside
+
+
+def _filesystem_scope_problems(source: str) -> list[str]:
+    """One problem per Name or Attribute naming a filesystem-mutating or location-reading name
+    (FS_NAMES) that does not lie inside the body of the top-level `write_staged`."""
+    tree = ast.parse(source)
+    inside: set[int] = set()
+    for top in tree.body:
+        if isinstance(top, ast.FunctionDef) and top.name == WRITER:
+            inside.update(id(node) for node in ast.walk(top))
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute):
+            name = node.attr
+        elif isinstance(node, ast.Name):
+            name = node.id
+        else:
+            continue
+        if name in FS_NAMES and not _in_writer(node, inside):
+            problems.append(f"filesystem: {name} at line {node.lineno}")
+    return problems
+
+
+def test_only_write_staged_touches_the_filesystem() -> None:
+    assert _filesystem_scope_problems(_mod_text()) == []
+    writer = [
+        top for top in ast.parse(_mod_text()).body
+        if isinstance(top, ast.FunctionDef) and top.name == WRITER
+    ]
+    assert len(writer) == 1
+
+
+PLANT_OUTSIDE: Final[str] = (
+    "from pathlib import Path\n\n\ndef translate():\n    Path('x').write_bytes(b'')\n\n\n"
+    "def write_staged():\n    return None\n"
+)
+PLANT_INSIDE: Final[str] = (
+    "from pathlib import Path\n\n\ndef translate():\n    return None\n\n\n"
+    "def write_staged():\n    Path('x').write_bytes(b'')\n"
+)
+
+
+def test_the_filesystem_scope_check_is_load_bearing() -> None:
+    problems = _filesystem_scope_problems(PLANT_OUTSIDE)
+    assert problems == ["filesystem: write_bytes at line 5"], problems
+    assert _filesystem_scope_problems(PLANT_INSIDE) == []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys.modules[__name__], "_in_writer", lambda node, inside: True)
+        assert _filesystem_scope_problems(PLANT_OUTSIDE) == []
+    assert len(_filesystem_scope_problems(PLANT_OUTSIDE)) == 1
+
+
+BUILDER_TOKEN: Final[str] = "ems_v2_run_records"
+SRC_PACKAGE: Final[str] = "src/hayes_verify"
+
+
+def _builder_name_problems(root: Path) -> list[str]:
+    """One problem per `<root>/src/hayes_verify/**/*.py`, other than the builder itself, whose
+    text names the builder module (by import or in a string)."""
+    problems: list[str] = []
+    for path in sorted((root / SRC_PACKAGE).rglob("*.py")):
+        relative = path.relative_to(root).as_posix()
+        if relative == MOD:
+            continue
+        if BUILDER_TOKEN in path.read_bytes().decode("utf-8"):
+            problems.append(f"names the builder: {relative}")
+    return problems
+
+
+def test_no_other_src_module_names_the_builder() -> None:
+    assert MOD_PATH.is_file()
+    assert BUILDER_TOKEN in _mod_text()
+    assert _builder_name_problems(REPO_ROOT) == []
+
+
+def test_the_builder_name_walk_is_load_bearing(tmp_path: Path) -> None:
+    package = tmp_path / SRC_PACKAGE
+    package.mkdir(parents=True)
+    (tmp_path / MOD).write_bytes(MOD_PATH.read_bytes())
+    (package / "clean.py").write_bytes(b"import json\n")
+    (package / "importer.py").write_bytes(b"import hayes_verify." + BUILDER_TOKEN.encode() + b"\n")
+    problems = _builder_name_problems(tmp_path)
+    assert problems == [f"names the builder: {SRC_PACKAGE}/importer.py"], problems
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys.modules[__name__], "BUILDER_TOKEN", "\x00")
+        assert _builder_name_problems(tmp_path) == []
+    assert len(_builder_name_problems(tmp_path)) == 1
 
 
 def test_the_module_never_bypasses_a_check() -> None:

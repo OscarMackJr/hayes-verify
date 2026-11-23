@@ -82,6 +82,13 @@ developer before plan 62-03 starts.
    candidate (reads the live EMS HEAD; among the nine known-failed ids of SUITE-MEASURE-PHASE-55.json).
 3. `FAILED tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected` -- pre-registered candidate (same).
 
+### Developer ruling on the red at baseline (R62-B1)
+
+Asked 2026-11-23 at the orchestrator's own AskUserQuestion (header "Baseline red"), after EV62-B and before 62-03.
+Selected label, verbatim: "Accept as reference (Recommended)". Offered description, verbatim: "All three stay in the
+baseline as the measured reference. 62-05 compares node by node, so they only become findings if their outcome
+changes. Proceed to 62-03." It covers exactly the three nodes above and nothing else.
+
 ## Deviations
 
 - Git Bash crashed at start-up (exit 5, `add_item ... errno 1`, nothing ran) several times; each was re-issued. The

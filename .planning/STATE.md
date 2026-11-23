@@ -2,12 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v6.4
 milestone_name: EMS 2.0.3 Decision Reader
-status: executing
-stopped_at: Phase 61 COMPLETE 2026-11-22 -- 15/15 plans (61-06..15 gap closure over five review rounds, R61E-01..05; R5 0C/0W/1I); phase-end runs A 1089 / B 348 / C 289 / D 14, CHANGES 0 (EV61-E ea9e1b5b0d), no finding (EV61-X 2a3ba569eb); EREG-01 record for Phases 59-61 (EV61-W 9ee825e38b); 61-VERIFICATION.md passed 5/5 after V61-01..02 (48637a642d); EREAD-01, EVIEW-01, EREG-01 ticked (79d16005e9). All three v6.4 phases complete; milestone close not started.
+status: milestone_complete
+stopped_at: v6.4 SHIPPED 2026-11-22 -- closed by hand on the developer's instruction 'close v6.4' and rulings C1-C4 (.planning/v6.4-CLOSE-RULINGS.md, 21c43436d8); audit tech_debt 43a18d3870; local annotated tag v6.4, not pushed; META-64 and the audit's tech debt carried; no milestone open. Previously: Phase 61 COMPLETE 2026-11-22 -- 15/15 plans (61-06..15 gap closure over five review rounds, R61E-01..05; R5 0C/0W/1I); phase-end runs A 1089 / B 348 / C 289 / D 14, CHANGES 0 (EV61-E ea9e1b5b0d), no finding (EV61-X 2a3ba569eb); EREG-01 record for Phases 59-61 (EV61-W 9ee825e38b); 61-VERIFICATION.md passed 5/5 after V61-01..02 (48637a642d); EREAD-01, EVIEW-01, EREG-01 ticked (79d16005e9). All three v6.4 phases complete; milestone close not started.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-22
-last_activity_desc: Phase 61 complete (15/15); all v6.4 phases complete; next the v6.4 audit and close (by hand).
+last_activity_desc: v6.4 EMS 2.0.3 Decision Reader shipped (2026-11-22) -- closed by hand, local tag v6.4; no milestone open.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 3
@@ -24,6 +24,7 @@ progress:
 # 2026-11-21: Phase 60 Complete (13/13, ROADMAP Progress row; 60-VERIFICATION.md passed 4/4 after V60-01..03) -> completed_phases 2 of 3, plans 21/21, percent 2/3 = 67.
 # 2026-11-21: Phase 61 planned, 5 plans (61-01..05) -> plans 21/26; percent unchanged (phases).
 # 2026-11-22: gap plans 61-06..61-15 added after code-review rounds 1-5 (R61E-01..05) -> plans 36/36 total; Phase 61 Complete (15/15, ROADMAP Progress row; 61-VERIFICATION.md passed 5/5 after V61-01..02 (48637a642d)) -> completed_phases 3 of 3, plans 36/36, percent 100.
+# 2026-11-22: v6.4 SHIPPED -- closed by hand (C1-C4; 21c43436d8) -> status milestone_complete; phases 3/3, plans 36/36, percent 100 unchanged.
 # The v6.3 derivation below is history (shipped 3/3, 21/21).
 # v6.3 opened 2026-11-19: progress derived by hand -- phases 56-58 ruled at Q12 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-19: v6.3 roadmap created, phases 56-58 (3), plans TBD -> total_phases 3, plans 0/0, percent 0; roadmap approved by the developer at Q16.
@@ -349,7 +350,7 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 Phase: 61 of 59-61 (Decision Reader) -- complete (15/15; 61-VERIFICATION.md passed 5/5 after V61-01..02 (48637a642d)); all three v6.4 phases complete
 Plan: 15 of 15 executed (61-06..15 gap closure; 61-04, 61-05, 61-09, 61-11, 61-13, 61-15 orchestrator-run)
-Status: Ready for the v6.4 milestone audit and close (by hand, precedent v2.1-v6.3)
+Status: v6.4 SHIPPED 2026-11-22 (closed by hand, C1-C4; local tag v6.4); no milestone open
 Last activity: 2026-11-21 -- Phase 61 planned
 
 *Prior position (v6.3), retained as written; it records the v6.3 close:*

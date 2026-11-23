@@ -2844,7 +2844,14 @@ closed 8-key record, citing 1544dc1, the v2 path and blob `e8637ed0aa`. Its outp
      name check with a load-bearing leg.
   5. `git diff --quiet` holds over the 45 byte-pinned files, the `demo1a_*`/`demo1b_*` modules, the
      approved profile and `.gitignore`. Any WREG-01 outcome change is put to the developer per test.
-**Plans**: TBD
+**Plans**: 5 plans (62-01..62-05), 5 strictly sequential waves; 62-02 (WREG-01 baseline) and 62-05 (phase-end runs, per-test rulings at a blocking checkpoint) are orchestrator-run, not autonomous; decisions D62-01..05 in 62-CONTEXT.md, planning rulings R62-01..03 in 62-RULINGS-PLAN.md
+
+Plans:
+- [ ] 62-01-PLAN.md -- .planning/v6.5-DISPATCH-RULE.md + 62-DISPATCH-CHECK.py.txt (seam, permitted paths, R62-01 manifest leg vs base f46c390cc9, D62-01/D62-03 amendments pinned, in-memory self-test) (WGOV-01, SC1)
+- [ ] 62-02-PLAN.md -- WREG-01 baseline runs A/B/C committed before the first source edit (WREG-01, WGOV-01, SC1) -- not autonomous
+- [ ] 62-03-PLAN.md -- src/hayes_verify/ems_v2_run_records.py + tests/test_ems_v2_run_records.py + staged docs/ems_v2/ems_v2_run_records_2_0_3.json (15340 B, f1570977), shard-3 row, R62-02 widening in the same commit (WBLD-01, WREC-01, SC2, SC3)
+- [ ] 62-04-PLAN.md -- tests/test_ems_v2_run_records_purity.py: import closure, environment names, sweeps, load-bearing legs, shard-3 row (WBLD-01, SC4)
+- [ ] 62-05-PLAN.md -- phase end: pinned compare vs baseline, runs A/B/C, WREG/D62-03/WGOV commands, per-test rulings (WREG-01, WGOV-01, WREC-01, SC5) -- not autonomous
 
 ### Phase 63: Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate
 **Goal**: The run service binds applicability only to 2.0.3 (Q3): the records sha pin in

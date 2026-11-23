@@ -457,15 +457,15 @@ Not a rename/refactor/migration phase (new files only; the install over the v1 f
 | A4 | The `resolution_basis` keys `decision_state`/`resolution_condition` are acceptable to the developer | Q2 | D62-04 leaves the names to the planner and requires only that a test fix them; low risk, trivially renamed before commit |
 | A5 | The builder's `__main__` writer needs no `sys` import and can live in `ems_v2_run_records.py` | Architecture | If a CLI with arguments is wanted, the allowlist must grow or the writer must move outside `src/` (a `tests/` helper or a `.planning` script) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **The red not-wired gate in Phase 62 (Q4).**
    - Known: `test_no_other_src_module_names_the_decision_reader` (`tests/test_ems_v2_decision_reader_purity.py:238-241`) fails once the builder names the reader; D62-03 says Phase 62 does not edit the gate; WGATE-01 narrows it in 63.
    - Unclear: whether the developer accepts one known red node at the Phase 62 end (option a) or wants a minimal widening edit now (option b).
-   - Recommendation: put it to the developer per test at the phase-end WREG-01 step, with the observed failure text; do not edit the file before the ruling.
-2. **What "the tests of those three files" are (Q7).** Planner proposes the six-file list; the developer confirms or corrects before the dispatch rule is committed (or the rule records it as "agent reading, not a ruling", as v6.4 did).
-3. **Baseline set and run split.** Planner proposes Q9's A/B; developer is not required to rule (D62-05 delegates), but the plan should label Run B an agent choice.
-4. **Whether the dispatch check should also assert the D62-01/D62-03 amendments** (the ROADMAP/REQUIREMENTS text is not yet edited). Recommendation: the rule records both amendments citing `62-CONTEXT.md` (D62-03 asks for this); the check pins the amendment text's sha256 as D1.pin does for the rulings.
+   - Recommendation: put it to the developer per test at the phase-end WREG-01 step, with the observed failure text; do not edit the file before the ruling. **RESOLVED** by developer ruling R62-02 (62-RULINGS-PLAN.md): minimal exact-list widening in 62, in the builder commit (plan 62-03).
+2. **What "the tests of those three files" are (Q7).** Planner proposes the six-file list; the developer confirms or corrects before the dispatch rule is committed (or the rule records it as "agent reading, not a ruling", as v6.4 did). **RESOLVED** by developer ruling R62-03: exactly those six files.
+3. **Baseline set and run split.** Planner proposes Q9's A/B; developer is not required to rule (D62-05 delegates), but the plan should label Run B an agent choice. **RESOLVED** by plan 62-02: Run A is the D62-05 minimum; Runs B and C are labelled an agent choice.
+4. **Whether the dispatch check should also assert the D62-01/D62-03 amendments** (the ROADMAP/REQUIREMENTS text is not yet edited). Recommendation: the rule records both amendments citing `62-CONTEXT.md` (D62-03 asks for this); the check pins the amendment text's sha256 as D1.pin does for the rulings. **RESOLVED** by plan 62-01: the rule quotes both blocks and legs D1.amend_pin / D1.amend_quote pin them.
 
 ## Environment Availability
 

@@ -39,7 +39,7 @@ any `demo1a_*`/`demo1b_*` module, the approved profile `docs/demo1a/DEMO_1A_APPR
 
 ### WGOV — Governance (Phase 62)
 
-- [ ] **WGOV-01**: `.planning/v6.5-DISPATCH-RULE.md` records the seam above and the rule that an existing file is
+- [x] **WGOV-01**: `.planning/v6.5-DISPATCH-RULE.md` records the seam above and the rule that an existing file is
   edited only when the plan that edits it lists it. A committed check asserts two things:
   - every v6.5 plan carries a permitted-paths section;
   - every existing-file path that section lists lies inside the seam.
@@ -48,7 +48,7 @@ any `demo1a_*`/`demo1b_*` module, the approved profile `docs/demo1a/DEMO_1A_APPR
 
 ### WBLD / WREC — Translation (Phase 62)
 
-- [ ] **WBLD-01**: A new module `src/hayes_verify/ems_v2_run_records.py` turns the v6.4 reader's decisions for the 21
+- [x] **WBLD-01**: A new module `src/hayes_verify/ems_v2_run_records.py` turns the v6.4 reader's decisions for the 21
   `APPROVED_CONTROL_IDS` into the existing closed 8-key applicability record. Each record carries:
   - a citation to commit `1544dc19ba235d732c832d1651895550ed5a265d`, path
     `registry/archive_assessment_applicability_authority_v2.json` and blob `e8637ed0aa`;
@@ -116,14 +116,14 @@ any `demo1a_*`/`demo1b_*` module, the approved profile `docs/demo1a/DEMO_1A_APPR
 
 | Requirement | Phase | Status |
 |---|---|---|
-| WGOV-01 | Phase 62 | Pending |
-| WBLD-01 | Phase 62 | Pending |
-| WREC-01 | Phase 62 | Pending |
+| WGOV-01 | Phase 62 | Complete (0dd8e0c735: .planning/v6.5-DISPATCH-RULE.md and 62-DISPATCH-CHECK.py.txt; self-test made tree-independent 1d8d508c3e (62-06); baseline EV62-B 22583c655c before the first source edit adcb1c1c74; --end HEAD PLANS 8 PROBLEMS 0, SELF-TEST 89/89; 62-VERIFICATION.md SC1 verified, 31d1b00923) |
+| WBLD-01 | Phase 62 | Complete (adcb1c1c74: src/hayes_verify/ems_v2_run_records.py and tests/test_ems_v2_run_records.py, stamp EMS_AUTHORITY per D62-01; d747040751: tests/test_ems_v2_run_records_purity.py; review gap closures a459dfb9cc, 62e3cdd89e, a7148bd5d6; round-3 findings carried R62E-03; 62-VERIFICATION.md SC2/SC4 verified, 31d1b00923) |
+| WREC-01 | Phase 62 | Pending (D62-03: staged in 62 as docs/ems_v2/ems_v2_run_records_2_0_3.json, 15340 B, sha256 f1570977, re-derived byte-for-byte by test_the_staged_records_equal_a_fresh_derivation; installed over PINNED_APPLICABILITY_RECORDS.json in Phase 63; not ticked after 62) |
 | WBIND-01 | Phase 63 | Pending |
 | WSPLIT-01 | Phase 63 | Pending |
 | WGATE-01 | Phase 63 | Pending |
 | WOUT-01 | Phase 64 | Pending |
-| WREG-01 | Phases 62-64 (verified in Phase 64) | Pending |
+| WREG-01 | Phases 62-64 (verified in Phase 64) | Pending (Phase 62: baseline EV62-B 22583c655c, 3 demo0 reds accepted as reference R62-B1; phase end CHANGES 0, a286042bd9; no finding, c5b3102bae) |
 
 ---
 *Requirements defined: 2026-11-22 under the v6.5 start rulings Q0-Q10. The wording is the orchestrator's, presented

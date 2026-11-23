@@ -397,7 +397,7 @@ records come from the v6.4 decision reader through a new offline `ems_v2_` build
 
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6.5-MILESTONE-START-RULINGS.md` (Q0-Q13).
 
-- [ ] **Phase 62: Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File** - The
+- [x] **Phase 62: Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File** - The
   seam is recorded and checked, a baseline is measured, and the builder turns the reader's 21 decisions
   into the 8-key records under a developer-ruled code mapping and source stamp; the records file is
   replaced and re-derived byte-for-byte
@@ -2844,14 +2844,17 @@ closed 8-key record, citing 1544dc1, the v2 path and blob `e8637ed0aa`. Its outp
      name check with a load-bearing leg.
   5. `git diff --quiet` holds over the 45 byte-pinned files, the `demo1a_*`/`demo1b_*` modules, the
      approved profile and `.gitignore`. Any WREG-01 outcome change is put to the developer per test.
-**Plans**: 5 plans (62-01..62-05), 5 strictly sequential waves; 62-02 (WREG-01 baseline) and 62-05 (phase-end runs, per-test rulings at a blocking checkpoint) are orchestrator-run, not autonomous; decisions D62-01..05 in 62-CONTEXT.md, planning rulings R62-01..03 in 62-RULINGS-PLAN.md
+**Plans**: 8 plans (62-01..62-08; 62-06..08 gap closure), all executed; 62-02 (WREG-01 baseline) and 62-05 (phase-end runs, per-test rulings at a blocking checkpoint) orchestrator-run; decisions D62-01..05 in 62-CONTEXT.md, planning rulings R62-01..03 in 62-RULINGS-PLAN.md; R62-B1 (baseline reds), R62-S1 (self-test gap 62-06), R62E-01..03 (review rounds 1-3) recorded verbatim
 
 Plans:
-- [ ] 62-01-PLAN.md -- .planning/v6.5-DISPATCH-RULE.md + 62-DISPATCH-CHECK.py.txt (seam, permitted paths, R62-01 manifest leg vs base f46c390cc9, D62-01/D62-03 amendments pinned, in-memory self-test) (WGOV-01, SC1)
-- [ ] 62-02-PLAN.md -- WREG-01 baseline runs A/B/C committed before the first source edit (WREG-01, WGOV-01, SC1) -- not autonomous
-- [ ] 62-03-PLAN.md -- src/hayes_verify/ems_v2_run_records.py + tests/test_ems_v2_run_records.py + staged docs/ems_v2/ems_v2_run_records_2_0_3.json (15340 B, f1570977), shard-3 row, R62-02 widening in the same commit (WBLD-01, WREC-01, SC2, SC3)
-- [ ] 62-04-PLAN.md -- tests/test_ems_v2_run_records_purity.py: import closure, environment names, sweeps, load-bearing legs, shard-3 row (WBLD-01, SC4)
-- [ ] 62-05-PLAN.md -- phase end: pinned compare vs baseline, runs A/B/C, WREG/D62-03/WGOV commands, per-test rulings (WREG-01, WGOV-01, WREC-01, SC5) -- not autonomous
+- [x] 62-01-PLAN.md -- .planning/v6.5-DISPATCH-RULE.md + 62-DISPATCH-CHECK.py.txt (seam, permitted paths, R62-01 manifest leg vs base f46c390cc9, D62-01/D62-03 amendments pinned, in-memory self-test) (WGOV-01, SC1)
+- [x] 62-02-PLAN.md -- WREG-01 baseline runs A/B/C committed before the first source edit (WREG-01, WGOV-01, SC1) -- not autonomous
+- [x] 62-03-PLAN.md -- src/hayes_verify/ems_v2_run_records.py + tests/test_ems_v2_run_records.py + staged docs/ems_v2/ems_v2_run_records_2_0_3.json (15340 B, f1570977), shard-3 row, R62-02 widening in the same commit (WBLD-01, WREC-01, SC2, SC3)
+- [x] 62-04-PLAN.md -- tests/test_ems_v2_run_records_purity.py: import closure, environment names, sweeps, load-bearing legs, shard-3 row (WBLD-01, SC4)
+- [x] 62-05-PLAN.md -- phase end: pinned compare vs baseline, runs A/B/C, WREG/D62-03/WGOV commands, per-test rulings (WREG-01, WGOV-01, WREC-01, SC5) -- not autonomous
+- [x] 62-06-PLAN.md -- gap: dispatch-check self-test s88/s89 tree-independent (R62-S1) (WGOV-01)
+- [x] 62-07-PLAN.md -- gap: review Warnings CR62-WR-01..04 (real load-bearing legs, atomic write_staged, filesystem-scope gate, builder-name walk) (R62E-01) (WBLD-01, WREC-01)
+- [x] 62-08-PLAN.md -- gap: allowlist scope gate replaces the FS_NAMES denylist, CR62R2-WR-01..03 (R62E-02); round-3 findings carried (R62E-03) (WBLD-01)
 
 ### Phase 63: Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate
 **Goal**: The run service binds applicability only to 2.0.3 (Q3): the records sha pin in
@@ -2969,7 +2972,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 8/8 | Complete | 2026-11-21 |
 | 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 13/13 | Complete | 2026-11-21 |
 | 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 15/15 | Complete | 2026-11-22 |
-| 62. Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File | v6.5 | 0/TBD | Not started | - |
+| 62. Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File | v6.5 | 8/8 | Complete | 2026-11-23 |
 | 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 0/TBD | Not started | - |
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 0/TBD | Not started | - |
 

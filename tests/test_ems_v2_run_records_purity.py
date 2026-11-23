@@ -14,8 +14,10 @@ the check can fail:
 - hygiene: no discovery token or symbol, exactly the two pinned 40-hex literals, ASCII, LF, no
   tab, lines at most 100 characters, no bypass token, the docstring first line, no seam string,
   no module-level `EXIT_` name;
-- filesystem scope (plan 62-07, CR62-WR-02): every filesystem-mutating or location-reading name
-  lies inside `write_staged`;
+- scope allowlist (plan 62-08, R62E-02, CR62R2-WR-01..03; it replaces the plan 62-07 name
+  denylist): every Attribute and Name, import aliases resolved, is in OUTSIDE_ALLOWED, or, within
+  a body statement of `write_staged`, in OUTSIDE_ALLOWED | WRITER_ALLOWED; neither set holds a
+  FORBIDDEN_SCOPE_NAMES name;
 - not wired (plan 62-07, CR62-WR-04): no other `src/hayes_verify` module names the builder.
 
 It reuses the reader gate's helpers (`tests/test_ems_v2_decision_reader_purity.py`) and the
@@ -301,70 +303,99 @@ def test_the_builder_hygiene_check_is_load_bearing() -> None:
         assert problems[0].startswith(kind + ":"), (kind, problems)
 
 
-FS_NAMES: Final[frozenset[str]] = frozenset(
+OUTSIDE_ALLOWED: Final[frozenset[str]] = frozenset(
     {
-        "write_bytes",
-        "write_text",
-        "read_bytes",
-        "read_text",
-        "open",
-        "unlink",
-        "rename",
-        "replace",
-        "mkdir",
-        "rmdir",
-        "touch",
-        "home",
-        "cwd",
-        "chmod",
-        "symlink_to",
-        "hardlink_to",
-        "expanduser",
-        "resolve",
-        "absolute",
-        "exists",
-        "stat",
-        "iterdir",
-        "glob",
-        "rglob",
-        "load_inputs",
+        "APPLICABLE", "AUTHORITY_PATH_IN_EMS", "BASIS_KEYS", "COPIED_FIELDS", "Decision",
+        "DecisionRead", "EMS_COMMIT", "EXPECTED_BLOB", "Final", "Mapping", "Path", "RESOLVED_CODE",
+        "ReaderInputs", "RunRecordsRefusal", "STAGED_PATH", "STAMP", "ValueError", "__init__",
+        "_blob_problems", "_copied_field_problems", "_name", "_non_applicable_problems",
+        "_selection_problems", "append", "authority_blob", "bytes", "canonical_bytes",
+        "control_id", "control_ids", "controls", "count", "counts", "decision", "decision_state",
+        "decisions", "dict", "doc", "dumps", "encode", "entry", "field", "found", "fromkeys",
+        "get", "inputs", "int", "isinstance", "items", "join", "json", "list", "name", "object",
+        "parse_inputs", "parse_problems", "parsed", "problems", "read", "read_decisions",
+        "record", "records", "resolution_condition", "result", "self", "setdefault", "str",
+        "super", "translate", "tuple", "value",
+    }
+)
+WRITER_ALLOWED: Final[frozenset[str]] = frozenset(
+    {
+        "STAGED_PATH", "build_records_bytes", "control_ids", "data", "load_inputs", "name",
+        "replace", "repo_root", "target", "tmp", "with_name", "write_bytes",
+    }
+)
+FORBIDDEN_SCOPE_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "home", "expanduser", "cwd", "environ", "getenv", "is_file", "lstat", "readlink", "stat",
+        "exists", "resolve", "open", "unlink", "mkdir", "rmdir", "touch", "chmod", "symlink_to",
+        "hardlink_to", "iterdir", "glob", "rglob", "walk", "read_bytes", "read_text",
     }
 )
 WRITER: Final[str] = "write_staged"
 
 
-def _in_writer(node: ast.AST, inside: set[int]) -> bool:
-    return id(node) in inside
+def _import_aliases(tree: ast.AST) -> dict[str, str]:
+    """Each name bound by `import x as y` or `from m import a as b`, mapped to the imported name."""
+    aliases: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                if alias.asname:
+                    aliases[alias.asname] = alias.name
+    return aliases
 
 
-def _filesystem_scope_problems(source: str) -> list[str]:
-    """One problem per Name or Attribute naming a filesystem-mutating or location-reading name
-    (FS_NAMES) that does not lie inside the body of the top-level `write_staged`."""
-    tree = ast.parse(source)
+def _writer_body_ids(tree: ast.Module) -> set[int]:
+    """The ids of the nodes within the body statements of the top-level `write_staged`. Its
+    decorators, default values, annotations and signature are not in the body: they count as
+    outside, because they run at import time."""
     inside: set[int] = set()
     for top in tree.body:
         if isinstance(top, ast.FunctionDef) and top.name == WRITER:
-            inside.update(id(node) for node in ast.walk(top))
+            for statement in top.body:
+                inside.update(id(node) for node in ast.walk(statement))
+    return inside
+
+
+def _allowed(name: str, in_writer: bool) -> bool:
+    if in_writer:
+        return name in OUTSIDE_ALLOWED | WRITER_ALLOWED
+    return name in OUTSIDE_ALLOWED
+
+
+def _scope_problems(source: str) -> list[str]:
+    """An allowlist, not a denylist (R62E-02, CR62R2-WR-01..03): one problem per Attribute
+    attribute or Name id (import aliases resolved to their imported names) outside its set,
+    OUTSIDE_ALLOWED | WRITER_ALLOWED within a body statement of `write_staged`, OUTSIDE_ALLOWED
+    everywhere else."""
+    tree = ast.parse(source)
+    aliases = _import_aliases(tree)
+    inside = _writer_body_ids(tree)
     problems: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
             name = node.attr
         elif isinstance(node, ast.Name):
-            name = node.id
+            name = aliases.get(node.id, node.id)
         else:
             continue
-        if name in FS_NAMES and not _in_writer(node, inside):
-            problems.append(f"filesystem: {name} at line {node.lineno}")
+        if not _allowed(name, id(node) in inside):
+            problems.append(f"scope: {name} at line {node.lineno}")
     return problems
 
 
-def test_only_write_staged_touches_the_filesystem() -> None:
-    assert _filesystem_scope_problems(_mod_text()) == []
+def test_the_builder_stays_within_its_scope_allowlist() -> None:
+    assert _scope_problems(_mod_text()) == []
     writer = [
         top for top in ast.parse(_mod_text()).body
         if isinstance(top, ast.FunctionDef) and top.name == WRITER
     ]
     assert len(writer) == 1
+
+
+def test_no_scope_allowlist_admits_a_forbidden_name() -> None:
+    assert OUTSIDE_ALLOWED & FORBIDDEN_SCOPE_NAMES == frozenset()
+    assert WRITER_ALLOWED & FORBIDDEN_SCOPE_NAMES == frozenset()
 
 
 PLANT_OUTSIDE: Final[str] = (
@@ -375,16 +406,87 @@ PLANT_INSIDE: Final[str] = (
     "from pathlib import Path\n\n\ndef translate():\n    return None\n\n\n"
     "def write_staged():\n    Path('x').write_bytes(b'')\n"
 )
+WRITER_DEF: Final[str] = (
+    "def write_staged(repo_root: Path, control_ids: tuple[str, ...]) -> bytes:\n"
+)
+TRANSLATE_LINE: Final[str] = "    decisions: dict[str, Decision] = {}\n"
+TARGET_LINE: Final[str] = "    target = repo_root / STAGED_PATH\n"
+WRITE_DEFAULT: Final[str] = "Path('x').write_bytes(b'')"
+ALIAS_IMPORT: Final[str] ="from hayes_verify.ems_v2_decision_reader import load_inputs as li\n"
+ROUND2_PLANTS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], frozenset[str]], ...]] = (
+    (
+        "decorator_on_writer",
+        ((WRITER_DEF, "@(lambda f: (Path('x').write_bytes(b''), f)[1])\n" + WRITER_DEF),),
+        frozenset({"write_bytes"}),
+    ),
+    (
+        "default_on_writer",
+        ((WRITER_DEF, WRITER_DEF.replace("...]) ->", f"...], _h: object = {WRITE_DEFAULT}) ->")),),
+        frozenset({"write_bytes"}),
+    ),
+    (
+        "alias_load_inputs_in_translate",
+        (
+            (TRANSLATE_LINE, "    li(Path('.'))\n" + TRANSLATE_LINE),
+            ("\n\nEMS_COMMIT", "\n" + ALIAS_IMPORT + "\nEMS_COMMIT"),
+        ),
+        frozenset({"load_inputs"}),
+    ),
+    (
+        "home_inside_writer",
+        ((TARGET_LINE, TARGET_LINE.replace("repo_root /", "Path.home().expanduser() /")),),
+        frozenset({"home", "expanduser"}),
+    ),
+    (
+        "is_file_in_translate",
+        (
+            (
+                TRANSLATE_LINE,
+                "    Path('x').is_file()\n    Path('x').lstat()\n    Path('x').readlink()\n"
+                + TRANSLATE_LINE,
+            ),
+        ),
+        frozenset({"is_file", "lstat", "readlink"}),
+    ),
+)
 
 
-def test_the_filesystem_scope_check_is_load_bearing() -> None:
-    problems = _filesystem_scope_problems(PLANT_OUTSIDE)
-    assert problems == ["filesystem: write_bytes at line 5"], problems
-    assert _filesystem_scope_problems(PLANT_INSIDE) == []
+def _planted(edits: tuple[tuple[str, str], ...]) -> str:
+    """The builder text with each edit applied in memory; each `old` must occur exactly once."""
+    text = _mod_text()
+    for old, new in edits:
+        assert text.count(old) == 1, old
+        text = text.replace(old, new, 1)
+    return text
+
+
+def _named(problems: list[str]) -> set[str]:
+    return {problem.split(" ")[1] for problem in problems}
+
+
+@pytest.mark.parametrize(
+    ("edits", "expected"),
+    [(edits, expected) for _name, edits, expected in ROUND2_PLANTS],
+    ids=[name for name, _edits, _expected in ROUND2_PLANTS],
+)
+def test_each_round2_plant_is_refused(
+    edits: tuple[tuple[str, str], ...], expected: frozenset[str]
+) -> None:
+    problems = _scope_problems(_planted(edits))
+    assert expected <= _named(problems), problems
+
+
+def test_the_scope_allowlist_is_load_bearing() -> None:
+    assert _scope_problems(PLANT_OUTSIDE) == ["scope: write_bytes at line 5"]
+    assert _scope_problems(PLANT_INSIDE) == []
+    plants = [_planted(edits) for _name, edits, _expected in ROUND2_PLANTS]
+    assert all(_scope_problems(plant) != [] for plant in plants)
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(sys.modules[__name__], "_in_writer", lambda node, inside: True)
-        assert _filesystem_scope_problems(PLANT_OUTSIDE) == []
-    assert len(_filesystem_scope_problems(PLANT_OUTSIDE)) == 1
+        patch.setattr(sys.modules[__name__], "_allowed", lambda name, in_writer: True)
+        assert _scope_problems(PLANT_OUTSIDE) == []
+        assert [_scope_problems(plant) for plant in plants] == [[]] * len(plants)
+    assert len(_scope_problems(PLANT_OUTSIDE)) == 1
+    assert all(_scope_problems(plant) != [] for plant in plants)
 
 
 BUILDER_TOKEN: Final[str] = "ems_v2_run_records"

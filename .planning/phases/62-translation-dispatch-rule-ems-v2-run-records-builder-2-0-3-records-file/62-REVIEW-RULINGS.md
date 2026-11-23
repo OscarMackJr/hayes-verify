@@ -18,3 +18,21 @@ committed (49dd999a1d).
 **Free-text notes (verbatim):** none
 
 The ruling covers CR62-WR-01..04 (fixed in 62-07) and CR62-IN-01..07 (carried as debt). Nothing else.
+
+## R62E-02 -- disposition of the round-2 review Warnings
+
+Asked the same way (orchestrator's own AskUserQuestion, no subagent relayed), 2026-11-23, after 62-REVIEW-R2.md was
+committed (e256f4d688).
+
+**Question as asked:** Round-2 review of gap plan 62-07 (62-REVIEW-R2.md, e256f4d688): WR-01, WR-03 and WR-04 are closed. WR-02 (the 'only write_staged touches the filesystem' gate) is only partly closed. It is a denylist of names, and four in-memory plants still pass every gate: a decorator on write_staged, an aliased load_inputs called from translate, Path.home().expanduser() inside write_staged, and is_file/lstat/readlink. That gives three new Warnings, CR62R2-WR-01..03. The list is also too broad, so it refuses a harmless str.replace (Info). It is the same pattern as Phase 50, where a denylist leaked six escape families in six rounds. The builder's runtime behaviour is correct, with 0 Critical. How should these be handled before verification?
+
+**Options offered, in order:**
+- "Allowlist gap plan 62-08 (Recommended)" -- Gap plan 62-08 replaces the name denylist with an allowlist: outside write_staged's body, only explicitly allowed attribute/name references pass. Decorators and defaults count as outside, aliases are resolved, and write_staged gets its own small allowlist. Re-review once, then verify. The R2 Info findings are carried.
+- "Patch the denylist" -- Gap plan 62-08 adds the missing names, resolves aliases, excludes decorators and defaults from the writer region, and closes the home/expanduser exemption. Smaller change, but the same leak-prone shape.
+- "Carry, verify now" -- Record CR62R2-WR-01..03 and the Info findings as carried debt for Phase 63/64. WR-02 is noted as partly closed. Proceed to verification and close Phase 62.
+
+**Option selected (verbatim):** "Allowlist gap plan 62-08 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+The ruling covers CR62R2-WR-01..03 (fixed in 62-08 by an allowlist) and CR62R2-IN-01..04 (carried). Nothing else.

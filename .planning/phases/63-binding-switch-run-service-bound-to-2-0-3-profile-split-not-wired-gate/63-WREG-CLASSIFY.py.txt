@@ -1,0 +1,248 @@
+# 63-WREG-CLASSIFY -- plan 63-06 Task 1: classify every line of the pinned 62-WREG-COMPARE output against the
+# pre-registered 63-WREG-EXPECTED.txt (WREG-01, D63-03, R63-02, R63-04). Written by the orchestrator before the
+# phase-end runs. It rules on nothing: every line it cannot explain is a FINDING for the developer.
+#
+# Usage: ./.venv/Scripts/python.exe -B <this file> --comparison <path> --expected <path> --run-n <path>
+#        ./.venv/Scripts/python.exe -B <this file> --self-test
+from __future__ import annotations
+
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+CARRIED_SHA256 = "69647bf179bd5967c5565e4bd1384379ec8dfd47ee2244f2be4d202700eefdf4"
+NAMED_SHA256 = "5c2476dc964642ff28539067b093206f3eca210ee6e309a922933b9f698b5177"
+
+SUBRULES = (
+    "CLASS.expected_pin", "CLASS.unexplained", "CLASS.carried_not_red", "CLASS.named_absent",
+    "CLASS.named_not_passed", "CLASS.exit", "CLASS.final", "CLASS.run_n",
+)
+RED = ("FAILED", "ERROR")
+
+CHANGED_RE = re.compile(r"^CHANGED (\S+) (.+) (\S+) -> (\S+) \[CHANGED\]$")
+ADDED_RE = re.compile(r"^ADDED (\S+) (.+) (\S+) \[ADDED\]$")
+EXIT_RE = re.compile(r"^EXIT (\S+) .* \[EXIT\]$")
+FINAL_RE = re.compile(r"^FINAL (\S+) .* \[FINAL\]$")
+INFO_RE = re.compile(r"^(UNCOMPARED |RUNS( |$)|CHANGES \d+$)")
+
+
+def _g(off: frozenset, sid: str) -> bool:
+    return sid not in off
+
+
+def _sha(names: list[str]) -> str:
+    return hashlib.sha256(("\n".join(names) + "\n").encode("utf-8")).hexdigest()
+
+
+def parse_expected(text: str) -> dict:
+    exp = {"carried": [], "packet": [], "ruled": [], "named": []}
+    for line in text.split("\n"):
+        if not line or line.startswith("#"):
+            continue
+        kind, _, rest = line.partition(" ")
+        if kind == "CARRIED":
+            exp["carried"].append(rest)
+        elif kind == "PACKET":
+            exp["packet"].append(rest)
+        elif kind == "RULED":
+            exp["ruled"].append(rest.split(" ", 1)[0])
+        elif kind == "NAMED":
+            exp["named"].append(rest)
+        else:
+            exp.setdefault("bad", []).append(line)
+    return exp
+
+
+def classify(cmp_text: str, exp_text: str, run_n_text: str, off=frozenset(),
+             carried_sha: str = CARRIED_SHA256, named_sha: str = NAMED_SHA256) -> list[str]:
+    out: list[str] = []
+    exp = parse_expected(exp_text)
+    if (_sha(exp["carried"]) != carried_sha or _sha(sorted(exp["named"])) != named_sha
+            or exp.get("bad")) and _g(off, "CLASS.expected_pin"):
+        out.append("FINDING expected file does not hash to the pinned CARRIED/NAMED sets [CLASS.expected_pin]")
+    carried, packet, ruled, named = (set(exp["carried"]), set(exp["packet"]), set(exp["ruled"]),
+                                     set(exp["named"]))
+    lines = [ln for ln in cmp_text.split("\n") if ln.strip()]
+    red_seen: set[str] = set()
+    added: dict[str, str] = {}
+    bad_runs: set[str] = set()
+    deferred: list[tuple[int, str, str, str]] = []
+    for i, line in enumerate(lines):
+        m = CHANGED_RE.match(line)
+        if m:
+            run, node, old, new = m.groups()
+            cls = None
+            if old == "PASSED" and new in RED:
+                if node in carried:
+                    cls = "CARRIED"
+                elif node in packet:
+                    cls = "PACKET"
+                elif node in ruled:
+                    cls = "RULED"
+            if cls:
+                red_seen.add(node)
+                out.append(f"CLASS {cls} {line}")
+            else:
+                bad_runs.add(run)
+                if _g(off, "CLASS.unexplained"):
+                    out.append(f"FINDING {line} [CLASS.unexplained]")
+            continue
+        m = ADDED_RE.match(line)
+        if m:
+            run, node, outcome = m.groups()
+            if node in named and run == "A":
+                added[node] = outcome
+                if outcome == "PASSED":
+                    out.append(f"CLASS NAMED {line}")
+                else:
+                    bad_runs.add(run)
+                    if _g(off, "CLASS.named_not_passed"):
+                        out.append(f"FINDING {line} [CLASS.named_not_passed]")
+            else:
+                bad_runs.add(run)
+                if _g(off, "CLASS.unexplained"):
+                    out.append(f"FINDING {line} [CLASS.unexplained]")
+            continue
+        m = EXIT_RE.match(line)
+        if m:
+            deferred.append((len(out), "exit", m.group(1), line))
+            out.append("")
+            continue
+        m = FINAL_RE.match(line)
+        if m:
+            deferred.append((len(out), "final", m.group(1), line))
+            out.append("")
+            continue
+        if INFO_RE.match(line):
+            out.append(f"CLASS INFO {line}")
+            continue
+        parts = line.split(" ")
+        if len(parts) > 1:
+            bad_runs.add(parts[1])
+        if _g(off, "CLASS.unexplained"):
+            out.append(f"FINDING {line} [CLASS.unexplained]")
+    for pos, kind, run, line in deferred:
+        if run in bad_runs:
+            sid = "CLASS.exit" if kind == "exit" else "CLASS.final"
+            out[pos] = f"FINDING {line} [{sid}]" if _g(off, sid) else ""
+        else:
+            out[pos] = f"CLASS DERIVED {line}"
+    out = [x for x in out if x]
+    for node in exp["carried"] + exp["packet"]:
+        if node not in red_seen and _g(off, "CLASS.carried_not_red"):
+            out.append(f"FINDING {node} not red [CLASS.carried_not_red]")
+    for node in sorted(named):
+        if node not in added and _g(off, "CLASS.named_absent"):
+            out.append(f"FINDING {node} absent [CLASS.named_absent]")
+    for line in run_n_text.split("\n"):
+        if line.startswith(("FAILED ", "ERROR ")) and _g(off, "CLASS.run_n"):
+            out.append(f"FINDING {line} [CLASS.run_n]")
+    n = sum(1 for x in out if x.startswith("FINDING "))
+    out.append(f"FINDINGS {n}")
+    return out
+
+
+def sids(out: list[str]) -> list[str]:
+    return sorted(re.search(r"\[(CLASS\.[a-z_]+)\]$", x).group(1) for x in out if x.startswith("FINDING "))
+
+
+def self_test() -> int:
+    carried = ["tests/t_a.py::c1", "tests/t_a.py::c2"]
+    packet = "tests/t_b.py::p1"
+    ruled = "tests/t_b.py::r1"
+    named = ["tests/t_a.py::n1", "tests/t_a.py::n2"]
+    exp_lines = (["# synthetic"] + [f"CARRIED {c}" for c in carried] + [f"PACKET {packet}"]
+                 + [f"RULED {ruled} ## P1 -- {ruled}"] + [f"NAMED {n}" for n in named])
+    exp = "\n".join(exp_lines) + "\n"
+    cmp_lines = [
+        "EXIT A 0 -> 1 [EXIT]",
+        f"CHANGED A {carried[0]} PASSED -> FAILED [CHANGED]",
+        f"CHANGED A {carried[1]} PASSED -> ERROR [CHANGED]",
+        f"CHANGED B {packet} PASSED -> FAILED [CHANGED]",
+        f"CHANGED B {ruled} PASSED -> FAILED [CHANGED]",
+        f"ADDED A {named[0]} PASSED [ADDED]",
+        f"ADDED A {named[1]} PASSED [ADDED]",
+        "FINAL B '1 passed' -> '2 failed, 1 passed' [FINAL]",
+        "UNCOMPARED N PASSED=5",
+        "RUNS A B C",
+        "CHANGES 8",
+    ]
+    run_n = "PASSED tests/n.py::ok\n5 passed in 1.00s\n"
+    cs, ns = _sha(carried), _sha(sorted(named))
+
+    def run(c, e, r, off=frozenset()):
+        return classify("\n".join(c) + "\n", e, r, off, cs, ns)
+
+    total = passed = 0
+    control = run(cmp_lines, exp, run_n)
+    total += 1
+    if control[-1] == "FINDINGS 0" and sids(control) == []:
+        passed += 1
+        print("control OK FINDINGS 0")
+    else:
+        print("FAIL control", control)
+    unexpl = "CHANGED C tests/t_c.py::other PASSED -> FAILED [CHANGED]"
+    mutants = [
+        ("m1", "CLASS.expected_pin", lambda: (cmp_lines, exp + f"CARRIED {carried[0]}\n", run_n),
+         ["CLASS.expected_pin"]),
+        ("m2", "CLASS.unexplained", lambda: (cmp_lines + [unexpl], exp, run_n), ["CLASS.unexplained"]),
+        ("m3", "CLASS.carried_not_red", lambda: ([x for x in cmp_lines if carried[1] not in x], exp, run_n),
+         ["CLASS.carried_not_red"]),
+        ("m4", "CLASS.named_absent", lambda: ([x for x in cmp_lines if named[1] not in x], exp, run_n),
+         ["CLASS.named_absent"]),
+        ("m5", "CLASS.named_not_passed",
+         lambda: ([x.replace(f"{named[0]} PASSED", f"{named[0]} FAILED") for x in cmp_lines], exp, run_n),
+         ["CLASS.exit", "CLASS.named_not_passed"]),
+        ("m6", "CLASS.exit", lambda: (cmp_lines + ["MISSING A tests/t_a.py::gone PASSED [MISSING]"], exp, run_n),
+         ["CLASS.exit", "CLASS.unexplained"]),
+        ("m7", "CLASS.final", lambda: (cmp_lines + ["SKIPS B x 0 -> 1 [SKIPS]"], exp, run_n),
+         ["CLASS.final", "CLASS.unexplained"]),
+        ("m8", "CLASS.run_n", lambda: (cmp_lines, exp, run_n + "FAILED tests/n.py::bad - AssertionError\n"),
+         ["CLASS.run_n"]),
+    ]
+    mutated: set[str] = set()
+    for name, sid, build, want in mutants:
+        total += 1
+        try:
+            c, e, r = build()
+            armed = sids(run(c, e, r))
+            disarmed = sids(run(c, e, r, frozenset({sid})))
+            restored = sids(run(c, e, r))
+            ok = armed == sorted(want) and sid not in disarmed and restored == sorted(want)
+        except Exception as exc:  # an exception is a FAIL
+            print(f"FAIL {name} {sid} exception {exc!r}")
+            continue
+        if ok:
+            passed += 1
+            mutated.add(sid)
+            print(f"{name} {sid} armed disarmed restored")
+        else:
+            print(f"FAIL {name} {sid} armed={armed} disarmed={disarmed} restored={restored} want={want}")
+    if mutated == set(SUBRULES):
+        print(f"COVERAGE OK sub-rules={len(SUBRULES)} mutated={len(mutated)}")
+    else:
+        print(f"COVERAGE FAIL missing {sorted(set(SUBRULES) - mutated)}")
+    control_ok = control[-1] == "FINDINGS 0" and sids(control) == []
+    # the control gates the count: a failed control reports 0 strict mutants passed
+    print(f"SELF-TEST {len(mutated) if control_ok else 0}/{len(mutants)}")
+    return 0 if passed == total and mutated == set(SUBRULES) else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 6 and argv[0] == "--comparison" and argv[2] == "--expected" and argv[4] == "--run-n":
+        c = Path(argv[1]).read_bytes().decode("utf-8")
+        e = Path(argv[3]).read_bytes().decode("utf-8")
+        r = Path(argv[5]).read_bytes().decode("utf-8")
+        out = classify(c, e, r)
+        for line in out:
+            print(line)
+        return 0 if out[-1] == "FINDINGS 0" else 1
+    print("usage: --comparison <path> --expected <path> --run-n <path> | --self-test")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

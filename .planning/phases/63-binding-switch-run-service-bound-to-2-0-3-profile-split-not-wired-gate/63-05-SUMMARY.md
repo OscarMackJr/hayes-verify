@@ -49,8 +49,10 @@ Dispatch: this plan runs under `.planning/v6.5-DISPATCH-RULE.md`. The dispatch c
 | C63-5b | `6ec911c75a1ba2017b127566145d52beb5d68bf0` (parent C63-5a) | `A docs/ems_v2/ems_v2_pin_split_record.md` (+20), `M tests/test_run_service_entry_sources.py` (+140 -0), `M tests/test_run_service_request.py` (+23 -0) |
 | SUMMARY | this commit | `63-05-SUMMARY.md` alone |
 
-No existing line changed in any of the three test files (0 deleted lines each). None of the four edited files
-contains `ems_v2_decision_reader` or `demo1b_run`. No new test file was added, so there is no R62-01 shard row.
+No existing line changed in any of the three test files (0 deleted lines each). None of the edited files,
+this SUMMARY included, contains either of the two strings the dispatch forbids (the WGATE-01 reader module name
+and the DEMO-1B run module name); the Task 1/2 verify greps printed 0. No new test file was added, so there is
+no R62-01 shard row.
 
 ## The 13 new nodes (no parametrization)
 
@@ -133,6 +135,10 @@ All load-bearing legs inside the tests use `pytest.MonkeyPatch.context() as patc
 2. **Judge invocation.** The plan's verify calls `63-05-judge.py` with no arguments, so this judge takes SCRATCH
    from its own directory instead of from `argv` (63-04's took it from `argv`). The judge also asserts that the 13
    new nodes PASSED and that the carried split per file is 3/7/4.
+
+3. **A second SUMMARY commit.** The first SUMMARY commit (`94da874918`) named the two forbidden strings in prose.
+   CHECK63 still read `PROBLEMS 0`, but the dispatch forbids those strings in any edited file. The fix is a new
+   commit that touches this SUMMARY alone; the first commit was not amended.
 
 No STOP occurred. There was no red outside the carried list and no new ruling was needed.
 

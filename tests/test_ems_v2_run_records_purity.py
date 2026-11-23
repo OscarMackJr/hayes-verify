@@ -396,6 +396,8 @@ def test_the_builder_stays_within_its_scope_allowlist() -> None:
 def test_no_scope_allowlist_admits_a_forbidden_name() -> None:
     assert OUTSIDE_ALLOWED & FORBIDDEN_SCOPE_NAMES == frozenset()
     assert WRITER_ALLOWED & FORBIDDEN_SCOPE_NAMES == frozenset()
+    assert WRITER_ALLOWED - OUTSIDE_ALLOWED == WRITER_ONLY
+    assert OUTSIDE_ALLOWED & (WRITER_ONLY | IO_NAMES_NEVER_OUTSIDE) == frozenset()
 
 
 PLANT_OUTSIDE: Final[str] = (
@@ -487,6 +489,233 @@ def test_the_scope_allowlist_is_load_bearing() -> None:
         assert [_scope_problems(plant) for plant in plants] == [[]] * len(plants)
     assert len(_scope_problems(PLANT_OUTSIDE)) == 1
     assert all(_scope_problems(plant) != [] for plant in plants)
+
+
+NODE_TYPES_ALLOWED: Final[frozenset[str]] = frozenset(
+    {
+        "Add", "And", "AnnAssign", "Assign", "Attribute", "BinOp", "BitOr", "BoolOp", "Call",
+        "ClassDef", "Compare", "Constant", "Continue", "Dict", "Div", "Eq", "Expr", "For",
+        "FormattedValue", "FunctionDef", "Gt", "If", "Import", "ImportFrom", "In", "Is",
+        "JoinedStr", "List", "ListComp", "Load", "Module", "Name", "Not", "NotEq", "NotIn", "Or",
+        "Raise", "Return", "Store", "Subscript", "Tuple", "UnaryOp", "alias", "arg", "arguments",
+        "comprehension", "keyword",
+    }
+)
+WRITER_ONLY: Final[frozenset[str]] = frozenset(
+    {
+        "build_records_bytes", "data", "load_inputs", "replace", "repo_root", "target", "tmp",
+        "with_name", "write_bytes",
+    }
+)
+IO_NAMES_NEVER_OUTSIDE: Final[frozenset[str]] = frozenset(
+    {"write_text", "rename", "absolute", "samefile"}
+)
+WRITE_LINE: Final[str] = "    tmp.write_bytes(data)\n"
+REFUSAL_CLASS: Final[str] = "RunRecordsRefusal"
+
+
+def _refusal_exempt_ids(tree: ast.Module) -> set[int]:
+    """The ids of the nodes inside `RunRecordsRefusal.__init__` (a top-level ClassDef and its
+    FunctionDef `__init__`), where the single `self.problems` store is the one exempt
+    attribute store (D63-04, CR62R3-WR-02)."""
+    exempt: set[int] = set()
+    for top in tree.body:
+        if isinstance(top, ast.ClassDef) and top.name == REFUSAL_CLASS:
+            for item in top.body:
+                if isinstance(item, ast.FunctionDef) and item.name == "__init__":
+                    exempt.update(id(node) for node in ast.walk(item))
+    return exempt
+
+
+def _is_exempt_store(node: ast.Attribute, exempt: set[int]) -> bool:
+    return (
+        isinstance(node.value, ast.Name)
+        and node.value.id == "self"
+        and node.attr == "problems"
+        and id(node) in exempt
+    )
+
+
+def _construct_refusal(node: ast.AST, in_writer: bool, exempt: set[int]) -> list[str]:
+    """The per-node predicate of the construct gate (D63-04, CR62R3-WR-01/02): a node type not
+    in NODE_TYPES_ALLOWED (so `match`, `global` and `nonlocal` are refused); a MatchClass
+    `kwd_attrs` name the scope allowlist refuses; an Attribute in Store or Del context other
+    than `self.problems` inside `RunRecordsRefusal.__init__`."""
+    line = getattr(node, "lineno", 0)
+    problems: list[str] = []
+    kind = type(node).__name__
+    if kind not in NODE_TYPES_ALLOWED:
+        problems.append(f"scope: {kind} at line {line}")
+    if isinstance(node, ast.MatchClass):
+        problems.extend(
+            f"scope: {attr} at line {line}"
+            for attr in node.kwd_attrs
+            if not _allowed(attr, in_writer)
+        )
+    if (
+        isinstance(node, ast.Attribute)
+        and isinstance(node.ctx, (ast.Store, ast.Del))
+        and not _is_exempt_store(node, exempt)
+    ):
+        problems.append(f"scope: attribute-store at line {line}")
+    return problems
+
+
+def _construct_problems(source: str) -> list[str]:
+    """The construct gate beside `_scope_problems` (D63-04, CR62R3-WR-01/02): the source is
+    parsed, never executed, and every node is judged by `_construct_refusal`, looked up on this
+    module at call time so a test can disarm it in memory."""
+    tree = ast.parse(source)
+    inside = _writer_body_ids(tree)
+    exempt = _refusal_exempt_ids(tree)
+    module = sys.modules[__name__]
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        problems.extend(module._construct_refusal(node, id(node) in inside, exempt))
+    return problems
+
+
+MATCH_ROUND3: Final[tuple[str, ...]] = ("Match", "match_case", "MatchClass", "MatchAs")
+GLOBALS_CASE: Final[str] = (
+    "        case object(__init__=object(__globals__={{'os': object({}=value)}})):\n"
+)
+ROUND3_PLANTS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], frozenset[str]], ...]] = (
+    (
+        "match_home_in_translate",
+        (
+            (
+                TRANSLATE_LINE,
+                "    match Path:\n        case object(home=value):\n            value()\n"
+                + TRANSLATE_LINE,
+            ),
+        ),
+        frozenset({*MATCH_ROUND3, "home"}),
+    ),
+    (
+        "match_write_in_translate",
+        (
+            (
+                TRANSLATE_LINE,
+                "    match Path('x'):\n        case object(write_bytes=value):\n"
+                "            value(b'')\n" + TRANSLATE_LINE,
+            ),
+        ),
+        frozenset({*MATCH_ROUND3, "write_bytes"}),
+    ),
+    (
+        "match_os_environ_in_translate",
+        (
+            (
+                TRANSLATE_LINE,
+                "    match Path:\n" + GLOBALS_CASE.format("environ")
+                + "            value.get('HOME')\n" + TRANSLATE_LINE,
+            ),
+        ),
+        frozenset({*MATCH_ROUND3, "MatchMapping", "__globals__", "environ"}),
+    ),
+    (
+        "match_os_system_in_translate",
+        (
+            (
+                TRANSLATE_LINE,
+                "    match Path:\n" + GLOBALS_CASE.format("system")
+                + "            value('echo x')\n" + TRANSLATE_LINE,
+            ),
+        ),
+        frozenset({*MATCH_ROUND3, "MatchMapping", "__globals__", "system"}),
+    ),
+    (
+        "match_home_in_writer",
+        (
+            (
+                TARGET_LINE,
+                "    match Path:\n        case object(home=value):\n"
+                "            target = value() / STAGED_PATH\n" + TARGET_LINE,
+            ),
+        ),
+        frozenset({*MATCH_ROUND3, "home"}),
+    ),
+    (
+        "smuggle_attr_store",
+        (
+            (WRITE_LINE, "    RunRecordsRefusal.found = load_inputs\n" + WRITE_LINE),
+            (TRANSLATE_LINE, "    RunRecordsRefusal.found(Path('.'))\n" + TRANSLATE_LINE),
+        ),
+        frozenset({"attribute-store"}),
+    ),
+    (
+        "smuggle_global",
+        (
+            (WRITE_LINE, "    global found\n    found = tmp.write_bytes\n" + WRITE_LINE),
+            (TRANSLATE_LINE, "    found(b'')\n" + TRANSLATE_LINE),
+        ),
+        frozenset({"Global"}),
+    ),
+)
+
+
+def test_the_builder_uses_only_allowlisted_constructs() -> None:
+    assert _construct_problems(_mod_text()) == []
+    kinds = {type(node).__name__ for node in ast.walk(ast.parse(_mod_text()))}
+    assert kinds == NODE_TYPES_ALLOWED, sorted(kinds ^ NODE_TYPES_ALLOWED)
+
+
+@pytest.mark.parametrize(
+    "edits",
+    [edits for _name, edits, _expected in ROUND3_PLANTS],
+    ids=[name for name, _edits, _expected in ROUND3_PLANTS],
+)
+def test_the_round2_gate_misses_each_round3_plant(edits: tuple[tuple[str, str], ...]) -> None:
+    assert _scope_problems(_planted(edits)) == []
+
+
+@pytest.mark.parametrize(
+    ("edits", "expected"),
+    [(edits, expected) for _name, edits, expected in ROUND3_PLANTS],
+    ids=[name for name, _edits, _expected in ROUND3_PLANTS],
+)
+def test_each_round3_plant_is_refused(
+    edits: tuple[tuple[str, str], ...], expected: frozenset[str]
+) -> None:
+    problems = _construct_problems(_planted(edits))
+    assert _named(problems) == expected, problems
+
+
+def test_the_construct_gate_is_load_bearing() -> None:
+    plants = [_planted(edits) for _name, edits, _expected in ROUND3_PLANTS]
+    armed = [_construct_problems(plant) for plant in plants]
+    assert all(result != [] for result in armed), armed
+    assert _construct_problems(_mod_text()) == []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys.modules[__name__], "_construct_refusal", lambda *_arguments: [])
+        assert [_construct_problems(plant) for plant in plants] == [[]] * len(plants)
+    assert [_construct_problems(plant) for plant in plants] == armed
+
+
+def _disjointness_problems(outside: frozenset[str], writer: frozenset[str]) -> list[str]:
+    """CR62R3-WR-03 (D63-04): the writer-only names are exactly WRITER_ONLY, and OUTSIDE_ALLOWED
+    holds no writer-only or never-outside I/O name; neither set holds a forbidden name."""
+    problems: list[str] = []
+    if writer - outside != WRITER_ONLY:
+        problems.append(f"writer-only: {sorted(writer - outside)}")
+    problems.extend(
+        f"outside holds: {name}"
+        for name in sorted(outside & (WRITER_ONLY | IO_NAMES_NEVER_OUTSIDE))
+    )
+    problems.extend(
+        f"forbidden: {name}" for name in sorted((outside | writer) & FORBIDDEN_SCOPE_NAMES)
+    )
+    return problems
+
+
+def test_the_writer_only_disjointness_is_load_bearing() -> None:
+    assert _disjointness_problems(OUTSIDE_ALLOWED, WRITER_ALLOWED) == []
+    widened = WRITER_ONLY | IO_NAMES_NEVER_OUTSIDE
+    assert len(widened) == 13
+    for name in sorted(widened):
+        problems = _disjointness_problems(OUTSIDE_ALLOWED | {name}, WRITER_ALLOWED)
+        assert problems != [], name
+    assert _disjointness_problems(OUTSIDE_ALLOWED, WRITER_ALLOWED) == []
 
 
 BUILDER_TOKEN: Final[str] = "ems_v2_run_records"

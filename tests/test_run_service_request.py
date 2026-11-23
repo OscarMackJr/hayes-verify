@@ -884,3 +884,26 @@ def test_a_case_variant_target_gets_its_own_identity() -> None:
         run_ids.add(run_id_for(request))
     assert baseline not in run_ids
     assert len(run_ids) == len(KEPT_TARGETS)
+
+
+# Plan 63-05 (WSPLIT-01, Q4, D63-01): the profile stays 347364b8 and its ruling record is
+# byte-unchanged; the 2.0.3 applicability authority is bound separately.
+RULING_RECORD_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "23-supported-control-profile-its-approval-gate"
+    / "23-CHECKPOINT-PROFILE-REVIEW.md"
+)
+RULING_RECORD_SHA256: Final[str] = (
+    "b8aeaaa9974bd674cc20ee1da4b47302e2707d0e2caac8be6f447d24f4ece140"
+)
+
+
+def test_the_approved_profile_is_byte_unchanged() -> None:
+    assert (
+        hashlib.sha256(PROFILE_PATH.read_bytes()).hexdigest()
+        == APPROVED_PROFILE_DIGEST
+        == "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74"
+    )
+    assert hashlib.sha256(RULING_RECORD_PATH.read_bytes()).hexdigest() == RULING_RECORD_SHA256

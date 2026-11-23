@@ -21,14 +21,18 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
 from pathlib import Path
 from typing import Final
 
+import pytest
+
 import hayes_verify.demo3_control_collectors as collectors
 import hayes_verify.demo3_control_evaluators as evaluators
+import hayes_verify.ems_v2_run_records as rr
 import hayes_verify.run_service_chain as chain
 import hayes_verify.run_service_entry as entry
 from hayes_verify import demo3_fixture_run
@@ -37,6 +41,9 @@ from hayes_verify.run_service_request import (
     APPLICABILITY_AUTHORITY_PATH,
     APPLICABILITY_EMS_COMMIT,
     APPROVED_CONTROL_IDS,
+    AUTHORITY_PATH,
+    CONFIRMED_AUTHORITY_BLOB,
+    CONFIRMED_EMS_COMMIT,
 )
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -134,3 +141,203 @@ def test_the_pinned_file_is_outside_the_protected_trees() -> None:
     for protected in ("evidence", "generated", ".planning"):
         assert protected not in parts
     assert PINNED_PATH.is_file()
+
+
+# Plan 63-05 (WBIND-01, D63-02, R63-01): the negative control after the swap. The real v1 bytes
+# are a committed fixture read by tests only; the run service never names it.
+V1_CONTROL_PATH: Final[Path] = (
+    REPO_ROOT / "docs" / "ems_v2" / "ems_v2_run_records_v1_negative_control.json"
+)
+V1_RECORDS_SHA256: Final[str] = (
+    "149c4187faf3df6f8d30adefb2ebc1adfb686e0461eb5cc21845727ef53ed61d"
+)
+V1_RECORDS_LENGTH: Final[int] = 13711
+V1_CONTROL_TOKEN: Final[str] = "ems_v2_run_records_v1_negative_control"
+ENTRY_SOURCE_PATH: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "run_service_entry.py"
+APPLICABILITY_NAMES: Final[tuple[str, ...]] = (
+    "APPLICABILITY_EMS_COMMIT",
+    "APPLICABILITY_AUTHORITY_PATH",
+    "APPLICABILITY_AUTHORITY_BLOB",
+)
+V1_NAMES: Final[tuple[str, ...]] = (
+    "CONFIRMED_EMS_COMMIT",
+    "CONFIRMED_AUTHORITY_BLOB",
+    "AUTHORITY_PATH",
+)
+
+
+def _v1_citation() -> list[dict[str, str]]:
+    """The one v1 citation, built from the request module's v1 constants (never typed hex)."""
+    return [
+        {
+            "blob": CONFIRMED_AUTHORITY_BLOB,
+            "ems_commit": CONFIRMED_EMS_COMMIT,
+            "path": AUTHORITY_PATH,
+        }
+    ]
+
+
+def _v1_control_bytes() -> bytes:
+    data = V1_CONTROL_PATH.read_bytes()
+    assert hashlib.sha256(data).hexdigest() == V1_RECORDS_SHA256
+    return data
+
+
+def _files_naming(root: Path, token: str) -> tuple[list[str], int]:
+    """Files under `root` (`__pycache__` parts left out) whose bytes hold `token`, as sorted posix
+    paths relative to `root.parent`, and the number of `*.py` files scanned."""
+    needle = token.encode("ascii")
+    hits: list[str] = []
+    scanned = 0
+    for path in root.rglob("*.py"):
+        if "__pycache__" in path.parts:
+            continue
+        scanned += 1
+        if needle in path.read_bytes():
+            hits.append(path.relative_to(root.parent).as_posix())
+    return sorted(hits), scanned
+
+
+def _citation_source_problems(source: str) -> list[str]:
+    """Problems with the entry's citation sources: each APPLICABILITY_* constant cited exactly
+    twice through `request_contract`, no v1 constant cited, and no `"ems_authority_pin"` string."""
+    tree = ast.parse(source)
+    counts: dict[str, int] = {}
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "request_contract"
+        ):
+            counts[node.attr] = counts.get(node.attr, 0) + 1
+        if isinstance(node, ast.Constant) and node.value == "ems_authority_pin":
+            problems.append(f"manifest pin string at line {node.lineno}")
+    for name in APPLICABILITY_NAMES:
+        if counts.get(name, 0) != 2:
+            problems.append(f"{name} cited {counts.get(name, 0)} times, expected 2")
+    for name in V1_NAMES:
+        if counts.get(name, 0) != 0:
+            problems.append(f"{name} cited {counts.get(name, 0)} times, expected 0")
+    return problems
+
+
+def test_the_run_service_triple_equals_the_builder_triple() -> None:
+    """The builder is imported on the test side only; the run service never imports it."""
+    assert APPLICABILITY_EMS_COMMIT == rr.EMS_COMMIT
+    assert APPLICABILITY_AUTHORITY_PATH == rr.AUTHORITY_PATH_IN_EMS
+    assert APPLICABILITY_AUTHORITY_BLOB == rr.EXPECTED_BLOB
+    assert APPLICABILITY_EMS_COMMIT != CONFIRMED_EMS_COMMIT
+    assert APPLICABILITY_AUTHORITY_PATH != AUTHORITY_PATH
+    assert APPLICABILITY_AUTHORITY_BLOB != CONFIRMED_AUTHORITY_BLOB
+
+
+def test_the_v1_negative_control_is_the_real_v1_bytes() -> None:
+    """R63-01: the fixture is the real v1 records file, pinned by sha256 and length."""
+    data = _v1_control_bytes()
+    assert len(data) == V1_RECORDS_LENGTH
+    assert b"\r" not in data
+    records = json.loads(data.decode("utf-8"))
+    assert chain.record_bytes(records) == data
+    assert len(records) == 21
+    assert sorted(records) == sorted(APPROVED_CONTROL_IDS)
+    v1 = _v1_citation()
+    for control_id, record in records.items():
+        assert record["applicability_rule_citations"] == v1, control_id
+
+
+def test_the_installed_records_are_not_the_v1_bytes() -> None:
+    installed = _pinned_bytes()
+    assert installed != _v1_control_bytes()
+    assert hashlib.sha256(installed).hexdigest() != V1_RECORDS_SHA256
+    assert PINNED_RECORDS_SHA256 != V1_RECORDS_SHA256
+
+
+def test_the_real_v1_bytes_are_refused_by_the_sha_pin() -> None:
+    """Leg 1 (D63-02): the real v1 bytes stop at the sha pin; with the pin disarmed in memory
+    they reach the citation check; restored, the digest refusal returns."""
+    data = _v1_control_bytes()
+    assert (
+        entry._first_refusal(entry._PINNED_CHECKS, data)
+        == entry.SVC_APPLICABILITY_FILE_DIGEST_MISMATCH
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(entry, "_pinned_file_digest_matches", lambda *_arguments: True)
+        assert (
+            entry._first_refusal(entry._PINNED_CHECKS, data)
+            == entry.SVC_APPLICABILITY_FILE_NOT_BOUND
+        )
+    assert (
+        entry._first_refusal(entry._PINNED_CHECKS, data)
+        == entry.SVC_APPLICABILITY_FILE_DIGEST_MISMATCH
+    )
+
+
+def test_a_v1_citing_records_file_is_refused_by_the_citation_check() -> None:
+    """Leg 2 (D63-02): the staged 2.0.3 records citing the v1 triple, with the sha pin patched to
+    match, stop at the citation check; disarmed in memory they pass; restored, refused again."""
+    assert entry._PINNED_CHECKS == (
+        (entry.SVC_APPLICABILITY_FILE_UNREADABLE, "_pinned_file_readable"),
+        (entry.SVC_APPLICABILITY_FILE_DIGEST_MISMATCH, "_pinned_file_digest_matches"),
+        (entry.SVC_APPLICABILITY_FILE_NOT_BOUND, "_pinned_records_bound"),
+    )
+    records = json.loads(STAGED_PATH.read_bytes().decode("utf-8"))
+    for record in records.values():
+        record["applicability_rule_citations"] = _v1_citation()
+    data = chain.record_bytes(records)
+    digest = chain.sha256_hex(data)
+    assert digest != PINNED_RECORDS_SHA256
+    assert digest != V1_RECORDS_SHA256
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(entry, "PINNED_APPLICABILITY_SHA256", digest)
+        assert (
+            entry._first_refusal(entry._PINNED_CHECKS, data)
+            == entry.SVC_APPLICABILITY_FILE_NOT_BOUND
+        )
+        with pytest.MonkeyPatch.context() as inner:
+            inner.setattr(entry, "_pinned_records_bound", lambda *_arguments: True)
+            assert entry._first_refusal(entry._PINNED_CHECKS, data) is None
+        assert (
+            entry._first_refusal(entry._PINNED_CHECKS, data)
+            == entry.SVC_APPLICABILITY_FILE_NOT_BOUND
+        )
+    assert (
+        entry._first_refusal(entry._PINNED_CHECKS, data)
+        == entry.SVC_APPLICABILITY_FILE_DIGEST_MISMATCH
+    )
+
+
+def test_no_src_module_reads_the_v1_negative_control() -> None:
+    """R63-01: no src module names the fixture."""
+    hits, scanned = _files_naming(REPO_ROOT / "src", V1_CONTROL_TOKEN)
+    assert hits == []
+    assert scanned >= 80
+
+
+def test_the_v1_negative_control_walk_is_load_bearing(tmp_path: Path) -> None:
+    planted = tmp_path / "src" / "hayes_verify" / "x.py"
+    planted.parent.mkdir(parents=True)
+    planted.write_bytes(f'NAME = "{V1_CONTROL_TOKEN}"\n'.encode("ascii"))
+    hits, _scanned = _files_naming(tmp_path / "src", V1_CONTROL_TOKEN)
+    assert hits == ["src/hayes_verify/x.py"]
+    planted.unlink()
+    hits, _scanned = _files_naming(tmp_path / "src", V1_CONTROL_TOKEN)
+    assert hits == []
+
+
+def test_the_entry_cites_only_the_applicability_triple() -> None:
+    """WBIND-01: the entry cites each APPLICABILITY_* constant twice, and no v1 constant or
+    manifest pin."""
+    source = ENTRY_SOURCE_PATH.read_bytes().decode("utf-8")
+    assert _citation_source_problems(source) == []
+
+
+def test_the_citation_source_check_is_load_bearing() -> None:
+    source = ENTRY_SOURCE_PATH.read_bytes().decode("utf-8")
+    old = "request_contract.APPLICABILITY_EMS_COMMIT"
+    assert old in source
+    swapped = source.replace(old, "request_contract.CONFIRMED_EMS_COMMIT", 1)
+    assert len(_citation_source_problems(swapped)) == 2
+    planted = source + '\nX = manifest.get("ems_authority_pin")\n'
+    assert len(_citation_source_problems(planted)) == 1
+    assert _citation_source_problems(source) == []

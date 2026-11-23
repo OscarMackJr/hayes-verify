@@ -14,6 +14,7 @@
 - 🚧 **v6.2 — DEMO-4 Debt Closure** — Phases 52–55 (in progress)
 - 🚧 **v6.3 — DEMO-4 Record Closure** — Phases 56–58 (in progress)
 - 🚧 **v6.4 — EMS 2.0.3 Decision Reader** — Phases 59–61 (in progress)
+- 🚧 **v6.5 — EMS 2.0.3 Wiring** — Phases 62–64 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -372,6 +373,40 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
 - [x] **Phase 61: Decision Reader -- Consumption Rules & Decision View** - A new reader applies the three
   consumption rules exactly, a committed decision view covers the 80 controls without being wired in, and
   EREG-01 is verified
+
+### 🚧 v6.5 — EMS 2.0.3 Wiring (Phases 62–64, in progress)
+
+**Milestone Goal:** On fixtures only, the run service resolves applicability from EMS 2.0.3 instead of the
+v1 authority at `62a8955`, so the 21 approved controls reach their evaluators for the first time. The
+records come from the v6.4 decision reader through a new offline `ems_v2_` builder, in the existing closed
+8-key form, and a test re-derives them byte-for-byte (Q5). Only the run service is wired (Q2).
+
+- 2.0.3 replaces v1 there: commit `1544dc19ba235d732c832d1651895550ed5a265d`, the v2 path and blob
+  `e8637ed0aa` (Q3).
+- `demo1a_*`/`demo1b_*`, the 45 files byte-pinned by `tests/test_run_service_pins.py`, the approved
+  profile `347364b8` and `.gitignore` are not edited.
+- The profile/authority split is ruled and tested (Q4).
+- v6.4 Q5/Q8/Q9 are superseded within that seam only (Q7).
+- Every expected or golden output that changes is accepted only at a blocking human-verify checkpoint,
+  with one ruling per file (Q6).
+- Nothing runs live. CLAUDE.md § Scope governs unamended, there is no run request, and every success
+  criterion is checkable by fixture test, code inspection, or written record (Q1).
+- The phase shape is ruled (Q8): translation, then the binding switch, then outcomes, strictly
+  sequential. Targeted tests run at each phase end, and the full governed suite runs once in Phase 64,
+  before the audit (Q12).
+
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6.5-MILESTONE-START-RULINGS.md` (Q0-Q13).
+
+- [ ] **Phase 62: Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File** - The
+  seam is recorded and checked, a baseline is measured, and the builder turns the reader's 21 decisions
+  into the 8-key records under a developer-ruled code mapping and source stamp; the records file is
+  replaced and re-derived byte-for-byte
+- [ ] **Phase 63: Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate** - The
+  run service accepts only 2.0.3 citations with a v1 negative control, the profile/authority split is
+  recorded and tested, and the not-wired gate admits only the builder
+- [ ] **Phase 64: Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite** - Every changed
+  expected and golden output is ruled per file at a blocking checkpoint, WREG-01 is verified, and the
+  full governed suite runs once before the audit
 
 ### 📋 Deferred — not yet planned
 
@@ -2786,6 +2821,79 @@ verified here)
 - [x] 61-15-PLAN.md -- re-review into 61-REVIEW-R5.md, R61E-05 on the findings (EREAD-01, EVIEW-01) -- not autonomous
 - [x] 61-05-PLAN.md -- phase end: runs A-D, compare with the Phase 59 baseline, SC4 diffs, dispatch check, per-test rulings, 61-EREG01-RECORD.md for Phases 59-61 (EREG-01, SC4, SC5) -- not autonomous
 
+### Phase 62: Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File
+**Goal**: The v6.4 reader's decisions reach the run service's input in the form the run service already
+accepts. `.planning/v6.5-DISPATCH-RULE.md` records the Q2/Q7 seam, and a committed check holds every v6.5
+plan to it. A baseline of the WREG-01 test set is measured before the first edit. A new pure module
+`src/hayes_verify/ems_v2_run_records.py` turns the decisions for the 21 `APPROVED_CONTROL_IDS` into the
+closed 8-key record, citing 1544dc1, the v2 path and blob `e8637ed0aa`. Its output replaces
+`docs/run_service/PINNED_APPLICABILITY_RECORDS.json`.
+**Depends on**: Nothing (first phase of v6.5; follows Phase 61)
+**Requirements**: WGOV-01, WBLD-01, WREC-01, WREG-01 (measured in every phase; verified in Phase 64)
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `.planning/v6.5-DISPATCH-RULE.md` states the seam. A committed check asserts that every v6.5 plan
+     carries a permitted-paths section and that every existing-file path listed in one lies inside the
+     seam. The baseline of the WREG-01 test set is committed before the first source edit.
+  2. The `decision_state` -> `code` mapping and the `applicability_source` stamp are given by the
+     developer at a blocking checkpoint, recorded verbatim, and never chosen by an agent. A test asserts
+     that no decision other than APPLICABLE yields `RESOLVED_APPLICABLE`.
+  3. A test re-derives `docs/run_service/PINNED_APPLICABILITY_RECORDS.json` byte-for-byte from the
+     vendored copy and the classification record. It asserts 21 records whose ids equal
+     `APPROVED_CONTROL_IDS`, all uniformly stamped, each citing 1544dc1, the v2 path and `e8637ed0aa`.
+  4. The builder is pure bytes-in: no git, subprocess or environment access, proven by an import and
+     name check with a load-bearing leg.
+  5. `git diff --quiet` holds over the 45 byte-pinned files, the `demo1a_*`/`demo1b_*` modules, the
+     approved profile and `.gitignore`. Any WREG-01 outcome change is put to the developer per test.
+**Plans**: TBD
+
+### Phase 63: Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate
+**Goal**: The run service binds applicability only to 2.0.3 (Q3): the records sha pin in
+`run_service_entry.py` and `tests/test_run_service_applicability_pin.py`, and the citation identity in
+`run_service_request.py` and `_applicability_bound`. A records file citing 62a8955 or blob 26197f68 is
+refused. The approved profile `347364b8` stays unchanged, and the split between its `ems_pin` and the
+applicability authority is recorded and enforced (Q4). The not-wired gate is narrowed so that only the
+builder and its tests name the reader (Q5, Q7). The run-service import closure and the crash-matrix
+module lists do not change.
+**Depends on**: Phase 62
+**Requirements**: WBIND-01, WSPLIT-01, WGATE-01, WREG-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The run service accepts the Phase 62 records file. A committed negative control shows that a
+     records file citing 62a8955 / 26197f68 is refused with a named stop.
+  2. A named test shows that the profile `ems_pin` (62a8955) and the applicability authority (2.0.3)
+     are each checked in their own place. The profile file and its ruling record are byte-unchanged,
+     and a committed record states the split as ruled at Q4.
+  3. `tests/test_ems_v2_decision_reader_purity.py` admits `ems_v2_run_records.py` and its tests as the
+     only names of the reader, and asserts the reader is outside every `run_service_*` import closure,
+     each with a load-bearing leg.
+  4. `RUN_SERVICE_IMPORT_CLOSURE`, `ENTRY_FIRST_PARTY`, `MEASURED_CLOSURE` and the crash-matrix module
+     lists are unchanged. `tests/test_run_service_pins.py` passes.
+  5. Any WREG-01 outcome change against the Phase 62 baseline is named by a Phase 63 plan or put to the
+     developer per test.
+**Plans**: TBD
+
+### Phase 64: Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite
+**Goal**: With the 21 controls now APPLICABLE, their evaluators run. Every expected or golden output that
+changes is regenerated by script, for example `EXPECTED_COUNTS*.json`,
+`docs/run_service/TERMINAL_RECORD_GOLDEN.json` and the fixture-run goldens. Each is shown as a
+before/after diff at a blocking `checkpoint:human-verify`, and accepted only by the developer's ruling for
+that file (Q6). WREG-01 is verified here. The full governed six-shard suite then runs once in the
+background, before the milestone audit (Q12).
+**Depends on**: Phase 63
+**Requirements**: WOUT-01, WREG-01 (verified here)
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Every changed output file has a before/after diff and a verbatim developer ruling, one per file. A
+     file left unruled is not changed, and the phase pauses. No ruling is agent-authored or
+     auto-advanced.
+  2. The accepted outputs are regenerated by a committed script, and the tests that read them pass at
+     the phase end.
+  3. A written record states the WREG-01 result for each of phases 62, 63 and 64. Every outcome change
+     is either named by a plan, accepted under WOUT-01, or ruled per test by the developer.
+  4. The full governed suite has run once at the phase end. Its result is recorded, and any outcome
+     change in it has been put to the developer.
+  5. `git diff --quiet` holds over the 45 byte-pinned files, the `demo1a_*`/`demo1b_*` modules, the
+     approved profile and `.gitignore`.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -2854,6 +2962,9 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 59. Verify and Vendor -- EMS Verify Record, 2.0.3 Byte-Copy & Pin Record | v6.4 | 8/8 | Complete | 2026-11-21 |
 | 60. Target Classification -- Schema & RiskMVP Eight-Fact Record | v6.4 | 13/13 | Complete | 2026-11-21 |
 | 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 15/15 | Complete | 2026-11-22 |
+| 62. Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File | v6.5 | 0/TBD | Not started | - |
+| 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 0/TBD | Not started | - |
+| 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

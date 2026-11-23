@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 milestone: v6.5
 milestone_name: EMS 2.0.3 Wiring
 status: planning
-stopped_at: v6.5 OPENED 2026-11-22 (/gsd-new-milestone after the developer's /gsd-quick instruction; start rulings Q0-Q12 in .planning/v6.5-MILESTONE-START-RULINGS.md, 7f408e4c3e Q0-Q8, c0256d6476 Q9-Q10, Q11-Q12 in the opening commit); requirements approved (Q11); phases 62-64 (Q8); roadmap not yet created; next - roadmap approval, then /gsd-discuss-phase 62. Fixture-only (Q1); nothing authorizes a run. This file written by hand, no state.* helper. Previously: v6.4 SHIPPED 2026-11-22 -- closed by hand on the developer's instruction 'close v6.4' and rulings C1-C4 (.planning/v6.4-CLOSE-RULINGS.md, 21c43436d8); audit tech_debt 43a18d3870; local annotated tag v6.4, not pushed; META-64 and the audit's tech debt carried; no milestone open. Previously: Phase 61 COMPLETE 2026-11-22 -- 15/15 plans (61-06..15 gap closure over five review rounds, R61E-01..05; R5 0C/0W/1I); phase-end runs A 1089 / B 348 / C 289 / D 14, CHANGES 0 (EV61-E ea9e1b5b0d), no finding (EV61-X 2a3ba569eb); EREG-01 record for Phases 59-61 (EV61-W 9ee825e38b); 61-VERIFICATION.md passed 5/5 after V61-01..02 (48637a642d); EREAD-01, EVIEW-01, EREG-01 ticked (79d16005e9). All three v6.4 phases complete; milestone close not started.
+stopped_at: v6.5 OPENED 2026-11-22 (/gsd-new-milestone after the developer's /gsd-quick instruction; start rulings Q0-Q12 in .planning/v6.5-MILESTONE-START-RULINGS.md, 7f408e4c3e Q0-Q8, c0256d6476 Q9-Q10, Q11-Q12 in the opening commit); requirements approved (Q11); roadmap approved (Q13; phases 62-64, Q8; 8/8 requirements mapped); next - /gsd-discuss-phase 62. Fixture-only (Q1); nothing authorizes a run. This file written by hand, no state.* helper. Previously: v6.4 SHIPPED 2026-11-22 -- closed by hand on the developer's instruction 'close v6.4' and rulings C1-C4 (.planning/v6.4-CLOSE-RULINGS.md, 21c43436d8); audit tech_debt 43a18d3870; local annotated tag v6.4, not pushed; META-64 and the audit's tech debt carried; no milestone open. Previously: Phase 61 COMPLETE 2026-11-22 -- 15/15 plans (61-06..15 gap closure over five review rounds, R61E-01..05; R5 0C/0W/1I); phase-end runs A 1089 / B 348 / C 289 / D 14, CHANGES 0 (EV61-E ea9e1b5b0d), no finding (EV61-X 2a3ba569eb); EREG-01 record for Phases 59-61 (EV61-W 9ee825e38b); 61-VERIFICATION.md passed 5/5 after V61-01..02 (48637a642d); EREAD-01, EVIEW-01, EREG-01 ticked (79d16005e9). All three v6.4 phases complete; milestone close not started.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-22
-last_activity_desc: Milestone v6.5 EMS 2.0.3 Wiring opened (2026-11-22) -- requirements approved; roadmap next.
+last_activity_desc: v6.5 roadmap approved (Q13), phases 62-64; next /gsd-discuss-phase 62.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 3
@@ -16,6 +16,7 @@ progress:
   completed_plans: 0
   percent: 0
 # v6.5 opened 2026-11-22: progress derived by hand -- phases 62-64 ruled at Q8 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
+# 2026-11-22: v6.5 roadmap approved (Q13), phases 62-64 (3), plans TBD -> total_phases 3, plans 0/0, percent 0.
 # The v6.4 derivation below is history (shipped 3/3, 36/36).
 # v6.4 opened 2026-11-20: progress derived by hand -- phases 59-61 ruled at Q12 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-20: Phase 59 planned, 6 plans (59-01..06) -> plans 0/6; percent unchanged (phases).
@@ -352,7 +353,7 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 Phase: Not started (roadmap pending; phases 62-64 ruled at Q8)
 Plan: —
-Status: Requirements approved (Q11); roadmap next
+Status: Roadmap approved (Q13); ready to discuss Phase 62
 Last activity: 2026-11-22 — Milestone v6.5 started
 
 *Prior position (v6.4), retained as written; it records the v6.4 close:*

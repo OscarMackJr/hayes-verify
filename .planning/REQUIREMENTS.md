@@ -1,123 +1,130 @@
-# Requirements: Hayes Verify — EMS 2.0.3 Decision Reader
+# Requirements: Hayes Verify — EMS 2.0.3 Wiring
 
-**Defined:** 2026-11-20
-**Milestone:** v6.4 EMS 2.0.3 Decision Reader
+**Defined:** 2026-11-22
+**Milestone:** v6.5 EMS 2.0.3 Wiring
 **Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 
-The v6.3 requirements are archived at `.planning/milestones/v6.3-REQUIREMENTS.md`.
+The v6.4 requirements are archived at `.planning/milestones/v6.4-REQUIREMENTS.md`.
 
 ## Where these come from
 
 | Source | What is drawn from it |
 |---|---|
-| The EMS-2.0.3 re-pin rulings E1-E5, `.planning/EMS-2.0.3-REPIN-RULING.md` (aca959a35f E1-E3, b3246a3762 E4-E5) | **Binding.** Re-pin `62a8955` -> `1544dc19ba235d732c832d1651895550ed5a265d` only once the notice's three verify steps print PASS, the output recorded first (E1), the condition kept (E5); open v6.4 for it (E2); read the published v2 shape, apply the three consumption rules and carry the eight classification facts, each value the developer's (E4). E3 is superseded by E4 and kept as history |
-| v6.4 start rulings Q1-Q13, `.planning/v6.4-MILESTONE-START-RULINGS.md` (c5f4072703 Q1-Q4, 5739ec097e Q5-Q12, deda78fbbe Q13) | **Binding.** Fixture-only (Q1); named "v6.4 EMS 2.0.3 Decision Reader" (Q2); targeted tests + audit, no gate packet and no full governed suite (Q3); the code scoped first (Q4); a new 2.0.3 pin + reader, v1 chain unedited (Q5); the developer shows the v2 content and a copy is vendored (Q6); a new target classification record (Q7); a committed decision view, not wired in (Q8); new files only (Q9); verbatim verify record + check (Q10); red tests to the developer one by one (Q11); phases 59-61 (Q12); the summary confirmed (Q13) |
-| The code scoping pass (read-only Explore subagent at c5f4072703; load-bearing claims re-checked by the orchestrator) | Design input only. The forks it found were ruled at Q5-Q12 |
-| The v6.3 close rulings (df1d4aaa43) and audit (`.planning/v6.3-MILESTONE-AUDIT.md`, c49c9f0cf0) | **Binding, not edited, re-opened or re-ruled.** NEXT and NEXT_NONE keep the v6.0 selections |
+| v6.5 start rulings Q0-Q10, `.planning/v6.5-MILESTONE-START-RULINGS.md` (7f408e4c3e Q0-Q8, c0256d6476 Q9-Q10) | **Binding.** A milestone, not a quick task (Q0). Fixture-only, with no run request (Q1). Only the run service is wired (Q2). 2.0.3 replaces v1 in the run service (Q3). Profile `347364b8` is kept and the profile/authority split is ruled (Q4). An offline `ems_v2_` builder writes the same 8-key records (Q5). Every changed output is ruled per file at a blocking checkpoint (Q6). v6.4 Q5/Q8/Q9 are superseded within the seam only (Q7). Phases 62/63/64 (Q8). The summary is confirmed (Q9). Research is done per phase (Q10) |
+| The code scoping pass (a read-only Explore subagent at `b44670ea8d`; the orchestrator re-checked the records-file and control-id claims) | Design input only. The forks it found were ruled at Q2-Q7 |
+| The v6.4 records: start rulings Q1-Q15, content rulings E1-E5, close rulings C1-C4 (21c43436d8), audit 43a18d3870 | **Not edited.** v6.4 Q5, Q8 and Q9 are superseded for v6.5 by Q7, within the Q2 seam only |
 | CLAUDE.md § Scope (unamended) | **Binding.** No live run, live acquisition, run request, push, merge, dispatch, activation or promotion in any phase |
 
-**Each requirement implements a named ruling.** The ruling is cited in brackets at the end of each
-requirement. Where a ruled option left a choice to the phase, the requirement says so and picks
-nothing further. An edit to an existing file, or an existing test a new file turns red, is a finding
-for the developer, never fixed silently (Q9, Q11).
+**Each requirement implements a named ruling.** The ruling is cited in brackets at the end of each requirement. Where a
+ruled option left a choice to the phase, the requirement says so and picks nothing further. Any existing test whose
+outcome changes against the baseline is put to the developer for a ruling, never repaired silently.
 
-**Ids.** v6.4 ids carry an `E` prefix (EGOV, EVER, EPIN, EFACT, EREAD, EVIEW, EREG) so that none
-collides with an earlier milestone's ids (the earlier `E` ids ENTRY, EVAL and EXEC are distinct); the
-re-pin rulings E1-E5 are cited as rulings, not requirement ids.
+**Ids.** v6.5 ids carry a `W` prefix: WGOV, WBLD, WREC, WBIND, WSPLIT, WGATE, WOUT and WREG. None is used anywhere in
+the tree.
 
-**Paths (Q9).** New files only: `src/hayes_verify/ems_v2_decision_reader.py`,
-`schemas/ems_v2_*.schema.json`, `tests/test_ems_v2_*.py`, `tests/fixtures/ems_v2/` and `docs/ems_v2/`,
-plus `.planning/` records. No existing `src/`, `schemas/`, `tests/` or `scripts/` file is edited, and
-`.gitignore` is never touched.
+**Seam (Q2, Q7).** These paths may be edited:
 
-## v6.4 Requirements
+- `src/hayes_verify/run_service_entry.py` and `src/hayes_verify/run_service_request.py`
+- `docs/run_service/PINNED_APPLICABILITY_RECORDS.json`
+- the tests of those three files
+- `tests/test_ems_v2_decision_reader_purity.py` (the not-wired gate)
+- the expected and golden outputs that change, each accepted under WOUT-01
 
-### EGOV / EVER / EPIN — Verify and vendor (Phase 59)
+New files carry an `ems_v2_` prefix. These are never edited: the 45 files byte-pinned by `tests/test_run_service_pins.py`,
+any `demo1a_*`/`demo1b_*` module, the approved profile `docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json`, and
+`.gitignore`.
 
-- [x] **EGOV-01**: `.planning/v6.4-DISPATCH-RULE.md` records the v6.4 dispatch rule, stating Q9 "New
-  files only" with the exact permitted paths above (any edit to an existing file, or any existing test a
-  new file turns red, is a finding for the developer) and Q11 (a baseline measured before the first
-  edit; any test whose outcome changes against it put to the developer per test, never repaired
-  silently); a committed check asserts that every v6.4 plan carries its permitted-paths section.
-  [Q9, Q11]
-- [x] **EVER-01**: The output of the developer's three EMS verify steps (`--validate --at-pin` at
-  `1544dc1`; plain `--validate` at `87a46d1` or later; the notice check, per EMS
-  `docs/DEMO3_W1_REQ_001_NOTICE_2_0_3.md` "How to verify"), run by the developer with `!` and never by
-  an agent, is committed verbatim by script in a Phase 59 record; a committed check asserts three PASS
-  results and the pin sha `1544dc19ba235d732c832d1651895550ed5a265d`. A non-PASS stops for the
-  developer. [E1, E5, Q10]
-- [x] **EPIN-01**: Only after EVER-01's check passes: a byte-copy of the 2.0.3 authority, shown by the
-  developer with `!`, is committed under `tests/fixtures/ems_v2/` with its git blob id; a test checks it
-  against `../ems` at the pin when pytest runs; and a committed pin record under `docs/ems_v2/` declares
-  `1544dc19ba235d732c832d1651895550ed5a265d` the current Hayes applicability pin. The shipped v1 chain
-  (approved profile, run service, goldens, `CONFIRMED_EMS_PIN`, `RECORDED_EMS_PIN`) keeps `62a8955`
-  unedited. [Q5, Q6, E1]
+## v6.5 Requirements
 
-### EFACT — Target classification (Phase 60)
+### WGOV — Governance (Phase 62)
 
-- [x] **EFACT-01**: A new schema `schemas/ems_v2_target_classification.schema.json` requires all eight
-  facts (`production`, `internet_exposed`, `contains_customer_data`, `ai_enabled`, `owner`, `tier`,
-  `service_criticality`, `data_classification`), each `KNOWN_TRUE`, `KNOWN_FALSE` or `UNKNOWN`, and a
-  committed record carries them for RiskMVP at `42aa362c76980a934fbaa470e603b48c7ef4b0b7`. No pinned
-  schema or contract is edited. If the vendored v2 document gives a fact another value form, that is a
-  finding for the developer at the phase, not an agent choice. [Q7, E4]
-- [x] **EFACT-02**: Each of the eight values is given by the developer one at a time at a blocking human
-  checkpoint, never auto-approved, and recorded verbatim; no agent infers or defaults a value; a fact
-  left `UNKNOWN` keeps a rule-based control at `APPLICABILITY_UNRESOLVED`. [E4, Q7]
+- [ ] **WGOV-01**: `.planning/v6.5-DISPATCH-RULE.md` records the seam above and the rule that an existing file is
+  edited only when the plan that edits it lists it. A committed check asserts two things:
+  - every v6.5 plan carries a permitted-paths section;
+  - every existing-file path that section lists lies inside the seam.
 
-### EREAD / EVIEW — Decision reader (Phase 61)
+  A baseline of the WREG-01 test set is measured before the first edit. [Q2, Q7]
 
-- [x] **EREAD-01**: A new module `src/hayes_verify/ems_v2_decision_reader.py` reads the v2 authority
-  shape at the pin and applies the three consumption rules exactly: `NO_RULE_WILL_BE_PUBLISHED` is a
-  decision, never "not applicable"; `NOT_YET_DECIDED` shows as undecided; `UNKNOWN` never resolves to
-  not-applicable. It takes the EFACT-01 record as input. Tests use synthetic throwaway repos (the D22-08
-  precedent) and the vendored copy. [E4, Q6, Q7]
-- [x] **EVIEW-01**: A committed decision view under `docs/ems_v2/` over the 80 controls shows each
-  control's decision state, and is regenerated and checked by a test; it is not wired into the
-  evaluators or the run service. [Q8]
+### WBLD / WREC — Translation (Phase 62)
 
-### EREG — Regression (each phase; verified in Phase 61)
+- [ ] **WBLD-01**: A new module `src/hayes_verify/ems_v2_run_records.py` turns the v6.4 reader's decisions for the 21
+  `APPROVED_CONTROL_IDS` into the existing closed 8-key applicability record. Each record carries:
+  - a citation to commit `1544dc19ba235d732c832d1651895550ed5a265d`, path
+    `registry/archive_assessment_applicability_authority_v2.json` and blob `e8637ed0aa`;
+  - a new `applicability_source` stamp;
+  - a `code` mapped from the decision.
 
-- [x] **EREG-01**: No existing test changes outcome against a baseline measured before the first edit.
-  Each phase runs its own tests plus the pin, applicability, demo1a/1b and run_service pin tests:
-  `tests/test_run_service_pins.py`, `tests/test_demo1a_applicability_resolution.py`,
-  `tests/test_run_service_applicability_pin.py`, `tests/test_demo3_w1_reach.py`,
-  `tests/test_demo1a_w1_diagnosis.py`, `tests/test_run_service_crash_matrix.py`,
-  `tests/test_demo1a_target_allowlist_pins.py`, `tests/test_demo3_debt_pins.py`,
-  `tests/test_demo1a_certification.py` and `tests/test_v62_closing_packet.py`. Any change is put to
-  the developer per test. The milestone ends with the audit and close rulings, with no gate packet and
-  no full governed suite. [Q11, Q3]
+  The exact `decision_state` -> `code` mapping and the stamp value are put to the developer at the phase, never
+  chosen by an agent. A decision that is not APPLICABLE never becomes `RESOLVED_APPLICABLE`. It is pure bytes-in,
+  with no git, subprocess or environment access. [Q3, Q5]
+- [ ] **WREC-01**: The builder's output replaces `docs/run_service/PINNED_APPLICABILITY_RECORDS.json`. A test
+  re-derives the file byte-for-byte from the vendored copy and the classification record, and asserts that all 21
+  records are uniformly stamped and that their ids equal `APPROVED_CONTROL_IDS`. The v1 file's bytes stay recoverable
+  from git history only. [Q5]
+
+### WBIND / WSPLIT / WGATE — Binding switch (Phase 63)
+
+- [ ] **WBIND-01**: The run service binds applicability only to 2.0.3: the sha pin in `run_service_entry.py` and
+  `tests/test_run_service_applicability_pin.py`, and the citation identity checked in `run_service_request.py` and in
+  `_applicability_bound`. A records file citing 62a8955 or blob 26197f68 is refused, with a committed negative
+  control. The run-service import closure and the crash-matrix module lists are unchanged. [Q3, Q5]
+- [ ] **WSPLIT-01**: The approved profile `347364b8` and its ruling record are unchanged. A committed record states
+  that the profile's `ems_pin` (62a8955) governs control selection and that the applicability authority (2.0.3) is
+  bound separately. The binding check enforces each pin in its own place, and a named test proves it. [Q4]
+- [ ] **WGATE-01**: The not-wired gate is narrowed. `ems_v2_decision_reader` may be named only by
+  `ems_v2_run_records.py` and its tests, and the reader stays outside every `run_service_*` import closure. Both
+  points are asserted by `tests/test_ems_v2_decision_reader_purity.py` with a load-bearing leg. [Q5, Q7]
+
+### WOUT — Outcomes (Phase 64)
+
+- [ ] **WOUT-01**: Every expected or golden output that changes because the 21 controls now reach their evaluators
+  is regenerated by script, for example `EXPECTED_COUNTS*.json`, `docs/run_service/TERMINAL_RECORD_GOLDEN.json` and
+  the fixture-run goldens. Each is shown as a before/after diff at a blocking `checkpoint:human-verify`, with one
+  ruling per file, recorded verbatim. It is never accepted by an agent or auto-advanced. A file left unruled stays
+  unchanged, and the phase pauses. [Q6]
+
+### WREG — Regression (each phase; verified in Phase 64)
+
+- [ ] **WREG-01**: An existing test may change outcome against the WGOV-01 baseline only in two cases: a test named
+  by a WBIND/WGATE/WOUT plan, or a golden accepted under WOUT-01. Any other change is put to the developer for each
+  test. These hold at every phase end:
+  - `git diff --quiet` over the 45 byte-pinned files, the `demo1a_*`/`demo1b_*` modules, the approved profile and
+    `.gitignore`;
+  - `tests/test_run_service_pins.py` passes.
+
+  Each phase end runs the targeted tests. The full governed six-shard suite runs once, in the background, in Phase 64
+  after the WOUT-01 rulings and before the audit, and any outcome change it shows is put to the developer. [Q2, Q7, Q12]
 
 ## Out of Scope
 
 | Item | Why |
 |---|---|
 | Any live run, live acquisition or run request; any CLAUDE.md edit or Scope amendment | Q1; CLAUDE.md § Scope |
-| Moving `CONFIRMED_EMS_PIN`, `RECORDED_EMS_PIN` or any v1 constant, the approved profile, `PINNED_APPLICABILITY_RECORDS.json`, a golden or any pinned record | Q5: the v1 chain keeps `62a8955` as recorded history until a later ruling rewires it |
-| Wiring the reader or the decision view into the evaluators or the run service | Q8 |
-| Editing any existing `src/`, `schemas/`, `tests/` or `scripts/` file; touching `.gitignore` | Q9: new files only |
-| Any pin write, vendored copy or pin record before the three verify steps PASS | E1, E5, Q10 |
-| A gate packet or the full governed six-shard suite | Q3: targeted tests + audit |
-| NEXT/NEXT_NONE | Start rulings, "Relation to earlier records": they keep the v6.0 selections |
-| Editing the v6.3 close rulings, the v6.3 audit or the E1-E5 record | Start rulings, "Relation to earlier records" |
+| Rewiring `demo1a_run_entrypoint`, `demo1b_evidence_acquisition` or any `demo1a_*`/`demo1b_*` module; moving `OPENING_COMMIT` or any of the 45 byte pins | Q2 |
+| A dual v1/v2 path in the run service | Q3 |
+| A new or re-approved profile; any change to `347364b8` or to the records that pin it | Q4 |
+| Importing the reader at run time; any change to the run-service import closure or the crash-matrix lists | Q5 |
+| Any output accepted without a per-file developer ruling | Q6 |
+| Editing the v6.4 records (start, content and close rulings, the audit) | Start rulings, "Relation to earlier records" |
+| Touching `.gitignore` | Q7; a pinned population path |
 | Push, merge, workflow dispatch, binding activation, evidence promotion or target mutation | CLAUDE.md § Scope |
-| The developer's uncommitted CLAUDE.md swap and the `tests/demo3_run_request_draft.py` re-pin | The developer's own; not agent work, left uncommitted |
-| Any agent command or change in the `../ems` sibling tree | E1 (the verify steps are the developer's, run with `!`); Q6 |
+| The developer's uncommitted CLAUDE.md swap and the other modified tracked paths | The developer's own; not agent work, left uncommitted |
+| Any agent command or change in the `../ems` sibling tree | CLAUDE.md; v6.4 E1 |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |---|---|---|
-| EGOV-01 | Phase 59 | Complete (c7fb8fe14d: v6.4-DISPATCH-RULE.md; 59-DISPATCH-CHECK PLANS 8 PROBLEMS 0, SELF-TEST 99/99 at e99e08733c) |
-| EVER-01 | Phase 59 | Complete (42d8dc050d: 59-EVER01-RECORD.md, paste disclosed under D59-01; b550b89523: tests/test_ems_v2_verify_record.py) |
-| EPIN-01 | Phase 59 | Complete (544f011779: copy, blob e8637ed0aa, sidecar and pin record under docs/ems_v2/ per R59-02; dc362449fb: tests/test_ems_v2_pin_copy.py) |
-| EFACT-01 | Phase 60 | Complete (f28e3aceec + 147ea67e89: schemas/ems_v2_target_classification.schema.json and tests/test_ems_v2_target_classification.py; 505ab3eb08: docs/ems_v2/ems_v2_target_classification_riskmvp_42aa362c.json; 60-VERIFICATION.md SC1 verified) |
-| EFACT-02 | Phase 60 | Complete (26c03b482f: 60-EFACT02-RULING.md, eight answers through the orchestrator's own AskUserQuestion, committed alone; authorship confirmed by the developer at V60-01, a1865c6373; test_the_committed_record_matches_the_ruling) |
-| EREAD-01 | Phase 61 | Complete (75980ad9d9: src/hayes_verify/ems_v2_decision_reader.py and tests/test_ems_v2_decision_reader.py; e76eff2c36: tests/test_ems_v2_decision_reader_purity.py; review gap closures 8e1211d468, 28ef73d410, 9abc2bf555, 91fb0e36ca, 134967be60, d391c484ed; fifth review 0C/0W a14026f69e; 61-05 run C 289 passed, ea9e1b5b0d) |
-| EVIEW-01 | Phase 61 | Complete (4b01d7bb52: docs/ems_v2/ems_v2_decision_view_riskmvp_42aa362c.md and tests/test_ems_v2_decision_view.py, byte-regenerated; not wired: `git grep -l ems_v2_decision_reader -- src` lists only the module, 61-EREG-RESULT.md, ea9e1b5b0d) |
-| EREG-01 | Phases 59-61 (verified in Phase 61) | Complete (9ee825e38b: 61-EREG01-RECORD.md, RUNS A B / CHANGES 0 for Phases 59 (59-EREG-SC5-RESULT.md), 60 and 61; no finding in any phase, the rulings records 59/60/61-EREG-RULINGS.md say no question was asked) |
+| WGOV-01 | Phase 62 | Pending |
+| WBLD-01 | Phase 62 | Pending |
+| WREC-01 | Phase 62 | Pending |
+| WBIND-01 | Phase 63 | Pending |
+| WSPLIT-01 | Phase 63 | Pending |
+| WGATE-01 | Phase 63 | Pending |
+| WOUT-01 | Phase 64 | Pending |
+| WREG-01 | Phases 62-64 (verified in Phase 64) | Pending |
 
 ---
-*Requirements defined: 2026-11-20 under the EMS-2.0.3 re-pin rulings E1-E5 and the v6.4 start rulings
-Q1-Q13; wording is the orchestrator's, presented to the developer for approval.*
+*Requirements defined: 2026-11-22 under the v6.5 start rulings Q0-Q10. The wording is the orchestrator's, presented
+to the developer for approval.*

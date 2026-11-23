@@ -36,3 +36,25 @@ committed (e256f4d688).
 **Free-text notes (verbatim):** none
 
 The ruling covers CR62R2-WR-01..03 (fixed in 62-08 by an allowlist) and CR62R2-IN-01..04 (carried). Nothing else.
+
+## R62E-03 -- disposition of the round-3 review findings
+
+Asked the same way (orchestrator's own AskUserQuestion, no subagent relayed), 2026-11-23, after 62-REVIEW-R3.md was
+committed (bf09e491ed).
+
+**Question as asked:** Round-3 review of gap plan 62-08 (62-REVIEW-R3.md, bf09e491ed) closed the round-2 escapes by name, but found three new Warnings and 0 Critical. CR62R3-WR-01: `match`/`case C(attr=p)` class patterns read attributes from strings the gate never sees, so contrived code using only allowlisted names can reach Path.home, write_bytes and os.environ/system. CR62R3-WR-02: write_staged can export a writer-only capability via `global` or attribute assignment. CR62R3-WR-03: the forbidden-name disjointness test omits write_bytes/replace/load_inputs, so it is weaker than it reads. The builder itself has none of these constructs; they are escapes a future edit could use. Your R62E-02 said 're-review once, then verify', but these new findings were not covered by it. How should they be handled?
+
+**Options offered, in order:**
+- "Carry R3, verify now (Recommended)" -- Hold to the one-re-review limit: carry CR62R3-WR-01..03 and IN-01 as debt to Phase 63 (with the suggested fix, a node-type allowlist that refuses match/global/attribute assignment), and proceed to verification and closing Phase 62. Each round so far has found a new escape class.
+- "Gap plan 62-09, node allowlist" -- One more gap plan: the scope gate also allowlists AST node types (refusing Match, Global/Nonlocal and attribute stores other than self.problems) and pins the nine writer-only names in the disjointness test. Then one more review round before verifying.
+- "Stop the phase" -- Leave Phase 62 open and stopped here; decide later.
+
+**Option selected (verbatim):** "Carry R3, verify now (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+The ruling covers CR62R3-WR-01..03 and CR62R3-IN-01 (carried to Phase 63 as debt). Nothing else.
+
+## Carried debt (for Phase 63)
+
+- CR62-IN-01..07 (R62E-01), CR62R2-IN-01..04 (R62E-02), CR62R3-WR-01..03 and CR62R3-IN-01 (R62E-03).

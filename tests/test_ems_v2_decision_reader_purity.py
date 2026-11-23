@@ -257,6 +257,101 @@ def test_the_not_wired_walk_is_load_bearing(tmp_path: Path) -> None:
     assert scanned == 1, scanned
 
 
+# WGATE-01, D63-05: the tests half of the not-wired gate is an exact path list (measured).
+READER_NAMERS_TESTS: Final[tuple[str, ...]] = (
+    "tests/test_ems_v2_decision_reader.py",
+    "tests/test_ems_v2_decision_reader_purity.py",
+    "tests/test_ems_v2_decision_view.py",
+    "tests/test_ems_v2_run_records.py",
+    "tests/test_ems_v2_run_records_purity.py",
+)
+RUN_SERVICE_MODULE_GLOB: Final[str] = "run_service_*.py"
+
+
+def not_wired_problems(hits: list[str], admitted: tuple[str, ...]) -> list[str]:
+    """The hits against the admitted paths as an exact set: `extra: <path>` for each hit not
+    admitted, then `missing: <path>` for each admitted path not hit."""
+    extra = [f"extra: {path}" for path in hits if path not in admitted]
+    missing = [f"missing: {path}" for path in admitted if path not in hits]
+    return extra + missing
+
+
+def test_no_other_test_module_names_the_decision_reader() -> None:
+    hits, scanned = files_naming_the_reader(REPO_ROOT / "tests")
+    assert not_wired_problems(hits, READER_NAMERS_TESTS) == [], hits
+    assert hits == list(READER_NAMERS_TESTS)
+    assert scanned >= 340, scanned
+
+
+def test_the_test_side_not_wired_walk_is_load_bearing(tmp_path: Path) -> None:
+    tests_root = tmp_path / "tests"
+    (tests_root / "__pycache__").mkdir(parents=True)
+    for admitted in READER_NAMERS_TESTS:
+        (tmp_path / admitted).write_bytes(b"# ems_v2_decision_reader\n")
+    (tests_root / "__pycache__" / "x.py").write_bytes(b"# ems_v2_decision_reader\n")
+    planted = tests_root / "test_planted.py"
+    planted.write_bytes(b"from hayes_verify import ems_v2_decision_reader\n")
+    hits, scanned = files_naming_the_reader(tests_root)
+    assert not_wired_problems(hits, READER_NAMERS_TESTS) == ["extra: tests/test_planted.py"]
+    assert scanned == 6, scanned
+    planted.unlink()
+    hits, scanned = files_naming_the_reader(tests_root)
+    assert not_wired_problems(hits, READER_NAMERS_TESTS) == [], hits
+    assert scanned == 5, scanned
+    dropped = READER_NAMERS_TESTS[2]
+    (tmp_path / dropped).write_bytes(b"# no reader name here\n")
+    hits, scanned = files_naming_the_reader(tests_root)
+    assert not_wired_problems(hits, READER_NAMERS_TESTS) == [f"missing: {dropped}"], hits
+    assert scanned == 5, scanned
+
+
+def reader_closure_problems(closure_names: set[str]) -> list[str]:
+    """One problem when the reader's module name is in `closure_names`, else none."""
+    return [f"reader in closure: {MOD_NAME}"] if MOD_NAME in closure_names else []
+
+
+def _run_service_module_names() -> list[str]:
+    package = REPO_ROOT / "src" / "hayes_verify"
+    return [
+        f"hayes_verify.{path.stem}"
+        for path in sorted(package.glob(RUN_SERVICE_MODULE_GLOB))
+    ]
+
+
+def test_the_reader_is_outside_every_run_service_import_closure() -> None:
+    """The entry closure holds every `run_service_*` module, so it is a superset of each of
+    their closures; the reader is outside it."""
+    closure = crash._run_service_import_closure()
+    modules = _run_service_module_names()
+    assert len(modules) == 8, modules
+    assert [name for name in modules if name not in closure] == [], sorted(closure)
+    assert reader_closure_problems(set(closure)) == []
+    assert tuple(sorted(closure)) == crash.RUN_SERVICE_IMPORT_CLOSURE
+
+
+def test_the_closure_check_is_load_bearing() -> None:
+    planted = crash._hayes_imports(
+        ast.parse("from hayes_verify import ems_v2_decision_reader\n"), "hayes_verify"
+    )
+    assert MOD_NAME in planted, planted
+    original = crash._hayes_imports
+
+    def wired(tree: ast.Module, package: str) -> list[str]:
+        names = original(tree, package)
+        if package == "hayes_verify" and "hayes_verify.run_service_request" in names:
+            return [*names, MOD_NAME]
+        return names
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(crash, "_hayes_imports", wired)
+        armed = crash._run_service_import_closure()
+        assert MOD_NAME in armed, sorted(armed)
+        assert reader_closure_problems(set(armed)) == [f"reader in closure: {MOD_NAME}"]
+    restored = crash._run_service_import_closure()
+    assert MOD_NAME not in restored, sorted(restored)
+    assert reader_closure_problems(set(restored)) == []
+
+
 def test_the_module_passes_the_crash_matrix_sweeps() -> None:
     findings = sweep_findings(_mod_text())
     assert set(findings) == {

@@ -12,7 +12,8 @@ condition from the reader's Decision, and the two `ems_*` fields are copied from
 entry, read through the reader's public `parse_inputs` (D62-04).
 
 The core is pure over the reader's output: no git, no process, no environment, no network. Only
-`write_staged` touches the filesystem, through pathlib, and only after the whole build succeeded.
+`write_staged` touches the filesystem, through pathlib, and only after the whole build succeeded;
+it writes a sibling temporary file and moves it over the staged file with `Path.replace`.
 On any problem the whole build is refused with every problem listed, and nothing is written. The
 control ids are a parameter; this module names no consumer of its output. It rules on nothing.
 """
@@ -187,7 +188,11 @@ def build_records_bytes(inputs: ReaderInputs, control_ids: tuple[str, ...]) -> b
 
 
 def write_staged(repo_root: Path, control_ids: tuple[str, ...]) -> bytes:
-    """Build the whole file first, then write it to `STAGED_PATH` under `repo_root`."""
+    """Build the whole file first, then write it to a sibling temporary file and move that over
+    `STAGED_PATH` under `repo_root`, so a failed write never leaves a truncated staged file."""
     data = build_records_bytes(load_inputs(repo_root), control_ids)
-    (repo_root / STAGED_PATH).write_bytes(data)
+    target = repo_root / STAGED_PATH
+    tmp = target.with_name(target.name + ".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(target)
     return data

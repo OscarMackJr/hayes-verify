@@ -98,19 +98,48 @@ def _names(problems: tuple[str, ...], control_id: str) -> bool:
     return any(control_id in problem and "not APPLICABLE" in problem for problem in problems)
 
 
+def _staged_problems(data: bytes) -> list[str]:
+    """One problem per failed property of the staged bytes: length, sha256, CR."""
+    problems: list[str] = []
+    if len(data) != STAGED_LENGTH:
+        problems.append(f"length: {len(data)} is not {STAGED_LENGTH}")
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != STAGED_SHA256:
+        problems.append(f"sha256: {digest} is not {STAGED_SHA256}")
+    if b"\r" in data:
+        problems.append("cr: a CR")
+    return problems
+
+
+def _citation_problems(records: dict) -> list[str]:
+    """One problem per record not stamped EMS_AUTHORITY, and one per record whose citations are
+    not exactly the 2.0.3 triple."""
+    problems: list[str] = []
+    for control_id, record in records.items():
+        if record.get("applicability_source") != evaluators.EMS_AUTHORITY:
+            problems.append(f"{control_id}: stamp {record.get('applicability_source')!a}")
+        if record.get("applicability_rule_citations") != WANTED_CITATIONS:
+            problems.append(f"{control_id}: citations are not the 2.0.3 triple")
+    return problems
+
+
 def test_the_staged_records_equal_a_fresh_derivation(inputs: reader.ReaderInputs) -> None:
     staged = STAGED_PATH.read_bytes()
     fresh = rr.build_records_bytes(inputs, APPROVED_CONTROL_IDS)
     assert fresh == staged
-    assert len(staged) == STAGED_LENGTH
-    assert hashlib.sha256(staged).hexdigest() == STAGED_SHA256
-    assert b"\r" not in staged
+    assert _staged_problems(staged) == []
     assert chain.record_bytes(json.loads(staged.decode("utf-8"))) == staged
-    # The digest is load-bearing: one changed byte, in memory only, gives another digest.
+
+
+def test_the_staged_digest_check_is_load_bearing() -> None:
+    """One flipped byte, in memory only: the helper the test above relies on reports it."""
+    staged = STAGED_PATH.read_bytes()
     changed = bytearray(staged)
     changed[len(changed) // 2] ^= 0x01
-    assert bytes(changed) != staged
-    assert hashlib.sha256(bytes(changed)).hexdigest() != STAGED_SHA256
+    problems = _staged_problems(bytes(changed))
+    assert len(problems) == 1, problems
+    assert problems[0].startswith("sha256:"), problems
+    assert _staged_problems(staged) == []
 
 
 def test_the_records_cover_exactly_the_approved_controls(records: dict) -> None:
@@ -123,15 +152,18 @@ def test_the_records_cover_exactly_the_approved_controls(records: dict) -> None:
 
 def test_every_record_is_stamped_and_cites_the_2_0_3_authority(records: dict) -> None:
     assert evaluators.EMS_AUTHORITY == "EMS_AUTHORITY"
-    for control_id, record in records.items():
-        assert record["applicability_source"] == evaluators.EMS_AUTHORITY, control_id
-        assert record["applicability_rule_citations"] == WANTED_CITATIONS, control_id
+    assert _citation_problems(records) == []
     assert demo3_fixture_run.document_kind_of(records) == demo3_fixture_run.PACKAGE_KIND
-    # The citation check is load-bearing: another blob on the first record, in memory only.
+
+
+def test_the_citation_check_is_load_bearing(records: dict) -> None:
+    """Another blob on one record, in a deep copy: the helper reports exactly that record."""
     other = copy.deepcopy(records)
-    first = next(iter(other))
-    other[first]["applicability_rule_citations"][0]["blob"] = "0" * 40
-    assert other[first]["applicability_rule_citations"] != WANTED_CITATIONS
+    target = list(other)[len(other) // 2]
+    other[target]["applicability_rule_citations"][0]["blob"] = "0" * 40
+    problems = _citation_problems(other)
+    assert problems == [f"{target}: citations are not the 2.0.3 triple"], problems
+    assert _citation_problems(records) == []
 
 
 def test_every_record_is_resolved_applicable(records: dict) -> None:
@@ -291,3 +323,55 @@ def test_the_writer_writes_the_staged_bytes_and_refuses_before_writing(tmp_path:
     with pytest.raises(rr.RunRecordsRefusal):
         rr.write_staged(refused, APPROVED_CONTROL_IDS + ("EMS-CTRL-999",))
     assert not (refused / rr.STAGED_PATH).exists()
+
+
+def _listing(directory: Path) -> list[str]:
+    return sorted(path.name for path in directory.iterdir())
+
+
+OLD_STAGED: Final[bytes] = b'{"old": "staged bytes"}\n'
+
+
+def test_a_refused_build_keeps_an_existing_staged_file_and_leaves_no_temporary(
+    tmp_path: Path,
+) -> None:
+    _copy_reader_inputs(tmp_path)
+    target = tmp_path / rr.STAGED_PATH
+    target.write_bytes(OLD_STAGED)
+    before = _listing(target.parent)
+    with pytest.raises(rr.RunRecordsRefusal):
+        rr.write_staged(tmp_path, APPROVED_CONTROL_IDS + ("EMS-CTRL-999",))
+    assert target.read_bytes() == OLD_STAGED
+    assert _listing(target.parent) == before
+
+
+def test_a_successful_write_replaces_the_staged_file_and_leaves_no_temporary(
+    tmp_path: Path,
+) -> None:
+    _copy_reader_inputs(tmp_path)
+    target = tmp_path / rr.STAGED_PATH
+    target.write_bytes(OLD_STAGED)
+    before = _listing(target.parent)
+    data = rr.write_staged(tmp_path, APPROVED_CONTROL_IDS)
+    assert data == STAGED_PATH.read_bytes()
+    assert target.read_bytes() == data
+    assert _listing(target.parent) == before
+
+
+def test_an_interrupted_write_keeps_an_existing_staged_file(tmp_path: Path) -> None:
+    """A write that fails partway, in memory only: the existing staged file is byte-identical,
+    because the builder writes a sibling temporary file and only then moves it over the target."""
+    _copy_reader_inputs(tmp_path)
+    target = tmp_path / rr.STAGED_PATH
+    target.write_bytes(OLD_STAGED)
+
+    def half_then_fail(self: Path, data: bytes) -> int:
+        with self.open("wb") as handle:
+            handle.write(data[: len(data) // 2])
+        raise OSError("the write failed partway")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Path, "write_bytes", half_then_fail)
+        with pytest.raises(OSError, match="failed partway"):
+            rr.write_staged(tmp_path, APPROVED_CONTROL_IDS)
+    assert target.read_bytes() == OLD_STAGED

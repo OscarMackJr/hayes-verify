@@ -1150,6 +1150,9 @@ def self_test(end: str | None) -> int:
     def cut_plans_and_census(t):
         keep = dict(list(sorted(t["plans"].items()))[: MIN_PLANS - 1])
         t["plans"] = keep
+        # Developer ruling 2026-11-23 (orchestrator AskUserQuestion, "Orchestrator fix commit (Recommended)"):
+        # clear the history facts too, so cut-out plans cannot add D9.listed once source commits exist.
+        t["whole"] = []
         t["census"] = [e for e in t["census"] if not PLAN_RE.match(e[0]) or e[0] in keep]
 
     def census_add(rel: str, text: str):

@@ -1157,12 +1157,12 @@ def self_test(end: str | None) -> int:
         return fn
 
     def mod_unlisted(t):
-        t["whole"] = t["whole"] + ["M\t" + MANIFEST]
+        t["whole"] = [x for x in t["whole"] if x != "M\t" + MANIFEST] + ["M\t" + MANIFEST]
         t["whole_mod"] = dict(t["whole_mod"], **{MANIFEST: {"commits": ["c7"], "unlisted": ["c7"]}})
 
     def add_unlisted_at_parent(t):
         p = "tests/test_ems_v2_run_records.py"
-        t["whole"] = t["whole"] + ["A\t" + p]
+        t["whole"] = [x for x in t["whole"] if x != "A\t" + p] + ["A\t" + p]
         t["whole_add"] = dict(t["whole_add"], **{p: {"add_commit": "c8", "listed_at_parent": False}})
 
     def flip_blob(t):

@@ -316,3 +316,35 @@ U1/U2 remain open until the developer rules on the replacement design.
 **Option selected (verbatim):** "Accept both (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV24 -- CR63R5-WR-01 + CR63R5-WR-02, and the correction of RV23's premise (round-5 review 63-REVIEW-R5.md, 9caa05aa5a; WR-01 reproduced by the orchestrator)
+
+**Question as asked:** "Correction first: I told you for RV23 that GIT_COMMON_DIR and GIT_OBJECT_DIRECTORY 'fail closed'. That was wrong. Round 5 (CR63R5-WR-01, reproduced by me) shows either variable, pointed at a scratch object store, makes the hardened read silently return a different record (ruled-line counts 1 1 to 0 0, no error); the planner's test only failed because its store was incomplete. CR63R5-WR-02: overwriting the record's loose object inside .git/objects does the same, with no ref, no commit and no porcelain change. Only git fsck sees it. Both need control of the test's environment or of .git itself, the class you carried in RV18 and RV22. How should they be handled?"
+
+**Options offered, in order:**
+
+- `Carry both with RV18 (Recommended)` -- "No more code in Phase 63. RV23 is corrected for T-63-139 (those two variables do redirect; carried, not 'fail closed'). WR-01/02 are carried to Phase 64 with RV18/RV22, and the false claims (the SUMMARY's 'env scrubbing unneeded', the docstring 'of this repository') are recorded as corrections. Then verifier and close."
+- `Fix WR-01 in 63-11, carry WR-02` -- "A small plan runs git with every GIT_* variable removed (measured to return the real record under both routes) and asserts the env keyword, plus a round-6 review. WR-02 (object-store tampering) is carried with RV18."
+- `Fix both in 63-11` -- "As above, plus the test verifies the object hash chain from the HEAD commit down to the record blob. This is a larger design that needs measurement, a review round, and possibly more routes."
+
+**Option selected (verbatim):** "Carry both with RV18 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Recorded corrections (agent-written, under RV24):**
+
+- RV23's question stated that GIT_COMMON_DIR and GIT_OBJECT_DIRECTORY make the hardened read fail closed. That was false: pointed at a complete scratch object store, either variable makes the read return a different record without error (63-REVIEW-R5.md § CR63R5-WR-01, reproduced by the orchestrator). Under RV24, row T-63-139's accept stands only as carried with the RV18 class, not on a fail-closed premise.
+- 63-10-SUMMARY.md's "No env scrubbing: measured unneeded" and the `_rulings_text` docstring and comment phrase "of this repository" / "neither a foreign repository" overstate the read: the read returns this repository's committed record only while the test's environment and `.git` object store are not controlled by an adversary (RV18/RV22/RV24 class). The closed records and the test file are not edited in Phase 63; the wording fix is carried to Phase 64.
+
+## RV25 -- CR63R5-IN-01
+
+**Question as asked:** "CR63R5-IN-01: the test's expected argv is built from the same REPO_ROOT as the reader, so a wrong REPO_ROOT couldn't be caught (no such defect today). Suggested fix: also compare `git rev-parse --absolute-git-dir` with (REPO_ROOT/.git).resolve(). What should happen to it?"
+
+**Options offered, in order:**
+
+- `Carry to Phase 64 (Recommended)` -- "Info debt. It would go into 63-11 only if a 63-11 runs."
+- `Fold into 63-11 if it runs` -- "Add the check to the plan if WR-01 is fixed in Phase 63; otherwise carry it."
+
+**Option selected (verbatim):** "Carry to Phase 64 (Recommended)"
+
+**Free-text notes (verbatim):** none

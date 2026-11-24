@@ -32,6 +32,7 @@ Reproduction (never a bare interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
+import hashlib
 import re
 import sys
 from pathlib import Path
@@ -1095,6 +1096,146 @@ def test_each_capability_rule_is_load_bearing(rule: str) -> None:
         assert any(disarmed[name] != sids for name, sids in expected.items())
         assert _capability_problems(_mod_text()) == []
     assert _round4_named() == expected
+
+
+BUILDER_AST_SHA256: Final[str] = "ca9abfc83bc50bd3efea4c34daba43deacecc314f10d7c1ba54bc3ccc033dc9e"
+BUILDER_AST_PYTHON: Final[tuple[int, int]] = (3, 12)
+REFUSAL_CLASS_ANCHOR: Final[str] = "class RunRecordsRefusal("
+INIT_DEF_LINE: Final[str] = (
+    "    def __init__(self, problems: list[str] | tuple[str, ...]) -> None:\n"
+)
+PINNED_STORE_LINE: Final[str] = "        self.problems: tuple[str, ...] = tuple(problems)\n"
+UNBOUND_INIT_CALL: Final[str] = "    RunRecordsRefusal.__init__(json, ['p'])\n"
+ROUND4_EDITS: Final[dict[str, tuple[tuple[str, str], ...]]] = {
+    name: edits for name, edits, _expected in ROUND4_PLANTS
+}
+PIN_ROUTES: Final[tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] = (
+    ("cr63_wr01_module_list_append", ROUND4_EDITS["module_list_append"]),
+    ("cr63_wr02_exempt_self_rebind", ROUND4_EDITS["exempt_self_rebind"]),
+    ("rv4_nested_def_closure", ROUND4_EDITS["nested_def_closure_in_writer"]),
+    (
+        "cr63r2_wr01_import_as_self",
+        (
+            (
+                PINNED_STORE_LINE,
+                PINNED_STORE_LINE
+                + "        import json as self\n        self.problems = tuple(problems)\n",
+            ),
+        ),
+    ),
+    (
+        "cr63r2_wr02_posonly_before_self",
+        (
+            (
+                INIT_DEF_LINE,
+                "    def __init__(inst, /, self: object, problems: object = ()) -> None:\n",
+            ),
+        ),
+    ),
+    (
+        "u1_unbound_init_without_super",
+        ((INIT_LINE, ""), (TRANSLATE_LINE, UNBOUND_INIT_CALL + TRANSLATE_LINE)),
+    ),
+    (
+        "u2_shadowed_super",
+        (
+            (
+                REFUSAL_CLASS_ANCHOR,
+                "def super() -> object:\n    return json\n\n\n" + REFUSAL_CLASS_ANCHOR,
+            ),
+            (TRANSLATE_LINE, UNBOUND_INIT_CALL + TRANSLATE_LINE),
+        ),
+    ),
+)
+PIN_COMMENT_EDITS: Final[tuple[tuple[str, str], ...]] = (
+    (REFUSAL_CLASS_ANCHOR, "# RV15 acceptance leg: a comment line\n" + REFUSAL_CLASS_ANCHOR),
+    (TRANSLATE_LINE, "    # an indented comment\n\n" + TRANSLATE_LINE),
+    (WRITE_LINE, WRITE_LINE[:-1] + "   # trailing comment\n"),
+    (CANONICAL_RETURN_LINE, CANONICAL_RETURN_LINE.replace("records, indent", "records,  indent")),
+)
+RULINGS_RECORD: Final[str] = (
+    ".planning/phases/63-binding-switch-run-service-bound-to-2-0-3-profile-split-not-wired-gate/"
+    "63-REVIEW-RULINGS.md"
+)
+RULED_PIN_PREFIX: Final[str] = "**Ruled pin value:** `"
+
+
+def _builder_ast_sha256() -> str:
+    """RV15: sha256 of `ast.dump` of the builder's parsed code, without line or column
+    attributes, so a comment or whitespace edit keeps it and any code edit changes it. The text
+    comes from `_mod_text()`, looked up on this module at call time."""
+    tree = ast.parse(sys.modules[__name__]._mod_text())
+    dump = ast.dump(tree, annotate_fields=True, include_attributes=False)
+    return hashlib.sha256(dump.encode("utf-8")).hexdigest()
+
+
+def _rulings_text() -> str:
+    """RV16: the committed ruling record RULINGS_RECORD, read as UTF-8 bytes."""
+    return (REPO_ROOT / RULINGS_RECORD).read_bytes().decode("utf-8")
+
+
+def _ruled_pin_lines(digest: str) -> int:
+    """RV16: the number of lines of the ruling record that begin with the ruled-pin prefix and
+    `digest` in backticks. A line prefix, not a substring: a digest quoted inside a question
+    does not count. The text comes from `_rulings_text()`, looked up at call time."""
+    head = RULED_PIN_PREFIX + digest + "`"
+    text = sys.modules[__name__]._rulings_text()
+    return sum(1 for line in text.split("\n") if line.startswith(head))
+
+
+def test_the_builder_is_pinned_by_its_parsed_code() -> None:
+    """RV15, "Pin the builder (Recommended)" (63-REVIEW-RULINGS.md, section RV15): the
+    builder's parsed code is pinned by BUILDER_AST_SHA256. Each of the seven leak routes
+    (CR63-WR-01, CR63-WR-02, the RV4 nested-def route, CR63R2-WR-01, CR63R2-WR-02, U1, U2) needs
+    an edit to the builder, and any code edit changes the digest, so this one pin closes them
+    all. The 63-07 gates stay as committed.
+
+    A re-pin is never an agent's call: any edit fails here until the developer rules a re-pin,
+    and the existing builder gates (`_scope_problems`, `_construct_problems`,
+    `_capability_problems`, the hygiene, sweep and allowlist checks) are re-run as a review aid
+    for that ruling. RV16, "Mitigate via ruling record (Recommended)": the pinned value must
+    also begin a `**Ruled pin value:**` line of the committed ruling record, so a re-pin needs
+    a new committed ruling carrying the new digest. That raises the bar for a re-pin; it does
+    not prove that a human ruled it. The `ast.dump` text can change between Python versions,
+    so moving the venv off Python 3.12 can change the digest and needs a re-pin ruling too;
+    BUILDER_AST_PYTHON makes that trip explicit.
+
+    Load-bearing in memory: with `_mod_text` patched to the builder text carrying each route,
+    every digest differs from the pin and from each other; with it patched to a comment and
+    whitespace only variant, the digest is the pin (the acceptance leg); with `_rulings_text`
+    patched to drop the ruled-pin line, the record check fails although the digest is still
+    quoted in the record; restored, both hold again."""
+    version = sys.version_info[:3]
+    assert sys.version_info[:2] == BUILDER_AST_PYTHON, ("re-pin ruling needed (RV15)", version)
+    assert _builder_ast_sha256() == BUILDER_AST_SHA256, (
+        "builder edited: re-pin ruling needed (RV15)",
+        _builder_ast_sha256(),
+        version,
+    )
+    assert _ruled_pin_lines(BUILDER_AST_SHA256) == 1, ("no ruled pin line (RV16)", RULINGS_RECORD)
+    module = sys.modules[__name__]
+    planted = {name: _planted(edits) for name, edits in PIN_ROUTES}
+    commented = _planted(PIN_COMMENT_EDITS) + "\n\n# a trailing comment\n"
+    head = RULED_PIN_PREFIX + BUILDER_AST_SHA256 + "`"
+    unruled = "\n".join(
+        line for line in _rulings_text().split("\n") if not line.startswith(head)
+    )
+    assert len(PIN_ROUTES) == 7
+    assert commented != _mod_text()
+    digests: dict[str, str] = {}
+    with pytest.MonkeyPatch.context() as patch:
+        for name, text in planted.items():
+            patch.setattr(module, "_mod_text", lambda text=text: text)
+            digests[name] = _builder_ast_sha256()
+        assert all(digest != BUILDER_AST_SHA256 for digest in digests.values()), digests
+        assert len(set(digests.values())) == len(PIN_ROUTES), digests
+        patch.setattr(module, "_mod_text", lambda: commented)
+        assert _builder_ast_sha256() == BUILDER_AST_SHA256
+        patch.setattr(module, "_rulings_text", lambda: unruled)
+        assert BUILDER_AST_SHA256 in _rulings_text()
+        assert _ruled_pin_lines(BUILDER_AST_SHA256) == 0
+    assert _builder_ast_sha256() == BUILDER_AST_SHA256
+    assert _ruled_pin_lines(BUILDER_AST_SHA256) == 1
 
 
 BUILDER_TOKEN: Final[str] = "ems_v2_run_records"

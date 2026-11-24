@@ -2914,7 +2914,19 @@ background, before the milestone audit (Q12).
      change in it has been put to the developer.
   5. `git diff --quiet` holds over the 45 byte-pinned files, the `demo1a_*`/`demo1b_*` modules, the
      approved profile and `.gitignore`.
-**Plans**: TBD
+**Plans**: 10 plans (64-01..64-10), 10 strictly sequential waves; 64-02 (S1 shard-row ruling), 64-06 (WOUT-01 per-file rulings), 64-08 (S2 shard counts, B1/B2 comparison basis) and 64-09 (classifier, full governed suite, per-test rulings) are orchestrator-run blocking checkpoints, not autonomous; decisions D64-01..14 in 64-CONTEXT.md, planning rulings R64-01..04, R64-06, R64-07 in 64-RULINGS-PLAN.md (R64-05 script location is an agent pick); plan-checker 3 rounds plus a targeted fix pass chosen by the developer
+
+Plans:
+- [ ] 64-01-PLAN.md -- R64-01/R64-04/R64-06 appended to .planning/v6.5-DISPATCH-RULE.md; 64-DISPATCH-CHECK.py.txt (CHECK64: D11 ruled-output legs, D10 revised per R64-04, D7 revised per D64-09, self-test); RV24 wording (D64-08) (WOUT-01, WREG-01)
+- [ ] 64-02-PLAN.md -- S1: shard-3 row for tests/test_ems_v2_output_regen.py at a blocking checkpoint (D64-09, R64-05) (WREG-01) -- not autonomous
+- [ ] 64-03-PLAN.md -- tests/test_ems_v2_output_regen.py: generator from the real code path at E63 (D64-02), --out/--apply, D64-03 determinism tests, helper-independence child test (WOUT-01)
+- [ ] 64-04-PLAN.md -- regenerate into scratch; 64-WOUT-EDITS.json (49 positioned edits, every value attributed, D64-06); R64-02 rewrite drafts; off-tree probe (WOUT-01)
+- [ ] 64-05-PLAN.md -- 64-WOUT-PACKET.md rendered by script: one section per file/node, attribution flags first, full diffs (D64-04, D64-06) (WOUT-01)
+- [ ] 64-06-PLAN.md -- WOUT-01 per-file and R64-02 per-node rulings in batches of 4, verbatim, committed alone (D64-05, R64-01..03, R64-06) (WOUT-01) -- not autonomous
+- [ ] 64-07-PLAN.md -- apply only Accept/Rewrite ids by the committed script, one commit per batch; real-tree judge JUDGE_OK (D64-07) (WOUT-01, WREG-01)
+- [ ] 64-08-PLAN.md -- S2 shard counts (F2) and B1/B2 full-run comparison basis at a blocking checkpoint; tests/suite_shards.json edited only to the ruled option (D64-09) (WREG-01) -- not autonomous
+- [ ] 64-09-PLAN.md -- pre-registered classifier, six shards in the background with Kernel-Power reads and re-runs (D64-13); WREG-01 record for 62/63/64; per-test rulings (D64-11, D64-14, R64-07) (WREG-01) -- not autonomous
+- [ ] 64-10-PLAN.md -- WREC-01 amendment citing R63-01 (D64-12); phase-end CHECK64, SC5 git diff --quiet, pins, closemap, D64-08 carried debt (WOUT-01, WREG-01, WREC-01)
 
 ## Progress
 
@@ -2986,7 +2998,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 61. Decision Reader -- Consumption Rules & Decision View | v6.4 | 15/15 | Complete | 2026-11-22 |
 | 62. Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File | v6.5 | 8/8 | Complete | 2026-11-23 |
 | 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 10/10 | Complete | 2026-11-24 |
-| 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 0/TBD | Not started | - |
+| 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 0/10 | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -192,3 +192,18 @@ open whenever you want it."
 executed. The developer's earlier "run /gsd-execute-phase 63 --gaps-only unattended when ready" does not fire. RV6,
 RV7, RV9..RV13 stay recorded as asked and answered, but no plan realising them is committed. CR63R2-WR-01/02 and
 U1/U2 remain open until the developer rules on the replacement design.
+
+## RV15 -- replacement design after RV14
+
+**Question as asked:** "Replacement design for the builder purity gate after RV14's 'Stop and rethink'. All seven leak routes (CR63-WR-01/02, the nested-def route, CR63R2-WR-01/02, U1, U2) need an edit to src/hayes_verify/ems_v2_run_records.py; the committed builder is clean under every gate. Which design should replace the open-ended gate rounds?"
+
+**Options offered, in order:**
+
+- `Pin the builder (Recommended)` -- "One test, test-file only: pin a digest of the builder's parsed code (sha256 of ast.dump, so comments and whitespace don't trip it). Any edit fails until you rule a re-pin, with the existing gates re-run as a review aid. Closes all seven routes at once, because each needs an edit. This is the repo's existing byte-pin pattern; 63-07's gates stay as committed."
+- `Split writer out (src change)` -- "Move write_staged into its own small module so the builder has no I/O at all. This needs a src edit that Phase 63 forbids (dispatch rule), so it would be a Phase 64 item or a dispatch-rule change. It still needs a pin or gate to stop I/O being added back."
+- `Runtime capability test` -- "Run the builder against a filesystem patched to refuse every write, and allow write_staged only to the target. This proves behaviour on the paths the test runs, but misses latent routes; all seven are latent, so it is weak against this class."
+- `Accept and carry` -- "Keep 63-07 as shipped. Record WR-01/02, U1 and U2 as accepted known routes (each needs a builder edit) and correct the false 'WR-02 closed' claim in a new record. Carry to Phase 64 with no new test."
+
+**Option selected (verbatim):** "Pin the builder (Recommended)"
+
+**Free-text notes (verbatim):** none

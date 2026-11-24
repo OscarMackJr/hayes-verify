@@ -290,3 +290,29 @@ U1/U2 remain open until the developer rules on the replacement design.
 **Option selected (verbatim):** "Fold into 63-10 if it runs (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV22 -- N-route N1, PATH-resolved git (found by the 63-10 planner)
+
+**Question as asked:** "N-route N1 (found by the 63-10 planner): the hardened read runs whichever `git` comes first on PATH, so a binary named git placed earlier on PATH would decide the record bytes. Pinning an absolute git path would just move the trust to that path, since it depends on the environment too. This is the same class as RV18 (control of the test's runtime environment: .pyc, import-time rebinding). The planner wrote it as an unruled 'accept' row (T-63-138). How should it be handled?"
+
+**Options offered, in order:**
+
+- `Carry with RV18 (Recommended)` -- "T-63-138 stays 'accept', citing this ruling as RV18's class; listed as carried to Phase 64 alongside the .pyc and rebinding routes."
+- `Fix in 63-10` -- "Revise 63-10 to resolve git once and assert it is the expected executable (for example via shutil.which plus a pinned path or version check). This needs design and measurement, and the checker runs again."
+
+**Option selected (verbatim):** "Carry with RV18 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV23 -- 63-10 accept rows T-63-139 and T-63-140
+
+**Question as asked:** "Two more 63-10 'accept' rows are agent picks, not rulings. T-63-139: other git environment variables (GIT_WORK_TREE, GIT_INDEX_FILE, GIT_NAMESPACE, GIT_REPLACE_REF_BASE, alternates, GIT_COMMON_DIR, GIT_OBJECT_DIRECTORY, GIT_CONFIG_PARAMETERS) were measured to have no effect on the hardened read, or to make it fail closed. T-63-140: git missing, no .git, or the record absent at HEAD makes the read raise, which fails closed (the T-63-106 class). Accept both?"
+
+**Options offered, in order:**
+
+- `Accept both (Recommended)` -- "Both rows cite this ruling; the measurement for T-63-139 is evidence in the plan's scratch file."
+- `Ask me per row` -- "I'll put each row to you separately with its measurement."
+
+**Option selected (verbatim):** "Accept both (Recommended)"
+
+**Free-text notes (verbatim):** none

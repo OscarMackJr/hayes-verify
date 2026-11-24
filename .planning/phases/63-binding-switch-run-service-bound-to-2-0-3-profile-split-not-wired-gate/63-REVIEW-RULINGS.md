@@ -178,3 +178,17 @@ the unmodified builder stayed clean. A ruling covers only the items its question
 **Option selected (verbatim):** "Keep it (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV14 -- Stop and rethink (supersedes RV12's direction and the pending 63-08)
+
+**Context:** after RV12/RV13 were recorded, the orchestrator reported that 63-08 was being revised to add the
+super-binding rule, and noted: "This is the seventh route in a row. You chose to keep adding rules, and I've followed
+that. The \"Stop and rethink\" option, a runtime check that only `write_staged` can write the records file, is still
+open whenever you want it."
+
+**Developer message (verbatim, typed directly, not an AskUserQuestion selection):** "\"Stop and rethink\""
+
+**Recorded effect:** the 63-08 planner was stopped mid-revision; 63-08-PLAN.md is left uncommitted and is not
+executed. The developer's earlier "run /gsd-execute-phase 63 --gaps-only unattended when ready" does not fire. RV6,
+RV7, RV9..RV13 stay recorded as asked and answered, but no plan realising them is committed. CR63R2-WR-01/02 and
+U1/U2 remain open until the developer rules on the replacement design.

@@ -34,6 +34,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Final
@@ -1171,7 +1172,15 @@ def _builder_ast_sha256() -> str:
 
 def _rulings_text() -> str:
     """RV16: the committed ruling record RULINGS_RECORD, read as UTF-8 bytes."""
-    return (REPO_ROOT / RULINGS_RECORD).read_bytes().decode("utf-8")
+    # RV19 (CR63R3-WR-03): the blob at HEAD, read through git plumbing, so a line that is only
+    # in the working tree never counts. `cat-file blob` applies no textconv and no line-ending
+    # filter, so these are the committed bytes.
+    blob = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "cat-file", "blob", f"HEAD:{RULINGS_RECORD}"],
+        capture_output=True,
+        check=True,
+    ).stdout
+    return blob.decode("utf-8")
 
 
 def _ruled_pin_lines(digest: str) -> int:
@@ -1236,6 +1245,119 @@ def test_the_builder_is_pinned_by_its_parsed_code() -> None:
         assert _ruled_pin_lines(BUILDER_AST_SHA256) == 0
     assert _builder_ast_sha256() == BUILDER_AST_SHA256
     assert _ruled_pin_lines(BUILDER_AST_SHA256) == 1
+
+
+BUILDER_BYTE_SHA256: Final[str] = "bedd48b579c7ff20d7759d5a2a4f7d23e8d3568f3a79274c6cbb8250e48ce9d3"
+RULED_BYTE_PREFIX: Final[str] = "**Ruled builder byte sha256:** `"
+CODING_SMUGGLE_HEAD: Final[bytes] = b"# coding: raw_unicode_escape\n"
+CODING_SMUGGLE_TAIL: Final[bytes] = b"# trailer \\u000aSTAMP = 'SMUGGLED'  # noqa\n"
+SMUGGLED_VALUE: Final[str] = "SMUGGLED"
+
+
+def _mod_bytes() -> bytes:
+    """RV17: the builder's raw bytes, as the interpreter reads them."""
+    return MOD_PATH.read_bytes()
+
+
+def _builder_byte_sha256() -> str:
+    """RV17: sha256 of the builder's raw bytes, with no decoding and no normalisation, so any
+    edit changes it. The bytes come from `_mod_bytes()`, looked up on this module at call time."""
+    return hashlib.sha256(sys.modules[__name__]._mod_bytes()).hexdigest()
+
+
+def _ruled_byte_lines(digest: str) -> int:
+    """RV17: the number of lines of the committed ruling record that begin with the ruled-byte
+    prefix and `digest` in backticks. A line prefix, not a substring. The text comes from
+    `_rulings_text()`, looked up at call time."""
+    head = RULED_BYTE_PREFIX + digest + "`"
+    text = sys.modules[__name__]._rulings_text()
+    return sum(1 for line in text.split("\n") if line.startswith(head))
+
+
+def _smuggled_constants(source: str | bytes) -> int:
+    """The number of SMUGGLED_VALUE constants in `ast.parse(source)`. Bytes are parsed as the
+    interpreter compiles them, honouring a coding declaration; text is parsed as the pin reads
+    it, ignoring one."""
+    return sum(
+        1
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Constant) and node.value == SMUGGLED_VALUE
+    )
+
+
+def test_the_builder_is_pinned_by_its_bytes() -> None:
+    """RV17, "Add a byte pin (Recommended)" (63-REVIEW-RULINGS.md, section RV17), for
+    CR63R3-CR-01: the builder's raw bytes are pinned by BUILDER_BYTE_SHA256, alongside the
+    parsed-code pin of RV15, which stays. The parsed-code pin reads the builder decoded as
+    UTF-8, but the interpreter honours a coding declaration: `# coding: raw_unicode_escape` plus
+    an escaped line feed inside a comment runs code that the parsed-code pin and every 63-07 gate
+    read as a comment. The byte pin leaves no normalisation to exploit.
+
+    The accepted cost under RV17: any edit to the builder, including a comment or whitespace
+    only edit, now fails here until the developer rules a re-pin. The pinned value must also
+    begin a `**Ruled builder byte sha256:**` line of the committed ruling record (section RV17),
+    read from HEAD through git (RV19), so a re-pin needs a new committed ruling carrying the new
+    value. That raises the bar for a re-pin; it does not prove that a human ruled it.
+
+    Load-bearing in memory: with the builder patched to the CR63R3-CR-01 smuggle, the
+    parsed-code digest is still the pin while the interpreter's parse holds the smuggled value,
+    and the byte digest differs; with it patched to a comment and whitespace only variant, the
+    parsed-code digest is the pin and the byte digest differs; with `_rulings_text` patched to
+    drop the ruled-byte line, the record check fails although the value is still quoted in the
+    record; with `subprocess.run` patched to return that text as the committed blob, it fails
+    too, so the record is read through git and not from the working tree (RV19); restored, all
+    hold again."""
+    module = sys.modules[__name__]
+    raw = _mod_bytes()
+    assert raw.decode("utf-8") == _mod_text()
+    assert _builder_byte_sha256() == BUILDER_BYTE_SHA256, (
+        "builder edited: re-pin ruling needed (RV17)",
+        _builder_byte_sha256(),
+    )
+    assert _ruled_byte_lines(BUILDER_BYTE_SHA256) == 1, (
+        "no ruled byte line (RV17)",
+        RULINGS_RECORD,
+    )
+    assert sys.version_info[:2] == BUILDER_AST_PYTHON, (
+        "re-pin ruling needed (RV15)",
+        sys.version,
+    )
+    smuggled = CODING_SMUGGLE_HEAD + raw + CODING_SMUGGLE_TAIL
+    commented = (_planted(PIN_COMMENT_EDITS) + "\n\n# a trailing comment\n").encode("utf-8")
+    head = RULED_BYTE_PREFIX + BUILDER_BYTE_SHA256 + "`"
+    unruled = "\n".join(
+        line for line in _rulings_text().split("\n") if not line.startswith(head)
+    )
+    assert smuggled.isascii()
+    assert _smuggled_constants(smuggled) == 1
+    assert _smuggled_constants(smuggled.decode("utf-8")) == 0
+    assert commented != raw
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(module, "_mod_bytes", lambda: smuggled)
+        patch.setattr(module, "_mod_text", lambda: smuggled.decode("utf-8"))
+        assert _builder_ast_sha256() == BUILDER_AST_SHA256
+        assert _builder_byte_sha256() != BUILDER_BYTE_SHA256
+        patch.setattr(module, "_mod_bytes", lambda: commented)
+        patch.setattr(module, "_mod_text", lambda: commented.decode("utf-8"))
+        assert _builder_ast_sha256() == BUILDER_AST_SHA256
+        assert _builder_byte_sha256() != BUILDER_BYTE_SHA256
+        patch.setattr(module, "_rulings_text", lambda: unruled)
+        assert BUILDER_BYTE_SHA256 in _rulings_text()
+        assert _ruled_byte_lines(BUILDER_BYTE_SHA256) == 0
+        assert _ruled_pin_lines(BUILDER_AST_SHA256) == 1
+    committed = unruled.encode("utf-8")
+    real_run = subprocess.run
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            subprocess,
+            "run",
+            lambda args, **kwargs: subprocess.CompletedProcess(args, 0, committed, b""),
+        )
+        assert _ruled_byte_lines(BUILDER_BYTE_SHA256) == 0
+    assert subprocess.run is real_run
+    assert _mod_bytes() == raw
+    assert _builder_byte_sha256() == BUILDER_BYTE_SHA256
+    assert _ruled_byte_lines(BUILDER_BYTE_SHA256) == 1
 
 
 BUILDER_TOKEN: Final[str] = "ems_v2_run_records"

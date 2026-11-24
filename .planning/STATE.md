@@ -354,10 +354,10 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 63 of 62-64 (Binding Switch) -- planned, not started (Phase 62 complete 8/8; 62-VERIFICATION.md passed 5/5, 31d1b00923)
-Plan: 0 of 6 executed (63-01 next; 63-06 orchestrator-run)
-Status: Ready to execute Phase 63
-Last activity: 2026-11-23 — Phase 63 planned (6 plans, 6 waves)
+Phase: 63 of 62-64 (Binding Switch) -- executing: 6 of 6 plans executed; review gap closure pending (RV1/RV2, fa6cb12616)
+Plan: 6 of 6 executed (63-06 SUMMARY 085ff449c0); review 87a73ec31d (0 CR, 3 WR, 4 IN); no VERIFICATION.md yet
+Status: Gap closure for CR63-WR-01..03 next (/gsd-plan-phase 63 --gaps), then re-review and gsd-verifier
+Last activity: 2026-11-24 — Phase 63 executed; WREG-01 FINDINGS 6 ruled (634c58d781); review rulings RV1-RV3
 
 *Prior position (v6.4), retained as written; it records the v6.4 close:*
 

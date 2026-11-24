@@ -138,3 +138,16 @@ the unmodified builder stayed clean. A ruling covers only the items its question
 **Option selected (verbatim):** "Planner's reading (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV11 -- the rule that realises RV9 (init-body)
+
+**Question as asked:** "RV9 adopted 'Add rule to 63-08', but my question described the U1 rule as 'refuse every Attribute inside __init__ except a zero-argument super() call and the pinned store'. Measured, that exact wording misses U1 when the super() line is simply deleted, and it fires on the builder's own `\"; \".join`. The planner instead uses an init-body rule: __init__'s first statement must be a `super().__init__(...)` call with a zero-argument super(). I reproduced it: it refuses both U1 variants and an aliased `found = RunRecordsRefusal.__init__; found(json, ['p'])`, the builder stays [], and no existing plant's set changes. Purity goes 58 to 87 tests, with 0 deleted lines. Adopt the init-body rule as the rule that realises RV9?"
+
+**Options offered, in order:**
+
+- `Adopt init-body rule (Recommended)` -- "Checks __init__'s first statement where it is defined, whatever the call spelling. Measured: refuses both U1 variants and the alias form; builder clean."
+- `Use planner's rule (B) instead` -- "Refuse every `__init__` Attribute anywhere whose value is not a zero-argument super() call. Also refuses both U1 variants and leaves the builder clean, but it keys on how the call is spelled; the alias form was not measured under it."
+
+**Option selected (verbatim):** "Adopt init-body rule (Recommended)"
+
+**Free-text notes (verbatim):** none

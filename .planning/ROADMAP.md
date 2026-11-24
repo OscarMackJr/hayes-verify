@@ -2891,6 +2891,7 @@ Plans:
 - [ ] 63-07-PLAN.md -- gap closure (code review RV1/RV2/RV4): builder capability gate (writer-only callables call-only, self pin, nested-def) with 8 round-4 plants; WSPLIT-01 test + split record name both pin checks (WREC-01, WSPLIT-01)
 - [ ] 63-08-PLAN.md -- gap closure (round-2 review, RV14-RV16): builder pinned by its parsed-code digest (ast sha256 ca9abfc8) with the ruled-pin record check; replaces further gate rounds (WREC-01)
 - [ ] 63-09-PLAN.md -- gap closure (round-3 review, RV17-RV19): builder byte pin bedd48b5 with the ruled byte record check; RV16 record read at HEAD via git; .pyc and import-time rebinding carried (WREC-01)
+- [ ] 63-10-PLAN.md -- gap closure (round-4 review, RV20-RV23): ruling-record read hardened (--git-dir, --no-replace-objects) and its argv asserted; PATH-resolved git carried with RV18 (WREC-01)
 
 ### Phase 64: Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite
 **Goal**: With the 21 controls now APPLICABLE, their evaluators run. Every expected or golden output that

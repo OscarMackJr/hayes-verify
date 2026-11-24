@@ -84,3 +84,18 @@ one R62-01-form shard-3 row in `tests/suite_shards.json`, and that row goes thro
 shard change. A `src/hayes_verify/ems_v2_*.py` location was rejected because it moves the demo1a module-scope figures
 and crash-matrix sweeps (64-RESEARCH.md § R64-05). If the planner finds the admitted path does not fit, it goes to the
 developer.
+
+---
+
+## R64-06 -- Reading of a 'Rewrite' selection under R64-02
+
+**Asked:** 2026-11-24, during `/gsd-plan-phase 64`, after the planner returned and while the plan-checker ran, in a separate `AskUserQuestion` call by the orchestrator in the main session. No subagent relayed it. It settles a reading the planner flagged, not a new decision on substance.
+
+**Question as asked (verbatim):** "R64-02 follow-up. You ruled that each of the 7 logic nodes gets its own question at the checkpoint: Rewrite / Keep red / Stop. The planner has read your later 'Rewrite' answer for a node as the separate test-logic ruling (D64-01) for exactly the rewrite shown in that node's packet section, with the rewrite's diff sha256 quoted in the option. Is a 'Rewrite' selection enough on its own, or should a separate confirmation question follow it?"
+
+**Options offered, in order:**
+
+- `Rewrite selection suffices (Recommended)` -- "Selecting Rewrite, with the diff sha256 quoted in the option, is the test-logic ruling for exactly that diff. Any later change to the rewrite is a new question."
+- `Separate confirmation` -- "After 'Rewrite' is selected, a second question shows the full rewrite and asks Apply / Keep red / Stop before any bytes are written."
+
+**Option selected (verbatim):** "Rewrite selection suffices (Recommended)"

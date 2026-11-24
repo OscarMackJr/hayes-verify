@@ -1,0 +1,2645 @@
+# 63-DISPATCH-CHECK -- the v6.5 dispatch check for Phases 63-64: 62-DISPATCH-CHECK.py.txt plus the R63-03 exception.
+# of the seam (start rulings Q2, Q7; planning ruling R62-03), of the R62-01 manifest-row exception, of the WREG-01
+# pinned set, of the WREG-01 baseline order (D8), and of the whole tree outside .planning/ since the v6.5 base (D9).
+#
+# Run: ./.venv/Scripts/python.exe -B <this file> [--end <rev>] [--self-test]
+# Standard library only. Reads .planning/v6.5-MILESTONE-START-RULINGS.md, 62-RULINGS-PLAN.md and 62-CONTEXT.md (at
+# HEAD, or at <rev> with --end), .planning/v6.5-DISPATCH-RULE.md and every .planning/phases/(62|63|64)-*/NN-NN-PLAN.md
+# (from the working tree, or from <rev> with --end), every PLAN.md-named file under a 62/63/64 phase directory (the
+# census, inserted forms such as 63.1-* included), and the repository history since
+# f46c390cc9ff84dcc0f3632525f55a8a33dd0f8c (the v6.5 base, the v6.5 opening commit).
+# Writes nothing; the self-test mutates facts in memory only (each mutant armed, disarmed in memory by putting only
+# its sub-rule id in the facts' `off` set, and restored). An exception in a self-test leg is a FAIL, never a catch.
+# Every sub-check is gated by a literal sub-rule id (sid) and every problem ends with ` [<sid>]` (` [LOAD]` for load
+# problems). COVERAGE requires every gated sid to be in SUBRULES and every reachable sid to have a strict mutant.
+# Ancestry is membership in `git rev-list <commit>` output; no other ancestry command is used.
+# D7 differs from the v6.4 check (62-RESEARCH.md Pitfall 3): the base manifest already holds seven
+# tests/test_ems_v2_*.py rows, so only the rows absent at the base are new and only those are stripped.
+# Agent-written (plan 62-01 Task 2, WGOV-01), adapted from 59-DISPATCH-CHECK.py.txt. It rules on nothing.
+#
+# Plan 63-01 (R63-03): copied from 62-DISPATCH-CHECK.py.txt; only the R63-03 constants, the rulings_plan63 source,
+# D2.r6303, D4.r6303, the D5/D9 admission of the one R63-03 path, leg D10 and their self-test cases and control
+# differ, and strict mutant s56 is retargeted to the tests seam path tests/test_run_service_entry_gates.py (developer
+# ruling "Tests seam path (Recommended)", 2026-11-23). It rules on nothing.
+#
+# Plan 64-01 (WOUT-01, R64-01, R64-04, R64-06, D64-09): copied from 63-DISPATCH-CHECK.py.txt; only the Phase 64
+# constants (E63, C63_4, NEWGOLD, CANDIDATE_OUTPUTS, CONTENT_PATHS, QUESTION_IDS, CAUSES, the two admission sentences),
+# the rulings_plan64 source with the R64-01/R64-04/R64-06 labels and pins, the optional record sources (64-SUITE-*,
+# 64-WOUT-*, 64-APPLY-RESULT.md, read at the checked revision; absent is a fact, not a load problem), D2.r6401,
+# D2.r6404, D4.candidate and the Phase 64 D4 admission of CANDIDATE_OUTPUTS and of the R63-03 path, the D7 revision
+# (D64-09: D7.question, D7.ruled_values, D7.ruled_row; the admitted S2 scalar items are reverted before the inherited
+# D7 comparisons run unchanged), the D10 revision (R64-04: E63 bytes, or E63 bytes plus every W09 edit under a W09
+# Accept; C63-4 plus at most one later commit descending from the W09 Accept), the D5/D9 admission of an admitted
+# CANDIDATE_OUTPUTS path, leg D11 (WOUT-01), infos, and their self-test cases and controls differ. s92 and
+# control-R63 name C63-4 as the records-install commit (the D10 revision identifies it by hash); the manifest
+# mutants carry a synthetic S1 `Add the row` record for their synthetic row (D7.ruled_row). s56 keeps its 63
+# retarget. Strict mutant s52 is retargeted from tests/test_run_service_entry.py (listed by plan 64-07) to the seam
+# path tests/test_run_service_request_gates.py (developer ruling "Retarget to seam path (Recommended)", 2026-11-24,
+# plan 64-01). It rules on nothing.
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import os
+import posixpath
+import re
+import subprocess
+import sys
+from collections import OrderedDict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH = ".planning/phases/62-translation-dispatch-rule-ems-v2-run-records-builder-2-0-3-records-file"
+RULINGS = ".planning/v6.5-MILESTONE-START-RULINGS.md"
+RULINGS_PLAN = PH + "/62-RULINGS-PLAN.md"
+PH63 = ".planning/phases/63-binding-switch-run-service-bound-to-2-0-3-profile-split-not-wired-gate"
+RULINGS_PLAN63 = PH63 + "/63-RULINGS-PLAN.md"
+CONTEXT = PH + "/62-CONTEXT.md"
+RULE = ".planning/v6.5-DISPATCH-RULE.md"
+BASE = "f46c390cc9ff84dcc0f3632525f55a8a33dd0f8c"
+PH64 = ".planning/phases/64-outcomes-per-file-rulings-on-changed-outputs-full-governed-suite"
+RULINGS_PLAN64 = PH64 + "/64-RULINGS-PLAN.md"
+SUITE_RULINGS = PH64 + "/64-SUITE-RULINGS.md"
+SUITE_PACKET = PH64 + "/64-SUITE-PACKET.md"
+WOUT_EDITS = PH64 + "/64-WOUT-EDITS.json"
+WOUT_PACKET = PH64 + "/64-WOUT-PACKET.md"
+WOUT_RULINGS = PH64 + "/64-WOUT-RULINGS.md"
+APPLY_RESULT = PH64 + "/64-APPLY-RESULT.md"
+LABELS = {
+    "Q2": "Run service only (Recommended)",
+    "Q7": "Supersede within the seam (Recommended)",
+    "R62-01": "Allow row-append only (Recommended)",
+    "R62-02": "Minimal widening in 62 (Recommended)",
+    "R62-03": "Yes, those six (Recommended)",
+    "R63-03": "Seam exception, helper only (Recommended)",
+    "R64-01": "New ems_v2 golden (Recommended)",
+    "R64-04": "Yes, constants only (Recommended)",
+    "R64-06": "Rewrite selection suffices (Recommended)",
+}
+LABEL_SOURCE = {
+    "Q2": "rulings", "Q7": "rulings", "R62-01": "rulings_plan", "R62-02": "rulings_plan", "R62-03": "rulings_plan",
+    "R63-03": "rulings_plan63",
+    "R64-01": "rulings_plan64", "R64-04": "rulings_plan64", "R64-06": "rulings_plan64",
+}
+QUESTION_PREFIXES = ("**Question as asked:** ", "**Question as asked (verbatim):** ")
+# sha256 of the UTF-8 encoding of "\n".join(section(text, "## <id> -- ")), pre-registered by the planner at 5c52722409.
+RULED_SHA256 = {
+    "Q2": "7c27cb5467bf34533e6d7c5cd56b67f15802aaf26eb49d36039e3c4d02f6f52a",
+    "Q7": "59d404c8a37130b743b05708efdf63d7341fbc4b93a0947656f6990511a13116",
+    "R62-01": "3335a9ccd4dd5a6166002f482afce697d3c7b14d679907b5faf99d8bfa3249d4",
+    "R62-02": "d9a899d878cc41310459ba3eed631a2b19453abbe711d9f38591487cb8a8ba36",
+    "R62-03": "989d57b3193601cc3af4c8cdd1290a4620bdfaa867e020c54405fb99be9e1b2c",
+    # R63-03: the planner's measure at c3e566121a (19 lines).
+    "R63-03": "d65363c2646475f4f022bfc00f121ca8fa2d84a5f0225c07e7f0fd4b9ca332f9",
+    # R64-01 / R64-04: planner measure at 190219c2b0; R64-06 re-measured at 8defba8343 (after the R64-07 append).
+    "R64-01": "5c1bac8c82e8917ab552acf228ca61b98bedaad6525b703e36353b4fef56c4f5",
+    "R64-04": "1cb4f2f7980cf6ac06cab0a37c54cff3cad364177f91e06f48375dd6b8bd09b8",
+    "R64-06": "6be1ceb15bb721ff84f9d368c6aac7cd6346b40a606f858181cf82e486f20041",
+}
+# sha256 of the UTF-8 encoding of "\n".join(block): the unique 62-CONTEXT.md line starting `- **<id> ` with every
+# immediately following line starting with two spaces (planner measure: D62-01 7 lines, D62-03 13 lines).
+AMEND_SHA256 = {
+    "D62-01": "f072c05e6c43fb4d687efefd1cdf0f51c5d5c64e6acfca5b38642711a7645f6a",
+    "D62-03": "1a0b45f050d2ac5e27ef05cb0f92b162729bef66385c14d44d52ae053efffb25",
+}
+# R63-03: the one outside-seam path, the one line it may change, and the file its single commit must also change.
+R6303_PATH = "tests/test_run_service_command.py"
+R6303_OLD = b"    blob = request_contract.CONFIRMED_AUTHORITY_BLOB\n"
+R6303_NEW = b"    blob = request_contract.APPLICABILITY_AUTHORITY_BLOB\n"
+R6303_COMPANION = "docs/run_service/PINNED_APPLICABILITY_RECORDS.json"
+R6303_SENTENCE = (
+    "The R63-03 exception: `tests/test_run_service_command.py` may change only by replacing its one line "
+    "`    blob = request_contract.CONFIRMED_AUTHORITY_BLOB` with "
+    "`    blob = request_contract.APPLICABILITY_AUTHORITY_BLOB` inside `_changed_blob_bytes`, in the same commit "
+    "that installs `docs/run_service/PINNED_APPLICABILITY_RECORDS.json`, with no other byte of the file changed; "
+    "any other change to that file is a stop."
+)
+# Phase 64 (64-01 § Common): the Phase 63 close, the records-install commit, the R64-01 golden, the admission sentences.
+E63 = "11d7e413cdd885ed86df900cbd28d2a0c5b902cb"
+C63_4 = "9478bbf5ce72a866d1b93a78a540279bc1add1d3"
+NEWGOLD = "docs/ems_v2/ems_v2_run_service_package_golden.json"
+R6401_SENTENCE = (
+    "The WOUT-01 admission: an expected or golden output listed by a Phase 64 plan changes only by the exact edits "
+    "recorded for it in `.planning/phases/64-outcomes-per-file-rulings-on-changed-outputs-full-governed-suite/"
+    "64-WOUT-EDITS.json`, and only after a section of `64-WOUT-RULINGS.md` records the developer's verbatim Accept "
+    "for that file (or Rewrite for an R64-02 node, which R64-06 makes the test-logic ruling for exactly the quoted "
+    "diff); `docs/demo3/FIXTURE_RUN_PACKAGE.json` is not edited and the run-service package golden is the new path "
+    "`docs/ems_v2/ems_v2_run_service_package_golden.json` (R64-01)."
+)
+R6404_SENTENCE = (
+    "The R64-04 revision: under a WOUT-01 Accept that names `tests/test_run_service_command.py`, that file may "
+    "carry, besides the R63-03 line, exactly the ruled constant lines, in one apply commit; any other change to that "
+    "file is still a stop."
+)
+# The outside-seam existing outputs of W02, W04..W08, W10..W14 (R6303_PATH, W09, is handled by D10).
+CANDIDATE_OUTPUTS = (
+    "docs/run_service/TERMINAL_RECORD_GOLDEN.json",
+    "tests/test_run_service_replay.py",
+    "tests/test_run_service_resume.py",
+    "tests/test_run_service_retained_gaps.py",
+    "tests/test_run_service_crash_matrix.py",
+    "tests/test_run_service_retained_seal.py",
+    "tests/test_run_service_retained_recovery.py",
+    "tests/test_run_service_retained_entry.py",
+    "tests/test_run_service_duplicate.py",
+    "tests/test_run_service_ledger.py",
+    "tests/test_run_service_retained_gaps_two.py",
+)
+CONTENT_PATHS = CANDIDATE_OUTPUTS + (
+    "tests/test_run_service_entry.py",
+    "tests/test_run_service_entry_sources.py",
+    "tests/test_run_service_command.py",
+    NEWGOLD,
+)
+# The 22 question ids in the 64-01 § Common order, with their kind; closed label sets and the admitting label.
+QUESTION_IDS = tuple(
+    [(f"W{k:02d}", "file") for k in range(1, 15)] + [("P01", "packet")] + [(f"N{k:02d}", "node") for k in range(1, 8)]
+)
+CLOSED_LABELS = {
+    "file": ("Accept", "Keep old", "Stop"),
+    "packet": ("Keep old", "Stop"),
+    "node": ("Rewrite", "Keep red", "Stop"),
+}
+ADMITTING = {"file": "Accept", "packet": None, "node": "Rewrite"}
+CAUSES = ("evaluators run", "digest chain", "R64-01 re-point", "logic (R64-02)", "unattributed")
+LOGIC_CAUSE = "logic (R64-02)"
+RECORD_Q = '**Question as asked (verbatim):** "'
+RECORD_SEL = "**Option selected (verbatim):** "
+NOT_RULED = "Not ruled."
+RECOMMENDED = " (Recommended)"
+S2_ITEM_RE = re.compile(r"^(measured|unsharded_collected|shards\[([0-5])\]\.(collected|seconds))$")
+HEADING ="## Permitted paths (v6.5 dispatch rule)"
+DIR_PREFIXES = [
+    ("- src/: ", "src/"),
+    ("- schemas/: ", "schemas/"),
+    ("- tests/: ", "tests/"),
+    ("- docs/: ", "docs/"),
+    ("- scripts/: ", "scripts/"),
+    ("- .planning/ (only these): ", ".planning/"),
+]
+STOP_SENTENCE = (
+    "Any edit to an existing file outside the seam, any manifest change other than an R62-01 row, any path a plan "
+    "does not list, or any existing test whose outcome changes against the WREG-01 baseline other than as WREG-01 "
+    "permits, is a stop reported to the orchestrator for the developer, never a silent edit or repair."
+)
+AMEND_SENTENCES = (
+    'Amendment D62-01: in WBLD-01, "a new applicability_source stamp" reads "the existing EMS_AUTHORITY stamp".',
+    'Amendment D62-03: ROADMAP Phase 62\'s goal and SC3 and WREC-01 read "staged in 62, installed in 63": Phase 62 '
+    "commits the builder's output as docs/ems_v2/ems_v2_run_records_2_0_3.json, SC3's assertions apply to that "
+    "staged file, and Phase 63 installs its bytes over docs/run_service/PINNED_APPLICABILITY_RECORDS.json.",
+)
+PLAN_RE = re.compile(r"^\.planning/phases/(62|63|64)-[^/]*/[0-9]{2}-[0-9]{2}-PLAN\.md$")
+MIN_PLANS = 5
+MANIFEST = "tests/suite_shards.json"
+EMS_ROW_RE = re.compile(r"^tests/test_ems_v2_[a-z0-9_]+\.py$")
+SEAM_EXISTING = (
+    "src/hayes_verify/run_service_entry.py",
+    "src/hayes_verify/run_service_request.py",
+    "docs/run_service/PINNED_APPLICABILITY_RECORDS.json",
+    "tests/test_run_service_entry.py",
+    "tests/test_run_service_entry_gates.py",
+    "tests/test_run_service_entry_sources.py",
+    "tests/test_run_service_request.py",
+    "tests/test_run_service_request_gates.py",
+    "tests/test_run_service_applicability_pin.py",
+    "tests/test_ems_v2_decision_reader_purity.py",
+)
+NEW_GLOBS = [
+    re.compile(r"^src/hayes_verify/ems_v2_[a-z0-9_]+\.py$"),
+    EMS_ROW_RE,
+    re.compile(r"^docs/ems_v2/ems_v2_[a-z0-9_.]+$"),
+    re.compile(r"^schemas/ems_v2_[a-z0-9_]+\.schema\.json$"),
+]
+NEW_GLOBS_AS_WRITTEN = [
+    "`src/hayes_verify/ems_v2_*.py`",
+    "`tests/test_ems_v2_*.py`",
+    "`docs/ems_v2/ems_v2_*`",
+    "`schemas/ems_v2_*.schema.json`",
+]
+WREG_PINNED = [
+    "src/hayes_verify/aa4_*.py",
+    "src/hayes_verify/demo1a_*.py",
+    "src/hayes_verify/demo1b_*.py",
+    "src/hayes_verify/demo2_*.py",
+    "src/hayes_verify/demo3_*.py",
+    "src/hayes_verify/fixture_package_launcher.py",
+    "schemas/aa4_sealed_run_record.schema.json",
+    "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
+    ".gitignore",
+]
+QUIET_PATHS = ["pyproject.toml", "CLAUDE.md", ".gitignore"]
+BASELINE_RECORD = PH + "/62-WREG-BASELINE-RUN.txt"
+MDRT_PATHS = ["src", "schemas", "tests", "scripts", "docs", ".gitignore"]
+ADD_PATHS = ["src", "schemas", "tests", "scripts", "docs"]
+WHOLE_PATHSPEC = [".", ":(exclude).planning/"]
+ROW_INDENT = "        "
+PATH_LIST_RE = re.compile(r"^`[^`]+`(, `[^`]+`)*$")
+CENSUS_DIR_RE = re.compile(r"^\.planning/phases/(62|63|64)(\.[0-9]+)?-[^/]+/")
+CENSUS_RULINGS_RE = re.compile(r"^(62|63|64)(\.[0-9]+)?-RULINGS-PLAN\.md$")
+PATH_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+# Control A (planner measure): the BASE manifest with tests/test_ems_v2_run_records.py (shard-3 index 43) and then
+# tests/test_ems_v2_run_records_purity.py (index 44) inserted by insert_row.
+CONTROL_A_SHA256 = "e3fe58a6c18a242da390521da7ae3da1278b5cb9006833ea97b97273740134c7"
+CONTROL_A_ROWS = ("tests/test_ems_v2_run_records.py", "tests/test_ems_v2_run_records_purity.py")
+SUBRULES = (
+    "D1.section", "D1.qline", "D1.selline", "D1.label", "D1.bullet", "D1.question", "D1.selected", "D1.desc",
+    "D1.pin", "D1.rev", "D1.blob", "D1.amend_block", "D1.amend_pin", "D1.amend_quote",
+    "D2.scope", "D2.heading", "D2.seam", "D2.glob", "D2.manifest", "D2.base", "D2.stop", "D2.rulepath", "D2.agent",
+    "D2.amend",
+    "D3.min", "D3.census",
+    "D4.heading", "D4.fewer", "D4.extra", "D4.prefix", "D4.remainder", "D4.scripts", "D4.form", "D4.under",
+    "D4.manifest_line", "D4.seam_absent", "D4.new_glob", "D4.unknown", "D4.new", "D4.fmparse", "D4.fm", "D4.cite",
+    "D5.mdrt", "D5.new_glob", "D5.quiet", "D5.pinned",
+    "D6.cr",
+    "D7.parse", "D7.shape", "D7.removed", "D7.newrow", "D7.base_diff", "D7.object", "D7.rowline", "D7.lines",
+    "D7.shard", "D7.sorted", "D7.facts", "D7.in_tree", "D7.add_commit", "D7.at_add", "D7.at_parent",
+    "D8.noadd", "D8.baseline",
+    "D9.existing", "D9.new_glob", "D9.listed", "D9.at_add", "D9.at_mod",
+    "D2.r6303", "D4.r6303", "D10.content", "D10.commit",
+    "D2.r6401", "D2.r6404", "D4.candidate", "D7.question", "D7.ruled_values", "D7.ruled_row",
+    "D11.pre_edits", "D11.edits_parse", "D11.edits_frozen", "D11.record_parse", "D11.question", "D11.label",
+    "D11.content", "D11.complete", "D11.commit", "D11.stop", "D11.newgold",
+)
+UNREACHABLE = {"D4.manifest_line": "as IN59-01: unreachable, p == MANIFEST passes D4.under only when d == tests/"}
+
+
+# ---------------------------------------------------------------- I/O (load only)
+
+def _env() -> dict:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
+def git(args: list[str]) -> tuple[int, bytes]:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout
+
+
+def git_full(args: list[str]) -> tuple[int, bytes, str]:
+    proc = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, env=_env())
+    return proc.returncode, proc.stdout, proc.stderr.decode("utf-8", errors="replace")
+
+
+def git_ok(args: list[str], lp: list[str]) -> bytes:
+    code, out = git(args)
+    if code != 0:
+        lp.append(f"LOAD git {' '.join(args)} exited {code}")
+        return b""
+    return out
+
+
+def show_at(rev_used: str, path: str, lp: list[str]) -> tuple[bytes, str]:
+    """The bytes of <path> at <rev_used>, and the revision the read actually used."""
+    return git_ok(["show", f"{rev_used}:{path}"], lp), rev_used
+
+
+def show_opt(rev_used: str, path: str, lp: list[str]) -> bytes | None:
+    """The bytes of <path> at <rev_used>, or None when the path is absent there (absent is a fact, not a problem)."""
+    code, _, err = git_full(["cat-file", "-e", f"{rev_used}:{path}"])
+    if code != 0:
+        if code == 128 and ("does not exist in '" in err or "exists on disk, but not in '" in err):
+            return None
+        first = (err.splitlines() or [""])[0]
+        lp.append(f"LOAD git cat-file -e {rev_used}:{path} exited {code}: {first} [LOAD]")
+        return None
+    return git_ok(["show", f"{rev_used}:{path}"], lp)
+
+
+def blob_id(data: bytes) -> str:
+    """The git blob id of <data> (sha1 over the blob header and the bytes)."""
+    return hashlib.sha1(b"blob %d\x00" % len(data) + data).hexdigest()
+
+
+def lines_of(out: bytes) -> list[str]:
+    return [x.strip() for x in out.decode("utf-8").splitlines() if x.strip()]
+
+
+def plan_section_paths(text: str) -> list[str]:
+    """Backticked paths on the six lines after the heading (used by load to decide which paths to probe)."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    heads = [i for i, line in enumerate(lines) if line == HEADING]
+    if len(heads) != 1:
+        return []
+    rest = [line for line in lines[heads[0] + 1:] if line.strip()][:6]
+    out: list[str] = []
+    for line in rest:
+        out.extend(re.findall(r"`([^`]+)`", line))
+    return out
+
+
+def first_add(path: str, rev: str, lp: list[str]) -> str | None:
+    out = git_ok(["log", "--diff-filter=A", "--format=%H", f"{BASE}..{rev}", "--", path], lp)
+    found = lines_of(out)
+    return found[-1] if found else None
+
+
+def touching_commits(path: str, rev: str, lp: list[str]) -> list[str]:
+    """Every commit since BASE that touches <path>, newest first."""
+    return lines_of(git_ok(["log", "--format=%H", f"{BASE}..{rev}", "--", path], lp))
+
+
+def listed_at(rev_used: str, lp: list[str]) -> set[str]:
+    """The union of files_modified over every v6.5 plan (PLAN_RE) in git at <rev_used>."""
+    names = git_ok(["ls-tree", "-r", "--name-only", rev_used, ".planning/phases"], lp)
+    out: set[str] = set()
+    for rel in names.decode("utf-8").splitlines():
+        if PLAN_RE.match(rel):
+            text = git_ok(["show", f"{rev_used}:{rel}"], lp).decode("utf-8", errors="replace")
+            out.update(frontmatter_files(text) or [])
+    return out
+
+
+def manifest_rows(raw: bytes) -> set[str] | None:
+    try:
+        obj = json.loads(raw.decode("utf-8"))
+        return {f for s in obj["shards"] for f in s["files"]}
+    except Exception:
+        return None
+
+
+def status_path(line: str) -> tuple[str, str]:
+    parts = line.split("\t")
+    return parts[0], parts[-1]
+
+
+def load(end: str | None) -> dict:
+    lp: list[str] = []
+    rev = end or "HEAD"
+    sources: dict[str, str] = {}
+    specs: list[str] = []
+    rulings_read: dict[str, dict] = {}
+    for key, path in (
+        ("rulings", RULINGS), ("rulings_plan", RULINGS_PLAN), ("context", CONTEXT), ("rulings_plan63", RULINGS_PLAN63),
+        ("rulings_plan64", RULINGS_PLAN64),
+    ):
+        raw, spec = show_at(rev, path, lp)
+        sources[key] = raw.decode("utf-8")
+        specs.append(spec)
+        at_rev = git_ok(["rev-parse", f"{rev}:{path}"], lp).decode("utf-8").strip()
+        rulings_read[path] = {"rev": spec, "blob": blob_id(raw), "blob_at_rev": at_rev}
+    rulings_rev = specs[0] if len(set(specs)) == 1 else " / ".join(specs)
+    plans: dict[str, str] = {}
+    census: list[list[str]] = []
+    if end is None:
+        p = ROOT / RULE
+        if p.is_file():
+            rule = p.read_bytes()
+        else:
+            lp.append(f"LOAD {RULE} missing in the working tree")
+            rule = b""
+        for f in sorted((ROOT / ".planning" / "phases").glob("*/*-PLAN.md")):
+            rel = f.relative_to(ROOT).as_posix()
+            if PLAN_RE.match(rel):
+                plans[rel] = f.read_bytes().decode("utf-8")
+        for f in sorted((ROOT / ".planning" / "phases").rglob("*")):
+            rel = f.relative_to(ROOT).as_posix()
+            if is_census_candidate(rel) and f.is_file():
+                census.append([rel, f.read_bytes().decode("utf-8", errors="replace")])
+    else:
+        rule = git_ok(["show", f"{end}:{RULE}"], lp)
+        names = git_ok(["ls-tree", "-r", "--name-only", end, ".planning/phases"], lp)
+        for rel in sorted(names.decode("utf-8").splitlines()):
+            if PLAN_RE.match(rel):
+                plans[rel] = git_ok(["show", f"{end}:{rel}"], lp).decode("utf-8")
+            if is_census_candidate(rel):
+                census.append([rel, git_ok(["show", f"{end}:{rel}"], lp).decode("utf-8", errors="replace")])
+    census.sort()
+
+    code_t, out_t, _err_t = git_full(["cat-file", "-t", BASE])
+    if code_t != 0 or out_t.strip() != b"commit":
+        lp.append(f"LOAD BASE {BASE} is not a commit [LOAD]")
+
+    # Existence at BASE of every non-.planning/ path any plan lists (section or files_modified).
+    probe: set[str] = set()
+    for text in plans.values():
+        probe.update(plan_section_paths(text))
+        probe.update(frontmatter_files(text) or [])
+    base_exists = {}
+    for path in sorted(probe):
+        if not path.startswith(".planning/"):
+            if not path_form_ok(path):
+                continue
+            code, _, err = git_full(["cat-file", "-e", f"{BASE}:{path}"])
+            absent = code == 128 and ("does not exist in '" in err or "exists on disk, but not in '" in err)
+            if code == 0 or absent:
+                base_exists[path] = code == 0
+            else:
+                first = (err.splitlines() or [""])[0]
+                lp.append(f"LOAD git cat-file -e {BASE}:{path} exited {code}: {first} [LOAD]")
+
+    whole = [
+        x for x in git_ok(
+            ["diff", "--name-status", "--no-renames", BASE, rev, "--", *WHOLE_PATHSPEC], lp
+        ).decode("utf-8").splitlines() if x.strip()
+    ]
+    # D8 / D9 facts: the add commit of every added path, every commit that touches every other changed path, and the
+    # v6.5 plans' files_modified at the first parent of each such commit (read from git).
+    whole_add: dict[str, dict] = {}
+    whole_mod: dict[str, dict] = {}
+    touched: dict[str, str | None] = {}
+    listed_cache: dict[str, set[str]] = {}
+
+    def listed_for(c: str) -> set[str]:
+        if c not in listed_cache:
+            listed_cache[c] = listed_at(f"{c}^1", lp)
+        return listed_cache[c]
+
+    for line in whole:
+        st, p = status_path(line)
+        if st == "A":
+            c = first_add(p, rev, lp)
+            whole_add[p] = {"add_commit": c, "listed_at_parent": c is not None and p in listed_for(c)}
+            touched[p] = c
+        else:
+            cs = touching_commits(p, rev, lp)
+            whole_mod[p] = {"commits": cs, "unlisted": [c for c in cs if p not in listed_for(c)]}
+            touched[p] = cs[-1] if cs else None
+
+    mdrt = [
+        x for x in git_ok(
+            ["diff", "--name-status", "--diff-filter=MDRT", BASE, rev, "--", *MDRT_PATHS], lp
+        ).decode("utf-8").splitlines() if x.strip()
+    ]
+    added = [
+        x for x in git_ok(
+            ["diff", "--name-only", "--diff-filter=A", BASE, rev, "--", *ADD_PATHS], lp
+        ).decode("utf-8").splitlines() if x.strip()
+    ]
+    quiet_code, _ = git(["diff", "--quiet", BASE, rev, "--", *QUIET_PATHS])
+    pinned_code, _ = git(["diff", "--quiet", BASE, rev, "--", *WREG_PINNED])
+    manifest_base = git_ok(["show", f"{BASE}:{MANIFEST}"], lp)
+    manifest_rev = git_ok(["show", f"{rev}:{MANIFEST}"], lp)
+
+    # Same-commit facts for every row in rev's manifest absent from BASE's (the new rows; Pitfall 3).
+    row_facts: dict[str, dict] = {}
+    rows_rev = manifest_rows(manifest_rev) or set()
+    rows_base = manifest_rows(manifest_base) or set()
+    for row in sorted(rows_rev - rows_base):
+        code, _ = git(["cat-file", "-e", f"{rev}:{row}"])
+        c = first_add(row, rev, lp)
+        at_add = at_parent = None
+        if c is not None:
+            code_a, raw_a = git(["show", f"{c}:{MANIFEST}"])
+            at_add = code_a == 0 and row in (manifest_rows(raw_a) or set())
+            code_p, raw_p = git(["show", f"{c}^1:{MANIFEST}"])
+            at_parent = code_p == 0 and row in (manifest_rows(raw_p) or set())
+        row_facts[row] = {"in_tree": code == 0, "add_commit": c, "at_add": at_add, "at_parent": at_parent}
+
+    # R63-03 facts: the one helper file at BASE and at rev, and every commit since BASE touching it with its names.
+    r6303_base = git_ok(["show", f"{BASE}:{R6303_PATH}"], lp)
+    r6303_rev = git_ok(["show", f"{rev}:{R6303_PATH}"], lp)
+    r6303_commits = [
+        [c, sorted(lines_of(git_ok(["show", "--name-only", "--format=", c], lp)))]
+        for c in touching_commits(R6303_PATH, rev, lp)
+    ]
+
+    # Phase 64 facts (plan 64-01): the D64-09 manifest records, the WOUT-01 records and table, the CONTENT_PATHS bytes
+    # at E63 and at rev, and the commits (with their ancestor sets) that touch the content paths or the records.
+    def opt_text(path: str) -> str | None:
+        raw = show_opt(rev, path, lp)
+        return None if raw is None else raw.decode("utf-8", errors="replace")
+
+    rev_list_cache: dict[str, set[str]] = {}
+
+    def anc_of(c: str) -> set[str]:
+        if c not in rev_list_cache:
+            rev_list_cache[c] = set(git_ok(["rev-list", c], lp).decode("utf-8").split())
+        return rev_list_cache[c]
+
+    content_commits = []
+    for c in lines_of(git_ok(["log", "--format=%H", f"{BASE}..{rev}", "--", *CONTENT_PATHS], lp)):
+        names = set(lines_of(git_ok(["show", "--name-only", "--format=", c], lp)))
+        content_commits.append([c, sorted(names & set(CONTENT_PATHS))])
+    rulings_commits = []
+    for c in reversed(touching_commits(WOUT_RULINGS, rev, lp)):
+        raw_c = show_opt(c, WOUT_RULINGS, lp)
+        rulings_commits.append([c, None if raw_c is None else raw_c.decode("utf-8", errors="replace")])
+    edits_commits = list(reversed(touching_commits(WOUT_EDITS, rev, lp)))
+    d11_anc = {}
+    for c in [x[0] for x in content_commits] + [x[0] for x in rulings_commits] + edits_commits:
+        d11_anc[c] = anc_of(c)
+    for c in touching_commits(R6303_PATH, rev, lp):
+        d11_anc[c] = anc_of(c)
+    d11 = {
+        "e63": {p: show_opt(E63, p, lp) for p in CONTENT_PATHS},
+        "rev": {p: show_opt(rev, p, lp) for p in CONTENT_PATHS},
+        "table": opt_text(WOUT_EDITS),
+        "record": opt_text(WOUT_RULINGS),
+        "packet": opt_text(WOUT_PACKET),
+        "apply_result": show_opt(rev, APPLY_RESULT, lp) is not None,
+        "edits_commits": edits_commits,
+        "rulings_commits": rulings_commits,
+        "content_commits": content_commits,
+        "ancestors": d11_anc,
+    }
+
+    baseline_commit = first_add(BASELINE_RECORD, rev, lp)
+    ancestors: dict[str, set[str]] = {}
+    for c in sorted({c for c in [*touched.values(), baseline_commit] if c}):
+        ancestors[c] = set(git_ok(["rev-list", c], lp).decode("utf-8").split())
+
+    return {
+        "rulings": sources["rulings"],
+        "rulings_plan": sources["rulings_plan"],
+        "rulings_plan63": sources["rulings_plan63"],
+        "rulings_plan64": sources["rulings_plan64"],
+        "suite_rulings": opt_text(SUITE_RULINGS),
+        "suite_packet": opt_text(SUITE_PACKET),
+        "d11": d11,
+        "context": sources["context"],
+        "rule": rule,
+        "plans": plans,
+        "base_exists": base_exists,
+        "mdrt": mdrt,
+        "added": added,
+        "quiet_code": quiet_code,
+        "pinned_code": pinned_code,
+        "manifest_base": manifest_base,
+        "manifest_rev": manifest_rev,
+        "row_facts": row_facts,
+        "touched": touched,
+        "baseline_commit": baseline_commit,
+        "ancestors": ancestors,
+        "census": census,
+        "whole": whole,
+        "whole_add": whole_add,
+        "whole_mod": whole_mod,
+        "r6303_base": r6303_base,
+        "r6303_rev": r6303_rev,
+        "r6303_commits": r6303_commits,
+        "rulings_rev": rulings_rev,
+        "rulings_read": rulings_read,
+        "rev": rev,
+        "load_problems": [x if x.endswith(" [LOAD]") else x + " [LOAD]" for x in lp],
+    }
+
+
+# ---------------------------------------------------------------- pure helpers
+
+def section(text: str, prefix: str) -> list[str] | None:
+    lines = text.split("\n")
+    start = [i for i, line in enumerate(lines) if line.startswith(prefix)]
+    if len(start) != 1:
+        return None
+    out = []
+    for line in lines[start[0] + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line.rstrip("\r"))
+    return out
+
+
+def amend_block(text: str, did: str) -> list[str] | None:
+    """The unique line starting `- **<did> ` and every immediately following line starting with two spaces."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    idx = [i for i, line in enumerate(lines) if line.startswith(f"- **{did} ")]
+    if len(idx) != 1:
+        return None
+    out = [lines[idx[0]]]
+    for line in lines[idx[0] + 1:]:
+        if not line.startswith("  "):
+            break
+        out.append(line)
+    return out
+
+
+def frontmatter_files(text: str) -> list[str] | None:
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    marks = [i for i, line in enumerate(lines) if line == "---"]
+    if len(marks) < 2 or marks[0] != 0:
+        return None
+    fm = lines[marks[0] + 1:marks[1]]
+    idx = [i for i, line in enumerate(fm) if line == "files_modified:"]
+    if len(idx) != 1:
+        return None
+    out = []
+    for line in fm[idx[0] + 1:]:
+        if line.startswith("  - "):
+            out.append(line[4:].strip())
+        else:
+            break
+    return out
+
+
+def new_match(path: str) -> bool:
+    return any(g.match(path) for g in NEW_GLOBS)
+
+
+def _g(off, sid: str) -> bool:
+    """A sub-rule gate: true unless the sub-rule id is disarmed in `off`."""
+    return sid not in off
+
+
+def path_form_ok(p: str) -> bool:
+    """A normalised repository path (no backslash, wildcard, leading or doubled slash, `.`/`..`)."""
+    if "\\" in p or "*" in p or "?" in p:
+        return False
+    if p.startswith("/") or "//" in p:
+        return False
+    for seg in p.split("/"):
+        if seg in ("", ".", "..") or not PATH_SEGMENT_RE.match(seg):
+            return False
+    return posixpath.normpath(p) == p
+
+
+def is_census_candidate(rel: str) -> bool:
+    """A file under a 62/63/64 phase directory (any depth) whose name ends in PLAN.md (any case)."""
+    return bool(CENSUS_DIR_RE.match(rel)) and rel.rsplit("/", 1)[-1].lower().endswith("plan.md")
+
+
+def plan_like(text: str) -> bool:
+    """Frontmatter first line, a task element, a `##` Task-number heading or the permitted-paths heading."""
+    if text.startswith("﻿"):
+        text = text[1:]
+    lines = text.replace("\r", "").split("\n")
+    if lines and lines[0] == "---":
+        return True
+    if any(line.strip().startswith("<task") or line.strip() == HEADING for line in lines):
+        return True
+    joined = "\n".join(line.strip() for line in lines)
+    return bool(re.search(r"<task[\s>]", joined, re.I) or re.search(r"##\s*Task\s*\d+", joined, re.I))
+
+
+def parse_manifest(raw: bytes):
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=OrderedDict)
+
+
+def shard_rows(obj) -> list[tuple[str, str]]:
+    return [(s["name"], f) for s in obj["shards"] for f in s["files"]]
+
+
+# ---------------------------------------------------------------- Phase 64 pure helpers (plan 64-01)
+
+def norm_label(label: str) -> str:
+    """A selected or offered label with one trailing ` (Recommended)` stripped (64-01 § Common closed label sets)."""
+    return label[: -len(RECOMMENDED)] if label.endswith(RECOMMENDED) else label
+
+
+def record_sections(text: str | None) -> list[tuple[str, str, list[str]]]:
+    """Every `## <ID> -- <rest>` section of a record or packet: (ID, heading line, body lines up to the next `## `)."""
+    if text is None:
+        return []
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    out = []
+    for i, line in enumerate(lines):
+        m = re.match(r"^## (\S+) -- ", line)
+        if not m:
+            continue
+        body = []
+        for nxt in lines[i + 1:]:
+            if nxt.startswith("## "):
+                break
+            body.append(nxt)
+        out.append((m.group(1), line, body))
+    return out
+
+
+def record_entry(body: list[str]) -> dict | None:
+    """The question text and the selected label (or NOT_RULED) of one record section; None when not exactly one each."""
+    qs = [x for x in body if x.startswith(RECORD_Q)]
+    sel = [x for x in body if x.startswith(RECORD_SEL)]
+    if len(qs) != 1 or len(sel) != 1 or not qs[0].endswith('"') or len(qs[0]) <= len(RECORD_Q):
+        return None
+    rest = sel[0][len(RECORD_SEL):]
+    if rest == NOT_RULED:
+        label = NOT_RULED
+    elif len(rest) >= 2 and rest.startswith('"') and rest.endswith('"'):
+        label = rest[1:-1]
+    else:
+        return None
+    return {"question": qs[0][len(RECORD_Q):-1], "label": label, "body": body}
+
+
+def packet_question(text: str | None, qid: str) -> str | None:
+    """The text after `- Question: ` in the packet's unique `## <qid> -- ` section, or None."""
+    secs = [s for s in record_sections(text) if s[0] == qid]
+    if len(secs) != 1:
+        return None
+    qs = [x for x in secs[0][2] if x.startswith("- Question: ")]
+    return qs[0][len("- Question: "):] if len(qs) == 1 else None
+
+
+def parse_record(text: str | None) -> tuple[dict, list[str]]:
+    """{ID: entry} for the well-formed sections of a WOUT-01 record, and the record_parse findings."""
+    kinds = dict(QUESTION_IDS)
+    found: dict[str, list] = {}
+    bad: list[str] = []
+    for qid, _head, body in record_sections(text):
+        found.setdefault(qid, []).append(body)
+    out = {}
+    for qid, bodies in found.items():
+        if qid not in kinds:
+            bad.append(f"section id {qid!r} is not a Phase 64 question id")
+            continue
+        if len(bodies) != 1:
+            bad.append(f"{qid} has {len(bodies)} sections (each id at most once)")
+            continue
+        entry = record_entry(bodies[0])
+        if entry is None:
+            bad.append(f"{qid}: not exactly one question line and one selected line")
+            continue
+        entry["kind"] = kinds[qid]
+        out[qid] = entry
+    return out, bad
+
+
+def admitted_ids(entries: dict) -> set[str]:
+    """The ids whose normalised selected label is their kind's admitting label (Accept for W, Rewrite for N)."""
+    return {
+        qid for qid, e in entries.items()
+        if ADMITTING[e["kind"]] is not None and norm_label(e["label"]) == ADMITTING[e["kind"]]
+    }
+
+
+def record_halts(text: str | None) -> bool:
+    """True when a record holds a `Stop` selection or a `Not ruled.` line (64-01 § Common, Resumption)."""
+    entries, _bad = parse_record(text)
+    if any(e["label"] == NOT_RULED or norm_label(e["label"]) == "Stop" for e in entries.values()):
+        return True
+    return text is not None and any(
+        line.rstrip("\r") == RECORD_SEL + NOT_RULED for line in text.split("\n")
+    )
+
+
+def text_lines(data: bytes) -> list[str]:
+    return data.decode("utf-8", errors="replace").split("\n")
+
+
+def apply_edits(start: bytes, edits: list[dict]) -> bytes | None:
+    """<start> with each edit's line range replaced by its `new`, in descending line order; None if a range is bad."""
+    lines = text_lines(start)
+    for e in sorted(edits, key=lambda x: x["line"], reverse=True):
+        lo = e["line"] - 1
+        hi = lo + e["old"].count("\n") + 1
+        if lo < 0 or hi > len(lines):
+            return None
+        lines[lo:hi] = e["new"].split("\n")
+    return "\n".join(lines).encode("utf-8")
+
+
+def parse_table(raw: str | None, e63: dict) -> tuple[dict | None, list[str]]:
+    """The edits table as {id: {"kind", "edits", "whole"}}, and every edits_parse finding (64-01 § Common edits form).
+
+    Structural failures return None (nothing can be applied); semantic findings keep the parsed table.
+    """
+    if raw is None:
+        return None, []
+    try:
+        obj = json.loads(raw)
+        qs = obj["questions"]
+        ids = [q["id"] for q in qs]
+    except Exception as exc:
+        return None, [f"the table does not parse: {exc!r}"]
+    bad: list[str] = []
+    if obj.get("version") != 1:
+        bad.append(f"version {obj.get('version')!r}, expected 1")
+    if obj.get("start_commit") != E63:
+        bad.append(f"start_commit {obj.get('start_commit')!r} is not E63")
+    if ids != [q for q, _k in QUESTION_IDS]:
+        return None, bad + [f"ids {ids!r} are not the 22 question ids in order"]
+    kinds = dict(QUESTION_IDS)
+    table: dict = {}
+    ranges: dict[str, list[tuple[int, int, str]]] = {}
+    lit_counts: dict[tuple[str, str], int] = {}
+    whole_paths: set[str] = set()
+    edit_paths: set[str] = set()
+    for q in qs:
+        qid = q["id"]
+        kind = kinds[qid]
+        try:
+            edits = list(q["edits"])
+            whole = q["whole"]
+            for e in edits:
+                if not (isinstance(e["path"], str) and isinstance(e["line"], int) and not isinstance(e["line"], bool)
+                        and isinstance(e["old"], str) and isinstance(e["new"], str)
+                        and (e["literal"] is None or isinstance(e["literal"], str)) and isinstance(e["cause"], str)):
+                    raise ValueError(f"{qid}: an edit has a field of the wrong type")
+            if whole is not None:
+                for key in ("path", "old_sha256", "old_length", "new_sha256", "new_length"):
+                    whole[key]
+        except Exception as exc:
+            return None, bad + [f"{qid}: entry not in the edits form: {exc!r}"]
+        if q.get("kind") != kind:
+            bad.append(f"{qid}: kind {q.get('kind')!r}, expected {kind!r}")
+        if kind == "packet" and (edits or whole is not None):
+            bad.append(f"{qid}: a packet question carries edits")
+        for e in edits:
+            p = e["path"]
+            if p not in CONTENT_PATHS:
+                bad.append(f"{qid}: edit path {p!r} is not a content path")
+                continue
+            if kind == "node" and e["cause"] != LOGIC_CAUSE:
+                bad.append(f"{qid}: node edit cause {e['cause']!r} is not {LOGIC_CAUSE!r}")
+            if kind == "file" and (e["cause"] not in CAUSES or e["cause"] == LOGIC_CAUSE):
+                bad.append(f"{qid}: file edit cause {e['cause']!r} is outside CAUSES minus the logic cause")
+            if e["new"] == e["old"]:
+                bad.append(f"{qid}: no-op edit at {p}:{e['line']} (new == old)")
+            start = e63.get(p)
+            n_old = e["old"].count("\n") + 1
+            if start is None:
+                bad.append(f"{qid}: {p} is absent at E63, so a line edit cannot apply")
+            else:
+                lines = text_lines(start)
+                lo = e["line"] - 1
+                if lo < 0 or lo + n_old > len(lines) or "\n".join(lines[lo:lo + n_old]) != e["old"]:
+                    bad.append(f"{qid}: {p}:{e['line']} does not hold its `old` at E63")
+            ranges.setdefault(p, []).append((e["line"], e["line"] + n_old - 1, qid))
+            if e["literal"] is not None:
+                lit_counts[(p, e["literal"])] = lit_counts.get((p, e["literal"]), 0) + 1
+            edit_paths.add(p)
+        if whole is not None:
+            p = whole["path"]
+            if p not in CONTENT_PATHS:
+                bad.append(f"{qid}: whole path {p!r} is not a content path")
+            else:
+                start = e63.get(p)
+                want_old = (None, None) if start is None else (hashlib.sha256(start).hexdigest(), len(start))
+                if (whole["old_sha256"], whole["old_length"]) != want_old:
+                    bad.append(f"{qid}: whole entry old sha256/length is not {p} at E63")
+                if whole["new_sha256"] == whole["old_sha256"]:
+                    bad.append(f"{qid}: no-op whole entry for {p} (new_sha256 == old_sha256)")
+                if not (isinstance(whole["new_sha256"], str) and re.fullmatch(r"[0-9a-f]{64}", whole["new_sha256"])
+                        and isinstance(whole["new_length"], int)):
+                    bad.append(f"{qid}: whole entry new sha256/length malformed")
+                if p in whole_paths:
+                    bad.append(f"{qid}: a second whole entry for {p}")
+                whole_paths.add(p)
+        table[qid] = {"kind": kind, "edits": edits, "whole": whole}
+    for p in sorted(whole_paths & edit_paths):
+        bad.append(f"{p} has both a whole entry and line edits")
+    for p, rs in sorted(ranges.items()):
+        rs = sorted(rs)
+        for (a0, a1, qa), (b0, _b1, qb) in zip(rs, rs[1:]):
+            if b0 <= a1:
+                bad.append(f"{p}: edit ranges overlap ({qa} lines {a0}-{a1}, {qb} from line {b0})")
+    for (p, lit), n in sorted(lit_counts.items()):
+        start = e63.get(p)
+        have = 0 if start is None else start.decode("utf-8", errors="replace").count(lit)
+        if have != n:
+            bad.append(f"{p}: literal {lit[:16]}... occurs {have} times at E63, the table has {n} edits for it")
+    return table, bad
+
+
+def id_paths(entry: dict) -> set[str]:
+    out = {e["path"] for e in entry["edits"] if e["path"] in CONTENT_PATHS}
+    if entry["whole"] is not None and entry["whole"].get("path") in CONTENT_PATHS:
+        out.add(entry["whole"]["path"])
+    return out
+
+
+def wout_state(t: dict) -> dict:
+    """The WOUT-01 facts every leg shares: parsed table, record entries, admitted ids and the paths they admit."""
+    d = t["d11"]
+    table, table_bad = parse_table(d["table"], d["e63"])
+    entries, record_bad = parse_record(d["record"])
+    admitted = admitted_ids(entries) if table is not None else set()
+    paths = set()
+    for qid in admitted:
+        paths |= id_paths(table[qid])
+    return {
+        "table": table, "table_bad": table_bad, "entries": entries, "record_bad": record_bad,
+        "admitted": admitted, "admitted_paths": paths,
+    }
+
+
+def admitted_paths_of(t: dict) -> set[str]:
+    return wout_state(t)["admitted_paths"]
+
+
+def suite_items(t: dict) -> tuple[list[tuple[str, str, str]] | None, list[str], list[str]]:
+    """(items of the selected S2 option or None, question findings, item findings) from the D64-09 records at rev."""
+    secs = [s for s in record_sections(t.get("suite_rulings")) if s[0] == "S2"]
+    if not secs:
+        return [], [], []
+    if len(secs) != 1:
+        return [], [], ["more than one `## S2 -- ` section in the suite rulings"]
+    entry = record_entry(secs[0][2])
+    if entry is None:
+        return [], [], ["the S2 record section has not exactly one question and one selected line"]
+    q_bad = []
+    pq = packet_question(t.get("suite_packet"), "S2")
+    if pq is None or pq != entry["question"]:
+        q_bad.append("the S2 record's question line is not the packet's `- Question: ` line of `## S2 -- `")
+    label = entry["label"]
+    if label == NOT_RULED or norm_label(label) == "Stop":
+        return [], q_bad, []
+    psecs = [s for s in record_sections(t.get("suite_packet")) if s[0] == "S2"]
+    if len(psecs) != 1:
+        return None, q_bad, ["the suite packet has no unique `## S2 -- ` section"]
+    body = psecs[0][2]
+    ks = []
+    for line in body:
+        m = re.match(r"^- Option (\d+) label: (.*)$", line)
+        if m and norm_label(m.group(2)) == norm_label(label):
+            ks.append(m.group(1))
+    if len(ks) != 1:
+        return None, q_bad, [f"the selected S2 label {label!r} is not exactly one packet option"]
+    item_lines = [x for x in body if x.startswith(f"- Option {ks[0]} items: ")]
+    if not item_lines:
+        return [], q_bad, []
+    if len(item_lines) != 1:
+        return None, q_bad, [f"option {ks[0]} has more than one items line"]
+    items = []
+    for part in item_lines[0][len(f"- Option {ks[0]} items: "):].split("; "):
+        m = re.match(r"^(\S+) (\S+) -> (\S+)$", part)
+        if not m or not S2_ITEM_RE.match(m.group(1)):
+            return None, q_bad, [f"S2 item {part!r} is not `<path> <old> -> <new>`"]
+        try:
+            for lit in (m.group(2), m.group(3)):
+                v = json.loads(lit)
+                if isinstance(v, (dict, list, str)):
+                    raise ValueError(lit)
+        except Exception:
+            return None, q_bad, [f"S2 item {part!r} holds a value that is not a JSON scalar literal"]
+        items.append((m.group(1), m.group(2), m.group(3)))
+    return items, q_bad, []
+
+
+def same_json(a, b) -> bool:
+    return type(a) is type(b) and a == b
+
+
+def s1_admits(t: dict, row: str) -> bool:
+    """True when a `## S1 -- ` section naming <row> in its heading selects `Add the row` (normalised)."""
+    for qid, head, body in record_sections(t.get("suite_rulings")):
+        if qid != "S1" or row not in head:
+            continue
+        entry = record_entry(body)
+        if entry is not None and norm_label(entry["label"]) == "Add the row":
+            return True
+    return False
+
+
+def revert_items(raw_rev: bytes, rev_obj, items: list, problems: list[str], off) -> tuple[bytes, object]:
+    """Every item at its `new` set back to its `old`, in the object and on its one manifest line (D7.ruled_values)."""
+    obj = copy.deepcopy(rev_obj)
+    lines = raw_rev.split(b"\n")
+    at_new = []
+    for path, old_lit, new_lit in items:
+        old_v, new_v = json.loads(old_lit), json.loads(new_lit)
+        m = S2_ITEM_RE.match(path)
+        try:
+            holder = obj if m.group(2) is None else obj["shards"][int(m.group(2))]
+            key = path if m.group(2) is None else m.group(3)
+            have = holder[key]
+        except Exception:
+            if _g(off, "D7.ruled_values"):
+                problems.append(f"D7: S2 item {path} cannot be located in the manifest [D7.ruled_values]")
+            continue
+        if same_json(have, new_v) and not same_json(old_v, new_v):
+            at_new.append((path, holder, key, old_lit, new_lit, old_v))
+        elif not same_json(have, old_v) and _g(off, "D7.ruled_values"):
+            problems.append(f"D7: S2 item {path} holds {have!r}, neither its old nor its new value [D7.ruled_values]")
+    if at_new and len(at_new) != len(items) and _g(off, "D7.ruled_values"):
+        problems.append(
+            f"D7: {len(at_new)} of {len(items)} S2 items are at their new value (all or none) [D7.ruled_values]"
+        )
+    for path, holder, key, old_lit, new_lit, old_v in at_new:
+        holder[key] = old_v
+        m = S2_ITEM_RE.match(path)
+        if m.group(2) is None:
+            want = f'  "{key}": {new_lit},'.encode("utf-8")
+            idx = [i for i, line in enumerate(lines) if line == want]
+            if len(idx) == 1:
+                lines[idx[0]] = f'  "{key}": {old_lit},'.encode("utf-8")
+                continue
+        else:
+            name_line = f'      "name": "shard-{int(m.group(2)) + 1}",'.encode("utf-8")
+            names = [i for i, line in enumerate(lines) if line == name_line]
+            prefix = f'      "{key}": '.encode("utf-8")
+            hits = [i for i in range(names[0] + 1, len(lines)) if lines[i].startswith(prefix)] if len(names) == 1 else []
+            if hits and lines[hits[0]] in (prefix + new_lit.encode("utf-8"), prefix + new_lit.encode("utf-8") + b","):
+                comma = b"," if lines[hits[0]].endswith(b",") else b""
+                lines[hits[0]] = prefix + old_lit.encode("utf-8") + comma
+                continue
+        if _g(off, "D7.ruled_values"):
+            problems.append(f"D7: the manifest line of S2 item {path} is not found exactly once [D7.ruled_values]")
+    return b"\n".join(lines), obj
+
+
+# ---------------------------------------------------------------- legs (pure functions of the facts)
+
+def leg_d1(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    rule = t["rule"].decode("utf-8", errors="replace")
+    if t["rulings_rev"] != t["rev"] and _g(off, "D1.rev"):
+        problems.append(
+            f"D1: rulings read at {t['rulings_rev']!r}, not at the checked revision {t['rev']!r} [D1.rev]"
+        )
+    for path, info in sorted(t.get("rulings_read", {}).items()):
+        if info["blob"] != info["blob_at_rev"] and _g(off, "D1.blob"):
+            problems.append(
+                f"D1: {path} bytes read are blob {info['blob']}, not the blob {info['blob_at_rev']}"
+                f" at the checked revision [D1.blob]"
+            )
+    for rid, want in LABELS.items():
+        body = section(t[LABEL_SOURCE[rid]], f"## {rid} -- ")
+        if body is None:
+            if _g(off, "D1.section"):
+                problems.append(f"D1 {rid}: section '## {rid} -- ' not found exactly once [D1.section]")
+            continue
+        pin = RULED_SHA256[rid]
+        if hashlib.sha256("\n".join(body).encode("utf-8")).hexdigest() != pin and _g(off, "D1.pin"):
+            problems.append(f"D1 {rid}: the ruled section's sha256 is not the pinned {pin} [D1.pin]")
+        qs = [line for line in body if line.startswith(QUESTION_PREFIXES)]
+        sel = [line for line in body if line.startswith('**Option selected (verbatim):** "')]
+        if len(qs) != 1 or len(sel) != 1:
+            if len(qs) != 1 and _g(off, "D1.qline"):
+                problems.append(f"D1 {rid}: question line not unique [D1.qline]")
+            if len(sel) != 1 and _g(off, "D1.selline"):
+                problems.append(f"D1 {rid}: selected-option line not unique [D1.selline]")
+            continue
+        label = sel[0].split('"', 1)[1].rsplit('"', 1)[0]
+        if label != want:
+            if _g(off, "D1.label"):
+                problems.append(f"D1 {rid}: selected label {label!r}, expected {want!r} [D1.label]")
+            continue
+        bullets = [line for line in body if line.startswith(f"- `{label}` -- \"")]
+        if len(bullets) != 1:
+            if _g(off, "D1.bullet"):
+                problems.append(f"D1 {rid}: option bullet for {label!r} not unique [D1.bullet]")
+            continue
+        desc = bullets[0].split('-- "', 1)[1].rsplit('"', 1)[0]
+        if qs[0] not in rule and _g(off, "D1.question"):
+            problems.append(f"D1 {rid}: question line not quoted verbatim in the dispatch rule [D1.question]")
+        if f'"{label}"' not in rule and _g(off, "D1.selected"):
+            problems.append(f"D1 {rid}: selected label not quoted verbatim in the dispatch rule [D1.selected]")
+        if f'"{desc}"' not in rule and _g(off, "D1.desc"):
+            problems.append(f"D1 {rid}: option description not quoted verbatim in the dispatch rule [D1.desc]")
+    for did, pin in AMEND_SHA256.items():
+        block = amend_block(t["context"], did)
+        if block is None:
+            if _g(off, "D1.amend_block"):
+                problems.append(f"D1 {did}: the '- **{did} ' block is not found exactly once in {CONTEXT} [D1.amend_block]")
+            continue
+        joined = "\n".join(block)
+        if hashlib.sha256(joined.encode("utf-8")).hexdigest() != pin and _g(off, "D1.amend_pin"):
+            problems.append(f"D1 {did}: the decision block's sha256 is not the pinned {pin} [D1.amend_pin]")
+        if joined not in rule and _g(off, "D1.amend_quote"):
+            problems.append(f"D1 {did}: the decision block is not quoted byte-for-byte in the rule [D1.amend_quote]")
+    return problems
+
+
+def leg_d2(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    rule = t["rule"].decode("utf-8", errors="replace")
+    if "applies to milestone v6.5 only" not in rule and _g(off, "D2.scope"):
+        problems.append("D2: 'applies to milestone v6.5 only' absent [D2.scope]")
+    if f"`{HEADING}`" not in rule and _g(off, "D2.heading"):
+        problems.append(f"D2: backticked {HEADING!r} absent [D2.heading]")
+    for p in SEAM_EXISTING:
+        if f"`{p}`" not in rule and _g(off, "D2.seam"):
+            problems.append(f"D2: seam path `{p}` absent [D2.seam]")
+    for g in NEW_GLOBS_AS_WRITTEN:
+        if g not in rule and _g(off, "D2.glob"):
+            problems.append(f"D2: {g} absent [D2.glob]")
+    if f"`{MANIFEST}`" not in rule and _g(off, "D2.manifest"):
+        problems.append(f"D2: `{MANIFEST}` absent [D2.manifest]")
+    if BASE not in rule and _g(off, "D2.base"):
+        problems.append("D2: the full base sha absent [D2.base]")
+    if STOP_SENTENCE not in rule and _g(off, "D2.stop"):
+        problems.append("D2: the stop sentence is absent [D2.stop]")
+    if RULE not in rule and _g(off, "D2.rulepath"):
+        problems.append(f"D2: {RULE} absent [D2.rulepath]")
+    if "agent reading, not a ruling" not in rule.lower() and _g(off, "D2.agent"):
+        problems.append("D2: 'agent reading, not a ruling' label absent [D2.agent]")
+    for s in AMEND_SENTENCES:
+        if s not in rule and _g(off, "D2.amend"):
+            problems.append(f"D2: amendment sentence {s[:40]!r}... absent [D2.amend]")
+    if R6303_SENTENCE not in rule and _g(off, "D2.r6303"):
+        problems.append("D2: the R63-03 exception sentence is absent [D2.r6303]")
+    if R6401_SENTENCE not in rule and _g(off, "D2.r6401"):
+        problems.append("D2: the WOUT-01 admission sentence is absent [D2.r6401]")
+    if R6404_SENTENCE not in rule and _g(off, "D2.r6404"):
+        problems.append("D2: the R64-04 revision sentence is absent [D2.r6404]")
+    return problems
+
+
+def leg_d3(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    n = len(t["plans"])
+    if n < MIN_PLANS and _g(off, "D3.min"):
+        problems.append(f"D3: {n} v6.5 PLAN files found, expected at least {MIN_PLANS} [D3.min]")
+    for rel, text in t["census"]:
+        if PLAN_RE.match(rel):
+            if rel not in t["plans"] and _g(off, "D3.census"):
+                problems.append(f"D3: {rel} matches PLAN_RE but is not among the checked plans [D3.census]")
+            continue
+        if CENSUS_RULINGS_RE.match(rel.rsplit("/", 1)[-1]) and not plan_like(text):
+            continue
+        if _g(off, "D3.census"):
+            problems.append(
+                f"D3: {rel} is a PLAN file under a v6.5 phase directory that PLAN_RE does not match [D3.census]"
+            )
+    return problems
+
+
+def check_plan(rel: str, text: str, base_exists: dict, off=frozenset()) -> list[str]:
+    problems: list[str] = []
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    heads = [i for i, line in enumerate(lines) if line == HEADING]
+    if len(heads) != 1:
+        if _g(off, "D4.heading"):
+            problems.append(f"D4 {rel}: {len(heads)} lines equal {HEADING!r}, expected 1 [D4.heading]")
+    else:
+        rest = [line for line in lines[heads[0] + 1:] if line.strip()][:6]
+        listed: list[str] = []
+        if len(rest) < 6 and _g(off, "D4.fewer"):
+            problems.append(f"D4 {rel}: fewer than six lines after the heading [D4.fewer]")
+        body = section(text, HEADING)
+        n_body = -1 if body is None else len([x for x in body if x.strip()])
+        if n_body != 6 and _g(off, "D4.extra"):
+            problems.append(
+                f"D4 {rel}: the section holds {n_body} non-blank lines before the next heading, "
+                f"expected exactly six [D4.extra]"
+            )
+        for i, (prefix, d) in enumerate(DIR_PREFIXES):
+            if i >= len(rest):
+                break
+            line = rest[i]
+            if not line.startswith(prefix):
+                if _g(off, "D4.prefix"):
+                    problems.append(
+                        f"D4 {rel}: line {i + 1} after the heading is {line!r}, expected prefix {prefix!r} [D4.prefix]"
+                    )
+                continue
+            remainder = line[len(prefix):]
+            if remainder == "none":
+                continue
+            if not PATH_LIST_RE.match(remainder):
+                if _g(off, "D4.remainder"):
+                    problems.append(
+                        f"D4 {rel}: {prefix.strip()} remainder {remainder!r} is not 'none' or a path list [D4.remainder]"
+                    )
+                continue
+            if d == "scripts/" and _g(off, "D4.scripts"):
+                problems.append(f"D4 {rel}: the scripts line is not 'none': {remainder!r} [D4.scripts]")
+            paths = re.findall(r"`([^`]+)`", remainder)
+            for p in paths:
+                if not path_form_ok(p):
+                    if _g(off, "D4.form"):
+                        problems.append(f"D4 {rel}: {p!r} is not a normalised repository path [D4.form]")
+                    continue
+                if not p.startswith(d):
+                    if _g(off, "D4.under"):
+                        problems.append(f"D4 {rel}: {p!r} is not under {d} [D4.under]")
+                    continue
+                if d == ".planning/":
+                    continue
+                if p == MANIFEST:
+                    if d != "tests/" and _g(off, "D4.manifest_line"):
+                        problems.append(f"D4 {rel}: {MANIFEST} allowed only on the tests line [D4.manifest_line]")
+                    continue
+                if p == R6303_PATH:
+                    # R63-03: listable by a Phase 63 plan, or by a Phase 64 plan (R64-04); D4.under confines it to
+                    # the tests line.
+                    if not (rel.startswith(PH63 + "/") or rel.startswith(PH64 + "/")) and _g(off, "D4.r6303"):
+                        problems.append(
+                            f"D4 {rel}: {p!r} is the R63-03 path, listable only by a Phase 63 or 64 plan [D4.r6303]"
+                        )
+                    continue
+                if p in CANDIDATE_OUTPUTS:
+                    # WOUT-01: a Phase 64 plan may list a candidate output (D4.new_glob and D4.new are skipped for it);
+                    # what may change in it is D11's business.
+                    if not rel.startswith(PH64 + "/") and _g(off, "D4.candidate"):
+                        problems.append(
+                            f"D4 {rel}: {p!r} is a WOUT-01 candidate output, listable only by a Phase 64 plan"
+                            f" [D4.candidate]"
+                        )
+                    continue
+                if p in SEAM_EXISTING:
+                    # WGOV-01: an existing-file path a plan lists lies inside the seam and exists at the base.
+                    if p not in base_exists:
+                        if _g(off, "D4.unknown"):
+                            problems.append(f"D4 {rel}: existence of {p!r} at the base is unknown [D4.unknown]")
+                    elif not base_exists[p] and _g(off, "D4.seam_absent"):
+                        problems.append(f"D4 {rel}: seam path {p!r} is absent at {BASE} [D4.seam_absent]")
+                    continue
+                if not new_match(p) and _g(off, "D4.new_glob"):
+                    problems.append(f"D4 {rel}: {p!r} is neither a seam path nor an ems_v2_ new path [D4.new_glob]")
+                if p not in base_exists:
+                    if _g(off, "D4.unknown"):
+                        problems.append(f"D4 {rel}: existence of {p!r} at the base is unknown [D4.unknown]")
+                elif base_exists[p] and _g(off, "D4.new"):
+                    problems.append(f"D4 {rel}: {p!r} exists at {BASE} and is outside the seam (not new) [D4.new]")
+            listed.extend(paths)
+        fm = frontmatter_files(text)
+        if fm is None:
+            if _g(off, "D4.fmparse"):
+                problems.append(f"D4 {rel}: frontmatter files_modified not parsable [D4.fmparse]")
+        elif set(listed) != set(fm) and _g(off, "D4.fm"):
+            problems.append(
+                f"D4 {rel}: listed paths {sorted(set(listed))!r} != files_modified {sorted(set(fm))!r} [D4.fm]"
+            )
+    if RULE not in text and _g(off, "D4.cite"):
+        problems.append(f"D4 {rel}: does not cite {RULE} [D4.cite]")
+    return problems
+
+
+def leg_d4(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    for rel in sorted(t["plans"]):
+        problems.extend(check_plan(rel, t["plans"][rel], t["base_exists"], off=off))
+    return problems
+
+
+def leg_d5(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    admitted = admitted_paths_of(t)
+    for line in t["mdrt"]:
+        st, p = status_path(line)
+        ok = p in SEAM_EXISTING or p == MANIFEST or p == R6303_PATH or (p in CANDIDATE_OUTPUTS and p in admitted)
+        if not (st == "M" and ok) and _g(off, "D5.mdrt"):
+            problems.append(f"D5: existing path changed since {BASE} outside the seam: {line!r} [D5.mdrt]")
+    for path in t["added"]:
+        if not new_match(path) and _g(off, "D5.new_glob"):
+            problems.append(f"D5: added path {path!r} carries no ems_v2_ new-path form [D5.new_glob]")
+    if t["quiet_code"] != 0 and _g(off, "D5.quiet"):
+        problems.append(
+            f"D5: git diff --quiet {BASE} -- {' '.join(QUIET_PATHS)} exited {t['quiet_code']} [D5.quiet]"
+        )
+    if t["pinned_code"] != 0 and _g(off, "D5.pinned"):
+        problems.append(
+            f"D5: git diff --quiet {BASE} over the WREG-01 pinned set exited {t['pinned_code']} [D5.pinned]"
+        )
+    return problems
+
+
+def leg_d6(t: dict) -> list[str]:
+    off = t.get("off", frozenset())
+    return ["D6: the dispatch rule holds a CR byte [D6.cr]"] if b"\r" in t["rule"] and _g(off, "D6.cr") else []
+
+
+def leg_d7(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    raw_base: bytes = t["manifest_base"]
+    raw_rev: bytes = t["manifest_rev"]
+    try:
+        base_obj = parse_manifest(raw_base)
+        rev_obj = parse_manifest(raw_rev)
+    except Exception as exc:  # unparsable manifest is a finding, not a crash
+        return [f"D7: manifest not parsable: {exc!r} [D7.parse]"] if _g(off, "D7.parse") else []
+    # D64-09 (plan 64-01): revert exactly the admitted S2 scalar items, then run the inherited comparisons unchanged.
+    items, q_bad, item_bad = suite_items(t)
+    for msg in q_bad:
+        if _g(off, "D7.question"):
+            problems.append(f"D7: {msg} [D7.question]")
+    for msg in item_bad:
+        if _g(off, "D7.ruled_values"):
+            problems.append(f"D7: {msg} [D7.ruled_values]")
+    if items:
+        raw_rev, rev_obj = revert_items(raw_rev, rev_obj, items, problems, off)
+    try:
+        rows_base = shard_rows(base_obj)
+        rows_rev = shard_rows(rev_obj)
+        shard_files = {s["name"]: list(s["files"]) for s in rev_obj["shards"]}
+    except Exception as exc:
+        return [f"D7: manifest shape unexpected: {exc!r} [D7.shape]"] if _g(off, "D7.shape") else []
+    removed = [r for r in rows_base if r not in rows_rev]
+    if removed:
+        if _g(off, "D7.removed"):
+            for shard_name, row in removed:
+                problems.append(f"D7: base row {row!r} of {shard_name} is missing at the checked revision [D7.removed]")
+        return problems
+    new_rows = [r for r in rows_rev if r not in rows_base]
+    if not new_rows:
+        if raw_rev != raw_base and _g(off, "D7.base_diff"):
+            problems.append(f"D7: {MANIFEST} differs from {BASE} with no new row [D7.base_diff]")
+        return problems
+    try:
+        stripped = copy.deepcopy(rev_obj)
+        for shard in stripped["shards"]:
+            shard["files"] = [f for f in shard["files"] if (shard["name"], f) not in new_rows]
+    except Exception as exc:
+        return [f"D7: manifest shape unexpected: {exc!r} [D7.shape]"] if _g(off, "D7.shape") else []
+    if (stripped != base_obj or json.dumps(stripped) != json.dumps(base_obj)) and _g(off, "D7.object"):
+        problems.append(f"D7: {MANIFEST} minus the new rows does not equal the manifest at {BASE} [D7.object]")
+    rev_lines = raw_rev.split(b"\n")
+    for _, row in new_rows:
+        want = (ROW_INDENT + '"' + row + '",').encode("utf-8")
+        if want in rev_lines:
+            rev_lines.remove(want)
+        elif _g(off, "D7.rowline"):
+            problems.append(
+                f"D7: row {row!r} is not one line '{ROW_INDENT}\"{row}\",' (end of a list, or reshaped) [D7.rowline]"
+            )
+    if rev_lines != raw_base.split(b"\n") and _g(off, "D7.lines"):
+        problems.append(f"D7: {MANIFEST} lines minus the new row lines differ from the manifest at {BASE} [D7.lines]")
+    for shard_name, row in new_rows:
+        if row not in CONTROL_A_ROWS and not s1_admits(t, row) and _g(off, "D7.ruled_row"):
+            problems.append(
+                f"D7: new row {row!r} is not named by a `## S1 -- ` record selecting `Add the row` (D64-09)"
+                f" [D7.ruled_row]"
+            )
+        if not EMS_ROW_RE.match(row):
+            if _g(off, "D7.newrow"):
+                problems.append(f"D7: new row {row!r} is not a tests/test_ems_v2_*.py path (R62-01) [D7.newrow]")
+            continue
+        if shard_name != "shard-3" and _g(off, "D7.shard"):
+            problems.append(f"D7: row {row!r} sits in {shard_name}, not shard-3 (R62-01) [D7.shard]")
+        files = shard_files.get(shard_name, [])
+        i = files.index(row)
+        unsorted = (i > 0 and not files[i - 1] < row) or (i + 1 < len(files) and not row < files[i + 1])
+        if unsorted and _g(off, "D7.sorted"):
+            problems.append(f"D7: row {row!r} is not at its sorted position in {shard_name} [D7.sorted]")
+        rf = t["row_facts"].get(row)
+        if rf is None:
+            if _g(off, "D7.facts"):
+                problems.append(f"D7: no same-commit facts for row {row!r} [D7.facts]")
+            continue
+        if not rf.get("in_tree") and _g(off, "D7.in_tree"):
+            problems.append(f"D7: row {row!r} names a file absent from the tree [D7.in_tree]")
+        if rf.get("add_commit") is None:
+            if _g(off, "D7.add_commit"):
+                problems.append(f"D7: row {row!r}: its file has no add commit since {BASE} [D7.add_commit]")
+            continue
+        if not rf.get("at_add") and _g(off, "D7.at_add"):
+            problems.append(
+                f"D7: row {row!r} absent from the manifest at its file's add commit {rf['add_commit']} [D7.at_add]"
+            )
+        if rf.get("at_parent") is not False and _g(off, "D7.at_parent"):
+            problems.append(
+                f"D7: row {row!r} present at the first parent of its file's add commit (not the same commit)"
+                f" [D7.at_parent]"
+            )
+    return problems
+
+
+def _d8_applicable(t: dict) -> bool:
+    return bool(t["touched"])
+
+
+def leg_d8(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    touched = t["touched"]
+    if not touched:
+        return problems
+    anc = t["ancestors"]
+    commits = {}
+    for path, c in sorted(touched.items()):
+        if c is None:
+            if _g(off, "D8.noadd"):
+                problems.append(f"D8: changed path {path!r} has no add or modify commit since {BASE} [D8.noadd]")
+        else:
+            commits[path] = c
+    if not commits:
+        return problems
+    oldest = min(commits.values(), key=lambda c: len(anc.get(c, set())))
+    b = t["baseline_commit"]
+    strict = b is not None and b != oldest and b in anc.get(oldest, set())
+    if not strict and _g(off, "D8.baseline"):
+        problems.append(
+            f"D8: {BASELINE_RECORD} add commit {b} is not a strict ancestor of the first non-.planning add or edit"
+            f" {oldest} [D8.baseline]"
+        )
+    return problems
+
+
+def leg_d9(t: dict) -> list[str]:
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    adds: list[str] = []
+    mods: list[str] = []
+    admitted = admitted_paths_of(t)
+    for line in t["whole"]:
+        st, p = status_path(line)
+        if st == "A":
+            adds.append(p)
+        elif st == "M" and (
+            p in SEAM_EXISTING or p == MANIFEST or p == R6303_PATH or (p in CANDIDATE_OUTPUTS and p in admitted)
+        ):
+            mods.append(p)
+        elif _g(off, "D9.existing"):
+            problems.append(f"D9: existing path changed since {BASE} outside the seam: {line!r} [D9.existing]")
+    for p in adds:
+        if not new_match(p) and _g(off, "D9.new_glob"):
+            problems.append(f"D9: added path {p!r} carries no ems_v2_ new-path form [D9.new_glob]")
+    listed: set[str] = set()
+    for text in t["plans"].values():
+        listed.update(frontmatter_files(text) or [])
+    for p in adds + mods:
+        if p not in listed and _g(off, "D9.listed"):
+            problems.append(f"D9: changed path {p!r} is in no plan's files_modified [D9.listed]")
+    for p in adds:
+        info = t.get("whole_add", {}).get(p)
+        if info is not None and not info["listed_at_parent"] and _g(off, "D9.at_add"):
+            problems.append(
+                f"D9: added path {p!r} is in no v6.5 plan's files_modified at the first parent"
+                f" of its add commit {info['add_commit']} [D9.at_add]"
+            )
+    for p in mods:
+        info = t.get("whole_mod", {}).get(p)
+        if info is not None and info["unlisted"] and _g(off, "D9.at_mod"):
+            problems.append(
+                f"D9: modified path {p!r} is in no v6.5 plan's files_modified at the first parent"
+                f" of modifying commit(s) {info['unlisted']} [D9.at_mod]"
+            )
+    return problems
+
+
+def w09_accept_commit(t: dict) -> str | None:
+    """The first WOUT_RULINGS commit whose record admits W09 (R64-04), or None."""
+    for c, text in t["d11"]["rulings_commits"]:
+        entries, _bad = parse_record(text)
+        if "W09" in admitted_ids(entries):
+            return c
+    return None
+
+
+def leg_d10(t: dict) -> list[str]:
+    """R63-03 as revised by R64-04: the helper file is its E63 bytes (BASE + the R63-03 line), or those bytes with
+    every W09 edit applied under a W09 Accept; it is touched by C63-4 plus at most one later commit that descends
+    from the W09 Accept and touches only admitted paths."""
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    rev_b: bytes = t["r6303_rev"]
+    e63_b = t["d11"]["e63"].get(R6303_PATH)
+    st = wout_state(t)
+    allowed = [e63_b]
+    if "W09" in st["admitted"]:
+        w09 = [e for e in st["table"]["W09"]["edits"] if e["path"] == R6303_PATH]
+        if e63_b is not None and w09:
+            allowed.append(apply_edits(e63_b, w09))
+    if rev_b not in allowed and _g(off, "D10.content"):
+        problems.append(
+            "D10: tests/test_run_service_command.py is neither its E63 bytes (BASE + the R63-03 line) nor those bytes"
+            " with every W09 edit under a W09 Accept [D10.content]"
+        )
+    commits = t["r6303_commits"]
+    install = [x for x in commits if x[0] == C63_4]
+    later = [x for x in commits if x[0] != C63_4]
+    bad = len(install) != 1 or R6303_COMPANION not in install[0][1] or len(later) > 1
+    if not bad and later:
+        c, names = later[0]
+        r = w09_accept_commit(t)
+        anc = t["d11"]["ancestors"].get(c, set())
+        bad = r is None or r not in anc or not set(names) <= st["admitted_paths"]
+    if bad and _g(off, "D10.commit"):
+        problems.append(
+            "D10: the commits touching tests/test_run_service_command.py are not C63-4 plus at most one apply"
+            " commit descending from the W09 Accept and touching only admitted paths [D10.commit]"
+        )
+    return problems
+
+
+def leg_d11(t: dict) -> list[str]:
+    """WOUT-01: candidate outputs move only by whole admitted ids of the frozen edits table (64-01 § Common)."""
+    problems: list[str] = []
+    off = t.get("off", frozenset())
+    d = t["d11"]
+    e63, rev = d["e63"], d["rev"]
+    anc = d["ancestors"]
+    if d["table"] is None:
+        for p in CONTENT_PATHS:
+            if rev.get(p) != e63.get(p) and _g(off, "D11.pre_edits"):
+                problems.append(f"D11: {p} differs from E63 while {WOUT_EDITS} is absent [D11.pre_edits]")
+    st = wout_state(t)
+    for msg in st["table_bad"]:
+        if _g(off, "D11.edits_parse"):
+            problems.append(f"D11: edits table: {msg} [D11.edits_parse]")
+    if d["table"] is not None:
+        ecs = d["edits_commits"]
+        frozen = len(ecs) == 1 and all(ecs[0] in anc.get(c, set()) for c, _x in d["rulings_commits"])
+        if not frozen and _g(off, "D11.edits_frozen"):
+            problems.append(
+                f"D11: {WOUT_EDITS} has {len(ecs)} touching commits, or its commit is not an ancestor of every"
+                f" rulings commit [D11.edits_frozen]"
+            )
+    for msg in st["record_bad"]:
+        if _g(off, "D11.record_parse"):
+            problems.append(f"D11: rulings record: {msg} [D11.record_parse]")
+    for qid, e in sorted(st["entries"].items()):
+        pq = packet_question(d["packet"], qid)
+        if (pq is None or pq != e["question"]) and _g(off, "D11.question"):
+            problems.append(f"D11: {qid} question line is not the packet's `- Question: ` line [D11.question]")
+        if e["label"] == NOT_RULED:
+            continue
+        closed = CLOSED_LABELS[e["kind"]]
+        bullet = [x for x in e["body"] if x.startswith(f"- `{e['label']}` -- \"")]
+        if (norm_label(e["label"]) not in closed or len(bullet) != 1) and _g(off, "D11.label"):
+            problems.append(
+                f"D11: {qid} selected label {e['label']!r} is outside {closed!r} or has no option bullet [D11.label]"
+            )
+    table = st["table"]
+    if table is not None:
+        tsets: dict[str, set[str]] = {}
+        for p in CONTENT_PATHS:
+            a_p = sorted(q for q in st["admitted"] if p in id_paths(table[q]))
+            matches = []
+            for mask in range(1 << len(a_p)):
+                sub = [a_p[i] for i in range(len(a_p)) if mask >> i & 1]
+                whole = [table[q]["whole"] for q in sub if table[q]["whole"] and table[q]["whole"]["path"] == p]
+                edits = [e for q in sub for e in table[q]["edits"] if e["path"] == p]
+                have = rev.get(p)
+                if whole:
+                    w = whole[0]
+                    ok = have is not None and len(whole) == 1 and not edits and (
+                        hashlib.sha256(have).hexdigest() == w["new_sha256"] and len(have) == w["new_length"]
+                    )
+                elif e63.get(p) is None:
+                    ok = have is None and not edits
+                else:
+                    ok = have is not None and have == apply_edits(e63[p], edits)
+                if ok:
+                    matches.append(set(sub))
+            if len(matches) != 1:
+                if _g(off, "D11.content"):
+                    problems.append(
+                        f"D11: {p} at rev matches {len(matches)} sets of whole admitted ids {a_p!r} over its E63 bytes,"
+                        f" not exactly one [D11.content]"
+                    )
+                continue
+            tsets[p] = matches[0]
+        for q in sorted(st["admitted"]):
+            ps = [p for p in sorted(id_paths(table[q])) if p in tsets]
+            inside = {q in tsets[p] for p in ps}
+            if len(inside) > 1 and _g(off, "D11.content"):
+                problems.append(f"D11: {q} is applied on some of its paths only {ps!r} [D11.content]")
+        if d["apply_result"]:
+            for p in CONTENT_PATHS:
+                a_p = {q for q in st["admitted"] if p in id_paths(table[q])}
+                if p in tsets and tsets[p] != a_p and _g(off, "D11.complete"):
+                    problems.append(
+                        f"D11: {APPLY_RESULT} exists but {p} carries {sorted(tsets[p])!r}, not every admitted id"
+                        f" {sorted(a_p)!r} [D11.complete]"
+                    )
+        if len(d["edits_commits"]) >= 1:
+            ec = d["edits_commits"][0]
+            rul = [(c, admitted_ids(parse_record(text)[0])) for c, text in d["rulings_commits"]]
+            for c, touched in d["content_commits"]:
+                ca = anc.get(c, set())
+                if ec not in ca or c == ec or not touched:
+                    continue
+                ok = False
+                for r, ids in rul:
+                    paths = set()
+                    for q in ids:
+                        paths |= id_paths(table[q])
+                    if r in ca and set(touched) <= paths:
+                        ok = True
+                if not ok and _g(off, "D11.commit"):
+                    problems.append(
+                        f"D11: commit {c} touches {touched!r} without descending from a rulings commit that admits"
+                        f" them [D11.commit]"
+                    )
+    for r, text in d["rulings_commits"]:
+        if not record_halts(text):
+            continue
+        for c, touched in d["content_commits"]:
+            if touched and r in anc.get(c, set()) and _g(off, "D11.stop"):
+                problems.append(
+                    f"D11: commit {c} touches {touched!r} after rulings commit {r} recorded Stop or Not ruled."
+                    f" [D11.stop]"
+                )
+    added = {status_path(x)[1] for x in t["whole"] if status_path(x)[0] == "A"} | set(t["added"])
+    if NEWGOLD in added and "W01" not in st["admitted"] and _g(off, "D11.newgold"):
+        problems.append(f"D11: {NEWGOLD} is added without a W01 Accept [D11.newgold]")
+    return problems
+
+
+LEGS = {
+    "D1": leg_d1,
+    "D2": leg_d2,
+    "D3": leg_d3,
+    "D4": leg_d4,
+    "D5": leg_d5,
+    "D6": leg_d6,
+    "D7": leg_d7,
+    "D8": leg_d8,
+    "D9": leg_d9,
+    "D10": leg_d10,
+    "D11": leg_d11,
+}
+
+
+def check(t: dict, legs: dict = LEGS) -> list[str]:
+    problems: list[str] = list(t["load_problems"])
+    for tag in sorted(legs):
+        problems.extend(legs[tag](t))
+    return problems
+
+
+def infos(t: dict) -> list[str]:
+    out = [] if _d8_applicable(t) else ["INFO D8 not yet applicable"]
+    if t["d11"]["table"] is None:
+        out.append("INFO D11 not yet applicable")
+    if not t["d11"]["apply_result"]:
+        out.append("INFO D11.complete not yet applicable")
+    return out
+
+
+# ---------------------------------------------------------------- self-test
+
+def insert_row(raw: bytes, shard: str, row: str) -> bytes:
+    """Insert one row line at its sorted position inside <shard>'s files list (never at the list end)."""
+    lines = raw.split(b"\n")
+    name_i = lines.index(f'      "name": "{shard}",'.encode("utf-8"))
+    open_i = lines.index(b'      "files": [', name_i)
+    close_i = lines.index(b"      ],", open_i)
+    entries = [lines[i].strip().rstrip(b",").strip(b'"').decode("utf-8") for i in range(open_i + 1, close_i)]
+    pos = sum(1 for e in entries if e < row)
+    if pos >= len(entries):
+        raise ValueError(f"sorted place of {row!r} is the end of {shard}")
+    new = (ROW_INDENT + '"' + row + '",').encode("utf-8")
+    return b"\n".join(lines[: open_i + 1 + pos] + [new] + lines[open_i + 1 + pos:])
+
+
+def bump_seconds(raw: bytes) -> bytes:
+    lines = raw.split(b"\n")
+    for i, line in enumerate(lines):
+        if line.lstrip().startswith(b'"seconds": '):
+            lines[i] = line[:-1] + b"9," if line.endswith(b",") else line + b"9"
+            return b"\n".join(lines)
+    raise ValueError("no seconds line")
+
+
+def sids(problems: list[str]) -> list[str]:
+    out = []
+    for p in problems:
+        m = re.search(r" \[([A-Za-z0-9_.]+)\]$", p)
+        out.append(m.group(1) if m else "<no-sid>")
+    return out
+
+
+def self_test(end: str | None) -> int:
+    base = load(end)
+    baseline = check(base)
+    if baseline:
+        for p in baseline:
+            print(f"BASELINE PROBLEM {p}")
+        print("SELF-TEST 0/0")
+        return 1
+
+    def mut(fn):
+        def build():
+            t = copy.deepcopy(base)
+            fn(t)
+            return t
+        return build
+
+    def combine(*fns):
+        def fn(t):
+            for f in fns:
+                f(t)
+        return fn
+
+    def setkey(key: str, value):
+        def fn(t):
+            t[key] = copy.deepcopy(value)
+        return fn
+
+    def rule_sub(old: bytes, new: bytes):
+        def fn(t):
+            if old not in t["rule"]:
+                raise ValueError(f"mutant not applicable: {old[:40]!r} absent from the rule")
+            t["rule"] = t["rule"].replace(old, new)
+        return fn
+
+    def txt_sub(key: str, old: str, new: str):
+        def fn(t):
+            if old not in t[key]:
+                raise ValueError(f"mutant not applicable: {old[:40]!r} absent from {key}")
+            t[key] = t[key].replace(old, new, 1)
+        return fn
+
+    def ruled_line(rid: str, prefix) -> str:
+        body = section(base[LABEL_SOURCE[rid]], f"## {rid} -- ") or []
+        hits = [x for x in body if x.startswith(prefix)]
+        if len(hits) != 1:
+            raise ValueError(f"mutant not applicable: {prefix!r} not unique in {rid}")
+        return hits[0]
+
+    def ruled_desc(rid: str) -> str:
+        bullet = ruled_line(rid, f"- `{LABELS[rid]}` -- \"")
+        return bullet.split('-- "', 1)[1].rsplit('"', 1)[0]
+
+    def word_swap(s: str, old: str, new: str) -> tuple[bytes, bytes]:
+        if old not in s:
+            raise ValueError(f"mutant not applicable: {old!r} absent")
+        return s.encode("utf-8"), s.replace(old, new, 1).encode("utf-8")
+
+    def dup_line(rid: str, prefix):
+        key = LABEL_SOURCE[rid]
+        line = ruled_line(rid, prefix)
+
+        def fn(t):
+            if t[key].count(line + "\n") != 1:
+                raise ValueError(f"mutant not applicable: the {rid} line is not unique in {key}")
+            t[key] = t[key].replace(line + "\n", line + "\n" + line + "\n", 1)
+        return fn
+
+    def agent_note(t):
+        new = t["rule"].replace(b"Agent reading, not a ruling", b"agent note")
+        new = new.replace(b"agent reading, not a ruling", b"agent note")
+        if new == t["rule"]:
+            raise ValueError("mutant not applicable: no agent label in the rule")
+        t["rule"] = new
+
+    def first_plan(edit):
+        def fn(t):
+            rel = sorted(t["plans"])[0]
+            new = edit(t["plans"][rel])
+            if new == t["plans"][rel]:
+                raise ValueError("mutant not applicable: first plan unchanged")
+            t["plans"][rel] = new
+        return fn
+
+    def plan_named(suffix: str, edit):
+        def fn(t):
+            rels = [r for r in t["plans"] if r.endswith(suffix)]
+            if len(rels) != 1:
+                raise ValueError(f"mutant not applicable: no single plan ending {suffix!r}")
+            new = edit(t["plans"][rels[0]])
+            if new == t["plans"][rels[0]]:
+                raise ValueError("mutant not applicable: plan unchanged")
+            t["plans"][rels[0]] = new
+        return fn
+
+    def sec_sub(old: str, new: str):
+        def edit(s: str) -> str:
+            i = s.index("\n" + HEADING + "\n")
+            if old not in s[i:]:
+                raise ValueError(f"mutant not applicable: {old!r} absent from the section")
+            return s[:i] + s[i:].replace(old, new, 1)
+        return edit
+
+    def after_planning_line(extra: str):
+        def edit(s: str) -> str:
+            i = s.index("\n" + HEADING + "\n")
+            j = s.index("\n- .planning/ (only these): ", i)
+            k = s.index("\n", j + 1)
+            return s[:k] + extra + s[k:]
+        return edit
+
+    def truncate_after(marker: str):
+        def edit(s: str) -> str:
+            i = s.index("\n" + HEADING + "\n")
+            j = s.index(marker, i)
+            return s[: j + len(marker)]
+        return edit
+
+    def add_fm(p: str):
+        def edit(s: str) -> str:
+            if "files_modified:\n" not in s:
+                raise ValueError("mutant not applicable: no files_modified line")
+            return s.replace("files_modified:\n", "files_modified:\n  - " + p + "\n", 1)
+        return edit
+
+    def chain(*edits):
+        def edit(s: str) -> str:
+            for e in edits:
+                s = e(s)
+            return s
+        return edit
+
+    def be(path: str, value):
+        def fn(t):
+            if value is None:
+                t["base_exists"].pop(path, None)
+            else:
+                t["base_exists"][path] = value
+        return fn
+
+    def be_real(path: str):
+        """The real existence of <path> at BASE, probed now (read-only)."""
+        code, _, err = git_full(["cat-file", "-e", f"{BASE}:{path}"])
+        if code not in (0, 128):
+            raise ValueError(f"mutant not applicable: cat-file exited {code}: {err.strip()}")
+        return be(path, code == 0)
+
+    def list_on(line_prefix: str, p: str):
+        """Put <p> on the first plan's <line_prefix> line (which reads none) and into its files_modified."""
+        return first_plan(chain(sec_sub("\n" + line_prefix + "none\n", "\n" + line_prefix + "`" + p + "`\n"), add_fm(p)))
+
+    def cut_plans_and_census(t):
+        keep = dict(list(sorted(t["plans"].items()))[: MIN_PLANS - 1])
+        t["plans"] = keep
+        # Developer ruling 2026-11-23 (orchestrator AskUserQuestion, "Orchestrator fix commit (Recommended)"):
+        # clear the history facts too, so cut-out plans cannot add D9.listed once source commits exist.
+        t["whole"] = []
+        t["census"] = [e for e in t["census"] if not PLAN_RE.match(e[0]) or e[0] in keep]
+
+    def census_add(rel: str, text: str):
+        def fn(t):
+            t["census"] = sorted(t["census"] + [[rel, text]])
+        return fn
+
+    def whole_add(line: str):
+        def fn(t):
+            t["whole"] = t["whole"] + [line]
+        return fn
+
+    def shard3_lines(raw: bytes) -> tuple[list[bytes], int, int]:
+        lines = raw.split(b"\n")
+        name_i = lines.index(b'      "name": "shard-3",')
+        open_i = lines.index(b'      "files": [', name_i)
+        close_i = lines.index(b"      ],", open_i)
+        return lines, open_i, close_i
+
+    syn_row = "tests/test_ems_v2_selftest_row.py"
+    good_facts = {syn_row: {"in_tree": True, "add_commit": "c9", "at_add": True, "at_parent": False}}
+
+    def facts(**kw):
+        return {syn_row: dict(good_facts[syn_row], **kw)}
+
+    def s1_record(row: str, label: str = "Add the row (Recommended)") -> str:
+        """A synthetic answered S1 section (64-01 § Common record form) naming <row> (plan 64-01, D7.ruled_row)."""
+        sel = RECORD_SEL + (NOT_RULED if label == NOT_RULED else f'"{label}"')
+        return (
+            "# Phase 64 -- suite rulings (synthetic, self-test only)\n\n"
+            f"## S1 -- tests/suite_shards.json row for {row}\n\n"
+            "**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 1.\n\n"
+            f'{RECORD_Q}Add the row for {row}?"\n\n'
+            "**Options offered, in order:**\n\n"
+            '- `Add the row (Recommended)` -- "Add it."\n'
+            '- `Stop` -- "Pause."\n\n'
+            f"{sel}\n\n"
+            "**Free-text notes (verbatim):** none\n"
+        )
+
+    def manifest_case(shard: str, seconds: bool, row_facts: dict, row: str = syn_row):
+        def fn(t):
+            raw = insert_row(t["manifest_base"], shard, row)
+            if seconds:
+                raw = bump_seconds(raw)
+            t["manifest_rev"] = raw
+            t["row_facts"] = copy.deepcopy(row_facts)
+            t["suite_rulings"] = s1_record(row)
+        return fn
+
+    sorted_insert = manifest_case("shard-3", False, good_facts)
+
+    def list_end_case(t):
+        lines, _open_i, close_i = shard3_lines(t["manifest_base"])
+        lines[close_i - 1] = lines[close_i - 1] + b","
+        lines.insert(close_i, (ROW_INDENT + '"' + syn_row + '"').encode("utf-8"))
+        t["manifest_rev"] = b"\n".join(lines)
+        t["row_facts"] = copy.deepcopy(good_facts)
+        t["suite_rulings"] = s1_record(syn_row)
+
+    def first_entry_case(t):
+        lines, open_i, _close_i = shard3_lines(t["manifest_base"])
+        lines.insert(open_i + 1, (ROW_INDENT + '"' + syn_row + '",').encode("utf-8"))
+        t["manifest_rev"] = b"\n".join(lines)
+        t["row_facts"] = copy.deepcopy(good_facts)
+        t["suite_rulings"] = s1_record(syn_row)
+
+    def trailing_space(t):
+        old = b'\n  "manifest_version": 1,\n'
+        if old not in t["manifest_rev"]:
+            raise ValueError("mutant not applicable: no manifest_version line")
+        t["manifest_rev"] = t["manifest_rev"].replace(old, b'\n  "manifest_version": 1, \n', 1)
+
+    def drop_base_row(row: str):
+        def fn(t):
+            line = (ROW_INDENT + '"' + row + '",\n').encode("utf-8")
+            if t["manifest_base"].count(line) != 1:
+                raise ValueError(f"mutant not applicable: {row!r} is not one mid-list line at the base")
+            t["manifest_rev"] = t["manifest_base"].replace(line, b"", 1)
+            t["row_facts"] = {}
+        return fn
+
+    def d8_case(kind: str):
+        def fn(t):
+            src = "src/hayes_verify/ems_v2_run_records.py"
+            if kind == "same":
+                t["touched"] = {src: "c2"}
+                t["baseline_commit"] = "c2"
+                t["ancestors"] = {"c2": {"c2", "c1"}}
+            else:
+                t["touched"] = {src: None}
+                t["baseline_commit"] = "c1"
+                t["ancestors"] = {"c1": {"c1"}}
+        return fn
+
+    def mod_unlisted(t):
+        t["whole"] = [x for x in t["whole"] if x != "M\t" + MANIFEST] + ["M\t" + MANIFEST]
+        t["whole_mod"] = dict(t["whole_mod"], **{MANIFEST: {"commits": ["c7"], "unlisted": ["c7"]}})
+
+    def add_unlisted_at_parent(t):
+        p = "tests/test_ems_v2_run_records.py"
+        t["whole"] = [x for x in t["whole"] if x != "A\t" + p] + ["A\t" + p]
+        t["whole_add"] = dict(t["whole_add"], **{p: {"add_commit": "c8", "listed_at_parent": False}})
+
+    if base["r6303_base"].count(R6303_OLD) != 1:
+        raise ValueError("R6303_OLD is not exactly once in the BASE helper file")
+    R6303_SWAP = base["r6303_base"].replace(R6303_OLD, R6303_NEW, 1)
+
+    def r6303_case(rev_bytes: bytes, commits: list):
+        def fn(t):
+            t["r6303_base"] = base["r6303_base"]
+            t["r6303_rev"] = rev_bytes
+            t["r6303_commits"] = copy.deepcopy(commits)
+        return fn
+
+    def flip_blob(t):
+        t["rulings_read"][CONTEXT]["blob"] = "0" * 40
+
+    # Pre-computed mutation material (from the base facts).
+    q7_label = f'"{LABELS["Q7"]}"'.encode("utf-8")
+    q2_label = f'"{LABELS["Q2"]}"'.encode("utf-8")
+    d_old, d_new = word_swap(f'"{ruled_desc("R62-02")}"', "an exact list", "an exact set")
+    d1_old, d1_new = word_swap(f'"{ruled_desc("R62-01")}"', "shard-3's", "shard-2's")
+    q_old, q_new = word_swap(ruled_line("R62-03", QUESTION_PREFIXES), "Is that the list?", "Is that a list?")
+    q2_old, q2_new = word_swap(ruled_line("Q2", QUESTION_PREFIXES), "Which path gets wired?", "Which gets wired?")
+    sel_r6201 = ruled_line("R62-01", '**Option selected (verbatim):** "')
+    d03 = amend_block(base["context"], "D62-03")
+    d01 = amend_block(base["context"], "D62-01")
+    if d03 is None or d01 is None:
+        raise ValueError("amendment blocks absent at the base")
+    d03_line = [x for x in d03 if "Every phase end stays green." in x]
+    d01_line = [x for x in d01 if "is amended by this ruling" in x]
+    if len(d03_line) != 1 or len(d01_line) != 1:
+        raise ValueError("amendment lines for the mutants not unique")
+    p2_path = "docs/ems_v2/../../src/hayes_verify/demo0_git_reader.py"
+    bs_path = "tests/test_ems_v2_a" + chr(92) + "b.py"
+    reader = "src/hayes_verify/ems_v2_decision_reader.py"
+
+    def phase_dirs() -> set[str]:
+        if end is None:
+            return {p.name for p in (ROOT / ".planning" / "phases").iterdir() if p.is_dir()}
+        code, out = git(["ls-tree", "-d", "--name-only", f"{end}:.planning/phases"])
+        if code != 0:
+            raise ValueError(f"phase directories at {end} unreadable (exit {code})")
+        return set(out.decode("utf-8").split())
+
+    dirs = phase_dirs()
+    known = {e[0] for e in base["census"]} | set(base["plans"])
+    next_plan = next(PH + f"/62-{k:02d}-PLAN.md" for k in range(1, 100) if PH + f"/62-{k:02d}-PLAN.md" not in known)
+    ins_k = next(k for k in range(1, 100) if not any(d.startswith(f"63.{k}-") for d in dirs))
+    inserted_plan = f".planning/phases/63.{ins_k}-inserted/63.{ins_k}-01-PLAN.md"
+    rul_dir = next(d for d in ["63-x"] + [f"63-x{k}" for k in range(2, 100)] if d not in dirs)
+    rulings_absent = f".planning/phases/{rul_dir}/63-RULINGS-PLAN.md"
+    print(f"ABSENT {next_plan} {inserted_plan} {rulings_absent}")
+
+    strict = [
+        # D1
+        ("s1", "D1.section", mut(txt_sub("rulings", "## Q2 -- ", "## Q2 - ")), ["D1.section"]),
+        ("s2", "D1.section", mut(txt_sub("rulings_plan", "## R62-02 -- ", "## R62-02 - ")), ["D1.section"]),
+        ("s3", "D1.qline", mut(dup_line("Q7", QUESTION_PREFIXES)), ["D1.qline", "D1.pin"]),
+        ("s4", "D1.qline", mut(dup_line("R62-03", QUESTION_PREFIXES)), ["D1.qline", "D1.pin"]),
+        ("s5", "D1.selline", mut(dup_line("Q2", '**Option selected (verbatim):** "')), ["D1.selline", "D1.pin"]),
+        ("s6", "D1.label", mut(txt_sub("rulings_plan", sel_r6201, sel_r6201.replace(
+            "Allow row-append only (Recommended)", "Allow row-append only (recommended)"))), ["D1.label", "D1.pin"]),
+        ("s7", "D1.bullet", mut(dup_line("R62-03", f"- `{LABELS['R62-03']}` -- \"")), ["D1.bullet", "D1.pin"]),
+        ("s8", "D1.question", mut(rule_sub(q_old, q_new)), ["D1.question"]),
+        ("s9", "D1.question", mut(rule_sub(q2_old, q2_new)), ["D1.question"]),
+        ("s10", "D1.selected", mut(rule_sub(q7_label, b'"Supersede within the seam (recommended)"')), ["D1.selected"]),
+        ("s11", "D1.selected", mut(rule_sub(q2_label, b'"Run service only"')), ["D1.selected"]),
+        ("s12", "D1.desc", mut(rule_sub(d_old, d_new)), ["D1.desc"]),
+        ("s13", "D1.desc", mut(rule_sub(d1_old, d1_new)), ["D1.desc"]),
+        ("s14", "D1.pin", mut(combine(rule_sub(d_old, d_new),
+                                      txt_sub("rulings_plan", d_old.decode("utf-8"), d_new.decode("utf-8")))),
+         ["D1.pin"]),
+        ("s15", "D1.rev", mut(setkey("rulings_rev", "0" * 40)), ["D1.rev"]),
+        ("s16", "D1.blob", mut(flip_blob), ["D1.blob"]),
+        ("s17", "D1.amend_block", mut(txt_sub("context", d01[0] + "\n", d01[0] + "\n" + d01[0] + "\n")),
+         ["D1.amend_block"]),
+        ("s18", "D1.amend_pin", mut(combine(
+            txt_sub("context", d01_line[0], d01_line[0].replace("is amended", "is changed")),
+            rule_sub(d01_line[0].encode("utf-8"), d01_line[0].replace("is amended", "is changed").encode("utf-8")))),
+         ["D1.amend_pin"]),
+        ("s19", "D1.amend_quote", mut(rule_sub(
+            d03_line[0].encode("utf-8"), d03_line[0].replace("stays green", "stays red").encode("utf-8"))),
+         ["D1.amend_quote"]),
+        ("s20", "D1.amend_pin", mut(txt_sub("context", d01_line[0], d01_line[0].replace("is amended", "is changed"))),
+         ["D1.amend_pin", "D1.amend_quote"]),
+        # D2
+        ("s21", "D2.scope", mut(rule_sub(b"applies to milestone v6.5 only", b"")), ["D2.scope"]),
+        ("s22", "D2.heading", mut(rule_sub(f"`{HEADING}`".encode("utf-8"), b"")), ["D2.heading"]),
+        ("s23", "D2.seam", mut(rule_sub(b"`tests/test_run_service_entry_sources.py`", b"")), ["D2.seam"]),
+        ("s24", "D2.seam", mut(rule_sub(b"`tests/test_run_service_request_gates.py`", b"")), ["D2.seam"]),
+        ("s25", "D2.glob", mut(rule_sub(NEW_GLOBS_AS_WRITTEN[0].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s26", "D2.glob", mut(rule_sub(NEW_GLOBS_AS_WRITTEN[1].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s27", "D2.glob", mut(rule_sub(NEW_GLOBS_AS_WRITTEN[2].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s28", "D2.glob", mut(rule_sub(NEW_GLOBS_AS_WRITTEN[3].encode("utf-8"), b"")), ["D2.glob"]),
+        ("s29", "D2.manifest", mut(rule_sub(f"`{MANIFEST}`".encode("utf-8"), b"")), ["D2.manifest"]),
+        ("s30", "D2.base", mut(rule_sub(BASE.encode("utf-8"), b"")), ["D2.base"]),
+        ("s31", "D2.stop", mut(rule_sub(STOP_SENTENCE.encode("utf-8"), b"")), ["D2.stop"]),
+        # The rule path also occurs inside the quoted D62-03 block, so removing it breaks that quote too.
+        ("s32", "D2.rulepath", mut(rule_sub(RULE.encode("utf-8"), b"")), ["D2.rulepath", "D1.amend_quote"]),
+        ("s33", "D2.agent", mut(agent_note), ["D2.agent"]),
+        ("s34", "D2.amend", mut(rule_sub(AMEND_SENTENCES[0].encode("utf-8"), b"")), ["D2.amend"]),
+        ("s35", "D2.amend", mut(rule_sub(AMEND_SENTENCES[1].encode("utf-8"), b"")), ["D2.amend"]),
+        # D3
+        ("s36", "D3.min", mut(cut_plans_and_census), ["D3.min"]),
+        ("s37", "D3.census", mut(census_add(PH + "/62-7-PLAN.md", "---\nphase: 62\n")), ["D3.census"]),
+        ("s38", "D3.census", mut(census_add(inserted_plan, "---\nplan: 01\n")), ["D3.census"]),
+        ("s39", "D3.census", mut(census_add(next_plan, "---\nplan: 06\n")), ["D3.census"]),
+        ("s40", "D3.census", mut(census_add(rulings_absent, "# Phase 63 -- planning rulings\n<task type=\"auto\">\n")),
+         ["D3.census"]),
+        ("s41", "D3.census", mut(census_add(rulings_absent, "# Phase 63 plan\n##Task 1\n")), ["D3.census"]),
+        # D4
+        ("s42", "D4.heading", mut(first_plan(lambda s: s.replace(HEADING + "\n", "## Permitted paths\n", 1))),
+         ["D4.heading"]),
+        ("s43", "D4.fewer", mut(first_plan(truncate_after("\n- tests/: none\n"))), ["D4.fewer", "D4.fm", "D4.extra"]),
+        ("s44", "D4.extra", mut(first_plan(after_planning_line("\n- examples/: `examples/pilot_request.json`"))),
+         ["D4.extra"]),
+        ("s45", "D4.prefix", mut(first_plan(sec_sub("\n- src/: none\n", "\n- source/: none\n"))), ["D4.prefix"]),
+        ("s46", "D4.remainder", mut(first_plan(sec_sub("\n- src/: none\n", "\n- src/: nothing\n"))),
+         ["D4.remainder"]),
+        ("s47", "D4.scripts", mut(combine(list_on("- scripts/: ", "scripts/x.py"), be("scripts/x.py", False))),
+         ["D4.scripts", "D4.new_glob"]),
+        ("s48", "D4.form", mut(combine(list_on("- docs/: ", p2_path), be(p2_path, False))), ["D4.form"]),
+        ("s49", "D4.form", mut(list_on("- tests/: ", bs_path)), ["D4.form"]),
+        ("s50", "D4.form", mut(first_plan(chain(
+            after_planning_line(", `.planning/phases/./x.md`"), add_fm(".planning/phases/./x.md")))), ["D4.form"]),
+        ("s51", "D4.under", mut(combine(list_on("- tests/: ", "docs/ems_v2/ems_v2_x.json"),
+                                        be("docs/ems_v2/ems_v2_x.json", False))), ["D4.under"]),
+        # Plan 64-01 (developer ruling "Retarget to seam path (Recommended)", 2026-11-24): retargeted from
+        # tests/test_run_service_entry.py, which plan 64-07 lists (so the mutant fired on two plans), to a seam path on no
+        # v6.5 plan's files_modified, so the mutant does not depend on the plans in the tree. A later plan listing
+        # tests/test_run_service_request_gates.py brings the dependence back; re-run --self-test.
+        ("s52", "D4.seam_absent", mut(combine(list_on("- tests/: ", "tests/test_run_service_request_gates.py"),
+                                              be("tests/test_run_service_request_gates.py", False))),
+         ["D4.seam_absent"]),
+        ("s53", "D4.new_glob", mut(combine(list_on("- tests/: ", "tests/test_other.py"),
+                                           be("tests/test_other.py", False))), ["D4.new_glob"]),
+        ("s54", "D4.new_glob", mut(combine(list_on("- docs/: ", "docs/ems_v2/records.json"),
+                                           be("docs/ems_v2/records.json", False))), ["D4.new_glob"]),
+        ("s55", "D4.unknown", mut(combine(list_on("- tests/: ", "tests/test_ems_v2_zz.py"),
+                                          be("tests/test_ems_v2_zz.py", None))), ["D4.unknown"]),
+        # Plan 63-01 (developer ruling "Tests seam path (Recommended)", 2026-11-23): retargeted from run_service_entry.py,
+        # which plan 63-04 lists, to a seam path on no v6.5 plan's tests line, so the mutant does not depend on the
+        # plans in the tree; the earlier src retarget (run_service_chain.py) was superseded, its premise failed (92/93).
+        # A later plan listing tests/test_run_service_entry_gates.py brings the dependence back; re-run --self-test.
+        ("s56", "D4.unknown", mut(combine(list_on("- tests/: ", "tests/test_run_service_entry_gates.py"),
+                                          be("tests/test_run_service_entry_gates.py", None))), ["D4.unknown"]),
+        ("s57", "D4.new", mut(combine(list_on("- src/: ", reader), be_real(reader))), ["D4.new"]),
+        ("s58", "D4.fmparse", mut(first_plan(lambda s: s.replace("files_modified:\n", "files_modified :\n", 1))),
+         ["D4.fmparse"]),
+        ("s59", "D4.fm", mut(first_plan(add_fm("tests/foo.py"))), ["D4.fm"]),
+        ("s60", "D4.cite", mut(plan_named("/62-02-PLAN.md", lambda s: s.replace(RULE, ".planning/v6.5-DISPATCH-RULES.md"))),
+         ["D4.cite"]),
+        # D5, D6
+        ("s61", "D5.mdrt", mut(lambda t: t.__setitem__("mdrt", t["mdrt"] + ["M\tsrc/hayes_verify/demo0_git_reader.py"])),
+         ["D5.mdrt"]),
+        ("s62", "D5.mdrt", mut(lambda t: t.__setitem__("mdrt", t["mdrt"] + ["D\ttests/test_run_service_entry.py"])),
+         ["D5.mdrt"]),
+        ("s63", "D5.new_glob", mut(lambda t: t.__setitem__("added", t["added"] + ["tests/test_other_new.py"])),
+         ["D5.new_glob"]),
+        ("s64", "D5.quiet", mut(setkey("quiet_code", 1)), ["D5.quiet"]),
+        ("s65", "D5.pinned", mut(setkey("pinned_code", 1)), ["D5.pinned"]),
+        ("s66", "D6.cr", mut(lambda t: t.__setitem__("rule", t["rule"] + b"\r")), ["D6.cr"]),
+        # D7
+        ("s67", "D7.parse", mut(setkey("manifest_rev", b"{")), ["D7.parse"]),
+        ("s68", "D7.shape", mut(setkey("manifest_rev", b"{}")), ["D7.shape"]),
+        ("s69", "D7.removed", mut(drop_base_row("tests/test_ems_v2_pin_copy.py")), ["D7.removed"]),
+        ("s70", "D7.newrow", mut(manifest_case("shard-3", False, {}, row="tests/test_other_new.py")), ["D7.newrow"]),
+        ("s71", "D7.base_diff", mut(lambda t: t.__setitem__("manifest_rev", t["manifest_base"] + b" ")),
+         ["D7.base_diff"]),
+        ("s72", "D7.object", mut(manifest_case("shard-3", True, good_facts)), ["D7.object", "D7.lines"]),
+        ("s73", "D7.rowline", mut(list_end_case), ["D7.rowline", "D7.lines", "D7.sorted"]),
+        ("s74", "D7.lines", mut(combine(sorted_insert, trailing_space)), ["D7.lines"]),
+        ("s75", "D7.shard", mut(manifest_case("shard-2", False, good_facts)), ["D7.shard"]),
+        ("s76", "D7.sorted", mut(first_entry_case), ["D7.sorted"]),
+        ("s77", "D7.facts", mut(combine(sorted_insert, setkey("row_facts", {}))), ["D7.facts"]),
+        ("s78", "D7.in_tree", mut(manifest_case("shard-3", False, facts(in_tree=False))), ["D7.in_tree"]),
+        ("s79", "D7.add_commit", mut(manifest_case("shard-3", False, facts(add_commit=None))), ["D7.add_commit"]),
+        ("s80", "D7.at_add", mut(manifest_case("shard-3", False, facts(at_add=False))), ["D7.at_add"]),
+        ("s81", "D7.at_parent", mut(manifest_case("shard-3", False, facts(at_parent=True))), ["D7.at_parent"]),
+        # D8
+        ("s82", "D8.noadd", mut(d8_case("noadd")), ["D8.noadd"]),
+        ("s83", "D8.baseline", mut(d8_case("same")), ["D8.baseline"]),
+        # D9
+        ("s84", "D9.existing", mut(whole_add("M\texamples/pilot_request.json")), ["D9.existing"]),
+        ("s85", "D9.existing", mut(whole_add("M\tsrc/hayes_verify/ems_v2_decision_reader.py")), ["D9.existing"]),
+        ("s86", "D9.new_glob", mut(whole_add("A\tconftest.py")), ["D9.new_glob", "D9.listed"]),
+        ("s87", "D9.listed", mut(whole_add("A\tdocs/ems_v2/ems_v2_anything.json")), ["D9.listed"]),
+        ("s88", "D9.at_add", mut(add_unlisted_at_parent), ["D9.at_add"]),
+        ("s89", "D9.at_mod", mut(mod_unlisted), ["D9.at_mod"]),
+        # R63-03 (plan 63-01); every fact set in memory, so the result never depends on the tree (R62-S1).
+        ("s90", "D2.r6303", mut(rule_sub(R6303_SENTENCE.encode("utf-8"), b"")), ["D2.r6303"]),
+        ("s91", "D4.r6303", mut(list_on("- tests/: ", R6303_PATH)), ["D4.r6303"]),
+        ("s92", "D10.content", mut(r6303_case(R6303_SWAP + b"# x\n", [[C63_4, [R6303_COMPANION, R6303_PATH]]])),
+         ["D10.content"]),
+        ("s93", "D10.commit", mut(r6303_case(R6303_SWAP, [["c1", [R6303_PATH]]])), ["D10.commit"]),
+    ]
+
+    # ---------------------------------------------- Phase 64 (plan 64-01): synthetic WOUT-01 and D64-09 states.
+    # Every state is built in memory over the real E63 bytes and the real planning-HEAD manifest; nothing is written.
+    e63 = base["d11"]["e63"]
+    for p in CONTENT_PATHS:
+        if (e63.get(p) is None) != (p == NEWGOLD):
+            raise ValueError(f"E63 bytes of {p} are not as expected (NEWGOLD absent, every other path present)")
+    term = "docs/run_service/TERMINAL_RECORD_GOLDEN.json"
+    entry_py = "tests/test_run_service_entry.py"
+    sources_py = "tests/test_run_service_entry_sources.py"
+    cm = "tests/test_run_service_crash_matrix.py"
+    ledger = "tests/test_run_service_ledger.py"
+    id_path = {
+        "W01": NEWGOLD, "W02": term, "W03": entry_py, "W04": "tests/test_run_service_replay.py",
+        "W05": "tests/test_run_service_resume.py", "W06": "tests/test_run_service_retained_gaps.py", "W07": cm,
+        "W08": "tests/test_run_service_retained_seal.py", "W09": R6303_PATH,
+        "W10": "tests/test_run_service_retained_recovery.py", "W11": "tests/test_run_service_retained_entry.py",
+        "W12": "tests/test_run_service_duplicate.py", "W13": ledger, "W14": "tests/test_run_service_retained_gaps_two.py",
+        "P01": "tests/test_v62_closing_packet.py", "N01": entry_py, "N02": sources_py, "N03": sources_py,
+        "N04": sources_py, "N05": sources_py, "N06": "tests/test_run_service_replay.py",
+        "N07": "tests/test_run_service_resume.py",
+    }
+    syn_line = {"N01": 2, "N02": 1, "N03": 2, "N04": 3, "N05": 4, "N06": 2, "N07": 2}
+    whole_new = {"W01": b'{"synthetic": "W01"}\n', "W02": b'{"synthetic": "W02"}\n'}
+
+    def syn_edit(p: str, k: int, cause: str, literal=None, new=None) -> dict:
+        old = text_lines(e63[p])[k - 1]
+        return {"path": p, "line": k, "old": old, "new": old + "  # 64-01 synthetic" if new is None else new,
+                "constant": None, "literal": literal, "cause": cause}
+
+    def whole_entry(qid: str) -> dict:
+        p = id_path[qid]
+        old = e63.get(p)
+        new = whole_new[qid]
+        return {"path": p, "old_sha256": None if old is None else hashlib.sha256(old).hexdigest(),
+                "old_length": None if old is None else len(old),
+                "new_sha256": hashlib.sha256(new).hexdigest(), "new_length": len(new)}
+
+    def default_questions() -> list:
+        qs = []
+        for qid, kind in QUESTION_IDS:
+            q = {"id": qid, "kind": kind, "path": id_path[qid], "nodes": [], "turns_red": [], "whole": None,
+                 "edits": []}
+            if qid in whole_new:
+                q["whole"] = whole_entry(qid)
+            elif kind == "file":
+                q["edits"] = [syn_edit(id_path[qid], 1, "digest chain")]
+            elif kind == "node":
+                q["edits"] = [syn_edit(id_path[qid], syn_line[qid], LOGIC_CAUSE)]
+            qs.append(q)
+        return qs
+
+    lit94 = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+    cm_lines = text_lines(e63[cm])
+    lit_sites = [i + 1 for i, line in enumerate(cm_lines) if lit94 in line]
+    if (len(lit_sites) != 10 or e63[cm].decode("utf-8").count(lit94) != 10 or 3892 not in lit_sites
+            or 3960 not in lit_sites or cm_lines[3891] != cm_lines[3959]):
+        raise ValueError(f"crash_matrix duplicate sites not as measured: {lit_sites}")
+    print(f"DUP-SITES {cm} {lit94[:8]} lines {lit_sites}")
+
+    def dup_questions(drop=(), shift=None) -> list:
+        qs = default_questions()
+        w07 = [q for q in qs if q["id"] == "W07"][0]
+        w07["edits"] = [
+            syn_edit(cm, k, "digest chain", literal=lit94, new=cm_lines[k - 1].replace(lit94, lit94[::-1]))
+            for k in lit_sites if k not in drop
+        ]
+        for e in w07["edits"]:
+            if e["line"] == shift:
+                e["line"] += 1
+        return qs
+
+    def noop_questions(kind: str) -> list:
+        qs = default_questions()
+        by = {q["id"]: q for q in qs}
+        if kind == "line":
+            by["W03"]["edits"][0]["new"] = by["W03"]["edits"][0]["old"]
+        else:
+            by["W02"]["whole"]["new_sha256"] = by["W02"]["whole"]["old_sha256"]
+        return qs
+
+    def split_questions() -> list:
+        qs = default_questions()
+        by = {q["id"]: q for q in qs}
+        by["W03"]["edits"].append(syn_edit(sources_py, 10, "digest chain"))
+        return qs
+
+    def table_text(qs: list) -> str:
+        return json.dumps({"version": 1, "start_commit": E63, "questions": qs}, indent=2, sort_keys=True) + "\n"
+
+    def record_text(labels: dict, dup=(), qtext=None) -> str:
+        out = ["# Phase 64 -- WOUT-01 rulings (synthetic, self-test only)", ""]
+        for qid, kind in QUESTION_IDS:
+            label = labels[qid]
+            closed = CLOSED_LABELS[kind]
+            sec = [f"## {qid} -- {id_path[qid]}", "",
+                   "**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 1.", "",
+                   f'{RECORD_Q}{(qtext or {}).get(qid, f"Synthetic question {qid}?")}"', "",
+                   "**Options offered, in order:**", ""]
+            for i, lab in enumerate(closed):
+                sec.append(f'- `{lab + RECOMMENDED if i == 0 else lab}` -- "Synthetic option {lab}."')
+            shown = NOT_RULED if label == NOT_RULED else '"' + (label + RECOMMENDED if label == closed[0] else label) + '"'
+            sec += ["", RECORD_SEL + shown, "", "**Free-text notes (verbatim):** none", ""]
+            out += sec * (2 if qid in dup else 1)
+        return "\n".join(out)
+
+    def packet_text() -> str:
+        out = ["# Phase 64 -- WOUT-01 packet (synthetic, self-test only)", ""]
+        for qid, _k in QUESTION_IDS:
+            out += [f"## {qid} -- {id_path[qid]}", "", f"- Header: {qid}", f"- Question: Synthetic question {qid}?", ""]
+        return "\n".join(out)
+
+    def labels_with(**kw) -> dict:
+        out = {q: ("Keep red" if k == "node" else "Keep old") for q, k in QUESTION_IDS}
+        out.update(kw)
+        return out
+
+    r64_labels = {q: {"file": "Accept", "packet": "Keep old", "node": "Rewrite"}[k] for q, k in QUESTION_IDS}
+    r64_labels.update({"W02": "Keep old", "W07": "Keep old"})
+    all_admitted = sorted(q for q, lab in r64_labels.items() if lab in ("Accept", "Rewrite"))
+    if [q for q in all_admitted if not q.startswith(("W", "N"))] or "P01" in all_admitted:
+        raise ValueError("control-R64 labels admit an id outside W/N")
+
+    def wout_world(labels: dict, applied: list, apply_result=False, qs=None, skip=(), a1_anc=None,
+                   edits_commits=("e1",), rec_kw=None):
+        """Table committed by e1, record by r1; the <applied> ids written in full (minus <skip>) by apply commit a1."""
+        def fn(t):
+            questions = default_questions() if qs is None else copy.deepcopy(qs)
+            by_id = {q["id"]: q for q in questions}
+            d = t["d11"]
+            d["table"] = table_text(questions)
+            d["record"] = record_text(labels, **(rec_kw or {}))
+            d["packet"] = packet_text()
+            d["apply_result"] = apply_result
+            d["edits_commits"] = list(edits_commits)
+            d["rulings_commits"] = [["r1", d["record"]]]
+            anc = d["ancestors"]
+            for ec in edits_commits:
+                anc[ec] = set(edits_commits)
+            anc["r1"] = {"r1", *edits_commits}
+            rev = dict(e63)
+            touched = set()
+            for p in CONTENT_PATHS:
+                wh = [q for q in applied if by_id[q]["whole"] and by_id[q]["whole"]["path"] == p]
+                eds = [e for q in applied for e in by_id[q]["edits"] if e["path"] == p and (q, p, e["line"]) not in skip]
+                if wh:
+                    rev[p] = whole_new[wh[0]]
+                    touched.add(p)
+                elif eds:
+                    rev[p] = apply_edits(e63[p], eds)
+                    touched.add(p)
+            d["rev"] = rev
+            if not touched:
+                return
+            d["content_commits"] = [["a1", sorted(touched)]] + d["content_commits"]
+            anc["a1"] = {"a1", "r1", *edits_commits} if a1_anc is None else set(a1_anc)
+            for p in sorted(touched):
+                st = "A" if e63.get(p) is None else "M"
+                line = f"{st}\t{p}"
+                if line not in t["whole"]:
+                    t["whole"] = t["whole"] + [line]
+                if st == "M":
+                    if line not in t["mdrt"]:
+                        t["mdrt"] = t["mdrt"] + [line]
+                    t["whole_mod"] = dict(t["whole_mod"], **{p: {"commits": ["a1"], "unlisted": []}})
+                else:
+                    t["added"] = t["added"] + [p]
+                    t["whole_add"] = dict(t["whole_add"], **{p: {"add_commit": "a1", "listed_at_parent": True}})
+            if R6303_PATH in touched:
+                t["r6303_rev"] = rev[R6303_PATH]
+                t["r6303_commits"] = [["a1", sorted(touched)]] + t["r6303_commits"]
+        return fn
+
+    def d11_sub(key: str, old: str, new: str):
+        def fn(t):
+            if old not in t["d11"][key]:
+                raise ValueError(f"mutant not applicable: {old[:40]!r} absent from d11 {key}")
+            t["d11"][key] = t["d11"][key].replace(old, new, 1)
+        return fn
+
+    def pre_edits_case(t):
+        t["d11"]["rev"] = dict(t["d11"]["rev"], **{ledger: e63[ledger] + b"# 64-01 synthetic\n"})
+
+    def w09_unaccepted(t):
+        w09 = [q for q in default_questions() if q["id"] == "W09"][0]["edits"]
+        t["r6303_rev"] = apply_edits(e63[R6303_PATH], w09)
+
+    def second_apply_commit(t):
+        t["r6303_commits"] = [["a2", [R6303_PATH]]] + t["r6303_commits"]
+        t["d11"]["ancestors"]["a2"] = {"a2", "a1", "r1", "e1"}
+
+    def add_newgold_line(t):
+        t["whole"] = t["whole"] + ["A\t" + NEWGOLD]
+
+    def append_on(suffix: str, line_prefix: str, p: str):
+        def edit(s: str) -> str:
+            i = s.index("\n" + HEADING + "\n")
+            j = s.index("\n" + line_prefix, i)
+            k = s.index("\n", j + 1)
+            if s[j + 1:k].endswith("none"):
+                raise ValueError("mutant not applicable: the line reads none")
+            return s[:k] + ", `" + p + "`" + s[k:]
+        return plan_named(suffix, chain(edit, add_fm(p)))
+
+    # D64-09 states: the planning-HEAD manifest plus the REGEN row (R64-05), and S2 items over it.
+    regen = "tests/test_ems_v2_output_regen.py"
+    regen_raw = insert_row(base["manifest_rev"], "shard-3", regen)
+    regen_sha = hashlib.sha256(regen_raw).hexdigest()
+    if regen_sha != "f814d39cc357f15129e29ff2c36b057bc77d7285d0f294af06b00b7bbc8f1c8b" or len(regen_raw) != 16280:
+        raise ValueError(f"REGEN-row manifest is {len(regen_raw)} B sha256 {regen_sha}, not the pre-registered bytes")
+    print(f"REGEN-ROW {len(regen_raw)} B sha256 {regen_sha}")
+
+    def item_line(lines: list, path: str) -> tuple[int, bytes]:
+        m = S2_ITEM_RE.match(path)
+        if m.group(2) is None:
+            pre = f'  "{path}": '.encode("utf-8")
+            idx = [i for i, line in enumerate(lines) if line.startswith(pre)]
+            if len(idx) != 1:
+                raise ValueError(f"top-level key {path} not one line")
+            return idx[0], pre
+        name_i = lines.index(f'      "name": "shard-{int(m.group(2)) + 1}",'.encode("utf-8"))
+        pre = f'      "{m.group(3)}": '.encode("utf-8")
+        return next(i for i in range(name_i + 1, len(lines)) if lines[i].startswith(pre)), pre
+
+    def get_lit(raw: bytes, path: str) -> str:
+        lines = raw.split(b"\n")
+        i, pre = item_line(lines, path)
+        return lines[i][len(pre):].rstrip(b",").decode("utf-8")
+
+    def set_lit(raw: bytes, path: str, lit: str) -> bytes:
+        lines = raw.split(b"\n")
+        i, pre = item_line(lines, path)
+        lines[i] = pre + lit.encode("utf-8") + (b"," if lines[i].endswith(b",") else b"")
+        return b"\n".join(lines)
+
+    minimal_items = [
+        ("shards[5].collected", get_lit(regen_raw, "shards[5].collected"), "3371"),
+        ("unsharded_collected", get_lit(regen_raw, "unsharded_collected"), "9375"),
+    ]
+    unmeasured_items = [("measured", get_lit(regen_raw, "measured"), "false"),
+                        ("unsharded_collected", get_lit(regen_raw, "unsharded_collected"), "null")]
+    for i in range(6):
+        for key in ("collected", "seconds"):
+            unmeasured_items.append((f"shards[{i}].{key}", get_lit(regen_raw, f"shards[{i}].{key}"), "null"))
+    s2_question = "Synthetic S2 question: which numbers?"
+    s2_options = [
+        ("Minimal: shard-6 and the sum (Recommended)", minimal_items),
+        ("Unmeasured form", unmeasured_items),
+        ("Stop", None),
+    ]
+
+    def suite_packet_text(question: str) -> str:
+        out = ["# Phase 64 -- suite packet (synthetic, self-test only)", "",
+               "## S2 -- tests/suite_shards.json numbers", "", "- Header: S2 numbers", f"- Question: {question}"]
+        for k, (lab, its) in enumerate(s2_options, 1):
+            out += [f"- Option {k} label: {lab}", f"- Option {k} description: synthetic"]
+            if its is not None:
+                out.append(f"- Option {k} items: " + "; ".join(f"{p} {o} -> {n}" for p, o, n in its))
+        return "\n".join(out) + "\n"
+
+    def s2_record(label: str, question: str) -> str:
+        bullets = [f'- `{lab}` -- "synthetic"' for lab, _its in s2_options]
+        return "\n".join(
+            ["## S2 -- tests/suite_shards.json numbers", "",
+             "**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 1.", "",
+             f'{RECORD_Q}{question}"', "", "**Options offered, in order:**", "", *bullets, "",
+             f'{RECORD_SEL}"{label}"', "", "**Free-text notes (verbatim):** none", ""]
+        )
+
+    def d7_world(applied_items: list, label: str, s1_label="Add the row (Recommended)", record_q=s2_question,
+                 extra=None):
+        def fn(t):
+            raw = regen_raw
+            for p, _o, n in applied_items:
+                raw = set_lit(raw, p, n)
+            if extra is not None:
+                raw = extra(raw)
+            t["manifest_rev"] = raw
+            t["row_facts"] = dict(
+                copy.deepcopy(t["row_facts"]),
+                **{regen: {"in_tree": True, "add_commit": "c64", "at_add": True, "at_parent": False}},
+            )
+            t["suite_rulings"] = s1_record(regen, s1_label) + "\n" + s2_record(label, record_q)
+            t["suite_packet"] = suite_packet_text(s2_question)
+        return fn
+
+    def bump_shard1(raw: bytes) -> bytes:
+        return set_lit(raw, "shards[0].collected", str(int(get_lit(raw, "shards[0].collected")) + 1))
+
+    minimal_label = "Minimal: shard-6 and the sum (Recommended)"
+    partial_world = wout_world(r64_labels, ["W01", "W03", "W04"])
+    unapplied_world = wout_world(r64_labels, [])
+    w07_labels = labels_with(W07="Accept")
+    # D11.complete over the partial state: every content path whose admitted ids are not all applied.
+    n_incomplete = sum(
+        1 for p in CONTENT_PATHS
+        if {q for q in all_admitted if id_path[q] == p} - {"W01", "W03", "W04"}
+    )
+    strict += [
+        ("s94", "D2.r6401", mut(rule_sub(R6401_SENTENCE.encode("utf-8"), b"")), ["D2.r6401"]),
+        ("s95", "D2.r6404", mut(rule_sub(R6404_SENTENCE.encode("utf-8"), b"")), ["D2.r6404"]),
+        ("s96", "D4.candidate", mut(list_on("- tests/: ", ledger)), ["D4.candidate"]),
+        # The Phase 64 admission is limited to CANDIDATE_OUTPUTS: another existing outside-seam path on a 64 plan.
+        ("s97", "D4.new", mut(combine(append_on("/64-07-PLAN.md", "- tests/: ", "tests/test_run_service_terminal.py"),
+                                      be_real("tests/test_run_service_terminal.py"))), ["D4.new_glob", "D4.new"]),
+        ("mutant-D7-off-description", "D7.object",
+         mut(d7_world(minimal_items, minimal_label, extra=bump_shard1)), ["D7.object", "D7.lines"]),
+        ("mutant-D7-partial", "D7.ruled_values", mut(d7_world(minimal_items[:1], minimal_label)), ["D7.ruled_values"]),
+        ("mutant-D7-question", "D7.question",
+         mut(d7_world(minimal_items, minimal_label, record_q="Synthetic S2 question: which?")), ["D7.question"]),
+        ("mutant-D7-row-unruled", "D7.ruled_row", mut(d7_world(minimal_items, minimal_label, s1_label="Stop")),
+         ["D7.ruled_row"]),
+        ("mutant-w09-unaccepted", "D10.content", mut(combine(wout_world(labels_with(), []), w09_unaccepted)),
+         ["D10.content"]),
+        ("mutant-w09-two-apply-commits", "D10.commit",
+         mut(combine(wout_world(labels_with(W02="Accept", W09="Accept"), ["W02", "W09"], apply_result=True),
+                     second_apply_commit)), ["D10.commit"]),
+        ("mutant-pre-edits", "D11.pre_edits", mut(pre_edits_case), ["D11.pre_edits"]),
+        ("mutant-edits-start", "D11.edits_parse",
+         mut(combine(unapplied_world, d11_sub("table", f'"start_commit": "{E63}"', f'"start_commit": "{"0" * 40}"'))),
+         ["D11.edits_parse"]),
+        ("mutant-edit-off-line", "D11.edits_parse", mut(wout_world(w07_labels, [], qs=dup_questions(shift=3960))),
+         ["D11.edits_parse"]),
+        ("mutant-dup-site-missing", "D11.edits_parse", mut(wout_world(w07_labels, [], qs=dup_questions(drop=(3960,)))),
+         ["D11.edits_parse"]),
+        ("mutant-noop-edit-line", "D11.edits_parse", mut(wout_world(labels_with(), [], qs=noop_questions("line"))),
+         ["D11.edits_parse"]),
+        ("mutant-noop-edit-whole", "D11.edits_parse", mut(wout_world(labels_with(), [], qs=noop_questions("whole"))),
+         ["D11.edits_parse"]),
+        ("mutant-edits-twice", "D11.edits_frozen", mut(wout_world(r64_labels, [], edits_commits=("e1", "e2"))),
+         ["D11.edits_frozen"]),
+        ("mutant-record-dup-id", "D11.record_parse",
+         mut(wout_world(r64_labels, [], rec_kw={"dup": ("W13",)})), ["D11.record_parse"]),
+        ("mutant-record-question", "D11.question",
+         mut(wout_world(r64_labels, [], rec_kw={"qtext": {"W05": "Synthetic question W05, reworded?"}})),
+         ["D11.question"]),
+        ("mutant-record-label", "D11.label", mut(wout_world(dict(r64_labels, W02="Accept all"), [])), ["D11.label"]),
+        ("mutant-half-id", "D11.content",
+         mut(wout_world(w07_labels, ["W07"], qs=dup_questions(), skip={("W07", cm, 3960)})), ["D11.content"]),
+        ("mutant-split-id", "D11.content", mut(wout_world(r64_labels, ["W03"], qs=split_questions(),
+                                                          skip={("W03", sources_py, 10)})), ["D11.content"]),
+        ("mutant-incomplete-at-apply-result", "D11.complete",
+         mut(wout_world(r64_labels, ["W01", "W03", "W04"], apply_result=True)), ["D11.complete"] * n_incomplete),
+        ("mutant-apply-not-from-rulings", "D11.commit",
+         mut(wout_world(r64_labels, ["W01", "W03", "W04"], a1_anc={"a1", "e1"})), ["D11.commit"]),
+        ("mutant-stop-then-apply", "D11.stop", mut(wout_world(dict(r64_labels, W13="Stop"), ["W01", "W03", "W04"])),
+         ["D11.stop"]),
+        ("mutant-not-ruled-then-apply", "D11.stop",
+         mut(wout_world(dict(r64_labels, W13=NOT_RULED), ["W01", "W03", "W04"])), ["D11.stop"]),
+        ("mutant-newgold-unadmitted", "D11.newgold", mut(combine(wout_world(labels_with(), []), add_newgold_line)),
+         ["D11.newgold"]),
+    ]
+    controls64 = [
+        ("control-D7-ruled", d7_world(minimal_items, minimal_label)),
+        ("control-D7-unmeasured", d7_world(unmeasured_items, "Unmeasured form")),
+        ("control-R64", wout_world(r64_labels, all_admitted, apply_result=True)),
+        ("control-ruled-unapplied", unapplied_world),
+        ("control-partial-apply", partial_world),
+        ("control-subset", wout_world(labels_with(W02="Accept", W09="Accept"), ["W02", "W09"], apply_result=True)),
+        ("control-dup-lines", wout_world(w07_labels, ["W07"], qs=dup_questions())),
+        ("control-unanswered", wout_world({q: NOT_RULED for q, _k in QUESTION_IDS}, [])),
+    ]
+
+    passed = 0
+    for name, sid, build, expected in strict:
+        reason = ""
+        try:
+            m = build()
+            armed = check(m)
+            got = sorted(sids(armed))
+            want = sorted(expected)
+            if sid not in expected:
+                reason = f"target {sid} not in the expected sids"
+            elif got != want:
+                reason = f"armed sids {got}, expected {want}"
+            else:
+                dm = copy.deepcopy(m)
+                dm["off"] = frozenset({sid})
+                dis = sorted(sids(check(dm)))
+                want_dis = [s for s in want if s != sid]
+                if dis != want_dis or not len(dis) < len(want):
+                    reason = f"disarmed sids {dis}, expected {want_dis}"
+                elif check(m) != armed:
+                    reason = "restored run differs from the armed run"
+        except Exception as exc:  # an exception is a FAIL, never a catch
+            reason = f"exception {exc!r}"
+        if reason:
+            print(f"{name} FAIL {reason}")
+        else:
+            passed += 1
+            print(f"{name} {sid} armed disarmed restored")
+
+    # Controls. A: the two Phase 62 rows inserted at their sorted places, with consistent same-commit facts, are
+    # accepted and the bytes equal the planner's pre-registered sha256. B: the base manifest itself (seven v6.4 rows)
+    # is accepted (Pitfall 3). Census: a frontmatter-less rulings record named <phase>-RULINGS-PLAN.md is clean.
+    controls_ok = True
+    try:
+        ca = copy.deepcopy(base)
+        raw = ca["manifest_base"]
+        for row in CONTROL_A_ROWS:
+            raw = insert_row(raw, "shard-3", row)
+        ca["manifest_rev"] = raw
+        ca["row_facts"] = {
+            row: {"in_tree": True, "add_commit": f"c{k}", "at_add": True, "at_parent": False}
+            for k, row in enumerate(CONTROL_A_ROWS)
+        }
+        f3 = [s for s in parse_manifest(raw)["shards"] if s["name"] == "shard-3"][0]["files"]
+        idx = [f3.index(r) for r in CONTROL_A_ROWS]
+        digest = hashlib.sha256(raw).hexdigest()
+        cp = [p for p in check(ca) if p.startswith("D7")]
+        if digest != CONTROL_A_SHA256 or idx != [43, 44] or cp:
+            controls_ok = False
+            print(f"control-A FAIL sha256 {digest} indexes {idx} problems {cp[:1]}")
+        else:
+            print(f"control-A OK sha256 {digest} indexes {idx}")
+    except Exception as exc:
+        controls_ok = False
+        print(f"control-A FAIL exception {exc!r}")
+    try:
+        cb = copy.deepcopy(base)
+        cb["manifest_rev"] = cb["manifest_base"]
+        cb["row_facts"] = {}
+        n_ems = sum(1 for r in (manifest_rows(cb["manifest_base"]) or set()) if EMS_ROW_RE.match(r))
+        cp = [p for p in check(cb) if p.startswith("D7")]
+        if cp or n_ems != 7:
+            controls_ok = False
+            print(f"control-B FAIL ems_v2 rows at base {n_ems} problems {cp[:1]}")
+        else:
+            print(f"control-B OK ems_v2 rows at base {n_ems}")
+    except Exception as exc:
+        controls_ok = False
+        print(f"control-B FAIL exception {exc!r}")
+    try:
+        cc = copy.deepcopy(base)
+        census_add(rulings_absent, "# Phase 63 -- planning rulings\n")(cc)
+        cp = check(cc)
+        if cp:
+            controls_ok = False
+            print(f"census-control FAIL {cp[0]}")
+        else:
+            print("census-control OK")
+    except Exception as exc:
+        controls_ok = False
+        print(f"census-control FAIL exception {exc!r}")
+    try:
+        cr = copy.deepcopy(base)
+        r6303_case(R6303_SWAP, [[C63_4, [R6303_COMPANION, R6303_PATH]]])(cr)
+        cp = [p for p in check(cr) if p.startswith("D10")]
+        if cp or cr["r6303_rev"] == cr["r6303_base"]:
+            controls_ok = False
+            print(f"control-R63 FAIL {cp[:1]}")
+        else:
+            print("control-R63 OK")
+    except Exception as exc:
+        controls_ok = False
+        print(f"control-R63 FAIL exception {exc!r}")
+    # Phase 64 accepting controls (plan 64-01): each synthetic state must read zero problems over every leg.
+    for cname, cfn in controls64:
+        try:
+            cm64 = copy.deepcopy(base)
+            cfn(cm64)
+            cp = check(cm64)
+            if cp:
+                controls_ok = False
+                print(f"{cname} FAIL {len(cp)} problems, first {cp[:2]}")
+            else:
+                print(f"{cname} OK")
+        except Exception as exc:
+            controls_ok = False
+            print(f"{cname} FAIL exception {exc!r}")
+
+    # Coverage: the gated sids equal SUBRULES, and every reachable sid is the target of a strict mutant.
+    src = Path(__file__).read_bytes().decode("utf-8")
+    gated = set(re.findall(r'_g\(off, "([A-Za-z0-9]+\.[a-z0-9_]+)"\)', src))
+    targets = {sid for _, sid, _, _ in strict}
+    reachable = set(SUBRULES) - set(UNREACHABLE)
+    detail = []
+    if len(SUBRULES) != len(set(SUBRULES)):
+        detail.append("SUBRULES holds a duplicate")
+    if gated != set(SUBRULES):
+        detail.append(f"gated vs SUBRULES differ: {sorted(gated ^ set(SUBRULES))}")
+    if not set(UNREACHABLE) <= set(SUBRULES):
+        detail.append(f"UNREACHABLE outside SUBRULES: {sorted(set(UNREACHABLE) - set(SUBRULES))}")
+    if reachable - targets:
+        detail.append(f"no mutant for {sorted(reachable - targets)}")
+    if targets - set(SUBRULES):
+        detail.append(f"mutant target outside SUBRULES: {sorted(targets - set(SUBRULES))}")
+    coverage_ok = not detail
+    if coverage_ok:
+        print(f"COVERAGE OK sub-rules={len(SUBRULES)} mutated={len(targets & reachable)} unreachable={len(UNREACHABLE)}")
+    else:
+        print(f"COVERAGE FAIL {'; '.join(detail)}")
+
+    total = len(strict)
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if passed == total and coverage_ok and controls_ok else 1
+
+
+def main(argv: list[str]) -> int:
+    end = None
+    if "--end" in argv:
+        i = argv.index("--end")
+        if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
+            print("usage: <this file> [--end <rev>] [--self-test]")
+            return 2
+        end = argv[i + 1]
+    if "--self-test" in argv:
+        return self_test(end)
+    t = load(end)
+    problems = check(t)
+    print(f"PLANS {len(t['plans'])}")
+    for p in problems:
+        print(f"PROBLEM {p}")
+    for line in infos(t):
+        print(line)
+    print(f"PROBLEMS {len(problems)}")
+    return 0 if not problems else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

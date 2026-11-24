@@ -718,6 +718,385 @@ def test_the_writer_only_disjointness_is_load_bearing() -> None:
     assert _disjointness_problems(OUTSIDE_ALLOWED, WRITER_ALLOWED) == []
 
 
+WRITER_CALL_ONLY: Final[frozenset[str]] = frozenset(
+    {"build_records_bytes", "load_inputs", "replace", "with_name", "write_bytes"}
+)
+STAMP_ANCHOR: Final[str] = "STAMP: Final[str]"
+REFUSAL_DOC_LINE: Final[str] = (
+    '    """The build is refused; `problems` lists every problem found (D62-02)."""\n'
+)
+INIT_LINE: Final[str] = '        super().__init__("; ".join(problems))\n'
+CANONICAL_RETURN_LINE: Final[str] = (
+    '    return (json.dumps(records, indent=2, sort_keys=True) + "\\n").encode("utf-8")\n'
+)
+CAPABILITY_RULES: Final[tuple[tuple[str, str], ...]] = (
+    ("value", "_value_refusal"),
+    ("self_rebind", "_rebind_refusal"),
+    ("unpinned_store", "_store_refusal"),
+    ("nested_def", "_nested_def_refusal"),
+)
+RULE_SIDS: Final[dict[str, str]] = {
+    "self_rebind": "self-rebind",
+    "unpinned_store": "unpinned-store",
+    "nested_def": "nested-def",
+}
+
+
+def _rule_sids(rule_id: str, named: set[str] | frozenset[str]) -> set[str]:
+    """The members of `named` that belong to the rule `rule_id`: the `value:` prefix for
+    `value`, else exactly `self-rebind`, `unpinned-store` or `nested-def`."""
+    if rule_id == "value":
+        return {sid for sid in named if sid.startswith("value:")}
+    return {sid for sid in named if sid == RULE_SIDS[rule_id]}
+
+
+def _refusal_init(tree: ast.Module) -> ast.FunctionDef | None:
+    """The FunctionDef `__init__` directly in the body of the top-level ClassDef REFUSAL_CLASS."""
+    for top in tree.body:
+        if isinstance(top, ast.ClassDef) and top.name == REFUSAL_CLASS:
+            for item in top.body:
+                if isinstance(item, ast.FunctionDef) and item.name == "__init__":
+                    return item
+    return None
+
+
+def _pinned_store_ids(tree: ast.Module) -> tuple[set[int], str | None]:
+    """RV1 (CR63-WR-02): the ids of the Attribute targets `<first>.problems` of the Assign and
+    AnnAssign statements directly in `RunRecordsRefusal.__init__`'s body (not nested), where
+    `<first>` is the Name of `__init__`'s first parameter; plus that parameter's name. It is
+    `(set(), None)` when there is no `__init__` or no positional parameter."""
+    init = _refusal_init(tree)
+    if init is None or not init.args.args:
+        return set(), None
+    first = init.args.args[0].arg
+    pinned: set[int] = set()
+    for statement in init.body:
+        if isinstance(statement, ast.Assign):
+            targets = list(statement.targets)
+        elif isinstance(statement, ast.AnnAssign):
+            targets = [statement.target]
+        else:
+            continue
+        for target in targets:
+            if (
+                isinstance(target, ast.Attribute)
+                and isinstance(target.value, ast.Name)
+                and target.value.id == first
+                and target.attr == "problems"
+            ):
+                pinned.add(id(target))
+    return pinned, first
+
+
+def _top_def_ids(tree: ast.Module) -> set[int]:
+    """RV4 (N1): the ids of every FunctionDef or ClassDef directly in the module body, plus
+    `RunRecordsRefusal.__init__`'s id; every other def is nested."""
+    tops = {
+        id(top) for top in tree.body if isinstance(top, (ast.FunctionDef, ast.ClassDef))
+    }
+    init = _refusal_init(tree)
+    if init is not None:
+        tops.add(id(init))
+    return tops
+
+
+def _value_refusal(node: ast.AST, call_funcs: set[int], aliases: dict[str, str]) -> list[str]:
+    """RV1 (CR63-WR-01): a writer-only callable as a value, not as the direct `func` of a Call."""
+    if isinstance(node, ast.Attribute) and isinstance(node.ctx, ast.Load):
+        name = node.attr
+    elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+        name = aliases.get(node.id, node.id)
+    else:
+        return []
+    if name in WRITER_CALL_ONLY and id(node) not in call_funcs:
+        return [f"scope: value:{name} at line {getattr(node, 'lineno', 0)}"]
+    return []
+
+
+def _rebind_refusal(node: ast.AST, first: str | None) -> list[str]:
+    """RV1 (CR63-WR-02): a Name in Store or Del context that rebinds `self` or `__init__`'s
+    first parameter."""
+    if (
+        isinstance(node, ast.Name)
+        and isinstance(node.ctx, (ast.Store, ast.Del))
+        and (node.id == "self" or node.id == first)
+    ):
+        return [f"scope: self-rebind at line {getattr(node, 'lineno', 0)}"]
+    return []
+
+
+def _store_refusal(node: ast.AST, pinned: set[int]) -> list[str]:
+    """RV1 (CR63-WR-02): an Attribute in Store or Del context other than the pinned store."""
+    if (
+        isinstance(node, ast.Attribute)
+        and isinstance(node.ctx, (ast.Store, ast.Del))
+        and id(node) not in pinned
+    ):
+        return [f"scope: unpinned-store at line {getattr(node, 'lineno', 0)}"]
+    return []
+
+
+def _nested_def_refusal(node: ast.AST, top_defs: set[int]) -> list[str]:
+    """RV4 (N1): a FunctionDef or ClassDef that is neither at module top level nor
+    `RunRecordsRefusal.__init__`. A structural, allowlist-shaped rule: the admitted defs are
+    named by position, not by a list of refused names."""
+    if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and id(node) not in top_defs:
+        return [f"scope: nested-def at line {getattr(node, 'lineno', 0)}"]
+    return []
+
+
+def _capability_refusal(
+    node: ast.AST,
+    call_funcs: set[int],
+    aliases: dict[str, str],
+    pinned: set[int],
+    first: str | None,
+    top_defs: set[int],
+) -> list[str]:
+    """The per-node predicate of the capability gate (RV1, CR63-WR-01/02; RV4): the four
+    sub-predicates in CAPABILITY_RULES order, each looked up on this module at call time so any
+    one can be disarmed alone in memory."""
+    module = sys.modules[__name__]
+    arguments: dict[str, tuple[object, ...]] = {
+        "_value_refusal": (call_funcs, aliases),
+        "_rebind_refusal": (first,),
+        "_store_refusal": (pinned,),
+        "_nested_def_refusal": (top_defs,),
+    }
+    problems: list[str] = []
+    for _rule_id, predicate in CAPABILITY_RULES:
+        problems.extend(getattr(module, predicate)(node, *arguments[predicate]))
+    return problems
+
+
+def _capability_problems(source: str) -> list[str]:
+    """The capability gate beside `_scope_problems` and `_construct_problems` (RV1,
+    CR63-WR-01/02; RV4): a writer-only callable may exist only as the direct target of a call;
+    the one admitted attribute store is `<first>.problems` directly in
+    `RunRecordsRefusal.__init__`'s body, and rebinding `self` or that first parameter is
+    refused; every def not at module top level (other than that `__init__`) is refused, a
+    structural (allowlist-shaped) rule. This gate, not the unchanged `_is_exempt_store`,
+    enforces the pin. The source is parsed, never executed."""
+    tree = ast.parse(source)
+    call_funcs = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+    aliases = _import_aliases(tree)
+    pinned, first = _pinned_store_ids(tree)
+    top_defs = _top_def_ids(tree)
+    module = sys.modules[__name__]
+    problems: list[str] = []
+    for node in ast.walk(tree):
+        problems.extend(
+            module._capability_refusal(node, call_funcs, aliases, pinned, first, top_defs)
+        )
+    return problems
+
+
+ROUND4_PLANTS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], frozenset[str]], ...]] = (
+    (
+        "module_list_append",
+        (
+            (STAMP_ANCHOR, "found: Final[list[object]] = []\n" + STAMP_ANCHOR),
+            (WRITE_LINE, "    found.append(tmp.write_bytes)\n" + WRITE_LINE),
+            (TRANSLATE_LINE, "    found[0](b'')\n" + TRANSLATE_LINE),
+        ),
+        frozenset({"value:write_bytes"}),
+    ),
+    (
+        "module_dict_subscript_store",
+        (
+            (STAMP_ANCHOR, "found: Final[dict[str, object]] = {}\n" + STAMP_ANCHOR),
+            (WRITE_LINE, "    found['w'] = load_inputs\n" + WRITE_LINE),
+            (TRANSLATE_LINE, "    found['w'](Path('.'))\n" + TRANSLATE_LINE),
+        ),
+        frozenset({"value:load_inputs"}),
+    ),
+    (
+        "setdefault_into_module_dict",
+        (
+            (STAMP_ANCHOR, "found: Final[dict[str, object]] = {}\n" + STAMP_ANCHOR),
+            (WRITE_LINE, "    found.setdefault('w', tmp.write_bytes)\n" + WRITE_LINE),
+            (TRANSLATE_LINE, "    found.get('w')(b'')\n" + TRANSLATE_LINE),
+        ),
+        frozenset({"value:write_bytes"}),
+    ),
+    (
+        "class_attr_list_append",
+        (
+            (REFUSAL_DOC_LINE, REFUSAL_DOC_LINE + "\n    found: list[object] = []\n"),
+            (WRITE_LINE, "    RunRecordsRefusal.found.append(tmp.replace)\n" + WRITE_LINE),
+            (TRANSLATE_LINE, "    RunRecordsRefusal.found[0](Path('x'))\n" + TRANSLATE_LINE),
+        ),
+        frozenset({"value:replace"}),
+    ),
+    (
+        "pass_capability_to_outside_fn",
+        (
+            (WRITE_LINE, "    canonical_bytes(tmp.write_bytes)\n" + WRITE_LINE),
+            (
+                CANONICAL_RETURN_LINE,
+                "    if isinstance(records, bytes):\n        return records\n    records(b'')\n"
+                + CANONICAL_RETURN_LINE,
+            ),
+        ),
+        frozenset({"value:write_bytes"}),
+    ),
+    (
+        "exempt_self_rebind",
+        (
+            (INIT_LINE, INIT_LINE + "        self = RunRecordsRefusal\n"),
+            (WRITE_LINE, "    RunRecordsRefusal([tmp.write_bytes])\n" + WRITE_LINE),
+            (TRANSLATE_LINE, "    RunRecordsRefusal.problems[0](b'')\n" + TRANSLATE_LINE),
+        ),
+        frozenset({"self-rebind", "value:write_bytes"}),
+    ),
+    (
+        "unpinned_problems_store",
+        (
+            (
+                INIT_LINE,
+                INIT_LINE + "        if problems:\n            self.problems = tuple(problems)\n",
+            ),
+        ),
+        frozenset({"unpinned-store"}),
+    ),
+    (
+        "nested_def_closure_in_writer",
+        (
+            (
+                WRITE_LINE,
+                "    def record():\n        tmp.write_bytes(b'')\n    canonical_bytes(record)\n"
+                + WRITE_LINE,
+            ),
+            (
+                CANONICAL_RETURN_LINE,
+                "    if not isinstance(records, dict):\n        return records()\n"
+                + CANONICAL_RETURN_LINE,
+            ),
+        ),
+        frozenset({"nested-def"}),
+    ),
+)
+ROUND4_DISARMED: Final[dict[str, dict[str, frozenset[str]]]] = {
+    "value": {
+        "module_list_append": frozenset(),
+        "module_dict_subscript_store": frozenset(),
+        "setdefault_into_module_dict": frozenset(),
+        "class_attr_list_append": frozenset(),
+        "pass_capability_to_outside_fn": frozenset(),
+        "exempt_self_rebind": frozenset({"self-rebind"}),
+        "unpinned_problems_store": frozenset({"unpinned-store"}),
+        "nested_def_closure_in_writer": frozenset({"nested-def"}),
+    },
+    "self_rebind": {
+        "module_list_append": frozenset({"value:write_bytes"}),
+        "module_dict_subscript_store": frozenset({"value:load_inputs"}),
+        "setdefault_into_module_dict": frozenset({"value:write_bytes"}),
+        "class_attr_list_append": frozenset({"value:replace"}),
+        "pass_capability_to_outside_fn": frozenset({"value:write_bytes"}),
+        "exempt_self_rebind": frozenset({"value:write_bytes"}),
+        "unpinned_problems_store": frozenset({"unpinned-store"}),
+        "nested_def_closure_in_writer": frozenset({"nested-def"}),
+    },
+    "unpinned_store": {
+        "module_list_append": frozenset({"value:write_bytes"}),
+        "module_dict_subscript_store": frozenset({"value:load_inputs"}),
+        "setdefault_into_module_dict": frozenset({"value:write_bytes"}),
+        "class_attr_list_append": frozenset({"value:replace"}),
+        "pass_capability_to_outside_fn": frozenset({"value:write_bytes"}),
+        "exempt_self_rebind": frozenset({"self-rebind", "value:write_bytes"}),
+        "unpinned_problems_store": frozenset(),
+        "nested_def_closure_in_writer": frozenset({"nested-def"}),
+    },
+    "nested_def": {
+        "module_list_append": frozenset({"value:write_bytes"}),
+        "module_dict_subscript_store": frozenset({"value:load_inputs"}),
+        "setdefault_into_module_dict": frozenset({"value:write_bytes"}),
+        "class_attr_list_append": frozenset({"value:replace"}),
+        "pass_capability_to_outside_fn": frozenset({"value:write_bytes"}),
+        "exempt_self_rebind": frozenset({"self-rebind", "value:write_bytes"}),
+        "unpinned_problems_store": frozenset({"unpinned-store"}),
+        "nested_def_closure_in_writer": frozenset(),
+    },
+}
+
+
+def _round4_named() -> dict[str, set[str]]:
+    return {
+        name: _named(_capability_problems(_planted(edits)))
+        for name, edits, _expected in ROUND4_PLANTS
+    }
+
+
+def _round4_expected() -> dict[str, set[str]]:
+    return {name: set(expected) for name, _edits, expected in ROUND4_PLANTS}
+
+
+def test_the_builder_holds_no_writer_capability_value() -> None:
+    assert _capability_problems(_mod_text()) == []
+    assert WRITER_CALL_ONLY <= WRITER_ONLY
+    assert WRITER_ONLY - WRITER_CALL_ONLY == frozenset({"data", "repo_root", "target", "tmp"})
+    tree = ast.parse(_mod_text())
+    pinned, first = _pinned_store_ids(tree)
+    assert len(pinned) == 1
+    assert first == "self"
+    defs = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.ClassDef))]
+    assert len(_top_def_ids(tree)) == 10
+    assert len(_top_def_ids(tree)) == len(defs)
+
+
+@pytest.mark.parametrize(
+    "edits",
+    [edits for _name, edits, _expected in ROUND4_PLANTS],
+    ids=[name for name, _edits, _expected in ROUND4_PLANTS],
+)
+def test_the_round3_gates_miss_each_round4_plant(edits: tuple[tuple[str, str], ...]) -> None:
+    planted = _planted(edits)
+    assert _scope_problems(planted) == []
+    assert _construct_problems(planted) == []
+
+
+@pytest.mark.parametrize(
+    ("edits", "expected"),
+    [(edits, expected) for _name, edits, expected in ROUND4_PLANTS],
+    ids=[name for name, _edits, _expected in ROUND4_PLANTS],
+)
+def test_each_round4_plant_is_refused(
+    edits: tuple[tuple[str, str], ...], expected: frozenset[str]
+) -> None:
+    problems = _capability_problems(_planted(edits))
+    assert _named(problems) == expected, problems
+
+
+def test_the_capability_gate_is_load_bearing() -> None:
+    armed = _round4_named()
+    assert armed == _round4_expected(), armed
+    assert _capability_problems(_mod_text()) == []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys.modules[__name__], "_capability_refusal", lambda *_arguments: [])
+        assert _round4_named() == {name: set() for name in armed}
+    assert _round4_named() == armed
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [rule for rule, _predicate in CAPABILITY_RULES],
+    ids=[rule for rule, _predicate in CAPABILITY_RULES],
+)
+def test_each_capability_rule_is_load_bearing(rule: str) -> None:
+    predicate = dict(CAPABILITY_RULES)[rule]
+    expected = _round4_expected()
+    assert _round4_named() == expected
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys.modules[__name__], predicate, lambda *_arguments: [])
+        disarmed = _round4_named()
+        for name, sids in expected.items():
+            assert disarmed[name] == set(ROUND4_DISARMED[rule][name]), (name, disarmed[name])
+            assert disarmed[name] == sids - _rule_sids(rule, sids), (name, disarmed[name])
+        assert any(disarmed[name] != sids for name, sids in expected.items())
+        assert _capability_problems(_mod_text()) == []
+    assert _round4_named() == expected
+
+
 BUILDER_TOKEN: Final[str] = "ems_v2_run_records"
 SRC_PACKAGE: Final[str] = "src/hayes_verify"
 

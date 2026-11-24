@@ -99,3 +99,19 @@ developer.
 - `Separate confirmation` -- "After 'Rewrite' is selected, a second question shows the full rewrite and asks Apply / Keep red / Stop before any bytes are written."
 
 **Option selected (verbatim):** "Rewrite selection suffices (Recommended)"
+
+---
+
+## R64-07 -- Question form for D64-14 per-test full-run rulings
+
+**Asked:** 2026-11-24, during `/gsd-plan-phase 64`, after plan-checker iteration 2 flagged the form as a planner reading of locked D64-14 (warning W-D). Asked by the orchestrator in the main session in its own `AskUserQuestion` call; no subagent relayed it.
+
+**Question as asked (verbatim):** "D64-14 (full-run outcome changes) says 'one question per file listing its unaccounted nodes, a ruling per test'. AskUserQuestion allows at most 4 options per question. The plan asks a 1-node file as single-select (Accept the new outcome / Carry red, named / Stop). A file with 2 or more nodes becomes a multi-select with an Accept/Carry pair per node, at most 2 nodes per question. A file with more than 2 nodes is split into 'part i of m' questions, with the split stated. A ruling is recorded only where exactly one option of a node's pair is selected; anything else is asked again, and Stop goes through Other. Is this form acceptable?"
+
+**Options offered, in order:**
+
+- `Accept the pair form (Recommended)` -- "Use the form as planned, including the 'part i of m' split for files with more than 2 unaccounted nodes. Each split question names its file and part."
+- `One single-select per node` -- "Ask each unaccounted node as its own single-select question (Accept / Carry red / Stop), grouped by file in batches of up to 4. Departs from 'one question per file' but avoids multi-select."
+- `One per file, then per node` -- "First one question per file (Accept all its nodes / Carry all red / Rule each node / Stop). Only if 'Rule each node' is chosen, ask each of that file's nodes as a single-select."
+
+**Option selected (verbatim):** "Accept the pair form (Recommended)"

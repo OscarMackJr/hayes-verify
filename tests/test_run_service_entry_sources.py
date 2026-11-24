@@ -329,6 +329,22 @@ SPLIT_RULING_LINE: Final[str] = (
 SPLIT_DECISION_LINE: Final[str] = (
     'decision: D63-01 "Pin stays profile; 2.0.3 as constants (Recommended)" (63-CONTEXT.md)'
 )
+SPLIT_CHECKED_BY_LINE: Final[str] = (
+    "profile_pin_checked_by: src/hayes_verify/run_service_request.py stage 1 "
+    "_ems_authority_path_ok (authority_path against AUTHORITY_PATH, "
+    "SVC_EMS_AUTHORITY_PATH_INVALID) and stage 2 _ems_pin_matches (against "
+    "CONFIRMED_EMS_COMMIT, AUTHORITY_PATH, CONFIRMED_AUTHORITY_BLOB, SVC_EMS_PIN_MISMATCH); "
+    "never by the citation checks"
+)
+SPLIT_WORDING_RULING_LINE: Final[str] = (
+    'profile_pin_wording_ruling: RV2 "Fix test + record wording (Recommended)" '
+    "(63-REVIEW-RULINGS.md, section RV2, CR63-WR-03); profile_pin_checked_by corrected by "
+    "plan 63-07"
+)
+OLD_CHECKED_BY_LINE: Final[str] = (
+    "profile_pin_checked_by: src/hayes_verify/run_service_request.py _ems_pin_matches against "
+    "CONFIRMED_EMS_COMMIT, AUTHORITY_PATH, CONFIRMED_AUTHORITY_BLOB"
+)
 
 
 def _split_record_lines() -> tuple[str, ...]:
@@ -347,6 +363,8 @@ def _split_record_lines() -> tuple[str, ...]:
             "enforced_by: tests/test_run_service_entry_sources.py"
             "::test_each_pin_is_checked_in_its_own_place"
         ),
+        SPLIT_CHECKED_BY_LINE,
+        SPLIT_WORDING_RULING_LINE,
     )
 
 
@@ -404,11 +422,34 @@ def test_the_pin_split_record_check_is_load_bearing() -> None:
     assert _split_record_problems(text) == []
 
 
+def test_the_pin_split_record_names_both_pin_checks() -> None:
+    """RV2 (CR63-WR-03): the record names both request checks of the profile pin, each pair
+    present in its stage's check tuple; the old single-check wording is refused."""
+    assert (
+        request_contract.SVC_EMS_AUTHORITY_PATH_INVALID, "_ems_authority_path_ok"
+    ) in request_contract._REQUEST_CHECKS
+    assert (
+        request_contract.SVC_EMS_PIN_MISMATCH, "_ems_pin_matches"
+    ) in request_contract._PROFILE_CHECKS
+    text = SPLIT_RECORD_PATH.read_bytes().decode("utf-8")
+    assert text.split("\n").count(SPLIT_CHECKED_BY_LINE) == 1
+    old_wording = text.replace(SPLIT_CHECKED_BY_LINE, OLD_CHECKED_BY_LINE)
+    assert _split_record_problems(old_wording) != []
+    no_wording_ruling = "\n".join(
+        line for line in text.split("\n") if line != SPLIT_WORDING_RULING_LINE
+    )
+    assert _split_record_problems(no_wording_ruling) != []
+    assert _split_record_problems(text) == []
+
+
 def test_each_pin_is_checked_in_its_own_place() -> None:
-    """WSPLIT-01 (Q4, D63-01): the request's profile pin is checked only by `_ems_pin_matches`
-    (SVC_EMS_PIN_MISMATCH); the applicability authority only by the records' citation checks
-    (SVC_APPLICABILITY_NOT_BOUND, `_pinned_records_bound`). The manifest's pin is not read by
-    the applicability check. Each leg is disarmed and restored in memory."""
+    """WSPLIT-01 (Q4, D63-01; corrected by RV2, CR63-WR-03): the request's profile pin is checked
+    by stage 1 `_ems_authority_path_ok` (run_service_request.py:184-186,
+    SVC_EMS_AUTHORITY_PATH_INVALID) and by stage 2 `_ems_pin_matches` (SVC_EMS_PIN_MISMATCH),
+    never by the citation checks; the applicability authority is checked only by the records'
+    citation checks (SVC_APPLICABILITY_NOT_BOUND, `_pinned_records_bound`). The manifest's pin is
+    not read by the applicability check. Each request check is disarmed alone and both together,
+    and the applicability check alone, in memory, and restored."""
     request_v1 = copy.deepcopy(VALID_REQUEST)
     request_v2 = copy.deepcopy(VALID_REQUEST)
     request_v2["ems_authority_pin"] = _applicability_pin()
@@ -420,35 +461,48 @@ def test_each_pin_is_checked_in_its_own_place() -> None:
     manifest_v2pin = copy.deepcopy(manifest)
     manifest_v2pin["ems_authority_pin"] = _applicability_pin()
     assert manifest_v2pin != manifest
+    path_invalid = request_contract.SVC_EMS_AUTHORITY_PATH_INVALID
+    pin_mismatch = request_contract.SVC_EMS_PIN_MISMATCH
 
     def input_refusal(records: dict, bound_manifest: dict) -> str | None:
         return entry._first_refusal(entry._INPUT_CHECKS, records, bound_manifest, CLEAN_DIRECTORY)
 
+    assert request_contract.check_request(request_v1) is None
+    assert request_contract.check_request(request_v2) == path_invalid
     assert request_contract.check_profile_and_control_set(request_v1) is None
-    assert (
-        request_contract.check_profile_and_control_set(request_v2)
-        == request_contract.SVC_EMS_PIN_MISMATCH
-    )
+    assert request_contract.check_profile_and_control_set(request_v2) == pin_mismatch
     for bound_manifest in (manifest, manifest_v2pin):
         assert input_refusal(records_203, bound_manifest) is None
         assert input_refusal(records_v1, bound_manifest) == "SVC_APPLICABILITY_NOT_BOUND"
     assert entry._pinned_records_bound(chain.record_bytes(records_203)) is True
     assert entry._pinned_records_bound(chain.record_bytes(records_v1)) is False
-    # Leg A: the profile pin check disarmed; only the request check flips.
+    # Leg S1: the stage 1 path check disarmed; only stage 1 flips.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(request_contract, "_ems_authority_path_ok", lambda *_arguments: True)
+        assert request_contract.check_request(request_v2) is None
+        assert request_contract.check_profile_and_control_set(request_v2) == pin_mismatch
+        assert input_refusal(records_v1, manifest) == "SVC_APPLICABILITY_NOT_BOUND"
+    assert request_contract.check_request(request_v2) == path_invalid
+    # Leg A: the stage 2 profile pin check disarmed; only stage 2 flips.
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(request_contract, "_ems_pin_matches", lambda *_arguments: True)
         assert request_contract.check_profile_and_control_set(request_v2) is None
+        assert request_contract.check_request(request_v2) == path_invalid
         assert input_refusal(records_v1, manifest) == "SVC_APPLICABILITY_NOT_BOUND"
-    assert (
-        request_contract.check_profile_and_control_set(request_v2)
-        == request_contract.SVC_EMS_PIN_MISMATCH
-    )
+    assert request_contract.check_profile_and_control_set(request_v2) == pin_mismatch
+    # Leg S1+A: both request checks disarmed; both stages accept, the input check still refuses.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(request_contract, "_ems_authority_path_ok", lambda *_arguments: True)
+        patch.setattr(request_contract, "_ems_pin_matches", lambda *_arguments: True)
+        assert request_contract.check_request(request_v2) is None
+        assert request_contract.check_profile_and_control_set(request_v2) is None
+        assert input_refusal(records_v1, manifest) == "SVC_APPLICABILITY_NOT_BOUND"
+    assert request_contract.check_request(request_v2) == path_invalid
+    assert request_contract.check_profile_and_control_set(request_v2) == pin_mismatch
     # Leg B: the applicability check disarmed; only the input check flips.
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(entry, "_applicability_bound", lambda *_arguments: True)
         assert input_refusal(records_v1, manifest) is None
-        assert (
-            request_contract.check_profile_and_control_set(request_v2)
-            == request_contract.SVC_EMS_PIN_MISMATCH
-        )
+        assert request_contract.check_request(request_v2) == path_invalid
+        assert request_contract.check_profile_and_control_set(request_v2) == pin_mismatch
     assert input_refusal(records_v1, manifest) == "SVC_APPLICABILITY_NOT_BOUND"

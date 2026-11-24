@@ -10,7 +10,8 @@ profile_ruling_record: .planning/phases/23-supported-control-profile-its-approva
 profile_ruling_record_sha256: b8aeaaa9974bd674cc20ee1da4b47302e2707d0e2caac8be6f447d24f4ece140
 profile_ems_pin: 62a8955dc28d9458cd1167fad314926e057c31fc registry/archive_assessment_applicability_authority.json 26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b
 profile_pin_governs: control selection (the 21 approved controls)
-profile_pin_checked_by: src/hayes_verify/run_service_request.py _ems_pin_matches against CONFIRMED_EMS_COMMIT, AUTHORITY_PATH, CONFIRMED_AUTHORITY_BLOB
+profile_pin_checked_by: src/hayes_verify/run_service_request.py stage 1 _ems_authority_path_ok (authority_path against AUTHORITY_PATH, SVC_EMS_AUTHORITY_PATH_INVALID) and stage 2 _ems_pin_matches (against CONFIRMED_EMS_COMMIT, AUTHORITY_PATH, CONFIRMED_AUTHORITY_BLOB, SVC_EMS_PIN_MISMATCH); never by the citation checks
+profile_pin_wording_ruling: RV2 "Fix test + record wording (Recommended)" (63-REVIEW-RULINGS.md, section RV2, CR63-WR-03); profile_pin_checked_by corrected by plan 63-07
 applicability_authority: 1544dc19ba235d732c832d1651895550ed5a265d registry/archive_assessment_applicability_authority_v2.json e8637ed0aa94f616be1edcb96edb65a4d5a6843e
 applicability_authority_governs: the applicability of every record in docs/run_service/PINNED_APPLICABILITY_RECORDS.json
 applicability_checked_by: src/hayes_verify/run_service_entry.py _pinned_records_bound and _applicability_bound against APPLICABILITY_EMS_COMMIT, APPLICABILITY_AUTHORITY_PATH, APPLICABILITY_AUTHORITY_BLOB

@@ -222,3 +222,45 @@ U1/U2 remain open until the developer rules on the replacement design.
 **Free-text notes (verbatim):** none
 
 **Ruled pin value:** `ca9abfc83bc50bd3efea4c34daba43deacecc314f10d7c1ba54bc3ccc033dc9e` (sha256 of `ast.dump(ast.parse(src), annotate_fields=True, include_attributes=False)` of `src/hayes_verify/ems_v2_run_records.py`, Python 3.12.10, byte sha256 `bedd48b579c7ff20d7759d5a2a4f7d23e8d3568f3a79274c6cbb8250e48ce9d3`).
+
+## RV17 -- CR63R3-CR-01, coding-declaration smuggle past the ast pin (round-3 review 63-REVIEW-R3.md, 88acd4e6ee; reproduced by the orchestrator)
+
+**Question as asked:** "CR63R3-CR-01 (critical, reproduced by me): the RV15 pin hashes the builder decoded as UTF-8, but Python honours a coding declaration. With `# coding: raw_unicode_escape` on line 1, code hidden in a comment via `\\u000a` runs at runtime (STAMP became 'SMUGGLED'), and the pinned digest and every gate are unchanged. Five of the seven routes can be hidden this way. Every normalisation the pin allows has turned out to be a hole. How should it be fixed?"
+
+**Options offered, in order:**
+
+- `Add a byte pin (Recommended)` -- "Plan 63-09 adds an assertion that the builder's raw-byte sha256 is bedd48b5…ce9d3, alongside the AST pin. There is no normalisation left to exploit, but any edit, including a comment or whitespace, then needs a re-pin ruling. The ruled byte value is recorded in this ruling, so an RV16-style record check can cover it."
+- `Parse as the interpreter does` -- "Reviewer's fix: hash ast.parse(raw bytes), which honours the coding line, and assert the source encoding is utf-8. The committed file keeps ca9abfc8 and comments stay free, but it is one more normalisation rule to trust."
+- `Carry to Phase 64` -- "Record CR-01 as open critical debt and correct the 63-08 SUMMARY; Phase 63 closes with a known pin bypass."
+
+**Option selected (verbatim):** "Add a byte pin (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Ruled builder byte sha256:** `bedd48b579c7ff20d7759d5a2a4f7d23e8d3568f3a79274c6cbb8250e48ce9d3` (raw bytes of `src/hayes_verify/ems_v2_run_records.py`, 8393 B, 0 CR, at HEAD 88acd4e6ee).
+
+## RV18 -- CR63R3-WR-01 + CR63R3-WR-02, runtime-environment routes (.pyc, import-time rebinding)
+
+**Question as asked:** "CR63R3-WR-01/WR-02: two routes outside the plans' threat model, which only covers edits to the builder file. A planted .pyc in the git-ignored __pycache__ runs instead of the pinned source. And another module, a .pth file or sitecustomize can rebind the builder's attributes at import; string concatenation slips past the not-wired walk. No test covers either. What should happen to them?"
+
+**Options offered, in order:**
+
+- `Carry to Phase 64 (Recommended)` -- "These are runtime-environment threats, a different class from builder edits. Record them as carried debt with threat rows ('accept', citing this ruling) in 63-09, so the gap is registered and not silent."
+- `Close in 63-09 too` -- "Add tests in the same plan (for example, assert no __pycache__ entry for the builder or that sys.flags rule out stale pycs, and an import-graph check). These would be new designs, measured and planned before being built."
+
+**Option selected (verbatim):** "Carry to Phase 64 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV19 -- CR63R3-WR-03, CR63R3-WR-04, CR63R3-IN-01..03, records and wording
+
+**Question as asked:** "Record and wording findings. CR63R3-WR-03: the RV16 check reads the working-tree rulings file, not the committed one, though the docstring, T-63-89 and the SUMMARY say 'committed'. CR63R3-WR-04: the 63-08 SUMMARY claims CR63-WR-02 'is now closed' and that the routes are pinned, which CR-01 disproves. IN-01..03 are minor. How should these be handled?"
+
+**Options offered, in order:**
+
+- `Fix with CR-01 in 63-09 (Recommended)` -- "63-09 makes the RV16 read match its wording (read the committed record via git, or reword to 'working tree', measured first). It also records the correction of the 63-08 SUMMARY claims in its own SUMMARY (closed records stay unedited). IN-01..03 are carried."
+- `Carry all to Phase 64` -- "List WR-03, WR-04 and IN-01..03 as carried debt; no wording changes in Phase 63."
+
+**Option selected (verbatim):** "Fix with CR-01 in 63-09 (Recommended)"
+
+**Free-text notes (verbatim):** none

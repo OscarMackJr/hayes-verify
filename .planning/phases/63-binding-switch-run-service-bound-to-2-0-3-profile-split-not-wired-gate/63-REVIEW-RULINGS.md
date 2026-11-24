@@ -207,3 +207,18 @@ U1/U2 remain open until the developer rules on the replacement design.
 **Option selected (verbatim):** "Pin the builder (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV16 -- T-63-89, re-pin without a ruling; the ruled pin value (63-08 plan-checker blocker)
+
+**Question as asked:** "Plan-checker blocker on 63-08, threat row T-63-89 ('the builder re-pinned without a ruling'). The planner made it 'accept' citing RV15, but RV15's question named the re-pin control, not acceptance that nothing executable stops an unruled re-pin. An executable check is possible: the pin test also asserts that the pinned digest ca9abfc83bc50bd3efea4c34daba43deacecc314f10d7c1ba54bc3ccc033dc9e appears in the committed 63-REVIEW-RULINGS.md. This question, recorded verbatim, would put the digest there. Any future re-pin would then need a new committed ruling carrying the new digest. It raises the bar; it is not proof of a human ruling. How should T-63-89 be handled?"
+
+**Options offered, in order:**
+
+- `Mitigate via ruling record (Recommended)` -- "Add the assertion to the pin test, and T-63-89 becomes 'mitigate' naming it. This ruling, recorded verbatim, carries the digest ca9abfc83bc50bd3efea4c34daba43deacecc314f10d7c1ba54bc3ccc033dc9e as the ruled pin value. Test-file only; one assertion; the numstat moves slightly."
+- `Accept, attribution corrected` -- "Keep T-63-89 as 'accept', citing this ruling rather than RV15, with the overstated rationale corrected (an executable check is possible; the STOP rule covers Phase 63 only)."
+
+**Option selected (verbatim):** "Mitigate via ruling record (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Ruled pin value:** `ca9abfc83bc50bd3efea4c34daba43deacecc314f10d7c1ba54bc3ccc033dc9e` (sha256 of `ast.dump(ast.parse(src), annotate_fields=True, include_attributes=False)` of `src/hayes_verify/ems_v2_run_records.py`, Python 3.12.10, byte sha256 `bedd48b579c7ff20d7759d5a2a4f7d23e8d3568f3a79274c6cbb8250e48ce9d3`).

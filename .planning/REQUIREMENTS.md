@@ -65,14 +65,14 @@ any `demo1a_*`/`demo1b_*` module, the approved profile `docs/demo1a/DEMO_1A_APPR
 
 ### WBIND / WSPLIT / WGATE — Binding switch (Phase 63)
 
-- [ ] **WBIND-01**: The run service binds applicability only to 2.0.3: the sha pin in `run_service_entry.py` and
+- [x] **WBIND-01**: The run service binds applicability only to 2.0.3: the sha pin in `run_service_entry.py` and
   `tests/test_run_service_applicability_pin.py`, and the citation identity checked in `run_service_request.py` and in
   `_applicability_bound`. A records file citing 62a8955 or blob 26197f68 is refused, with a committed negative
   control. The run-service import closure and the crash-matrix module lists are unchanged. [Q3, Q5]
-- [ ] **WSPLIT-01**: The approved profile `347364b8` and its ruling record are unchanged. A committed record states
+- [x] **WSPLIT-01**: The approved profile `347364b8` and its ruling record are unchanged. A committed record states
   that the profile's `ems_pin` (62a8955) governs control selection and that the applicability authority (2.0.3) is
   bound separately. The binding check enforces each pin in its own place, and a named test proves it. [Q4]
-- [ ] **WGATE-01**: The not-wired gate is narrowed. `ems_v2_decision_reader` may be named only by
+- [x] **WGATE-01**: The not-wired gate is narrowed. `ems_v2_decision_reader` may be named only by
   `ems_v2_run_records.py` and its tests, and the reader stays outside every `run_service_*` import closure. Both
   points are asserted by `tests/test_ems_v2_decision_reader_purity.py` with a load-bearing leg. [Q5, Q7]
 
@@ -118,12 +118,12 @@ any `demo1a_*`/`demo1b_*` module, the approved profile `docs/demo1a/DEMO_1A_APPR
 |---|---|---|
 | WGOV-01 | Phase 62 | Complete (0dd8e0c735: .planning/v6.5-DISPATCH-RULE.md and 62-DISPATCH-CHECK.py.txt; self-test made tree-independent 1d8d508c3e (62-06); baseline EV62-B 22583c655c before the first source edit adcb1c1c74; --end HEAD PLANS 8 PROBLEMS 0, SELF-TEST 89/89; 62-VERIFICATION.md SC1 verified, 31d1b00923) |
 | WBLD-01 | Phase 62 | Complete (adcb1c1c74: src/hayes_verify/ems_v2_run_records.py and tests/test_ems_v2_run_records.py, stamp EMS_AUTHORITY per D62-01; d747040751: tests/test_ems_v2_run_records_purity.py; review gap closures a459dfb9cc, 62e3cdd89e, a7148bd5d6; round-3 findings carried R62E-03; 62-VERIFICATION.md SC2/SC4 verified, 31d1b00923) |
-| WREC-01 | Phase 62 | Pending (D62-03: staged in 62 as docs/ems_v2/ems_v2_run_records_2_0_3.json, 15340 B, sha256 f1570977, re-derived byte-for-byte by test_the_staged_records_equal_a_fresh_derivation; installed over PINNED_APPLICABILITY_RECORDS.json in Phase 63; not ticked after 62) |
-| WBIND-01 | Phase 63 | Pending |
-| WSPLIT-01 | Phase 63 | Pending |
-| WGATE-01 | Phase 63 | Pending |
+| WREC-01 | Phase 62 | Pending (D62-03: staged in 62 as docs/ems_v2/ems_v2_run_records_2_0_3.json, 15340 B, sha256 f1570977, re-derived byte-for-byte by test_the_staged_records_equal_a_fresh_derivation; installed over PINNED_APPLICABILITY_RECORDS.json in Phase 63; not ticked after 62; Phase 63: installed by 9478bbf5ce (C63-4, PINNED_APPLICABILITY_RECORDS.json = f1570977), builder pinned by its parsed code and raw bytes (63-08 5291675111, 63-09 ca914aceb5; RV15/RV17); not ticked after 63: 63-VERIFICATION.md does not verify WREC-01, and its clause that the v1 bytes stay recoverable from git history only is not adjudicated against the R63-01 v1 fixture copy) |
+| WBIND-01 | Phase 63 | Complete (9478bbf5ce C63-4: PINNED_APPLICABILITY_RECORDS.json installed = f1570977, sha pins in run_service_entry.py and tests/test_run_service_applicability_pin.py, 2.0.3 APPLICABILITY_* constants in run_service_request.py, _applicability_bound/_pinned_records_bound switched; 5ae4d90626 negative control: v1 bytes 149c4187 refused SVC_APPLICABILITY_FILE_DIGEST_MISMATCH, v1 citation refused SVC_APPLICABILITY_FILE_NOT_BOUND, each load-bearing; closures and crash-matrix lists unchanged since f46c390cc9; 63-VERIFICATION.md passed 5/5, 1946c5bb47, SC1/SC4) |
+| WSPLIT-01 | Phase 63 | Complete (6ec911c75a: test_each_pin_is_checked_in_its_own_place, docs/ems_v2/ems_v2_pin_split_record.md, profile byte pin; bea0f18e08 (63-07, RV2): both profile-pin checks named and asserted, record 1ee1f2fc; profile 347364b8 and its ruling record unchanged since f46c390cc9; 63-VERIFICATION.md passed 5/5, 1946c5bb47, SC2) |
+| WGATE-01 | Phase 63 | Complete (6e0797f7ae (63-03): exact five-path test-side list and the reader outside every run_service_* import closure in tests/test_ems_v2_decision_reader_purity.py, each with a load-bearing leg; 63-VERIFICATION.md passed 5/5, 1946c5bb47, SC3) |
 | WOUT-01 | Phase 64 | Pending |
-| WREG-01 | Phases 62-64 (verified in Phase 64) | Pending (Phase 62: baseline EV62-B 22583c655c, 3 demo0 reds accepted as reference R62-B1; phase end CHANGES 0, a286042bd9; no finding, c5b3102bae) |
+| WREG-01 | Phases 62-64 (verified in Phase 64) | Pending (Phase 62: baseline EV62-B 22583c655c, 3 demo0 reds accepted as reference R62-B1; phase end CHANGES 0, a286042bd9; no finding, c5b3102bae; Phase 63: phase end EV63-E 1b67a17ea3 CHANGES 126, findings F1-F6 and N1 ruled (63-WREG-RULINGS.md, 634c58d781); the whole-suite check after gap plans 63-07..10 is deferred to Phase 64 (Q12, 63-VERIFICATION.md)) |
 
 ---
 *Requirements defined: 2026-11-22 under the v6.5 start rulings Q0-Q10. The wording is the orchestrator's, presented

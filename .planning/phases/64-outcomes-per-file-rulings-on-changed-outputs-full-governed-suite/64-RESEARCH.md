@@ -708,14 +708,14 @@ terminal = (run_directory / "terminal.json").read_bytes() # 7374 B, sha256 06fba
 | A4 | A test module may host the generator `main()` | R64-05 | low: admitted path; style only |
 | A5 | About 5.5 h wall for the full suite | Full-suite run | from memory notes; Phase 55 pytest seconds sum to about 4.1 h |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. R64-01..R64-05 above (for the developer, at planning).
-2. The comparison basis for nodes outside the WGOV-01 baseline (planner proposes; developer may correct).
+1. R64-01..R64-05 above (for the developer, at planning). RESOLVED: R64-01..04 ruled by the developer, R64-05 an agent pick, R64-06 added (64-RULINGS-PLAN.md).
+2. The comparison basis for nodes outside the WGOV-01 baseline (planner proposes; developer may correct). RESOLVED: put to the developer as B1/B2 at 64-08's checkpoint; not decided by the planner.
 3. Whether the determinism test regenerates crash-matrix-derived constants (slow) or only the data files and the
-   primary digests (fast), given shard-3's runtime; the derived constants are already re-derived by their own tests.
+   primary digests (fast), given shard-3's runtime; the derived constants are already re-derived by their own tests. RESOLVED (agent pick, 64-03): all outputs, regenerated twice per module run, budget 240 s, else STOP.
 4. The new golden's name if R64-01 picks (a), e.g. `docs/ems_v2/ems_v2_run_service_package_golden.json` (the probe's
-   name; Claude's discretion).
+   name; Claude's discretion). RESOLVED: R64-01 'New ems_v2 golden'; path docs/ems_v2/ems_v2_run_service_package_golden.json (64-01 Common).
 
 ## Environment Availability
 

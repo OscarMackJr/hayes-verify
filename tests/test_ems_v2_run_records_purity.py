@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -1171,12 +1172,23 @@ def _builder_ast_sha256() -> str:
 
 
 def _rulings_text() -> str:
-    """RV16: the committed ruling record RULINGS_RECORD, read as UTF-8 bytes."""
+    """RV16: the ruling record RULINGS_RECORD at HEAD of this repository, replace refs ignored,
+    read through `git cat-file blob` and decoded as UTF-8 (RV19, RV20)."""
     # RV19 (CR63R3-WR-03): the blob at HEAD, read through git plumbing, so a line that is only
     # in the working tree never counts. `cat-file blob` applies no textconv and no line-ending
     # filter, so these are the committed bytes.
+    # RV20 (CR63R4-WR-01): `--git-dir` names this repository's git directory, which overrides a
+    # GIT_DIR in the environment, and `--no-replace-objects` ignores refs/replace, so neither a
+    # foreign repository nor a replace ref supplies the record.
     blob = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "cat-file", "blob", f"HEAD:{RULINGS_RECORD}"],
+        [
+            "git",
+            f"--git-dir={REPO_ROOT / '.git'}",
+            "--no-replace-objects",
+            "cat-file",
+            "blob",
+            f"HEAD:{RULINGS_RECORD}",
+        ],
         capture_output=True,
         check=True,
     ).stdout
@@ -1255,7 +1267,8 @@ SMUGGLED_VALUE: Final[str] = "SMUGGLED"
 
 
 def _mod_bytes() -> bytes:
-    """RV17: the builder's raw bytes, as the interpreter reads them."""
+    """RV17: the builder source file's raw bytes, which the source loader compiles. A cached
+    .pyc the interpreter may load instead is RV18's carried route (CR63R3-WR-01)."""
     return MOD_PATH.read_bytes()
 
 
@@ -1306,7 +1319,15 @@ def test_the_builder_is_pinned_by_its_bytes() -> None:
     drop the ruled-byte line, the record check fails although the value is still quoted in the
     record; with `subprocess.run` patched to return that text as the committed blob, it fails
     too, so the record is read through git and not from the working tree (RV19); restored, all
-    hold again."""
+    hold again.
+
+    RV20 (CR63R4-WR-01, CR63R4-WR-02): the fake `subprocess.run` records each argv and its
+    keywords, and the test asserts that both record reads ran exactly `git --git-dir=<this
+    repository's .git> --no-replace-objects cat-file blob HEAD:<record>`, with `capture_output`
+    and `check`, so an index read, a working-tree read through a subprocess, or a read open to
+    a GIT_DIR or a replace ref fails it. With GIT_DIR set to a path that does not exist, the
+    real read still returns the same record; a read that honoured GIT_DIR would raise. RV21
+    (CR63R4-IN-01): the restores of `_mod_text` and of GIT_DIR are asserted."""
     module = sys.modules[__name__]
     raw = _mod_bytes()
     assert raw.decode("utf-8") == _mod_text()
@@ -1347,15 +1368,39 @@ def test_the_builder_is_pinned_by_its_bytes() -> None:
         assert _ruled_pin_lines(BUILDER_AST_SHA256) == 1
     committed = unruled.encode("utf-8")
     real_run = subprocess.run
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        seen.append((list(args), kwargs))
+        return subprocess.CompletedProcess(args, 0, committed, b"")
+
+    head_read = [
+        "git",
+        f"--git-dir={REPO_ROOT / '.git'}",
+        "--no-replace-objects",
+        "cat-file",
+        "blob",
+        f"HEAD:{RULINGS_RECORD}",
+    ]
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(
             subprocess,
             "run",
-            lambda args, **kwargs: subprocess.CompletedProcess(args, 0, committed, b""),
+            fake_run,
         )
         assert _ruled_byte_lines(BUILDER_BYTE_SHA256) == 0
+        assert _ruled_pin_lines(BUILDER_AST_SHA256) == 1
     assert subprocess.run is real_run
+    assert seen == [(head_read, {"capture_output": True, "check": True})] * 2, seen
+    text = _rulings_text()
+    git_dir = os.environ.get("GIT_DIR")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("GIT_DIR", str(REPO_ROOT / "no-such-git-dir"))
+        assert _rulings_text() == text
+        assert _ruled_byte_lines(BUILDER_BYTE_SHA256) == 1
+    assert os.environ.get("GIT_DIR") == git_dir
     assert _mod_bytes() == raw
+    assert _mod_text() == raw.decode("utf-8")
     assert _builder_byte_sha256() == BUILDER_BYTE_SHA256
     assert _ruled_byte_lines(BUILDER_BYTE_SHA256) == 1
 

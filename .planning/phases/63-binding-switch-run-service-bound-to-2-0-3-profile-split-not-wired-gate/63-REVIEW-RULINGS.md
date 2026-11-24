@@ -45,3 +45,30 @@ the unmodified builder stayed clean. A ruling covers only the items its question
 **Option selected (verbatim):** "Carry to Phase 64 (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV4 -- N1, nested-def closure route (found by the 63-07 planner, reproduced by the orchestrator)
+
+**Question as asked:** "N1 (found by the gap planner, reproduced by me): a 7th leak route passes every builder gate, including the new capability gate in plan 63-07. Inside `write_staged`, `def record(): tmp.write_bytes(b'')` is passed out (`canonical_bytes(record)`) and called outside, so no writer-only callable is ever named as a value. Your RV1 ruling named only the 6 plants, so it does not cover this. Measured candidate rule: refuse any nested FunctionDef/ClassDef (allowed only at module top level, plus `__init__` directly inside `RunRecordsRefusal`). The builder stays [] and the closure plant is refused. How should N1 be handled?"
+
+**Options offered, in order:**
+
+- `Add nested-def rule to 63-07 (Recommended)` -- "Revise 63-07 before dispatch: add the measured nested-def refusal, the closure plant as a named load-bearing case (node count moves), and re-run the plan-checker. This is a structural (allowlist-shaped) rule, not another denylist name."
+- `Carry to Phase 64` -- "Leave 63-07 as planned; record N1 as an accepted known route (T-63-52 accept) carried to Phase 64."
+- `Stop and rethink` -- "Pause the gap round: four rounds of AST gating have leaked, so reconsider the approach (e.g. a runtime capability check) before more gates."
+
+**Option selected (verbatim):** "Add nested-def rule to 63-07 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV5 -- N2, module-level or class-body containers
+
+**Question as asked:** "N2 (reviewer's defence-in-depth suggestion, not ruled): also refuse module-level or class-body List/Dict containers in the builder, so a mutable shared container can't exist at all. The 63-07 capability gate already refuses the 6 plants without it. Include it?"
+
+**Options offered, in order:**
+
+- `Carry, not planned (Recommended)` -- "Leave it out of 63-07 and list it as carried debt; the capability gate covers the measured plants."
+- `Add to 63-07` -- "Add the container refusal to the same revision (measure the builder stays clean first)."
+
+**Option selected (verbatim):** "Carry, not planned (Recommended)"
+
+**Free-text notes (verbatim):** none

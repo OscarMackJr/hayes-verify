@@ -264,3 +264,29 @@ U1/U2 remain open until the developer rules on the replacement design.
 **Option selected (verbatim):** "Fix with CR-01 in 63-09 (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV20 -- CR63R4-WR-01 + CR63R4-WR-02, the HEAD record read (round-4 review 63-REVIEW-R4.md, cc5d884526; WR-01 reproduced by the orchestrator)
+
+**Question as asked:** "Round-4 review (63-REVIEW-R4.md, committed cc5d884526): the byte pin held against every new route probed (zip, junction, case alias, .pth/dir shadows). Two warnings concern the RV19 'committed record' read. CR63R4-WR-01 (reproduced by me): `git cat-file blob HEAD:<record>` obeys the GIT_DIR env var and follows replace refs, so a record never committed here can satisfy both ruled-line checks. A `git replace` inside this repo would not show in git status or the snapshots; this repo has 0 replace refs today. CR63R4-WR-02: the in-test git leg's fake ignores its arguments, so it doesn't prove the read is at HEAD. The measured fix is to add `--no-replace-objects` and `--git-dir=<repo>/.git` to the argv, and have the fake assert the argv. How should these be handled?"
+
+**Options offered, in order:**
+
+- `Fix in 63-10 (Recommended)` -- "A small test-only plan: harden the argv (measured to resist both routes), make the git leg assert the argv, and record the correction of the 63-09 SUMMARY's 'reads committed bytes' claim. Then a round-5 review of that small diff."
+- `Carry to Phase 64` -- "Same class as RV18 (control of the test's environment or git objects). Record WR-01/02 as carried, with the correction, and go to the verifier and close Phase 63 now."
+
+**Option selected (verbatim):** "Fix in 63-10 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV21 -- CR63R4-IN-01 + CR63R4-IN-02
+
+**Question as asked:** "CR63R4-IN-01: the restore of `_mod_text` isn't asserted, though MonkeyPatch guarantees it. CR63R4-IN-02: the `_mod_bytes` docstring says 'as the interpreter reads them' (the .pyc route is RV18's), and the `_rulings_text` docstring doesn't say 'at HEAD'. What should happen to them?"
+
+**Options offered, in order:**
+
+- `Fold into 63-10 if it runs (Recommended)` -- "Fix both in 63-10 if WR-01/02 are fixed there; otherwise carry them to Phase 64."
+- `Carry to Phase 64` -- "Carried info debt either way."
+
+**Option selected (verbatim):** "Fold into 63-10 if it runs (Recommended)"
+
+**Free-text notes (verbatim):** none

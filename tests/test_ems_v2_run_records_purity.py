@@ -1172,14 +1172,14 @@ def _builder_ast_sha256() -> str:
 
 
 def _rulings_text() -> str:
-    """RV16: the ruling record RULINGS_RECORD at HEAD of this repository, replace refs ignored,
-    read through `git cat-file blob` and decoded as UTF-8 (RV19, RV20)."""
+    """RV16: the ruling record RULINGS_RECORD committed at HEAD of the repository `--git-dir`
+    names, replace refs ignored, read via `git cat-file blob`, UTF-8 (RV19, RV20, RV24)."""
     # RV19 (CR63R3-WR-03): the blob at HEAD, read through git plumbing, so a line that is only
     # in the working tree never counts. `cat-file blob` applies no textconv and no line-ending
     # filter, so these are the committed bytes.
-    # RV20 (CR63R4-WR-01): `--git-dir` names this repository's git directory, which overrides a
-    # GIT_DIR in the environment, and `--no-replace-objects` ignores refs/replace, so neither a
-    # foreign repository nor a replace ref supplies the record.
+    # RV20 (CR63R4-WR-01): `--git-dir` overrides an environment GIT_DIR; `--no-replace-objects`
+    # ignores refs/replace. RV24: this is this repository's committed record only while the test's
+    # environment and `.git` object store are not controlled by an adversary (RV18/RV22/RV24 class).
     blob = subprocess.run(
         [
             "git",

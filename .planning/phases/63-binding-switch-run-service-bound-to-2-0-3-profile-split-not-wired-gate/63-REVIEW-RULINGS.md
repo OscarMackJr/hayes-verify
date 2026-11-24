@@ -111,3 +111,30 @@ the unmodified builder stayed clean. A ruling covers only the items its question
 **Option selected (verbatim):** "Carry to Phase 64 (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV9 -- N-route U1, unbound `__init__` call with a foreign first argument (found by the 63-08 planner, reproduced by the orchestrator)
+
+**Question as asked:** "N-route U1 was found by the 63-08 planner, and I reproduced it against its candidate gate. If `super().__init__(...)` is removed from RunRecordsRefusal.__init__ and `RunRecordsRefusal.__init__(json, ['p'])` is called elsewhere in the builder, the one allowed `.problems` store lands on the `json` module. Every gate gives [] on this, including the new shape gate. The builder as committed is safe, because `super()` runs first and raises TypeError. The planner's candidate rule: refuse every Attribute inside __init__ except a zero-argument `super()` call and the pinned store; the builder stays clean. This is the 6th route in this leak class. How should U1 be handled?"
+
+**Options offered, in order:**
+
+- `Add rule to 63-08 (Recommended)` -- "Revise 63-08 before the checker: add the measured rule as a 4th shape sub-rule with the U1 plant as its sole-refusal case, plus its own disarm leg; node count moves. Structural, allowlist-shaped."
+- `Carry to Phase 64` -- "Plan 63-08 as written; record U1 as an accepted known route (accept row, harmless while super() is first) carried to Phase 64."
+- `Stop and rethink` -- "Pause the gap round. After six leak routes, replace this AST gating with a different approach, for example a runtime check or a much smaller allowlist of what __init__ may contain, before planning more gates."
+
+**Option selected (verbatim):** "Add rule to 63-08 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV10 -- reading of RV6 "other parameter shapes" (the 63-08 planner's flagged agent pick)
+
+**Question as asked:** "The planner's agent pick, which it flagged as the one most worth putting to you: RV6 says 'take the instance parameter from positional-only and regular parameters, and reject an __init__ with other parameter shapes.' The planner reads 'other shapes' as *args, keyword-only, **kwargs or no positional parameter, and admits positional-only, so the instance-pin rule has a plant only it refuses. The stricter reading also rejects any positional-only parameter, so the posonly plant is refused by two rules and instance-pin is never the only one. Both fail closed. Which reading?"
+
+**Options offered, in order:**
+
+- `Planner's reading (Recommended)` -- "Positional-only admitted; the first of posonly+args is the instance; vararg/kwonly/kwarg/no-positional refused. Every rule has a plant only it refuses."
+- `Stricter reading` -- "Also refuse any positional-only parameter (init-signature), so the posonly plant gives {init-signature, instance-pin}; instance-pin has no sole plant."
+
+**Option selected (verbatim):** "Planner's reading (Recommended)"
+
+**Free-text notes (verbatim):** none

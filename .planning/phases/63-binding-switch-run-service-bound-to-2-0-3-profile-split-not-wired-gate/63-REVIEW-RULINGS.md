@@ -72,3 +72,42 @@ the unmodified builder stayed clean. A ruling covers only the items its question
 **Option selected (verbatim):** "Carry, not planned (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV6 -- CR63R2-WR-01 + CR63R2-WR-02 (round-2 review 63-REVIEW-R2.md, afcfc4e78d; both reproduced by the orchestrator)
+
+**Question as asked:** "Round-2 review (63-REVIEW-R2.md, committed afcfc4e78d) found two gaps that slip past every gate in the tests that check the builder's code, and I reproduced both. CR63R2-WR-01: `import json as self` inside RunRecordsRefusal.__init__ rebinds `self`, and a second `self.problems = …` is then also accepted. CR63R2-WR-02: an `__init__(inst, /, self, …)` signature makes the gate accept a store onto a plain argument rather than onto the exception object. Neither can let a write-only method such as `write_bytes` escape, because the writer-only-callable check still catches that. But the 63-07 SUMMARY and threat row T-63-50 claim CR63-WR-02 is closed, and that claim is false. How should these be handled?"
+
+**Options offered, in order:**
+
+- `Gap-close in Ph 63 (Recommended)` -- "Plan 63-08, which edits test files only and adds nothing else: reject any import below module level, take the instance parameter from positional-only and regular parameters, and reject an __init__ with other parameter shapes. Each change gets its own plant and its own check that the test fails when the rule is disarmed. Then a round-3 re-review."
+- `Carry to Phase 64` -- "Record WR-01/02 as carried debt and correct the 63-07 SUMMARY / T-63-50 wording to 'partly closed'; proceed to the verifier."
+
+**Option selected (verbatim):** "Gap-close in Ph 63 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV7 -- CR63R2-IN-01, rebind-only plant
+
+**Question as asked:** "CR63R2-IN-01: none of the eight test inputs that plant a leak (plants) is refused by the self-rebind rule alone, so that rule's test proves it reports, not that it closes a route. I measured that a plant which only rebinds `self` is refused by that rule and nothing else. Should it be added?"
+
+**Options offered, in order:**
+
+- `Add plant with WR fix (Recommended)` -- "If WR-01/02 are gap-closed, the same plan adds the rebind-only plant. If they are carried, carry this with them."
+- `Carry to Phase 64` -- "Record as info debt, no plant added now."
+
+**Option selected (verbatim):** "Add plant with WR fix (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV8 -- CR63R2-IN-02 + CR63R2-IN-03
+
+**Question as asked:** "CR63R2-IN-02: the record names one of stage 1's five profile-pin checks, and the new required lines are hard-coded text, not built from the code's constants. CR63R2-IN-03: the test never calls evaluate_request, so it does not pin that stage 1 runs before stage 2. Changing the record's wording would need your ruling. What should happen to these two?"
+
+**Options offered, in order:**
+
+- `Carry to Phase 64 (Recommended)` -- "Both listed as carried info debt alongside CR63-IN-01..04; record and test left as they are now."
+- `Fix in the gap plan` -- "Reword the record line and add an evaluate_request order assertion in the same gap plan (needs the record wording drafted for your ruling)."
+
+**Option selected (verbatim):** "Carry to Phase 64 (Recommended)"
+
+**Free-text notes (verbatim):** none

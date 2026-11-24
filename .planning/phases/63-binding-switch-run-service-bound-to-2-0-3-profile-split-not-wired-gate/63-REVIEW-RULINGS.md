@@ -151,3 +151,30 @@ the unmodified builder stayed clean. A ruling covers only the items its question
 **Option selected (verbatim):** "Adopt init-body rule (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## RV12 -- N-route U2, shadowing `super` (found by the 63-08 plan-checker, reproduced by the orchestrator)
+
+**Question as asked:** "N-route U2 was found by the 63-08 plan-checker and reproduced by me. The init-body rule assumes `super` is the builtin. A top-level `def super() -> object: return json`, or `from pathlib import Path as super`, plus an unbound `RunRecordsRefusal.__init__(json, ['p'])` call, passes every gate, init-body included. On a toy class the store lands on the foreign module. RV9/RV11 named U1 and init-body, not this. The checker's measured candidate: refuse any binding of the name `super` anywhere in the builder (def/class named super, Store/Del Name, import alias, argument). The builder and all 17 plants stay [], and both probes are refused. This is the 7th route in this leak class. How should U2 be handled?"
+
+**Options offered, in order:**
+
+- `Add rule to 63-08 (Recommended)` -- "A 5th shape sub-rule 'super-binding' with both U2 plants as its sole cases and its own disarm leg; node count moves again. Allowlist-shaped: the name super may only be read."
+- `Accept, carry to Phase 64` -- "Plan 63-08 without it; T-63-74 is reworded to 'while super is the builtin', and an accept row is carried."
+- `Stop and rethink` -- "Pause the gap round. Seven routes in a row suggest the AST denylist/allowlist approach won't converge; decide on a different enforcement design (e.g. a runtime test that the records file can only be written by write_staged) before more gates."
+
+**Option selected (verbatim):** "Add rule to 63-08 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## RV13 -- ROUND4_SOLE and the capability sole-route test (63-08 plan-checker warning)
+
+**Question as asked:** "The checker's warning: 63-08 adds ROUND4_SOLE and `test_each_capability_rule_alone_closes_a_route` (4 test nodes, one per capability rule, proving each has a plant only it refuses). The plan files these under RV7, but RV7's question named only the rebind-only plant. Keep the sole-route test?"
+
+**Options offered, in order:**
+
+- `Keep it (Recommended)` -- "It is the check that RV7's purpose (IN-01, the self-rebind leg was vacuous) cannot silently regress; recorded under this ruling, not RV7."
+- `Drop it` -- "Keep only the rebind-only plant and its disarm cells; node count drops by 4."
+
+**Option selected (verbatim):** "Keep it (Recommended)"
+
+**Free-text notes (verbatim):** none

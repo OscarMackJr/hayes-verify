@@ -2888,6 +2888,7 @@ Plans:
 - [ ] 63-04-PLAN.md -- atomic swap C63-4 (7 paths: install f1570977, v1 fixture 149c4187, 2.0.3 constants, citation switch, sha pins, 4 B-node rewrites, R63-03 helper line); 98 carried reds sha-pinned; packet before/after (R63-04) (WBIND-01, WREC-01, WREG-01, SC1, SC4)
 - [ ] 63-05-PLAN.md -- leg 1 SVC_APPLICABILITY_FILE_DIGEST_MISMATCH, leg 2 SVC_APPLICABILITY_FILE_NOT_BOUND, test_each_pin_is_checked_in_its_own_place, docs/ems_v2/ems_v2_pin_split_record.md, profile byte pin (WBIND-01, WSPLIT-01, SC1, SC2)
 - [ ] 63-06-PLAN.md -- phase end: pre-registered expected set, runs A/B/C/N vs Phase 62 baseline, per-test rulings at a blocking checkpoint (WREG-01, SC5) -- not autonomous
+- [ ] 63-07-PLAN.md -- gap closure (code review RV1/RV2/RV4): builder capability gate (writer-only callables call-only, self pin, nested-def) with 8 round-4 plants; WSPLIT-01 test + split record name both pin checks (WREC-01, WSPLIT-01)
 
 ### Phase 64: Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite
 **Goal**: With the 21 controls now APPLICABLE, their evaluators run. Every expected or golden output that

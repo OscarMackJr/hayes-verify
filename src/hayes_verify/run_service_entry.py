@@ -57,7 +57,8 @@ of `run_service_recovery.decide`. A sealed, intact run is a duplicate: its store
 sealed or finished there (D44-13, D44-14; see below), and an unconsumed, unsealed run is resumed
 there (see Resume). On VERIFY_PACKAGE_THEN_SEAL, supplied inputs that do not bind to the manifest
 return a refusal envelope (34 for bound-file drift, 35 otherwise) and leave the run open; only a
-manifest-bound rebuild that differs seals FAILED interrupted (D48-05, R48-01). A store refusal
+manifest-bound rebuild that differs, or one over applicability records that do not bind
+(D64.1-01), seals FAILED interrupted (D48-05, R48-01). A store refusal
 raised by the probe is exit 33. Because the probe reads the store root first, a refused store
 root answers 33 before an applicability (34) or fixture (35) refusal of the same call (R44-14,
 change 1).
@@ -1198,8 +1199,9 @@ def _verified_rebuild(
     D45-01: a retained run's rebuild runs stage 2 over the supplied set, and its package must
     bind the corpus `_expected_package_corpus` names, not the manifest's base fixture digest.
 
-    The uncounted rebuild through `_rebuild_document`, the byte, corpus, bound-file and
-    pinned-binding checks, then the SEALED record `_sealed_record_for` returns, as `_run_opened`
+    The uncounted rebuild through `_rebuild_document`, the byte, corpus, bound-file,
+    pinned-binding and applicability-binding checks (`_applicability_bound`, the 2.0.3 triple;
+    WBIND-01, D64.1-01), then the SEALED record `_sealed_record_for` returns, as `_run_opened`
     does before it publishes. A demo3 refusal, a difference, or any uncoded error here is None,
     so the run seals FAILED interrupted (R44-27, R44-43). A store refusal propagates, and only an
     `Exception` is caught (R43-04, D44-16).
@@ -1207,7 +1209,10 @@ def _verified_rebuild(
     D48-05: `_existing_run` first checks the supplied inputs (`_verify_inputs_refusal`), but a
     None here means only that the rebuild from the supplied inputs differs or raised; the
     pre-check refuses only the unbound causes it names, and the retained re-check below stays
-    as the backstop (WR48-02, WR48-03).
+    as the backstop (WR48-02, WR48-03). A supplied applicability set that does not bind (for
+    example a citation other than the 2.0.3 triple) is therefore None here and the run seals
+    FAILED interrupted, never a refusal; `_verify_inputs_refusal` still does not inspect it
+    (R48-01 unchanged; D64.1-01).
     """
     try:
         try:
@@ -1233,6 +1238,9 @@ def _verified_rebuild(
             and bindings.get("fixture_corpus_sha256") == expected
             and globals()["_bound_files_unchanged"](repository_root)
             and globals()["_document_bindings_pinned"](rebuilt)
+            and globals()["_applicability_bound"](
+                applicability_records, manifest, fixture_directory
+            )
         ):
             return None
         globals()["_sealed_record_for"](
@@ -1275,8 +1283,9 @@ def _existing_run(
     returns a refusal envelope and leaves the run open when the supplied inputs do not bind to
     the manifest (`_verify_inputs_refusal`: 34 for bound-file drift, 35 otherwise; D48-05,
     R48-01), then rebuilds through the uncounted seam `_rebuild_document` and seals SEALED when
-    the bytes and the run's post-build checks match; only a bound rebuild that differs seals
-    FAILED interrupted, never publishing a package, as is an uncoded error in
+    the bytes and the run's post-build checks match; only a bound rebuild that differs, or one
+    over applicability records `_applicability_bound` does not accept (D64.1-01), seals FAILED
+    interrupted, never publishing a package, as is an uncoded error in
     `_verified_rebuild` (R44-27); FINISH_SEAL
     appends the final event citing the stored terminal record when `_finishable`, or when
     `_finishable_beside_stray_package` holds for a FAILED record beside a package (R44-110), else

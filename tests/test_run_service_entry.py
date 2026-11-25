@@ -574,10 +574,22 @@ def test_a_clean_run_is_sealed_with_21_evaluated_rows(tmp_path: Path) -> None:
     assert state["names"] == SEALED_EVENT_NAMES
     rows = state["record"]["control_accounting"]
     assert len(rows) == 21
-    assert {
-        (row["accounting_state"], row["outcome"], row["unresolved_condition"]["condition_code"])
-        for row in rows
-    } == {("EVALUATED", "UNSUPPORTED", "EVALUATOR_NOT_INVOKED")}
+    # R64-02 (N01): with the 2.0.3 records every control reaches its evaluator; the outcome
+    # multiset below was measured from the clean run.
+    counts: dict[tuple, int] = {}
+    for row in rows:
+        condition = row["unresolved_condition"]
+        code = None if condition is None else condition["condition_code"]
+        key = (row["accounting_state"], row["outcome"], code)
+        counts[key] = counts.get(key, 0) + 1
+    assert counts == {
+        ("EVALUATED", "HUMAN_REVIEW_REQUIRED", "PRESENCE_OBSERVED_HUMAN_REVIEW"): 6,
+        ("EVALUATED", "PASS", None): 10,
+        ("EVALUATED", "UNSUPPORTED", "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED"): 1,
+        ("EVALUATED", "UNSUPPORTED", "EMS_ISSUED_RECORD_ONLY"): 1,
+        ("EVALUATED", "UNSUPPORTED", "OWNER_ISSUED_RECORD_ONLY"): 2,
+        ("EVALUATED", "UNSUPPORTED", "SHAPE_UNKNOWN"): 1,
+    }, counts
     assert _checker(state) == ()
 
 

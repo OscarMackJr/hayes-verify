@@ -229,9 +229,14 @@ def test_replay_reports_each_planted_difference(
 
     def detail_changed(**_arguments: object) -> dict:
         document = copy.deepcopy(real)
-        document["controls"][0]["evaluator_output"]["unresolved_condition"]["detail"] = (
-            "planted detail"
-        )
+        # R64-02 (N06): controls[0] now carries no unresolved condition; plant the detail
+        # into the first control whose condition is a dict (measured: index 2).
+        [condition, *_rest] = [
+            control["evaluator_output"]["unresolved_condition"]
+            for control in document["controls"]
+            if type(control["evaluator_output"]["unresolved_condition"]) is dict
+        ]
+        condition["detail"] = "planted detail"
         return document
 
     def test_only_kind(**_arguments: object) -> dict:

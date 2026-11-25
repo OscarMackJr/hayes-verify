@@ -586,7 +586,9 @@ def test_verify_over_unbound_applicability_records_still_seals_failed(
     "a bound rebuild differs" and seal FAILED interrupted (library only)."""
     store_root, repository_root, run_id = _verify_residue(tmp_path)
     records = copy.deepcopy(PINNED_RECORDS)
-    records[min(records)]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
+    # R64-02 (N07): the 2.0.3 rebuild reads no citation, so a miscite alone now seals; the
+    # unbound set drops one control instead, which the rebuild sees.
+    del records[min(records)]
     rebuilt = _count(monkeypatch, "_rebuild_document")
     envelope = _next(store_root, repository_root, applicability_records=records)
     monkeypatch.undo()

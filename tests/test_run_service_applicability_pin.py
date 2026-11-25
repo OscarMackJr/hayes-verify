@@ -341,3 +341,102 @@ def test_the_citation_source_check_is_load_bearing() -> None:
     planted = source + '\nX = manifest.get("ems_authority_pin")\n'
     assert len(_citation_source_problems(planted)) == 1
     assert _citation_source_problems(source) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 64.1 (WBIND-01, v6.5 audit ruling A1, D64.1-01, D64.1-02): the verify path binds the
+# caller's applicability records to the 2.0.3 triple before it may seal SEALED.
+# ---------------------------------------------------------------------------------------------
+
+
+def _miscited_records() -> dict:
+    """A1's plant (0726c0d328~1:tests/test_run_service_resume.py:589): one record's citation
+    names another EMS commit; every other byte is the pinned 2.0.3 set."""
+    from test_run_service_entry import PINNED_RECORDS
+
+    records = copy.deepcopy(PINNED_RECORDS)
+    records[min(records)]["applicability_rule_citations"][0]["ems_commit"] = "1" * 40
+    return records
+
+
+def _verify_over_miscited(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple:
+    """VERIFY_PACKAGE_THEN_SEAL over a fresh residue with the miscited records."""
+    from test_run_service_entry import _sealed_state
+    from test_run_service_resume import _count, _next, _verify_residue
+
+    store_root, repository_root, run_id = _verify_residue(tmp_path)
+    rebuilt = _count(monkeypatch, "_rebuild_document")
+    envelope = _next(store_root, repository_root, applicability_records=_miscited_records())
+    monkeypatch.undo()
+    return envelope, _sealed_state(store_root, repository_root, run_id), rebuilt
+
+
+def test_verify_over_miscited_applicability_records_seals_failed_interrupted(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D64.1-01, D64.1-02 (WBIND-01, A1): a durable package verified over records whose citation
+    is not the 2.0.3 triple seals FAILED interrupted (exit 31), never SEALED and never a
+    refusal; the pre-existing package is kept and none is published by this run."""
+    from test_run_service_entry import PACKAGE_GOLDEN_PATH
+    from test_run_service_resume import _assert_interrupted
+
+    envelope, state, rebuilt = _verify_over_miscited(monkeypatch, tmp_path)
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert state["names"][-1] == "0007-FAILED.json"
+    assert rebuilt == [1]
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+
+
+def test_the_verify_applicability_binding_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D64.1-02: with `_applicability_bound` disarmed in memory the same plant seals SEALED (the
+    A1 defect); restored, it seals FAILED interrupted again. Each leg on a fresh residue."""
+    from test_run_service_resume import _assert_interrupted
+
+    envelope, state, _rebuilt = _verify_over_miscited(monkeypatch, tmp_path)
+    _assert_interrupted(envelope, state, "EVALUATING")
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(entry, "_applicability_bound", lambda *_a, **_k: True)
+        envelope, state, _rebuilt = _verify_over_miscited(monkeypatch, tmp_path)
+    finally:
+        disarm.undo()
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert envelope["reason_code"] is None, envelope
+    assert entry.exit_code_of(envelope) == 0
+    assert state["names"][-1] == "0007-SEALED.json"
+    envelope, state, _rebuilt = _verify_over_miscited(monkeypatch, tmp_path)
+    _assert_interrupted(envelope, state, "EVALUATING")
+
+
+def test_resume_over_miscited_applicability_records_is_blocked_not_bound(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Regression guard (planner proposal, not a ruling; RESUME measured BLOCKED in
+    64.1-RESEARCH.md M3): a RESUME over the miscited set from each unconsumed residue seals
+    BLOCKED SVC_APPLICABILITY_NOT_BOUND (exit 30) before anything is acquired or consumed."""
+    from test_run_service_entry import _sealed_state
+    from test_run_service_resume import (
+        _assert_resume_blocked,
+        _consumed_ids,
+        _count,
+        _next,
+        _unconsumed,
+    )
+
+    for events in (
+        (),
+        ("RECEIVED",),
+        ("RECEIVED", "VALIDATED"),
+        ("RECEIVED", "VALIDATED", "AUTHORIZED"),
+    ):
+        store_root, repository_root, run_id = _unconsumed(tmp_path, events)
+        acquired = _count(monkeypatch, "_acquire_document")
+        envelope = _next(store_root, repository_root, applicability_records=_miscited_records())
+        monkeypatch.undo()
+        state = _sealed_state(store_root, repository_root, run_id)
+        _assert_resume_blocked(envelope, state, "SVC_APPLICABILITY_NOT_BOUND", None)
+        assert acquired == [0], events
+        assert _consumed_ids(store_root, repository_root) == frozenset(), events
+        assert not (store_root / "consumed").exists(), events

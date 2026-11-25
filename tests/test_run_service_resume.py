@@ -79,8 +79,8 @@ LATER_STILL: Final[str] = "2026-10-17T12:00:09Z"
 RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
 OTHER_RUN_ID: Final[str] = "SVC-" + "0" * 64
 AUTHORIZATION_ID: Final[str] = VALID_REQUEST["run_authorization_id"]
-TERMINAL_SHA256: Final[str] = "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
-PACKAGE_SHA256: Final[str] = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+TERMINAL_SHA256: Final[str] = "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
+PACKAGE_SHA256: Final[str] = "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
 OTHER_PACKAGE_BYTES: Final[bytes] = chain.record_bytes({"planted": "other canonical bytes"})
 THROUGH: Final[dict[str, tuple[str, ...]]] = {
     "AUTHORIZED": ("RECEIVED", "VALIDATED", "AUTHORIZED"),

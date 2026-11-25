@@ -453,7 +453,7 @@ def test_the_rows_are_spelled_by_hand() -> None:
 
 NEXT_NOW: Final[str] = "2026-10-17T12:00:07Z"
 AUTHORIZATION_ID: Final[str] = "RSA-PHASE41-TEST-01"
-TERMINAL_SHA256: Final[str] = "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
+TERMINAL_SHA256: Final[str] = "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
 REFUSED_REQUEST: Final[int] = 42
 # Row 10 is the first crash after the ledger record is durable (the after side of publish 5,
 # `RSA-PHASE41-TEST-01.json`); rows 10-22 must not acquire in the next invocation.
@@ -1564,14 +1564,14 @@ FIRST_VERIFY_ROW: Final[int] = 41
 # Pre-registered at planning (44-14-PLAN.md): the VERIFY seal's publishes, in order.
 EXPECTED_VERIFY_BOUNDARIES: Final[list[str]] = ["terminal.json", "0007-SEALED.json"]
 VERIFY_TERMINAL_SHA256: Final[str] = (
-    "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe"
+    "d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6"
 )
 # Row 41's third invocation seals afresh at `THIRD_NOW`.
 VERIFY_RESEALED_SHA256: Final[str] = (
-    "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516"
+    "7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173"
 )
 VERIFY_PACKAGE_SHA256: Final[str] = (
-    "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+    "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
 )
 # Row: the third invocation's publishes, in order.
 VERIFY_THIRD_PUBLISHES: Final[dict[int, list[str]]] = {
@@ -1964,8 +1964,8 @@ SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         None,
         0,
         None,
-        "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
     ),
 }
 # path: the next invocation's terminal record sha256 on the `terminal.json` before row, which
@@ -3888,8 +3888,8 @@ EXTRA_SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         None,
         0,
         None,
-        "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
     ),
     "finish_blocked": (
         "BLOCKED",
@@ -3956,8 +3956,8 @@ EXTRA_SEAL_PHANTOM_INDEX: Final[dict[str, int]] = {
 EXTRA_SEAL_NEXT: Final[dict[int, tuple]] = {
     83: (
         ["terminal.json", "0007-SEALED.json"],
-        "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     84: (
@@ -3983,8 +3983,8 @@ EXTRA_SEAL_NEXT: Final[dict[int, tuple]] = {
             "terminal.json",
             "0007-SEALED.json",
         ],
-        "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     88: (
@@ -4037,32 +4037,32 @@ EXTRA_SEAL_NEXT: Final[dict[int, tuple]] = {
     ),
     96: (
         ["terminal.json", "0007-SEALED.json"],
-        "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     97: (
         ["terminal.json", "0007-SEALED.json"],
-        "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     98: (
         ["0007-SEALED.json"],
-        "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     99: (
         ["0007-SEALED.json"],
-        "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     100: (
         [],
-        "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+        "d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6",
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     101: (

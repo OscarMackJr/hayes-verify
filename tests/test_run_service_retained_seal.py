@@ -51,11 +51,11 @@ import hayes_verify.run_service_store as store
 from hayes_verify import run_service_chain as chain
 
 RETAINED_PACKAGE_SHA256: Final[str] = (
-    "89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6"
+    "4c98135dee71616582321a6def7e5aad3d03f5148229898e879b1f7e421a85ee"
 )
-BASE_PACKAGE_SHA256: Final[str] = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+BASE_PACKAGE_SHA256: Final[str] = "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
 FIXTURE_ONLY_TERMINAL_SHA256: Final[str] = (
-    "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
+    "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
 )
 ASSEMBLY_REFUSED: Final[str] = "SVC_FIXTURE_ASSEMBLY_REFUSED"
 OUTER_ABSENT: Final[str] = "RETAINED_OUTER_RECORD_ABSENT"

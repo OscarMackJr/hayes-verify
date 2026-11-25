@@ -260,3 +260,67 @@ recorded section is never edited. CHECK64 leg D11 and REGEN `admitted_ids` read 
 **Option selected (verbatim):** "Rewrite (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## N02 -- tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_platform_record]
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 5.
+
+**Question as asked (verbatim):** "WOUT-01 N02, tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_platform_record] (packet section N02; R64-02): with every W applied it fails, because under the 2.0.3 records the gate no longer masks this plant: its rows are evaluated (2 rows differ from the clean run) and the run seals. The rewrite (2 edits, :78, :213) adds a branch asserting the measured outcome counts and the recomputed package digest; the test name still says masked; off-tree probe B passes it. Coupling: its negative control reads PACKAGE_GOLDEN_PATH (the W03 re-point to W01); measured only with every W applied (probe B); same function as the other three params, disjoint lines. Attribution flags: none. Rewrite (exactly the diff sha256 cc64ec1a in section N02), Keep red (carried, named), or Stop?"
+
+**Options offered, in order:**
+
+- `Rewrite` -- "Applies exactly the rewrite in packet section N02, diff sha256 cc64ec1a8d580dc12c9dcb34fbfea77bfa10b4b744592864a5e18259cf6f21e9, in the apply commit. Per R64-06 this selection is the test-logic ruling for exactly that diff; any later change to the rewrite is a new question."
+- `Keep red` -- "The test stays as written for this node; the node stays red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Rewrite"
+
+**Free-text notes (verbatim):** none
+
+## N03 -- tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_repository_record]
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 5.
+
+**Question as asked (verbatim):** "WOUT-01 N03, tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_repository_record] (packet section N03; R64-02): with every W applied it fails, because under the 2.0.3 records the gate no longer masks this plant: its rows are evaluated (15 rows differ from the clean run) and the run seals. The rewrite (2 edits, :74, :214) adds a branch asserting the measured outcome counts and the recomputed package digest; the test name still says masked; off-tree probe B passes it. Coupling: its negative control reads PACKAGE_GOLDEN_PATH (the W03 re-point to W01); measured only with every W applied (probe B); same function as the other three params, disjoint lines. Attribution flags: none. Rewrite (exactly the diff sha256 ad685f62 in section N03), Keep red (carried, named), or Stop?"
+
+**Options offered, in order:**
+
+- `Rewrite` -- "Applies exactly the rewrite in packet section N03, diff sha256 ad685f62bbad1646794361b89bf1b8033721a3de7e0bca719ddba791a91fa703, in the apply commit. Per R64-06 this selection is the test-logic ruling for exactly that diff; any later change to the rewrite is a new question."
+- `Keep red` -- "The test stays as written for this node; the node stays red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Rewrite"
+
+**Free-text notes (verbatim):** none
+
+## N04 -- tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_the_first_record]
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 5.
+
+**Question as asked (verbatim):** "WOUT-01 N04, tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_the_first_record] (packet section N04; R64-02): with every W applied it fails, because under the 2.0.3 records the gate no longer masks this plant: its rows are evaluated (1 row differs from the clean run) and the run seals. The rewrite (2 edits, :82, :215) adds a branch asserting the measured outcome counts and the recomputed package digest; the test name still says masked; off-tree probe B passes it. Coupling: its negative control reads PACKAGE_GOLDEN_PATH (the W03 re-point to W01); measured only with every W applied (probe B); same function as the other three params, disjoint lines. Attribution flags: none. Rewrite (exactly the diff sha256 cc6f7655 in section N04), Keep red (carried, named), or Stop?"
+
+**Options offered, in order:**
+
+- `Rewrite` -- "Applies exactly the rewrite in packet section N04, diff sha256 cc6f7655d8fab34feea2110897a1937a972175e84b88ac7a129d71148d5d73dd, in the apply commit. Per R64-06 this selection is the test-logic ruling for exactly that diff; any later change to the rewrite is a new question."
+- `Keep red` -- "The test stays as written for this node; the node stays red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Rewrite"
+
+**Free-text notes (verbatim):** none
+
+## N05 -- tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[every_minimum_count_99]
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 5.
+
+**Question as asked (verbatim):** "WOUT-01 N05, tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[every_minimum_count_99] (packet section N05; R64-02): with every W applied it fails, because under the 2.0.3 records the gate no longer masks this plant: its rows are evaluated (21 rows differ from the clean run) and the run seals. The rewrite (2 edits, :86, :216) adds a branch asserting the measured outcome counts and the recomputed package digest; the test name still says masked; off-tree probe B passes it. Coupling: its negative control reads PACKAGE_GOLDEN_PATH (the W03 re-point to W01); measured only with every W applied (probe B); same function as the other three params, disjoint lines. Attribution flags: none. Rewrite (exactly the diff sha256 0f24bc10 in section N05), Keep red (carried, named), or Stop?"
+
+**Options offered, in order:**
+
+- `Rewrite` -- "Applies exactly the rewrite in packet section N05, diff sha256 0f24bc10159be8f6f42531082af84491e145243e2ea4ad77c14777aebfd9c0a5, in the apply commit. Per R64-06 this selection is the test-logic ruling for exactly that diff; any later change to the rewrite is a new question."
+- `Keep red` -- "The test stays as written for this node; the node stays red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Rewrite"
+
+**Free-text notes (verbatim):** none

@@ -324,3 +324,35 @@ recorded section is never edited. CHECK64 leg D11 and REGEN `admitted_ids` read 
 **Option selected (verbatim):** "Rewrite"
 
 **Free-text notes (verbatim):** none
+
+## N06 -- tests/test_run_service_replay.py::test_replay_reports_each_planted_difference
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 6.
+
+**Question as asked (verbatim):** "WOUT-01 N06, tests/test_run_service_replay.py::test_replay_reports_each_planted_difference (packet section N06; R64-02): with every W applied it fails: its detail_changed plant writes into the unresolved condition of controls[0], which is now None. The rewrite (1 edit, :232-234) plants the same detail into the first control whose condition is a dict (measured: index 2); off-tree probe B passes it. Coupling: measured only with every W applied (W01, W02 and W04 feed this file). Attribution flags: none. Rewrite (exactly the diff sha256 e44ff02b in section N06), Keep red (carried, named), or Stop?"
+
+**Options offered, in order:**
+
+- `Rewrite (Recommended)` -- "Applies exactly the rewrite in packet section N06, diff sha256 e44ff02be9761362387dc715d9f4454ac811e4cef92fa09fe3c2162b4265ad03, in the apply commit. Per R64-06 this selection is the test-logic ruling for exactly that diff; any later change to the rewrite is a new question."
+- `Keep red` -- "The test stays as written for this node; the node stays red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Rewrite (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## N07 -- tests/test_run_service_resume.py::test_verify_over_unbound_applicability_records_still_seals_failed
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 6.
+
+**Question as asked (verbatim):** "WOUT-01 N07, tests/test_run_service_resume.py::test_verify_over_unbound_applicability_records_still_seals_failed (packet section N07; R64-02, R48-01). Finding, not a ruling: its original miscite plant now seals SEALED on the 2.0.3 verify path, with the package equal to the golden. Whether a miscite sealing is acceptable is yours to rule. Green at HEAD; with W01 and W03 accepted it fails (off-tree probe A). The rewrite (1 edit, :589) swaps the plant to one_control_missing (an agent pick), which seals FAILED; off-tree probe B passes it. Coupling: turns red only with W01 and W03 accepted; measured only with every W applied (probe B). Attribution flags: none. Rewrite (exactly the diff sha256 320119a5 in section N07), Keep red (carried, named), or Stop?"
+
+**Options offered, in order:**
+
+- `Rewrite` -- "Applies exactly the rewrite in packet section N07, diff sha256 320119a5b6d52b9ef80ed378877d0277c0bcdd96d08fb877cc08f9c4776b1952, in the apply commit. Per R64-06 this selection is the test-logic ruling for exactly that diff; any later change to the rewrite is a new question. It replaces the miscite plant and asserts nothing about the miscite sealing."
+- `Keep red` -- "The test stays as written (the miscite plant); with W01 and W03 accepted the node is red, carried and named."
+- `Stop` -- "Pause the phase, for example to investigate the miscite sealing: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Rewrite"
+
+**Free-text notes (verbatim):** none

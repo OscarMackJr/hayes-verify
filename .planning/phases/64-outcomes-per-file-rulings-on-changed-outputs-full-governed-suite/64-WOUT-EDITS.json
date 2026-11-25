@@ -1,0 +1,913 @@
+{
+  "questions": [
+    {
+      "edits": [],
+      "id": "W01",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_entry.py::test_a_sealed_builder_refusal_leaves_no_package_beside_a_failed_record",
+        "tests/test_run_service_replay.py::test_a_sealed_run_replays_byte_for_byte",
+        "tests/test_run_service_resume.py::test_a_durable_package_is_verified_by_rebuilding_and_sealed",
+        "tests/test_run_service_resume.py::test_a_failure_in_each_existing_run_seal_is_never_recoded_raised[verify_sealed]",
+        "tests/test_run_service_resume.py::test_no_recovery_path_writes_a_second_package_or_rewrites_a_record",
+        "tests/test_run_service_resume.py::test_verify_over_a_different_corpus_refuses_and_leaves_the_run_open",
+        "tests/test_run_service_resume.py::test_verify_over_a_missing_fixture_directory_refuses_and_leaves_the_run_open",
+        "tests/test_run_service_resume.py::test_verify_over_a_wrong_fixture_directory_refuses_and_leaves_the_run_open",
+        "tests/test_run_service_resume.py::test_verify_over_bound_file_drift_refuses_at_34_and_leaves_the_run_open",
+        "tests/test_run_service_retained_gaps.py::test_verify_with_a_set_for_a_fixture_only_run_refuses_and_leaves_the_run_open"
+      ],
+      "path": "docs/ems_v2/ems_v2_run_service_package_golden.json",
+      "turns_red": [
+        "tests/test_run_service_resume.py::test_verify_over_unbound_applicability_records_still_seals_failed"
+      ],
+      "whole": {
+        "new_length": 28818,
+        "new_sha256": "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
+        "old_length": null,
+        "old_sha256": null,
+        "path": "docs/ems_v2/ems_v2_run_service_package_golden.json"
+      }
+    },
+    {
+      "edits": [],
+      "id": "W02",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_replay.py::test_a_sealed_run_replays_byte_for_byte"
+      ],
+      "path": "docs/run_service/TERMINAL_RECORD_GOLDEN.json",
+      "turns_red": [],
+      "whole": {
+        "new_length": 7374,
+        "new_sha256": "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd",
+        "old_length": 9862,
+        "old_sha256": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+        "path": "docs/run_service/TERMINAL_RECORD_GOLDEN.json"
+      }
+    },
+    {
+      "edits": [
+        {
+          "cause": "R64-01 re-point",
+          "constant": "PACKAGE_GOLDEN_PATH",
+          "line": 56,
+          "literal": null,
+          "new": "PACKAGE_GOLDEN_PATH = REPO_ROOT / \"docs\" / \"ems_v2\" / \"ems_v2_run_service_package_golden.json\"",
+          "old": "PACKAGE_GOLDEN_PATH = REPO_ROOT / \"docs\" / \"demo3\" / \"FIXTURE_RUN_PACKAGE.json\"",
+          "path": "tests/test_run_service_entry.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "TERMINAL_SHA256",
+          "line": 66,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "TERMINAL_SHA256: Final[str] = \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_entry.py"
+        },
+        {
+          "cause": "evaluators run",
+          "constant": "TERMINAL_LENGTH",
+          "line": 67,
+          "literal": "9862",
+          "new": "TERMINAL_LENGTH: Final[int] = 7374",
+          "old": "TERMINAL_LENGTH: Final[int] = 9862",
+          "path": "tests/test_run_service_entry.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "A2_PACKAGE_SHA256",
+          "line": 912,
+          "literal": "17f6aa3bfce6bc6dd5fb420acb3af33d8c27a3ebe37fad6436058372394b2829",
+          "new": "A2_PACKAGE_SHA256: Final[str] = \"6318554de26887c10ba8b97338d5acbb9eade6776507658c13d371d52526491e\"",
+          "old": "A2_PACKAGE_SHA256: Final[str] = \"17f6aa3bfce6bc6dd5fb420acb3af33d8c27a3ebe37fad6436058372394b2829\"",
+          "path": "tests/test_run_service_entry.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "DISARMED_PACKAGE_SHA256",
+          "line": 917,
+          "literal": "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5",
+          "new": "    \"afa44cfd114bd161f56cc3e4259b6f0c39d92734e7d2c24064154ced74ea9c98\"",
+          "old": "    \"09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5\"",
+          "path": "tests/test_run_service_entry.py"
+        }
+      ],
+      "id": "W03",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_entry.py::test_a_sealed_builder_refusal_leaves_no_package_beside_a_failed_record",
+        "tests/test_run_service_entry.py::test_a_second_seal_is_refused",
+        "tests/test_run_service_entry.py::test_the_bound_file_recheck_is_load_bearing",
+        "tests/test_run_service_entry.py::test_the_document_bindings_check_is_load_bearing",
+        "tests/test_run_service_entry.py::test_the_pre_run_applicability_check_is_load_bearing",
+        "tests/test_run_service_entry.py::test_the_run_bound_file_check_has_one_load_bearing_leg"
+      ],
+      "path": "tests/test_run_service_entry.py",
+      "turns_red": [
+        "tests/test_run_service_resume.py::test_verify_over_unbound_applicability_records_still_seals_failed"
+      ],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "evaluators run",
+          "constant": "TERMINAL_LENGTH",
+          "line": 61,
+          "literal": "9862",
+          "new": "TERMINAL_LENGTH: Final[int] = 7374",
+          "old": "TERMINAL_LENGTH: Final[int] = 9862",
+          "path": "tests/test_run_service_replay.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "TERMINAL_SHA256",
+          "line": 62,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "TERMINAL_SHA256: Final[str] = \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_replay.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "PACKAGE_SHA256",
+          "line": 64,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "PACKAGE_SHA256: Final[str] = \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "PACKAGE_SHA256: Final[str] = \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_replay.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "test_the_sealed_replay_bound_file_check_is_load_bearing",
+          "line": 523,
+          "literal": "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5",
+          "new": "        \"afa44cfd114bd161f56cc3e4259b6f0c39d92734e7d2c24064154ced74ea9c98\"",
+          "old": "        \"09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5\"",
+          "path": "tests/test_run_service_replay.py"
+        }
+      ],
+      "id": "W04",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_replay.py::test_a_sealed_run_replays_byte_for_byte",
+        "tests/test_run_service_replay.py::test_the_sealed_replay_bound_file_check_is_load_bearing"
+      ],
+      "path": "tests/test_run_service_replay.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "TERMINAL_SHA256",
+          "line": 82,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "TERMINAL_SHA256: Final[str] = \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_resume.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "PACKAGE_SHA256",
+          "line": 83,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "PACKAGE_SHA256: Final[str] = \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "PACKAGE_SHA256: Final[str] = \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_resume.py"
+        }
+      ],
+      "id": "W05",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_resume.py::test_a_durable_package_is_verified_by_rebuilding_and_sealed",
+        "tests/test_run_service_resume.py::test_a_failure_in_each_existing_run_seal_is_never_recoded_raised[verify_sealed]",
+        "tests/test_run_service_resume.py::test_no_recovery_path_writes_a_second_package_or_rewrites_a_record",
+        "tests/test_run_service_resume.py::test_verify_over_a_different_corpus_refuses_and_leaves_the_run_open",
+        "tests/test_run_service_resume.py::test_verify_over_a_missing_fixture_directory_refuses_and_leaves_the_run_open",
+        "tests/test_run_service_resume.py::test_verify_over_a_wrong_fixture_directory_refuses_and_leaves_the_run_open",
+        "tests/test_run_service_resume.py::test_verify_over_bound_file_drift_refuses_at_34_and_leaves_the_run_open"
+      ],
+      "path": "tests/test_run_service_resume.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "RETAINED_PACKAGE_SHA256",
+          "line": 80,
+          "literal": "89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6",
+          "new": "    \"4c98135dee71616582321a6def7e5aad3d03f5148229898e879b1f7e421a85ee\"",
+          "old": "    \"89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6\"",
+          "path": "tests/test_run_service_retained_gaps.py"
+        }
+      ],
+      "id": "W06",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_retained_gaps.py::test_the_rebuild_target_backstop_is_load_bearing",
+        "tests/test_run_service_retained_gaps.py::test_the_rebuild_target_recheck_is_load_bearing",
+        "tests/test_run_service_retained_gaps.py::test_the_retained_alias_refusal_is_load_bearing",
+        "tests/test_run_service_retained_gaps.py::test_the_stage_two_target_recheck_is_load_bearing",
+        "tests/test_run_service_retained_gaps.py::test_verify_with_a_set_for_a_fixture_only_run_refuses_and_leaves_the_run_open"
+      ],
+      "path": "tests/test_run_service_retained_gaps.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "TERMINAL_SHA256",
+          "line": 456,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "TERMINAL_SHA256: Final[str] = \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "VERIFY_TERMINAL_SHA256",
+          "line": 1567,
+          "literal": "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
+          "new": "    \"d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6\"",
+          "old": "    \"df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe\"",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "VERIFY_RESEALED_SHA256",
+          "line": 1571,
+          "literal": "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
+          "new": "    \"7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173\"",
+          "old": "    \"106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516\"",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "VERIFY_PACKAGE_SHA256",
+          "line": 1574,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "    \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "    \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "SEAL_ENVELOPES",
+          "line": 1967,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "        \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\",",
+          "old": "        \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "SEAL_ENVELOPES",
+          "line": 1968,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_ENVELOPES",
+          "line": 3891,
+          "literal": "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
+          "new": "        \"d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6\",",
+          "old": "        \"df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_ENVELOPES",
+          "line": 3892,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 3959,
+          "literal": "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
+          "new": "        \"7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173\",",
+          "old": "        \"106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 3960,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 3986,
+          "literal": "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
+          "new": "        \"7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173\",",
+          "old": "        \"106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 3987,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4040,
+          "literal": "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
+          "new": "        \"7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173\",",
+          "old": "        \"106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4041,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4046,
+          "literal": "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516",
+          "new": "        \"7cb22afcd459ed440542fc274b3cd9879bf94b62cff8550cc7afb86012c89173\",",
+          "old": "        \"106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4047,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4052,
+          "literal": "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
+          "new": "        \"d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6\",",
+          "old": "        \"df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4053,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4058,
+          "literal": "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
+          "new": "        \"d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6\",",
+          "old": "        \"df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4059,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4064,
+          "literal": "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe",
+          "new": "        \"d572434050b6cee62e01784e357941d999172cd824527e01acb1af535a8ec1a6\",",
+          "old": "        \"df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "EXTRA_SEAL_NEXT",
+          "line": 4065,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\",",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\",",
+          "path": "tests/test_run_service_crash_matrix.py"
+        }
+      ],
+      "id": "W07",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_crash_matrix.py::test_crash_matrix_rows[20-terminal.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_crash_matrix_rows[21-0007-SEALED.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_crash_matrix_rows[22-0007-SEALED.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[assembly_changed]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[assembly_refused]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[bound_changed]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[finish]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[input]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[package_refused]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[race]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[raised]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[resume_auth]",
+        "tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[spent]",
+        "tests/test_run_service_crash_matrix.py::test_each_moved_run_opened_seal_site_is_load_bearing[resume]",
+        "tests/test_run_service_crash_matrix.py::test_every_extra_seal_write_boundary_has_two_rows",
+        "tests/test_run_service_crash_matrix.py::test_every_extra_seal_write_boundary_has_two_rows_with_the_tree_checked",
+        "tests/test_run_service_crash_matrix.py::test_every_seal_write_boundary_has_two_rows",
+        "tests/test_run_service_crash_matrix.py::test_every_verify_seal_write_boundary_has_two_rows",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[100-resume-0007-SEALED.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[83-verify_failed-terminal.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[87-resume-RSA-PHASE41-TEST-01.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[96-resume-package.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[97-resume-terminal.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[98-resume-terminal.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[99-resume-0007-SEALED.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[100-resume-0007-SEALED.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[83-verify_failed-terminal.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[87-resume-RSA-PHASE41-TEST-01.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[96-resume-package.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[97-resume-terminal.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[98-resume-terminal.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[99-resume-0007-SEALED.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_seal_matrix_rows[61-finish-0007-SEALED.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_seal_matrix_rows[62-finish-0007-SEALED.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[finish_blocked]",
+        "tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[finish_failed]",
+        "tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[resume]",
+        "tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[verify_failed]",
+        "tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[assembly_changed]",
+        "tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[assembly_refused]",
+        "tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[bound_changed]",
+        "tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[package_refused]",
+        "tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[raised]",
+        "tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[finish]",
+        "tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[input]",
+        "tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[race]",
+        "tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[resume_auth]",
+        "tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[spent]",
+        "tests/test_run_service_crash_matrix.py::test_the_verify_completeness_check_fires_when_the_seal_gains_a_publish",
+        "tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[41-verify-terminal.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[42-verify-terminal.json-after]",
+        "tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[43-verify-0007-SEALED.json-before]",
+        "tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[44-verify-0007-SEALED.json-after]"
+      ],
+      "path": "tests/test_run_service_crash_matrix.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "RETAINED_PACKAGE_SHA256",
+          "line": 54,
+          "literal": "89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6",
+          "new": "    \"4c98135dee71616582321a6def7e5aad3d03f5148229898e879b1f7e421a85ee\"",
+          "old": "    \"89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6\"",
+          "path": "tests/test_run_service_retained_seal.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "BASE_PACKAGE_SHA256",
+          "line": 56,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "BASE_PACKAGE_SHA256: Final[str] = \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "BASE_PACKAGE_SHA256: Final[str] = \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_retained_seal.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "FIXTURE_ONLY_TERMINAL_SHA256",
+          "line": 58,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "    \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "    \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_retained_seal.py"
+        }
+      ],
+      "id": "W08",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_retained_seal.py::test_a_fixture_only_binding_refusal_replays_as_stop_differs",
+        "tests/test_run_service_retained_seal.py::test_a_fixture_only_seal_is_unchanged",
+        "tests/test_run_service_retained_seal.py::test_a_package_whose_retained_binding_differs_is_failed",
+        "tests/test_run_service_retained_seal.py::test_a_retained_binding_refusal_leaves_no_package_beside_its_record",
+        "tests/test_run_service_retained_seal.py::test_an_inner_document_without_the_outer_record_is_refused",
+        "tests/test_run_service_retained_seal.py::test_the_next_invocation_after_an_outer_record_refusal_is_a_failed_duplicate",
+        "tests/test_run_service_retained_seal.py::test_the_outer_record_check_is_load_bearing",
+        "tests/test_run_service_retained_seal.py::test_the_pre_publish_binding_check_is_load_bearing"
+      ],
+      "path": "tests/test_run_service_retained_seal.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "test_every_command_outcome_prints_one_json_envelope",
+          "line": 527,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "                \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "                \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_command.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "test_every_command_outcome_prints_one_json_envelope",
+          "line": 530,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "                \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "                \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_command.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "DISARMED_PACKAGE_SHA256",
+          "line": 761,
+          "literal": "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5",
+          "new": "    \"afa44cfd114bd161f56cc3e4259b6f0c39d92734e7d2c24064154ced74ea9c98\"",
+          "old": "    \"09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5\"",
+          "path": "tests/test_run_service_command.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing",
+          "line": 1226,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "        \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "        \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_command.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing",
+          "line": 1229,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_command.py"
+        }
+      ],
+      "id": "W09",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_command.py::test_every_bound_file_check_has_exactly_one_leg",
+        "tests/test_run_service_command.py::test_every_command_outcome_prints_one_json_envelope",
+        "tests/test_run_service_command.py::test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing"
+      ],
+      "path": "tests/test_run_service_command.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "RETAINED_PACKAGE_SHA256",
+          "line": 55,
+          "literal": "89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6",
+          "new": "    \"4c98135dee71616582321a6def7e5aad3d03f5148229898e879b1f7e421a85ee\"",
+          "old": "    \"89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6\"",
+          "path": "tests/test_run_service_retained_recovery.py"
+        }
+      ],
+      "id": "W10",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_retained_recovery.py::test_a_retained_run_rebuilds_through_the_uncounted_seam",
+        "tests/test_run_service_retained_recovery.py::test_drift_names_the_retained_set_digest",
+        "tests/test_run_service_retained_recovery.py::test_verify_with_another_retained_set_refuses_and_leaves_the_run_open"
+      ],
+      "path": "tests/test_run_service_retained_recovery.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "RETAINED_PACKAGE_SHA256",
+          "line": 59,
+          "literal": "89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6",
+          "new": "    \"4c98135dee71616582321a6def7e5aad3d03f5148229898e879b1f7e421a85ee\"",
+          "old": "    \"89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6\"",
+          "path": "tests/test_run_service_retained_entry.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "BASE_PACKAGE_SHA256",
+          "line": 61,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "BASE_PACKAGE_SHA256: Final[str] = \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "BASE_PACKAGE_SHA256: Final[str] = \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_retained_entry.py"
+        }
+      ],
+      "id": "W11",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_retained_entry.py::test_a_retained_replay_seals_over_the_materialised_manifest",
+        "tests/test_run_service_retained_entry.py::test_the_stage_two_swap_is_load_bearing"
+      ],
+      "path": "tests/test_run_service_retained_entry.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "test_a_duplicate_of_a_sealed_run_returns_the_existing_record",
+          "line": 179,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "        \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "        \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_duplicate.py"
+        },
+        {
+          "cause": "digest chain",
+          "constant": "test_a_duplicate_of_a_sealed_run_returns_the_existing_record",
+          "line": 184,
+          "literal": "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3",
+          "new": "        \"500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704\"",
+          "old": "        \"94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3\"",
+          "path": "tests/test_run_service_duplicate.py"
+        }
+      ],
+      "id": "W12",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_duplicate.py::test_a_duplicate_of_a_sealed_run_returns_the_existing_record"
+      ],
+      "path": "tests/test_run_service_duplicate.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "test_a_run_publishes_its_ledger_record_before_consumed",
+          "line": 496,
+          "literal": "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb",
+          "new": "        \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\"",
+          "old": "        \"991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb\"",
+          "path": "tests/test_run_service_ledger.py"
+        }
+      ],
+      "id": "W13",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_ledger.py::test_a_run_publishes_its_ledger_record_before_consumed"
+      ],
+      "path": "tests/test_run_service_ledger.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "digest chain",
+          "constant": "RETAINED_VARIANT_PACKAGE",
+          "line": 63,
+          "literal": "41e0e0e0280e6ea6d9d035f7843fa3a79d0a1df656f53681b9d8902a85479ed0",
+          "new": "    \"32924ff632642a1114e65ad99a2be6fa206963d997bddd922e59c2e7d60c6bf7\"",
+          "old": "    \"41e0e0e0280e6ea6d9d035f7843fa3a79d0a1df656f53681b9d8902a85479ed0\"",
+          "path": "tests/test_run_service_retained_gaps_two.py"
+        }
+      ],
+      "id": "W14",
+      "kind": "file",
+      "nodes": [
+        "tests/test_run_service_retained_gaps_two.py::test_source_names_retained_is_load_bearing"
+      ],
+      "path": "tests/test_run_service_retained_gaps_two.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [],
+      "id": "P01",
+      "kind": "packet",
+      "nodes": [
+        "tests/test_v62_closing_packet.py::test_the_committed_packet_passes_every_sweep",
+        "tests/test_v62_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs"
+      ],
+      "path": "tests/test_v62_closing_packet.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "logic (R64-02)",
+          "constant": "test_a_clean_run_is_sealed_with_21_evaluated_rows",
+          "line": 577,
+          "literal": null,
+          "new": "    # R64-02 (N01): with the 2.0.3 records every control reaches its evaluator; the outcome\n    # multiset below was measured from the clean run.\n    counts: dict[tuple, int] = {}\n    for row in rows:\n        condition = row[\"unresolved_condition\"]\n        code = None if condition is None else condition[\"condition_code\"]\n        key = (row[\"accounting_state\"], row[\"outcome\"], code)\n        counts[key] = counts.get(key, 0) + 1\n    assert counts == {\n        (\"EVALUATED\", \"HUMAN_REVIEW_REQUIRED\", \"PRESENCE_OBSERVED_HUMAN_REVIEW\"): 6,\n        (\"EVALUATED\", \"PASS\", None): 10,\n        (\"EVALUATED\", \"UNSUPPORTED\", \"CTRL_033_UNSUPPORTED_BY_DESIGN_RULED\"): 1,\n        (\"EVALUATED\", \"UNSUPPORTED\", \"EMS_ISSUED_RECORD_ONLY\"): 1,\n        (\"EVALUATED\", \"UNSUPPORTED\", \"OWNER_ISSUED_RECORD_ONLY\"): 2,\n        (\"EVALUATED\", \"UNSUPPORTED\", \"SHAPE_UNKNOWN\"): 1,\n    }, counts",
+          "old": "    assert {\n        (row[\"accounting_state\"], row[\"outcome\"], row[\"unresolved_condition\"][\"condition_code\"])\n        for row in rows\n    } == {(\"EVALUATED\", \"UNSUPPORTED\", \"EVALUATOR_NOT_INVOKED\")}",
+          "path": "tests/test_run_service_entry.py"
+        }
+      ],
+      "id": "N01",
+      "kind": "node",
+      "nodes": [
+        "tests/test_run_service_entry.py::test_a_clean_run_is_sealed_with_21_evaluated_rows"
+      ],
+      "path": "tests/test_run_service_entry.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "logic (R64-02)",
+          "constant": "PLANT_DIGESTS",
+          "line": 78,
+          "literal": null,
+          "new": "        \"cea706bb6504c2feea7c7d9a87f16ba2d5bb6176e27ab7335887ec1fcff2ca07\",",
+          "old": "        \"0f2f19f494a2d61aebb13074d598cb5ff5b0e070c4dce5e123d9806af83b0e7e\",",
+          "path": "tests/test_run_service_entry_sources.py"
+        },
+        {
+          "cause": "logic (R64-02)",
+          "constant": "test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate",
+          "line": 213,
+          "literal": null,
+          "new": "    record = _sealed_state(store_root, repository_root, envelope[\"run_id\"])[\"record\"]\n    if plant == \"drop_every_platform_record\":\n        # R64-02 (N02): under the 2.0.3 records the gate no longer masks this plant;\n        # its rows are evaluated, and the outcomes below were measured from the run.\n        rows = record[\"control_accounting\"]\n        counts: dict[tuple, int] = {}\n        for row in rows:\n            condition = row[\"unresolved_condition\"]\n            code = None if condition is None else condition[\"condition_code\"]\n            key = (row[\"accounting_state\"], row[\"outcome\"], code)\n            counts[key] = counts.get(key, 0) + 1\n        assert counts == {\n            (\"EVALUATED\", \"HUMAN_REVIEW_REQUIRED\", \"PRESENCE_OBSERVED_HUMAN_REVIEW\"): 5,\n            (\"EVALUATED\", \"PASS\", None): 9,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"CTRL_033_UNSUPPORTED_BY_DESIGN_RULED\"): 1,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"EMS_ISSUED_RECORD_ONLY\"): 1,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"EVIDENCE_MISSING\"): 2,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"OWNER_ISSUED_RECORD_ONLY\"): 2,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"SHAPE_UNKNOWN\"): 1,\n        }, counts\n        package_bytes = _sealed_state(store_root, repository_root, envelope[\"run_id\"])[\"package\"]\n        corpus_sha256 = json.loads(package_bytes)[\"bindings\"][\"fixture_corpus_sha256\"]\n        assert (envelope[\"package_sha256\"], corpus_sha256) == PLANT_DIGESTS[plant], plant\n        fresh = fixture_run.load_fixture(directory)\n        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)\n        # The committed clean package golden is the negative control on both digests.\n        golden = PACKAGE_GOLDEN_PATH.read_bytes()\n        assert envelope[\"package_sha256\"] != hashlib.sha256(golden).hexdigest(), plant\n        assert corpus_sha256 != json.loads(golden)[\"bindings\"][\"fixture_corpus_sha256\"]\n        return",
+          "old": "    record = _sealed_state(store_root, repository_root, envelope[\"run_id\"])[\"record\"]",
+          "path": "tests/test_run_service_entry_sources.py"
+        }
+      ],
+      "id": "N02",
+      "kind": "node",
+      "nodes": [
+        "tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_platform_record]"
+      ],
+      "path": "tests/test_run_service_entry_sources.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "logic (R64-02)",
+          "constant": "PLANT_DIGESTS",
+          "line": 74,
+          "literal": null,
+          "new": "        \"ea731681c62147a9d0b1ceea491203ada478057c25f533f4d801aeb0e0226d80\",",
+          "old": "        \"af33f8263b81acc0e0dc729d05d97607b70587062f5012f4fe511b90fee8a2da\",",
+          "path": "tests/test_run_service_entry_sources.py"
+        },
+        {
+          "cause": "logic (R64-02)",
+          "constant": "test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate",
+          "line": 214,
+          "literal": null,
+          "new": "    assert record[\"terminal_state\"] == \"SEALED\"\n    if plant == \"drop_every_repository_record\":\n        # R64-02 (N03): under the 2.0.3 records the gate no longer masks this plant;\n        # its rows are evaluated, and the outcomes below were measured from the run.\n        rows = record[\"control_accounting\"]\n        counts: dict[tuple, int] = {}\n        for row in rows:\n            condition = row[\"unresolved_condition\"]\n            code = None if condition is None else condition[\"condition_code\"]\n            key = (row[\"accounting_state\"], row[\"outcome\"], code)\n            counts[key] = counts.get(key, 0) + 1\n        assert counts == {\n            (\"EVALUATED\", \"HUMAN_REVIEW_REQUIRED\", \"PRESENCE_OBSERVED_HUMAN_REVIEW\"): 1,\n            (\"EVALUATED\", \"PASS\", None): 1,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"EMS_ISSUED_RECORD_ONLY\"): 1,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"EVIDENCE_MISSING\"): 15,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"OWNER_ISSUED_RECORD_ONLY\"): 2,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"SHAPE_UNKNOWN\"): 1,\n        }, counts\n        package_bytes = _sealed_state(store_root, repository_root, envelope[\"run_id\"])[\"package\"]\n        corpus_sha256 = json.loads(package_bytes)[\"bindings\"][\"fixture_corpus_sha256\"]\n        assert (envelope[\"package_sha256\"], corpus_sha256) == PLANT_DIGESTS[plant], plant\n        fresh = fixture_run.load_fixture(directory)\n        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)\n        # The committed clean package golden is the negative control on both digests.\n        golden = PACKAGE_GOLDEN_PATH.read_bytes()\n        assert envelope[\"package_sha256\"] != hashlib.sha256(golden).hexdigest(), plant\n        assert corpus_sha256 != json.loads(golden)[\"bindings\"][\"fixture_corpus_sha256\"]\n        return",
+          "old": "    assert record[\"terminal_state\"] == \"SEALED\"",
+          "path": "tests/test_run_service_entry_sources.py"
+        }
+      ],
+      "id": "N03",
+      "kind": "node",
+      "nodes": [
+        "tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_repository_record]"
+      ],
+      "path": "tests/test_run_service_entry_sources.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "logic (R64-02)",
+          "constant": "PLANT_DIGESTS",
+          "line": 82,
+          "literal": null,
+          "new": "        \"aeaa1396e191371e0f1eab01f898d1c5d1edb91e310509e775d28d47a2e03e33\",",
+          "old": "        \"95e5a54ee804226bf609deb630fa50596dd3dcfb3414f49fe1aed7552d9ab8fa\",",
+          "path": "tests/test_run_service_entry_sources.py"
+        },
+        {
+          "cause": "logic (R64-02)",
+          "constant": "test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate",
+          "line": 215,
+          "literal": null,
+          "new": "    rows = record[\"control_accounting\"]\n    if plant == \"drop_the_first_record\":\n        # R64-02 (N04): under the 2.0.3 records the gate no longer masks this plant;\n        # its rows are evaluated, and the outcomes below were measured from the run.\n        rows = record[\"control_accounting\"]\n        counts: dict[tuple, int] = {}\n        for row in rows:\n            condition = row[\"unresolved_condition\"]\n            code = None if condition is None else condition[\"condition_code\"]\n            key = (row[\"accounting_state\"], row[\"outcome\"], code)\n            counts[key] = counts.get(key, 0) + 1\n        assert counts == {\n            (\"EVALUATED\", \"HUMAN_REVIEW_REQUIRED\", \"PRESENCE_OBSERVED_HUMAN_REVIEW\"): 6,\n            (\"EVALUATED\", \"PASS\", None): 9,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"CTRL_033_UNSUPPORTED_BY_DESIGN_RULED\"): 1,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"EMS_ISSUED_RECORD_ONLY\"): 1,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"EVIDENCE_MISSING\"): 1,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"OWNER_ISSUED_RECORD_ONLY\"): 2,\n            (\"EVALUATED\", \"UNSUPPORTED\", \"SHAPE_UNKNOWN\"): 1,\n        }, counts\n        package_bytes = _sealed_state(store_root, repository_root, envelope[\"run_id\"])[\"package\"]\n        corpus_sha256 = json.loads(package_bytes)[\"bindings\"][\"fixture_corpus_sha256\"]\n        assert (envelope[\"package_sha256\"], corpus_sha256) == PLANT_DIGESTS[plant], plant\n        fresh = fixture_run.load_fixture(directory)\n        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)\n        # The committed clean package golden is the negative control on both digests.\n        golden = PACKAGE_GOLDEN_PATH.read_bytes()\n        assert envelope[\"package_sha256\"] != hashlib.sha256(golden).hexdigest(), plant\n        assert corpus_sha256 != json.loads(golden)[\"bindings\"][\"fixture_corpus_sha256\"]\n        return",
+          "old": "    rows = record[\"control_accounting\"]",
+          "path": "tests/test_run_service_entry_sources.py"
+        }
+      ],
+      "id": "N04",
+      "kind": "node",
+      "nodes": [
+        "tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_the_first_record]"
+      ],
+      "path": "tests/test_run_service_entry_sources.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "logic (R64-02)",
+          "constant": "PLANT_DIGESTS",
+          "line": 86,
+          "literal": null,
+          "new": "        \"f767a3a22019948675c7957bbf07663541f1b652d0d244c0e37fd918d032fbc6\",",
+          "old": "        \"483466ce8e03082f3db4ffde33fa1a6543fdf5bb2c79fa24ef55257e4ad8fe9b\",",
+          "path": "tests/test_run_service_entry_sources.py"
+        },
+        {
+          "cause": "logic (R64-02)",
+          "constant": "test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate",
+          "line": 216,
+          "literal": null,
+          "new": "    assert len(rows) == 21\n    if plant == \"every_minimum_count_99\":\n        # R64-02 (N05): under the 2.0.3 records the gate no longer masks this plant;\n        # its rows are evaluated, and the outcomes below were measured from the run.\n        rows = record[\"control_accounting\"]\n        counts: dict[tuple, int] = {}\n        for row in rows:\n            condition = row[\"unresolved_condition\"]\n            code = None if condition is None else condition[\"condition_code\"]\n            key = (row[\"accounting_state\"], row[\"outcome\"], code)\n            counts[key] = counts.get(key, 0) + 1\n        assert counts == {\n            (\"EVALUATED\", \"UNSUPPORTED\", \"EVIDENCE_INSUFFICIENT\"): 21,\n        }, counts\n        package_bytes = _sealed_state(store_root, repository_root, envelope[\"run_id\"])[\"package\"]\n        corpus_sha256 = json.loads(package_bytes)[\"bindings\"][\"fixture_corpus_sha256\"]\n        assert (envelope[\"package_sha256\"], corpus_sha256) == PLANT_DIGESTS[plant], plant\n        fresh = fixture_run.load_fixture(directory)\n        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)\n        # The committed clean package golden is the negative control on both digests.\n        golden = PACKAGE_GOLDEN_PATH.read_bytes()\n        assert envelope[\"package_sha256\"] != hashlib.sha256(golden).hexdigest(), plant\n        assert corpus_sha256 != json.loads(golden)[\"bindings\"][\"fixture_corpus_sha256\"]\n        return",
+          "old": "    assert len(rows) == 21",
+          "path": "tests/test_run_service_entry_sources.py"
+        }
+      ],
+      "id": "N05",
+      "kind": "node",
+      "nodes": [
+        "tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[every_minimum_count_99]"
+      ],
+      "path": "tests/test_run_service_entry_sources.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "logic (R64-02)",
+          "constant": "test_replay_reports_each_planted_difference",
+          "line": 232,
+          "literal": null,
+          "new": "        # R64-02 (N06): controls[0] now carries no unresolved condition; plant the detail\n        # into the first control whose condition is a dict (measured: index 2).\n        [condition, *_rest] = [\n            control[\"evaluator_output\"][\"unresolved_condition\"]\n            for control in document[\"controls\"]\n            if type(control[\"evaluator_output\"][\"unresolved_condition\"]) is dict\n        ]\n        condition[\"detail\"] = \"planted detail\"",
+          "old": "        document[\"controls\"][0][\"evaluator_output\"][\"unresolved_condition\"][\"detail\"] = (\n            \"planted detail\"\n        )",
+          "path": "tests/test_run_service_replay.py"
+        }
+      ],
+      "id": "N06",
+      "kind": "node",
+      "nodes": [
+        "tests/test_run_service_replay.py::test_replay_reports_each_planted_difference"
+      ],
+      "path": "tests/test_run_service_replay.py",
+      "turns_red": [],
+      "whole": null
+    },
+    {
+      "edits": [
+        {
+          "cause": "logic (R64-02)",
+          "constant": "test_verify_over_unbound_applicability_records_still_seals_failed",
+          "line": 589,
+          "literal": null,
+          "new": "    # R64-02 (N07): the 2.0.3 rebuild reads no citation, so a miscite alone now seals; the\n    # unbound set drops one control instead, which the rebuild sees.\n    del records[min(records)]",
+          "old": "    records[min(records)][\"applicability_rule_citations\"][0][\"ems_commit\"] = \"1\" * 40",
+          "path": "tests/test_run_service_resume.py"
+        }
+      ],
+      "id": "N07",
+      "kind": "node",
+      "nodes": [
+        "tests/test_run_service_resume.py::test_verify_over_unbound_applicability_records_still_seals_failed"
+      ],
+      "path": "tests/test_run_service_resume.py",
+      "turns_red": [],
+      "whole": null
+    }
+  ],
+  "start_commit": "11d7e413cdd885ed86df900cbd28d2a0c5b902cb",
+  "version": 1
+}

@@ -197,3 +197,66 @@ recorded section is never edited. CHECK64 leg D11 and REGEN `admitted_ids` read 
 **Option selected (verbatim):** "Accept (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## W13 -- tests/test_run_service_ledger.py
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 4.
+
+**Question as asked (verbatim):** "WOUT-01 W13, tests/test_run_service_ledger.py (packet section W13): 1 constant edit (digest chain 1), regenerated from the run-service code path. It clears 1 carried node. Coupling: none named by research. Attribution flags: none. Accept the regenerated lines, Keep old (file unchanged, its reds carried), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "64-07 writes exactly the 1 edited line of packet section W13 (diff sha256 9c6031c862f5d813c9b187418c622f69a09e0db5eb2df1a3f6f016640d2ec54a), from the committed edits table, in this batch's apply commit. No other byte of the file changes."
+- `Keep old` -- "The file stays byte-unchanged; the nodes it would clear stay red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## W14 -- tests/test_run_service_retained_gaps_two.py
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 4.
+
+**Question as asked (verbatim):** "WOUT-01 W14, tests/test_run_service_retained_gaps_two.py (packet section W14): 1 constant edit (digest chain 1), regenerated from the run-service code path. It clears 1 carried node. Coupling: none named by research. Attribution flags: none. Accept the regenerated lines, Keep old (file unchanged, its reds carried), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "64-07 writes exactly the 1 edited line of packet section W14 (diff sha256 4c6b540a77b94ef313187f13c9f5d9e1c3b4e7ff2227fdf3663905f5d3799dac), from the committed edits table, in this batch's apply commit. No other byte of the file changes."
+- `Keep old` -- "The file stays byte-unchanged; the nodes it would clear stay red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## P01 -- tests/test_v62_closing_packet.py
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 4.
+
+**Question as asked (verbatim):** "WOUT-01 P01, tests/test_v62_closing_packet.py (packet section P01; R64-03, D64-10): the R63-04 node and P1 compare the closed packet 55-REVIEW-PACKET.md:28-29 (run_service_entry.py@25030a9006) with the render from HEAD (@970ce0fdc8). There is no constant to change and the closed packet is never edited, so Accept is not offered. 0 edits; 2 nodes stay red under Keep old. Coupling: none. Attribution flags: none. Keep old (both nodes carried red, named) or Stop?"
+
+**Options offered, in order:**
+
+- `Keep old (Recommended)` -- "Both nodes stay red, carried and named in the record. The closed packet and the renderer stay byte-unchanged (D64-10, R64-03)."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Keep old (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## N01 -- tests/test_run_service_entry.py::test_a_clean_run_is_sealed_with_21_evaluated_rows
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 4.
+
+**Question as asked (verbatim):** "WOUT-01 N01, tests/test_run_service_entry.py::test_a_clean_run_is_sealed_with_21_evaluated_rows (packet section N01; R64-02): with every W applied it fails: the clean run's 21 rows now reach their evaluators (6 outcome kinds, 10 PASS with no condition), not 21 EVALUATOR_NOT_INVOKED rows. The rewrite (1 edit, :577-580) asserts the measured outcome counts; off-tree probe B passes it. Coupling: measured only with every W applied (probe B); same file as W03, disjoint lines. Attribution flags: none. Rewrite (exactly the diff sha256 bdf7a12a in section N01), Keep red (carried, named), or Stop?"
+
+**Options offered, in order:**
+
+- `Rewrite (Recommended)` -- "Applies exactly the rewrite in packet section N01, diff sha256 bdf7a12ad43a02b04bf862ce50b73580f0fc44393782e7200bb5e13460502971, in the apply commit. Per R64-06 this selection is the test-logic ruling for exactly that diff; any later change to the rewrite is a new question."
+- `Keep red` -- "The test stays as written for this node; the node stays red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Rewrite (Recommended)"
+
+**Free-text notes (verbatim):** none

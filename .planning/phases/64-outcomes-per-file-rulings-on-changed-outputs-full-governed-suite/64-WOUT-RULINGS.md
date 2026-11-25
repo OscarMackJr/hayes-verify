@@ -133,3 +133,67 @@ recorded section is never edited. CHECK64 leg D11 and REGEN `admitted_ids` read 
 **Option selected (verbatim):** "Accept (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## W09 -- tests/test_run_service_command.py
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "WOUT-01 W09, tests/test_run_service_command.py (packet section W09): 5 constant edits (digest chain 5), regenerated from the run-service code path. It clears 3 carried nodes. Accept admits exactly these 5 constant lines, in one apply commit; any other change to the file stays a stop (R64-04). Coupling: none named by research. Attribution flags: none. Accept the regenerated lines, Keep old (file unchanged, its reds carried), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "64-07 writes exactly the 5 edited lines of packet section W09 (diff sha256 c071391c1c2e1cfa1a5b6fc85deaa16e67c1c2248b8a192814181d4cb6c7fb5b), from the committed edits table, in this batch's apply commit. No other byte of the file changes. Accept admits exactly these 5 constant lines, in one apply commit; any other change to the file stays a stop (R64-04)."
+- `Keep old` -- "The file stays byte-unchanged; the nodes it would clear stay red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## W10 -- tests/test_run_service_retained_recovery.py
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "WOUT-01 W10, tests/test_run_service_retained_recovery.py (packet section W10): 1 constant edit (digest chain 1), regenerated from the run-service code path. It clears 3 carried nodes. Coupling: none named by research. Attribution flags: none. Accept the regenerated lines, Keep old (file unchanged, its reds carried), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "64-07 writes exactly the 1 edited line of packet section W10 (diff sha256 fb65c645dd1a43cd903983151dbe59f9be51b2cb22be839e91f6871388c93540), from the committed edits table, in this batch's apply commit. No other byte of the file changes."
+- `Keep old` -- "The file stays byte-unchanged; the nodes it would clear stay red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## W11 -- tests/test_run_service_retained_entry.py
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "WOUT-01 W11, tests/test_run_service_retained_entry.py (packet section W11): 2 constant edits (digest chain 2), regenerated from the run-service code path. It clears 2 carried nodes. Coupling: none named by research. Attribution flags: none. Accept the regenerated lines, Keep old (file unchanged, its reds carried), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "64-07 writes exactly the 2 edited lines of packet section W11 (diff sha256 288fabb878dfb444bd49e9705a8f19817f17227dadf655ff660f1dc64ab3ac79), from the committed edits table, in this batch's apply commit. No other byte of the file changes."
+- `Keep old` -- "The file stays byte-unchanged; the nodes it would clear stay red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## W12 -- tests/test_run_service_duplicate.py
+
+**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "WOUT-01 W12, tests/test_run_service_duplicate.py (packet section W12): 2 constant edits (digest chain 2), regenerated from the run-service code path. It clears 1 carried node. Coupling: none named by research. Attribution flags: none. Accept the regenerated lines, Keep old (file unchanged, its reds carried), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "64-07 writes exactly the 2 edited lines of packet section W12 (diff sha256 82eb5a1e6859f26458a3a044ce7b3b5a119b09b21d6e9101a6ec2b597df7b092), from the committed edits table, in this batch's apply commit. No other byte of the file changes."
+- `Keep old` -- "The file stays byte-unchanged; the nodes it would clear stay red, carried and named."
+- `Stop` -- "Pause the phase for investigation: no later batch is asked and nothing is written (D64-05)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none

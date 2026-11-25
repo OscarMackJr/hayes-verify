@@ -58,10 +58,10 @@ TERMINAL_GOLDEN_PATH: Final[Path] = (
     REPO_ROOT / "docs" / "run_service" / "TERMINAL_RECORD_GOLDEN.json"
 )
 SCHEMA_PATH: Final[Path] = REPO_ROOT / "schemas" / "run_service_terminal_record.schema.json"
-TERMINAL_LENGTH: Final[int] = 9862
-TERMINAL_SHA256: Final[str] = "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
+TERMINAL_LENGTH: Final[int] = 7374
+TERMINAL_SHA256: Final[str] = "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
 MANIFEST_SHA256: Final[str] = "33d553febbae39c149530c9580597dcd61dc4e0ee24a86d2e8a81711efe1de57"
-PACKAGE_SHA256: Final[str] = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+PACKAGE_SHA256: Final[str] = "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
 RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
 CODE_NAMES: Final[tuple[str, ...]] = (
     "REPLAY_RECORDS_UNREADABLE",
@@ -520,7 +520,7 @@ def test_the_sealed_replay_bound_file_check_is_load_bearing(
     monkeypatch.undo()
     assert envelope["terminal_state"] == "SEALED", envelope
     assert envelope["package_sha256"] == (
-        "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5"
+        "afa44cfd114bd161f56cc3e4259b6f0c39d92734e7d2c24064154ced74ea9c98"
     )
     changed_tree = _replay(store_root, repository_root, envelope["run_id"])
     criteria.write_bytes(pinned)

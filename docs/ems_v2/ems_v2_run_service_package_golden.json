@@ -1,0 +1,840 @@
+{
+  "bindings": {
+    "criteria_record": {
+      "path": "docs/demo3/CRITERIA_RULING_RECORD.json",
+      "ruling_commit": "268fca792c965df699d1f0ba7608faec8b421757",
+      "sha256": "91659faecbc2c177258b270265cc82ec19e8d63014606ed81b1a3408852822b6"
+    },
+    "design_record": {
+      "path": "docs/demo3/PER_CONTROL_DESIGN_RECORD.json",
+      "sha256": "275c8f5c6bc46accb520a036e7145a3381853841756a79343dcf76928d8d8d60"
+    },
+    "design_ruling_record": {
+      "path": "docs/demo3/DESIGN_RULING_RECORD.json",
+      "ruling_commit": "01bd6f1720c168d2c11f70d1167d8592062ff710",
+      "sha256": "b18c3250c5ed63e061e198d4914c62478d94b2f667302e2227e99bf5f1ca54e9"
+    },
+    "ems_pin": "62a8955dc28d9458cd1167fad314926e057c31fc",
+    "fixture_corpus_sha256": "37ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31"
+  },
+  "controls": [
+    {
+      "cited_records": [
+        {
+          "content_sha256": "83e11a3672cbd2111bbb9d032707da8aa01c71a50dfb38ee5be1dcaf6c1813fa",
+          "evidence_record_id": "EV-0001"
+        }
+      ],
+      "control_id": "EMS-CTRL-009",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-009",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-009",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0001"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_009",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_009"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-009 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "34e6101801defde19437d1faf848e27bf69f4b56c424b4280fe56b1b62ea5ce4",
+          "evidence_record_id": "EV-0002"
+        }
+      ],
+      "control_id": "EMS-CTRL-010",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-010",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-010",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0002"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_010",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_010"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-010 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "c51d394451cc8f909be84bab93b47c33025042e238f144007a94cadb02c8b762",
+          "evidence_record_id": "EV-0003"
+        },
+        {
+          "content_sha256": "439532bcefb1201ac9063e0e42b79260abb460afd5d311c0b5f60777edfd20b7",
+          "evidence_record_id": "EV-0004"
+        }
+      ],
+      "control_id": "EMS-CTRL-011",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-011",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-011",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0003",
+            "EV-0004"
+          ],
+          "outcome": "HUMAN_REVIEW_REQUIRED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_011",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_011"
+          },
+          "rationale": {
+            "condition_codes": [
+              "PRESENCE_OBSERVED_HUMAN_REVIEW"
+            ],
+            "summary": "Control EMS-CTRL-011 resolved HUMAN_REVIEW_REQUIRED with condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "PRESENCE_OBSERVED_HUMAN_REVIEW",
+          "control_id": "EMS-CTRL-011",
+          "detail": "PRESENCE_OBSERVED_HUMAN_REVIEW: HUMAN_REVIEW_REQUIRED for EMS-CTRL-011, condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "fc3cbff7c0303e1643e8f5350200208d92707760cea01a11e40a5e911783d1b8",
+          "evidence_record_id": "EV-0005"
+        }
+      ],
+      "control_id": "EMS-CTRL-012",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-012",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-012",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0005"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_012",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_012"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-012 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "d5f6986d4b4f2754249fa6f1870d5f762b29ea9eabd6579eee43d8618664bac2",
+          "evidence_record_id": "EV-0006"
+        }
+      ],
+      "control_id": "EMS-CTRL-013",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-013",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-013",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0006"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_013",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_013"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-013 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "bea7abfbfd456947b6038a17dd12c72c88159ca44fc105600eed56c98145e63f",
+          "evidence_record_id": "EV-0007"
+        }
+      ],
+      "control_id": "EMS-CTRL-014",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-014",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-014",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0007"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_014",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_014"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-014 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "984a1bc19d80eed696ed5ddb033f14a7fd04fc4d069452505b6f788c56857f27",
+          "evidence_record_id": "EV-0008"
+        }
+      ],
+      "control_id": "EMS-CTRL-015",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-015",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-015",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0008"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_015",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_015"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-015 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "4577f378efb3ecc5970c97b764562a6b25d64062cb7d62ca82a224dfc7d38948",
+          "evidence_record_id": "EV-0009"
+        }
+      ],
+      "control_id": "EMS-CTRL-017",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-017",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-017",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0009"
+          ],
+          "outcome": "HUMAN_REVIEW_REQUIRED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_017",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_017"
+          },
+          "rationale": {
+            "condition_codes": [
+              "PRESENCE_OBSERVED_HUMAN_REVIEW"
+            ],
+            "summary": "Control EMS-CTRL-017 resolved HUMAN_REVIEW_REQUIRED with condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "PRESENCE_OBSERVED_HUMAN_REVIEW",
+          "control_id": "EMS-CTRL-017",
+          "detail": "PRESENCE_OBSERVED_HUMAN_REVIEW: HUMAN_REVIEW_REQUIRED for EMS-CTRL-017, condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "5512d37f191ba3c50ecfb6f8212bc64d67e993e96036a0007fdf7be1371f198e",
+          "evidence_record_id": "EV-0010"
+        }
+      ],
+      "control_id": "EMS-CTRL-018",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-018",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-018",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0010"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_018",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_018"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-018 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "f5aa00eab6a7eb55000d015b4a9c1c1d694d9d8f157754cd35ad59df670cd221",
+          "evidence_record_id": "EV-0011"
+        }
+      ],
+      "control_id": "EMS-CTRL-019",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-019",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-019",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0011"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_019",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_019"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-019 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "f85df023d8805564e862bc6fb878f4f293e48fa76deedbcea8bb3f1142d3a3c6",
+          "evidence_record_id": "EV-0012"
+        }
+      ],
+      "control_id": "EMS-CTRL-020",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-020",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-020",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0012"
+          ],
+          "outcome": "HUMAN_REVIEW_REQUIRED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_020",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_020"
+          },
+          "rationale": {
+            "condition_codes": [
+              "PRESENCE_OBSERVED_HUMAN_REVIEW"
+            ],
+            "summary": "Control EMS-CTRL-020 resolved HUMAN_REVIEW_REQUIRED with condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "PRESENCE_OBSERVED_HUMAN_REVIEW",
+          "control_id": "EMS-CTRL-020",
+          "detail": "PRESENCE_OBSERVED_HUMAN_REVIEW: HUMAN_REVIEW_REQUIRED for EMS-CTRL-020, condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "b94a7929c5ac10a9bb26077bcb65366fd5393038b3cf743c11099a16ee7ab0f1",
+          "evidence_record_id": "EV-0013"
+        }
+      ],
+      "control_id": "EMS-CTRL-021",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-021",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-021",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0013"
+          ],
+          "outcome": "HUMAN_REVIEW_REQUIRED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_021",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_021"
+          },
+          "rationale": {
+            "condition_codes": [
+              "PRESENCE_OBSERVED_HUMAN_REVIEW"
+            ],
+            "summary": "Control EMS-CTRL-021 resolved HUMAN_REVIEW_REQUIRED with condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "PRESENCE_OBSERVED_HUMAN_REVIEW",
+          "control_id": "EMS-CTRL-021",
+          "detail": "PRESENCE_OBSERVED_HUMAN_REVIEW: HUMAN_REVIEW_REQUIRED for EMS-CTRL-021, condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "0881d48a631cc661eab9d91c52ae0bc7edd47678255e0e776e3033e420b9fe23",
+          "evidence_record_id": "EV-0014"
+        },
+        {
+          "content_sha256": "f5aa00eab6a7eb55000d015b4a9c1c1d694d9d8f157754cd35ad59df670cd221",
+          "evidence_record_id": "EV-0015"
+        }
+      ],
+      "control_id": "EMS-CTRL-022",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-022",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-022",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0014",
+            "EV-0015"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_022",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_022"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-022 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "9362419e2348a310d360540e111a92ede9e47a7cf575c1cc6352c9faac089092",
+          "evidence_record_id": "EV-0016"
+        }
+      ],
+      "control_id": "EMS-CTRL-030",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-030",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-030",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0016"
+          ],
+          "outcome": "UNSUPPORTED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_030",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_030"
+          },
+          "rationale": {
+            "condition_codes": [
+              "OWNER_ISSUED_RECORD_ONLY"
+            ],
+            "summary": "Control EMS-CTRL-030 resolved UNSUPPORTED with condition codes [OWNER_ISSUED_RECORD_ONLY]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "OWNER_ISSUED_RECORD_ONLY",
+          "control_id": "EMS-CTRL-030",
+          "detail": "OWNER_ISSUED_RECORD_ONLY: UNSUPPORTED for EMS-CTRL-030, condition codes [OWNER_ISSUED_RECORD_ONLY]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "be932a4b27a85b2f282ca6b55827b59b16a22267d7161a79b6fbb7f3b4cbe24e",
+          "evidence_record_id": "EV-0017"
+        }
+      ],
+      "control_id": "EMS-CTRL-033",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-033",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-033",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0017"
+          ],
+          "outcome": "UNSUPPORTED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_033",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_033"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED"
+            ],
+            "summary": "Control EMS-CTRL-033 resolved UNSUPPORTED with condition codes [CTRL_033_UNSUPPORTED_BY_DESIGN_RULED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED",
+          "control_id": "EMS-CTRL-033",
+          "detail": "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED: UNSUPPORTED for EMS-CTRL-033, condition codes [CTRL_033_UNSUPPORTED_BY_DESIGN_RULED]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "af22b3dcc1f36185b145a4239e4a0f3025f03e23029e0022f4f0ed6d7586edcb",
+          "evidence_record_id": "EV-0018"
+        },
+        {
+          "content_sha256": "0b5d790dcf6290742e598cf07f3cc91dc62ca68090bc630ce35605265520224b",
+          "evidence_record_id": "EV-0019"
+        }
+      ],
+      "control_id": "EMS-CTRL-039",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-039",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-039",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0018",
+            "EV-0019"
+          ],
+          "outcome": "PASS",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_039",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_039"
+          },
+          "rationale": {
+            "condition_codes": [
+              "CRITERION_MATCHED"
+            ],
+            "summary": "Control EMS-CTRL-039 resolved PASS with condition codes [CRITERION_MATCHED]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": null
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "2528a87cc1a932abf6548334b6f198ab4c9df00e1a81d098a9c6389f198263ad",
+          "evidence_record_id": "EV-0020"
+        }
+      ],
+      "control_id": "EMS-CTRL-042",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-042",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-042",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0020"
+          ],
+          "outcome": "HUMAN_REVIEW_REQUIRED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_042",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_042"
+          },
+          "rationale": {
+            "condition_codes": [
+              "PRESENCE_OBSERVED_HUMAN_REVIEW"
+            ],
+            "summary": "Control EMS-CTRL-042 resolved HUMAN_REVIEW_REQUIRED with condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "PRESENCE_OBSERVED_HUMAN_REVIEW",
+          "control_id": "EMS-CTRL-042",
+          "detail": "PRESENCE_OBSERVED_HUMAN_REVIEW: HUMAN_REVIEW_REQUIRED for EMS-CTRL-042, condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "d9d208e4278399ea9b24e90f00a1081b27ac5b21a852a3be5c95568e3612845d",
+          "evidence_record_id": "EV-0021"
+        }
+      ],
+      "control_id": "EMS-CTRL-052",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-052",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-052",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0021"
+          ],
+          "outcome": "UNSUPPORTED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_052",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_052"
+          },
+          "rationale": {
+            "condition_codes": [
+              "OWNER_ISSUED_RECORD_ONLY"
+            ],
+            "summary": "Control EMS-CTRL-052 resolved UNSUPPORTED with condition codes [OWNER_ISSUED_RECORD_ONLY]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "OWNER_ISSUED_RECORD_ONLY",
+          "control_id": "EMS-CTRL-052",
+          "detail": "OWNER_ISSUED_RECORD_ONLY: UNSUPPORTED for EMS-CTRL-052, condition codes [OWNER_ISSUED_RECORD_ONLY]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "127c697d185c766d8284a94b0fc56c9722f5bacb65f7aac82bef261896e6497e",
+          "evidence_record_id": "EV-0022"
+        }
+      ],
+      "control_id": "EMS-CTRL-062",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-062",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-062",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0022"
+          ],
+          "outcome": "UNSUPPORTED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_062",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_062"
+          },
+          "rationale": {
+            "condition_codes": [
+              "SHAPE_UNKNOWN"
+            ],
+            "summary": "Control EMS-CTRL-062 resolved UNSUPPORTED with condition codes [SHAPE_UNKNOWN]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "SHAPE_UNKNOWN",
+          "control_id": "EMS-CTRL-062",
+          "detail": "SHAPE_UNKNOWN: UNSUPPORTED for EMS-CTRL-062, condition codes [SHAPE_UNKNOWN]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "8de46fd011abf4ba35d74a4cbea3a964d24f0b0c6362c75025e13d97b634e462",
+          "evidence_record_id": "EV-0023"
+        }
+      ],
+      "control_id": "EMS-CTRL-075",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-075",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-075",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0023"
+          ],
+          "outcome": "UNSUPPORTED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_075",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_075"
+          },
+          "rationale": {
+            "condition_codes": [
+              "EMS_ISSUED_RECORD_ONLY"
+            ],
+            "summary": "Control EMS-CTRL-075 resolved UNSUPPORTED with condition codes [EMS_ISSUED_RECORD_ONLY]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "EMS_ISSUED_RECORD_ONLY",
+          "control_id": "EMS-CTRL-075",
+          "detail": "EMS_ISSUED_RECORD_ONLY: UNSUPPORTED for EMS-CTRL-075, condition codes [EMS_ISSUED_RECORD_ONLY]"
+        }
+      }
+    },
+    {
+      "cited_records": [
+        {
+          "content_sha256": "aad92a83d7112b53dcbf9bdb836accc918da9ea69ee9b3f1514b19544d6717ec",
+          "evidence_record_id": "EV-0024"
+        }
+      ],
+      "control_id": "EMS-CTRL-079",
+      "evaluator_output": {
+        "applicability_source": "EMS_AUTHORITY",
+        "control_id": "EMS-CTRL-079",
+        "control_result": {
+          "applicability_rule_citations": [],
+          "authority_gap_reason": null,
+          "control_id": "EMS-CTRL-079",
+          "control_version": "1.0.0",
+          "evidence_citations": [
+            "EV-0024"
+          ],
+          "outcome": "HUMAN_REVIEW_REQUIRED",
+          "provenance": {
+            "collector_id": "hayes.collector.ems_ctrl_079",
+            "evaluator_id": "hayes.evaluator.ems_ctrl_079"
+          },
+          "rationale": {
+            "condition_codes": [
+              "PRESENCE_OBSERVED_HUMAN_REVIEW"
+            ],
+            "summary": "Control EMS-CTRL-079 resolved HUMAN_REVIEW_REQUIRED with condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]."
+          }
+        },
+        "input_problem": null,
+        "mismatch_detail": null,
+        "unresolved_condition": {
+          "condition_code": "PRESENCE_OBSERVED_HUMAN_REVIEW",
+          "control_id": "EMS-CTRL-079",
+          "detail": "PRESENCE_OBSERVED_HUMAN_REVIEW: HUMAN_REVIEW_REQUIRED for EMS-CTRL-079, condition codes [PRESENCE_OBSERVED_HUMAN_REVIEW]"
+        }
+      }
+    }
+  ],
+  "fixture_statement": "This document was produced by a fixture run over committed fixtures. It is not a live assessment. It carries no aggregate score and no compliance claim.",
+  "record_kind": "DEMO3_FIXTURE_RUN_PACKAGE",
+  "schema_version": "1"
+}

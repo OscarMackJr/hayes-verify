@@ -53,7 +53,7 @@ from hayes_verify.demo1a_contracts import is_success_shaped
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PINNED_PATH = REPO_ROOT / "docs" / "run_service" / "PINNED_APPLICABILITY_RECORDS.json"
-PACKAGE_GOLDEN_PATH = REPO_ROOT / "docs" / "demo3" / "FIXTURE_RUN_PACKAGE.json"
+PACKAGE_GOLDEN_PATH = REPO_ROOT / "docs" / "ems_v2" / "ems_v2_run_service_package_golden.json"
 PINNED_RECORDS: Final[dict] = json.loads(PINNED_PATH.read_bytes().decode("utf-8"))
 HAYES_COMMIT: Final[str] = hashlib.sha1(b"phase 43 stand-in hayes commit").hexdigest()
 BOUND_FILES: Final[tuple[str, ...]] = (
@@ -63,8 +63,8 @@ BOUND_FILES: Final[tuple[str, ...]] = (
     "FIXTURE_RUN_PACKAGE.schema.json",
     "FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json",
 )
-TERMINAL_SHA256: Final[str] = "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
-TERMINAL_LENGTH: Final[int] = 9862
+TERMINAL_SHA256: Final[str] = "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
+TERMINAL_LENGTH: Final[int] = 7374
 SEALED_EVENT_NAMES: Final[list[str]] = [
     "0001-RECEIVED.json",
     "0002-VALIDATED.json",
@@ -909,12 +909,12 @@ def test_every_input_check_has_exactly_one_leg(
 # Pre-registered at planning (43-13-PLAN.md): the package the review's probe A2 (one
 # criterion removed before demo3 reads the criteria ruling, restored after) seals when the
 # R43-25 bindings check is disarmed.
-A2_PACKAGE_SHA256: Final[str] = "17f6aa3bfce6bc6dd5fb420acb3af33d8c27a3ebe37fad6436058372394b2829"
+A2_PACKAGE_SHA256: Final[str] = "6318554de26887c10ba8b97338d5acbb9eade6776507658c13d371d52526491e"
 
 # Pre-registered at planning (43-09-PLAN.md): the package a criteria ruling with one appended
 # newline seals when the pin check is disarmed (the CR43-02 defect).
 DISARMED_PACKAGE_SHA256: Final[str] = (
-    "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5"
+    "afa44cfd114bd161f56cc3e4259b6f0c39d92734e7d2c24064154ced74ea9c98"
 )
 
 

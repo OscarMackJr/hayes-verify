@@ -152,3 +152,57 @@ node with neither or both of its pair selected has no ruling line and is asked a
 **Ruling for tests/test_run_service_entry_sources.py::test_the_pin_split_record_names_both_pin_checks:** "Accept the new outcome"
 
 **Free-text notes (verbatim):** none
+
+## F09 -- tests/test_demo1a_certification_replay.py
+
+**Asked:** 2026-11-25, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "WREG-01 F09, tests/test_demo1a_certification_replay.py (asked again: in F02 neither option of this node's pair was selected): test_main_exits_non_zero_under_a_shadowed_hayes_verify. Before: no node-level baseline; in the Phase 55 failed ids (v6.2). After: FAILED (shard-6). Recorded fact: it asserts that evidence/ does not exist; the gitignored evidence/ directory is present in this working tree. Accept the new outcome, Carry red (named), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept the new outcome` -- "WREG-01 records FAILED for this node as accepted by you; no code or test changes."
+- `Carry red, named` -- "The node stays an open red, named in the record and carried to the milestone audit."
+- `Stop` -- "Pause the phase here; no later question is asked."
+
+**Option selected (verbatim):** "Accept the new outcome"
+
+**Ruling for tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify:** "Accept the new outcome"
+
+**Free-text notes (verbatim):** none
+
+## F10 -- tests/test_demo1a_profile_boundaries.py
+
+**Asked:** 2026-11-25, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "WREG-01 F10, tests/test_demo1a_profile_boundaries.py (D64-11; asked again: in F03 neither option of this node's pair was selected): test_the_outside_glob_routing_exemptions_are_the_measured_set. After: FAILED (shard-5), extra items in the routing set; history: red at f46c390cc9 (the v6.5 base), disclosed, not ruled. The run is in the real tree with untracked Wave 2D files present. Accept the new outcome, Carry red (named), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept the new outcome` -- "WREG-01 records FAILED for this node as accepted by you; no code or test changes."
+- `Carry red, named` -- "The node stays an open red, named in the record and carried to the milestone audit."
+- `Stop` -- "Pause the phase here; no later question is asked."
+
+**Option selected (verbatim):** "Accept the new outcome"
+
+**Ruling for tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set:** "Accept the new outcome"
+
+**Free-text notes (verbatim):** none
+
+## F11 -- tests/test_demo1a_readonly_proof.py
+
+**Asked:** 2026-11-25, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "WREG-01 F11, tests/test_demo1a_readonly_proof.py (asked again: in F04 neither option of this node's pair was selected): test_the_layers_hold_together_and_cover_what_they_claim. Before: no node-level baseline; in the Phase 55 failed ids (v6.2). After: FAILED (shard-3, same in its clean re-run). Recorded fact: the origin/main reflog line carries no identity segment. Accept the new outcome, Carry red (named), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept the new outcome` -- "WREG-01 records FAILED for this node as accepted by you; no code or test changes."
+- `Carry red, named` -- "The node stays an open red, named in the record and carried to the milestone audit."
+- `Stop` -- "Pause the phase here; no later question is asked."
+
+**Option selected (verbatim):** "Accept the new outcome"
+
+**Ruling for tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim:** "Accept the new outcome"
+
+**Free-text notes (verbatim):** none

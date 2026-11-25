@@ -407,6 +407,8 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [x] **Phase 64: Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite** - Every changed
   expected and golden output is ruled per file at a blocking checkpoint, WREG-01 is verified, and the
   full governed suite runs once before the audit
+- [ ] **Phase 64.1: Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED)** - A verify or
+  resume over a miscited applicability records set ends in a governed stop, not SEALED (audit ruling A1)
 
 ### 📋 Deferred — not yet planned
 
@@ -2933,6 +2935,35 @@ Plans:
 - [x] 64-14-PLAN.md -- 64-WREG-CLASSIFY-R2.py.txt (WR64-06/07) and offline re-check of the 64-09 run, SAME_FINDINGS 11 (WREG-01)
 - [x] 64-15-PLAN.md -- re-review 64-REVIEW-R2.md (0 critical; 14 original findings dispositioned); developer ruled 'Proceed to verification' -- orchestrator-run
 
+### Phase 64.1: Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED)
+**Goal**: Close the gap the v6.5 audit found and the developer ruled at A1 (`.planning/v6.5-AUDIT-RULINGS.md`,
+5f26a80403): since the 2.0.3 switch, a verify or resume over applicability records whose citation is not the
+2.0.3 triple seals SEALED with the golden package, because the 2.0.3 rebuild reads no citation and the R48-01
+pre-check does not inspect the supplied records. Such a set must end in a governed stop.
+**Depends on**: Phase 64
+**Requirements**: WBIND-01 (gap reopened by A1); WREG-01 (holds at the phase end)
+**Success Criteria** (checkable by fixture test, code inspection, or written record; drafted from the A1 option
+text, to be confirmed at discuss-phase):
+  1. A verify or resume over an applicability records set with a citation other than the 2.0.3 triple ends in
+     a governed stop. The form of the stop (refuse and leave the run open, or seal FAILED) is the developer's
+     ruling at `/gsd-discuss-phase 64.1`, recorded verbatim.
+  2. A named test uses the original miscite plant (`ems_commit` set to `"1"*40` on one record) on the verify
+     path and asserts the ruled stop, with a load-bearing leg.
+  3. Any existing test whose outcome changes against the Phase 64 end is named by a 64.1 plan or ruled per test
+     by the developer (WREG-01).
+  4. `git diff --quiet` holds over the 45 byte-pinned files, the `demo1a_*`/`demo1b_*` modules, the approved
+     profile and `.gitignore`; an existing file outside the v6.5 seam is edited only by a recorded ruling.
+**Plans**: 4 plans (64.1-01..64.1-04), 4 strictly sequential waves; 64.1-04 (full governed suite once, per-test
+rulings at a blocking checkpoint) is orchestrator-run, not autonomous; decisions D64.1-01..03 in 64.1-CONTEXT.md;
+planning picks are agent picks under the developer's 'continue unattended using recommended actions' (2026-11-25);
+plan-checker passed round 2 (round 1: 4 blockers, 6 warnings fixed); plans P0 874c18d516
+
+Plans:
+- [ ] 64.1-01-PLAN.md -- CHECK641 dispatch check (64.1 plan-name admission) and node-level F baseline 64.1-WREG-BASELINE-F.txt (WREG-01)
+- [ ] 64.1-02-PLAN.md -- STOPTEST/LEGTEST/RESUMETEST first (RED), then one _applicability_bound clause in _verified_rebuild; targeted compare vs F (WBIND-01, WREG-01)
+- [ ] 64.1-03-PLAN.md -- pre-registration: 64.1-WREG-EXPECTED.txt and classifier CLASS641, committed alone before shard 1 (WREG-01)
+- [ ] 64.1-04-PLAN.md -- full governed suite once, classify, run record and SC4 evidence, per-test rulings checkpoint -- orchestrator-run (WBIND-01, WREG-01)
+
 ## Progress
 
 **Execution Order:**
@@ -3004,6 +3035,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 62. Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File | v6.5 | 8/8 | Complete | 2026-11-23 |
 | 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 10/10 | Complete | 2026-11-24 |
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
+| 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 0/4 | Planned | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

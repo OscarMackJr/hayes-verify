@@ -1,0 +1,435 @@
+# 64-WREG-EXPECTED: pre-registered before shard 1 (plan 64-09 Task 1, EV64-K); written by script from committed records; rules on nothing
+# CARRIED: R63-02 nodes (63-04-PLAN.md, sha256 69647bf179bd5967) not PASSED in the 64-APPLY-RESULT.md judge (f4620eebcf): 0
+# KEEPOLD: P01 nodes (64-WOUT-RULINGS.md P01 "Keep old (Recommended)"; 64-WOUT-EDITS.json)
+# ACCEPTED: nodes cleared by admitted W ids (64-WOUT-EDITS.json nodes; 64-WOUT-RULINGS.md Accept), PASSED in the judge
+# NAMED: N01..N07 (Rewrite), REGEN tests (judge), Phase 63 NAMED (63-WREG-EXPECTED.txt)
+# PRIOR: R62-B1 (62-WREG-BASELINE-RUN.txt run C reds; 62-02-SUMMARY.md) and F2 (64-SUITE-RULINGS.md S2)
+# ASK_IF_RED: D64-11 (64-RESEARCH.md § Other reds, § The demo1a pair; 63-WREG-RULINGS.md F3/F4); never PRIOR
+# P55_FAILED / P55_FILE: Phase 55 status data for NO_BASELINE reds (B1): SUITE-MEASURE-PHASE-55.json failed ids, test files at its run commit 1d72f59bc3
+KEEPOLD tests/test_v62_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs ## P01 "Keep old (Recommended)"
+KEEPOLD tests/test_v62_closing_packet.py::test_the_committed_packet_passes_every_sweep ## P01 "Keep old (Recommended)"
+ACCEPTED tests/test_run_service_command.py::test_every_bound_file_check_has_exactly_one_leg ## W09
+ACCEPTED tests/test_run_service_command.py::test_every_command_outcome_prints_one_json_envelope ## W09
+ACCEPTED tests/test_run_service_command.py::test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing ## W09
+ACCEPTED tests/test_run_service_crash_matrix.py::test_crash_matrix_rows[20-terminal.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_crash_matrix_rows[21-0007-SEALED.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_crash_matrix_rows[22-0007-SEALED.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[assembly_changed] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[assembly_refused] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[bound_changed] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[finish] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[input] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[package_refused] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[race] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[raised] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[resume_auth] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged[spent] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_each_moved_run_opened_seal_site_is_load_bearing[resume] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_every_extra_seal_write_boundary_has_two_rows ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_every_extra_seal_write_boundary_has_two_rows_with_the_tree_checked ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_every_seal_write_boundary_has_two_rows ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_every_verify_seal_write_boundary_has_two_rows ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[100-resume-0007-SEALED.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[83-verify_failed-terminal.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[87-resume-RSA-PHASE41-TEST-01.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[96-resume-package.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[97-resume-terminal.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[98-resume-terminal.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows[99-resume-0007-SEALED.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[100-resume-0007-SEALED.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[83-verify_failed-terminal.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[87-resume-RSA-PHASE41-TEST-01.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[96-resume-package.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[97-resume-terminal.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[98-resume-terminal.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked[99-resume-0007-SEALED.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_seal_matrix_rows[61-finish-0007-SEALED.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_seal_matrix_rows[62-finish-0007-SEALED.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[finish_blocked] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[finish_failed] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[resume] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish[verify_failed] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[assembly_changed] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[assembly_refused] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[bound_changed] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[package_refused] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish[raised] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[finish] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[input] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[race] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[resume_auth] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish[spent] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_the_verify_completeness_check_fires_when_the_seal_gains_a_publish ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[41-verify-terminal.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[42-verify-terminal.json-after] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[43-verify-0007-SEALED.json-before] ## W07
+ACCEPTED tests/test_run_service_crash_matrix.py::test_verify_matrix_rows[44-verify-0007-SEALED.json-after] ## W07
+ACCEPTED tests/test_run_service_duplicate.py::test_a_duplicate_of_a_sealed_run_returns_the_existing_record ## W12
+ACCEPTED tests/test_run_service_entry.py::test_a_sealed_builder_refusal_leaves_no_package_beside_a_failed_record ## W01 W03
+ACCEPTED tests/test_run_service_entry.py::test_a_second_seal_is_refused ## W03
+ACCEPTED tests/test_run_service_entry.py::test_the_bound_file_recheck_is_load_bearing ## W03
+ACCEPTED tests/test_run_service_entry.py::test_the_document_bindings_check_is_load_bearing ## W03
+ACCEPTED tests/test_run_service_entry.py::test_the_pre_run_applicability_check_is_load_bearing ## W03
+ACCEPTED tests/test_run_service_entry.py::test_the_run_bound_file_check_has_one_load_bearing_leg ## W03
+ACCEPTED tests/test_run_service_ledger.py::test_a_run_publishes_its_ledger_record_before_consumed ## W13
+ACCEPTED tests/test_run_service_replay.py::test_a_sealed_run_replays_byte_for_byte ## W01 W02 W04
+ACCEPTED tests/test_run_service_replay.py::test_the_sealed_replay_bound_file_check_is_load_bearing ## W04
+ACCEPTED tests/test_run_service_resume.py::test_a_durable_package_is_verified_by_rebuilding_and_sealed ## W01 W05
+ACCEPTED tests/test_run_service_resume.py::test_a_failure_in_each_existing_run_seal_is_never_recoded_raised[verify_sealed] ## W01 W05
+ACCEPTED tests/test_run_service_resume.py::test_no_recovery_path_writes_a_second_package_or_rewrites_a_record ## W01 W05
+ACCEPTED tests/test_run_service_resume.py::test_verify_over_a_different_corpus_refuses_and_leaves_the_run_open ## W01 W05
+ACCEPTED tests/test_run_service_resume.py::test_verify_over_a_missing_fixture_directory_refuses_and_leaves_the_run_open ## W01 W05
+ACCEPTED tests/test_run_service_resume.py::test_verify_over_a_wrong_fixture_directory_refuses_and_leaves_the_run_open ## W01 W05
+ACCEPTED tests/test_run_service_resume.py::test_verify_over_bound_file_drift_refuses_at_34_and_leaves_the_run_open ## W01 W05
+ACCEPTED tests/test_run_service_retained_entry.py::test_a_retained_replay_seals_over_the_materialised_manifest ## W11
+ACCEPTED tests/test_run_service_retained_entry.py::test_the_stage_two_swap_is_load_bearing ## W11
+ACCEPTED tests/test_run_service_retained_gaps.py::test_the_rebuild_target_backstop_is_load_bearing ## W06
+ACCEPTED tests/test_run_service_retained_gaps.py::test_the_rebuild_target_recheck_is_load_bearing ## W06
+ACCEPTED tests/test_run_service_retained_gaps.py::test_the_retained_alias_refusal_is_load_bearing ## W06
+ACCEPTED tests/test_run_service_retained_gaps.py::test_the_stage_two_target_recheck_is_load_bearing ## W06
+ACCEPTED tests/test_run_service_retained_gaps.py::test_verify_with_a_set_for_a_fixture_only_run_refuses_and_leaves_the_run_open ## W01 W06
+ACCEPTED tests/test_run_service_retained_gaps_two.py::test_source_names_retained_is_load_bearing ## W14
+ACCEPTED tests/test_run_service_retained_recovery.py::test_a_retained_run_rebuilds_through_the_uncounted_seam ## W10
+ACCEPTED tests/test_run_service_retained_recovery.py::test_drift_names_the_retained_set_digest ## W10
+ACCEPTED tests/test_run_service_retained_recovery.py::test_verify_with_another_retained_set_refuses_and_leaves_the_run_open ## W10
+ACCEPTED tests/test_run_service_retained_seal.py::test_a_fixture_only_binding_refusal_replays_as_stop_differs ## W08
+ACCEPTED tests/test_run_service_retained_seal.py::test_a_fixture_only_seal_is_unchanged ## W08
+ACCEPTED tests/test_run_service_retained_seal.py::test_a_package_whose_retained_binding_differs_is_failed ## W08
+ACCEPTED tests/test_run_service_retained_seal.py::test_a_retained_binding_refusal_leaves_no_package_beside_its_record ## W08
+ACCEPTED tests/test_run_service_retained_seal.py::test_an_inner_document_without_the_outer_record_is_refused ## W08
+ACCEPTED tests/test_run_service_retained_seal.py::test_the_next_invocation_after_an_outer_record_refusal_is_a_failed_duplicate ## W08
+ACCEPTED tests/test_run_service_retained_seal.py::test_the_outer_record_check_is_load_bearing ## W08
+ACCEPTED tests/test_run_service_retained_seal.py::test_the_pre_publish_binding_check_is_load_bearing ## W08
+NAMED tests/test_run_service_entry.py::test_a_clean_run_is_sealed_with_21_evaluated_rows ## N01 "Rewrite (Recommended)"
+NAMED tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_platform_record] ## N02 "Rewrite"
+NAMED tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_every_repository_record] ## N03 "Rewrite"
+NAMED tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[drop_the_first_record] ## N04 "Rewrite"
+NAMED tests/test_run_service_entry_sources.py::test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate[every_minimum_count_99] ## N05 "Rewrite"
+NAMED tests/test_run_service_replay.py::test_replay_reports_each_planted_difference ## N06 "Rewrite (Recommended)"
+NAMED tests/test_run_service_resume.py::test_verify_over_unbound_applicability_records_still_seals_failed ## N07 "Rewrite"
+NAMED tests/test_ems_v2_output_regen.py::test_apply_refuses_an_edit_whose_old_line_is_not_at_its_line ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_duplicate_site_lines_are_edited_by_position ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_every_admitted_output_equals_a_fresh_regeneration ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_main_refuses_a_directory_inside_the_repository ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_the_admitted_set_is_read_from_an_answered_record ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_the_fresh_regeneration_check_is_load_bearing ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_the_generator_reads_no_site_constant ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_the_generator_runs_offline_through_the_run_service ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_the_regeneration_does_not_depend_on_the_helper_modules_edits ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_the_site_check_accepts_any_subset_of_applied_edits ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_the_site_table_excludes_the_same_literal_sites ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_output_regen.py::test_two_regenerations_are_byte_identical ## REGEN (64-03; judge PASSED)
+NAMED tests/test_ems_v2_decision_reader_purity.py::test_no_other_test_module_names_the_decision_reader ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_ems_v2_decision_reader_purity.py::test_the_closure_check_is_load_bearing ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_ems_v2_decision_reader_purity.py::test_the_reader_is_outside_every_run_service_import_closure ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_ems_v2_decision_reader_purity.py::test_the_test_side_not_wired_walk_is_load_bearing ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_a_v1_citing_records_file_is_refused_by_the_citation_check ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_no_src_module_reads_the_v1_negative_control ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_citation_source_check_is_load_bearing ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_entry_cites_only_the_applicability_triple ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_installed_records_are_not_the_v1_bytes ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_installed_records_equal_the_staged_records_byte_for_byte ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_real_v1_bytes_are_refused_by_the_sha_pin ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_run_service_triple_equals_the_builder_triple ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_v1_negative_control_is_the_real_v1_bytes ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_applicability_pin.py::test_the_v1_negative_control_walk_is_load_bearing ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_entry_sources.py::test_each_pin_is_checked_in_its_own_place ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_entry_sources.py::test_the_pin_split_record_check_is_load_bearing ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_entry_sources.py::test_the_pin_split_record_states_the_ruled_split ## 63-WREG-EXPECTED.txt NAMED (63-06)
+NAMED tests/test_run_service_request.py::test_the_approved_profile_is_byte_unchanged ## 63-WREG-EXPECTED.txt NAMED (63-06)
+PRIOR tests/test_demo0_source_classifier.py::test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible ## R62-B1 "Accept as reference (Recommended)" (62-02-SUMMARY.md, 702cd81c61)
+PRIOR tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value ## R62-B1 "Accept as reference (Recommended)" (62-02-SUMMARY.md, 702cd81c61)
+PRIOR tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected ## R62-B1 "Accept as reference (Recommended)" (62-02-SUMMARY.md, 702cd81c61)
+PRIOR tests/test_suite_shard_partition.py::test_the_recorded_collected_counts_sum_and_clear_the_ast_floor ## S2 "Minimal: shard-6 and the sum" (371e166ac9)
+ASK_IF_RED tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set ## red at f46c390cc9 (64-RESEARCH.md § The demo1a pair: FAILED at the v6.5 base); disclosed, not ruled (63-RULINGS-PLAN.md § Disclosed); D64-11
+ASK_IF_RED tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set ## green at f46c390cc9, red since adcb1c1c74 (64-RESEARCH.md § The demo1a pair: PASSED at the v6.5 base, FAILED at committed HEAD after ems_v2_run_records.py); disclosed, not ruled (63-RULINGS-PLAN.md § Disclosed); D64-11
+ASK_IF_RED tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist ## PASSED in Phase 62 baseline run C (62-WREG-BASELINE-RUN.txt); FAILED in Phase 63 run C (63-WREG-RESULT.md 1b67a17ea3, subprocess.TimeoutExpired, Kernel-Power 506/507 in the window); 63-WREG-RULINGS.md F3 "Carry, re-measure Ph 64 (Recommended)" (634c58d781); D64-11
+ASK_IF_RED tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected ## PASSED in Phase 62 baseline run C (62-WREG-BASELINE-RUN.txt); FAILED in Phase 63 run C (63-WREG-RESULT.md 1b67a17ea3, subprocess.TimeoutExpired, Kernel-Power 506/507 in the window); 63-WREG-RULINGS.md F4 "Carry, re-measure Ph 64 (Recommended)" (634c58d781); D64-11
+P55_FAILED tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected
+P55_FAILED tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value
+P55_FAILED tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest
+P55_FAILED tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces
+P55_FAILED tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify
+P55_FAILED tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record
+P55_FAILED tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim
+P55_FAILED tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch
+P55_FAILED tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build
+P55_FILE tests/test_aa4_ctrl039_target_binding_schema.py
+P55_FILE tests/test_aa4_evidence_contract.py
+P55_FILE tests/test_aa4_fixture_evidence_provider.py
+P55_FILE tests/test_aa4_git_object_provider.py
+P55_FILE tests/test_aa4_github_app_launcher.py
+P55_FILE tests/test_aa4_governed_result_schema.py
+P55_FILE tests/test_aa4_launcher_purity.py
+P55_FILE tests/test_aa4_live_runtime.py
+P55_FILE tests/test_aa4_live_runtime_purity.py
+P55_FILE tests/test_aa4_one_run_authorization_artifact.py
+P55_FILE tests/test_aa4_real_evidence.py
+P55_FILE tests/test_aa4_real_evidence_checkpoint_record.py
+P55_FILE tests/test_aa4_real_evidence_purity.py
+P55_FILE tests/test_aa4_run_orchestration.py
+P55_FILE tests/test_aa4_run_orchestration_checkpoint_record.py
+P55_FILE tests/test_aa4_run_orchestration_fixtures.py
+P55_FILE tests/test_aa4_run_orchestration_purity.py
+P55_FILE tests/test_aa4_run_record_sink.py
+P55_FILE tests/test_aa4_sealed_run_record_schema.py
+P55_FILE tests/test_aa4_suite_analyser.py
+P55_FILE tests/test_aa4_suite_checkpoint_record.py
+P55_FILE tests/test_aa4_suite_coverage.py
+P55_FILE tests/test_aa4_suite_credential_sweep.py
+P55_FILE tests/test_aa4_suite_governed_stops.py
+P55_FILE tests/test_aa4_suite_lint.py
+P55_FILE tests/test_aa4_suite_offline.py
+P55_FILE tests/test_aa4_suite_structural_map.py
+P55_FILE tests/test_branch_rationale_consistency.py
+P55_FILE tests/test_contracts.py
+P55_FILE tests/test_d8_closure_checkpoint_d4_15.py
+P55_FILE tests/test_d8_closure_checkpoint_d5_13.py
+P55_FILE tests/test_d8_closure_interpreter_binding.py
+P55_FILE tests/test_d8_closure_records.py
+P55_FILE tests/test_d8_closure_structural_map.py
+P55_FILE tests/test_default_branch_discovery.py
+P55_FILE tests/test_demo0_authority_record.py
+P55_FILE tests/test_demo0_authority_record_schema.py
+P55_FILE tests/test_demo0_component_discovery.py
+P55_FILE tests/test_demo0_component_reuse_matrix.py
+P55_FILE tests/test_demo0_component_reuse_matrix_mutation_kills.py
+P55_FILE tests/test_demo0_component_reuse_matrix_schema.py
+P55_FILE tests/test_demo0_control_support_matrix.py
+P55_FILE tests/test_demo0_control_support_matrix_mutation_kills.py
+P55_FILE tests/test_demo0_control_support_matrix_schema.py
+P55_FILE tests/test_demo0_execution_path_reconciliation.py
+P55_FILE tests/test_demo0_execution_path_reconciliation_mutation_kills.py
+P55_FILE tests/test_demo0_execution_path_reconciliation_schema.py
+P55_FILE tests/test_demo0_external_target_criteria.py
+P55_FILE tests/test_demo0_external_target_criteria_schema.py
+P55_FILE tests/test_demo0_git_reader.py
+P55_FILE tests/test_demo0_phase_governance.py
+P55_FILE tests/test_demo0_population_gate.py
+P55_FILE tests/test_demo0_population_gate_mutation_kills.py
+P55_FILE tests/test_demo0_report.py
+P55_FILE tests/test_demo0_review_dispositions.py
+P55_FILE tests/test_demo0_runtime_gap_matrix.py
+P55_FILE tests/test_demo0_runtime_gap_matrix_mutation_kills.py
+P55_FILE tests/test_demo0_runtime_gap_matrix_schema.py
+P55_FILE tests/test_demo0_source_classifier.py
+P55_FILE tests/test_demo0_suite_baseline_survival.py
+P55_FILE tests/test_demo0_summary.py
+P55_FILE tests/test_demo0_summary_mutation_kills.py
+P55_FILE tests/test_demo0_summary_schema.py
+P55_FILE tests/test_demo0_terminal_determinism.py
+P55_FILE tests/test_demo0_terminal_gate_no_ruling.py
+P55_FILE tests/test_demo0_terminal_refusals.py
+P55_FILE tests/test_demo1a_adoption_manifest.py
+P55_FILE tests/test_demo1a_applicability_resolution.py
+P55_FILE tests/test_demo1a_applicability_working_tree.py
+P55_FILE tests/test_demo1a_assessment_package_schema.py
+P55_FILE tests/test_demo1a_assessment_package_writer.py
+P55_FILE tests/test_demo1a_capability_figures.py
+P55_FILE tests/test_demo1a_certification.py
+P55_FILE tests/test_demo1a_certification_gate_record.py
+P55_FILE tests/test_demo1a_certification_replay.py
+P55_FILE tests/test_demo1a_checkpoint_ancestry.py
+P55_FILE tests/test_demo1a_checkpoint_record.py
+P55_FILE tests/test_demo1a_control_collectors.py
+P55_FILE tests/test_demo1a_control_evaluators.py
+P55_FILE tests/test_demo1a_control_results_end_to_end.py
+P55_FILE tests/test_demo1a_decision_record.py
+P55_FILE tests/test_demo1a_demo0_byte_unchanged.py
+P55_FILE tests/test_demo1a_evidence_acquisition.py
+P55_FILE tests/test_demo1a_git_reader.py
+P55_FILE tests/test_demo1a_golden_package_sweep_coverage.py
+P55_FILE tests/test_demo1a_phase21_governance.py
+P55_FILE tests/test_demo1a_phase22_governance.py
+P55_FILE tests/test_demo1a_phase23_governance.py
+P55_FILE tests/test_demo1a_phase24_governance.py
+P55_FILE tests/test_demo1a_phase26_governance.py
+P55_FILE tests/test_demo1a_phase27_governance.py
+P55_FILE tests/test_demo1a_phase28_governance.py
+P55_FILE tests/test_demo1a_phase_governance.py
+P55_FILE tests/test_demo1a_platform_evidence_provider.py
+P55_FILE tests/test_demo1a_profile_ancestry.py
+P55_FILE tests/test_demo1a_profile_approval_gate.py
+P55_FILE tests/test_demo1a_profile_boundaries.py
+P55_FILE tests/test_demo1a_profile_checkpoint_record.py
+P55_FILE tests/test_demo1a_profile_conditions.py
+P55_FILE tests/test_demo1a_profile_consumption_gate.py
+P55_FILE tests/test_demo1a_profile_records.py
+P55_FILE tests/test_demo1a_readonly_proof.py
+P55_FILE tests/test_demo1a_reconciliation.py
+P55_FILE tests/test_demo1a_reconciliation_markdown.py
+P55_FILE tests/test_demo1a_reconciliation_mutation_kills.py
+P55_FILE tests/test_demo1a_reconciliation_schema.py
+P55_FILE tests/test_demo1a_repository_evidence_provider.py
+P55_FILE tests/test_demo1a_result_rules.py
+P55_FILE tests/test_demo1a_run_entrypoint.py
+P55_FILE tests/test_demo1a_supported_control_profile_schema.py
+P55_FILE tests/test_demo1a_target_allowlist_pins.py
+P55_FILE tests/test_demo1a_target_contract_schema.py
+P55_FILE tests/test_demo1a_target_resolution.py
+P55_FILE tests/test_demo1a_w1_diagnosis.py
+P55_FILE tests/test_demo1a_w1_gate_record.py
+P55_FILE tests/test_demo1b_acceptance_gate_record.py
+P55_FILE tests/test_demo1b_acceptance_packet.py
+P55_FILE tests/test_demo1b_consumption_record.py
+P55_FILE tests/test_demo1b_contracts.py
+P55_FILE tests/test_demo1b_contracts_hardening.py
+P55_FILE tests/test_demo1b_evidence_acquisition.py
+P55_FILE tests/test_demo1b_github_transport.py
+P55_FILE tests/test_demo1b_go_no_go_gate_record.py
+P55_FILE tests/test_demo1b_live_assessment_package_schema.py
+P55_FILE tests/test_demo1b_live_assessment_run.py
+P55_FILE tests/test_demo1b_live_package_replay.py
+P55_FILE tests/test_demo1b_live_platform_evidence_provider.py
+P55_FILE tests/test_demo1b_live_repository_evidence_provider.py
+P55_FILE tests/test_demo1b_live_target_contract_schema.py
+P55_FILE tests/test_demo1b_live_target_resolution.py
+P55_FILE tests/test_demo1b_phase30_governance.py
+P55_FILE tests/test_demo1b_retained_response_replay_provider.py
+P55_FILE tests/test_demo1b_retained_response_writer.py
+P55_FILE tests/test_demo1b_review_gate_record.py
+P55_FILE tests/test_demo1b_run.py
+P55_FILE tests/test_demo2_acquisition_output.py
+P55_FILE tests/test_demo2_acquisition_schema.py
+P55_FILE tests/test_demo2_chain_load_bearing.py
+P55_FILE tests/test_demo2_evidence_acquisition.py
+P55_FILE tests/test_demo2_fixture_sweep.py
+P55_FILE tests/test_demo2_layer_confinement.py
+P55_FILE tests/test_demo2_recorded_fixtures.py
+P55_FILE tests/test_demo2_seam_contracts.py
+P55_FILE tests/test_demo2_supplied_artifact_seam.py
+P55_FILE tests/test_demo3_chain_load_bearing.py
+P55_FILE tests/test_demo3_close_refusals.py
+P55_FILE tests/test_demo3_comparison_kinds.py
+P55_FILE tests/test_demo3_control_collectors.py
+P55_FILE tests/test_demo3_control_evaluators.py
+P55_FILE tests/test_demo3_criteria_gate.py
+P55_FILE tests/test_demo3_criteria_ruling_record.py
+P55_FILE tests/test_demo3_debt_checkout_independence.py
+P55_FILE tests/test_demo3_debt_checkpoint.py
+P55_FILE tests/test_demo3_debt_closure_allowlist.py
+P55_FILE tests/test_demo3_debt_pins.py
+P55_FILE tests/test_demo3_debt_reader_callers.py
+P55_FILE tests/test_demo3_debt_records.py
+P55_FILE tests/test_demo3_debt_seam_and_schema.py
+P55_FILE tests/test_demo3_debt_security_rows.py
+P55_FILE tests/test_demo3_debt_suite_measurement.py
+P55_FILE tests/test_demo3_degraded_inputs.py
+P55_FILE tests/test_demo3_design_gate.py
+P55_FILE tests/test_demo3_design_record.py
+P55_FILE tests/test_demo3_design_ruling_record.py
+P55_FILE tests/test_demo3_evaluator_output.py
+P55_FILE tests/test_demo3_expected_counts.py
+P55_FILE tests/test_demo3_expected_counts_post_criteria.py
+P55_FILE tests/test_demo3_field_measurement.py
+P55_FILE tests/test_demo3_fixture_content.py
+P55_FILE tests/test_demo3_fixture_run_comparison.py
+P55_FILE tests/test_demo3_fixture_run_corpus.py
+P55_FILE tests/test_demo3_fixture_run_end_to_end.py
+P55_FILE tests/test_demo3_fixture_run_entry.py
+P55_FILE tests/test_demo3_fixture_run_file_hygiene.py
+P55_FILE tests/test_demo3_fixture_run_goldens.py
+P55_FILE tests/test_demo3_fixture_run_launcher.py
+P55_FILE tests/test_demo3_fixture_run_replay.py
+P55_FILE tests/test_demo3_fixture_run_schemas.py
+P55_FILE tests/test_demo3_fixture_run_seal.py
+P55_FILE tests/test_demo3_layer_hygiene.py
+P55_FILE tests/test_demo3_live_reachable_rule.py
+P55_FILE tests/test_demo3_module_surface.py
+P55_FILE tests/test_demo3_pregate_refusals.py
+P55_FILE tests/test_demo3_ruled_criteria_regime.py
+P55_FILE tests/test_demo3_run_request.py
+P55_FILE tests/test_demo3_run_request_draft.py
+P55_FILE tests/test_demo3_run_request_endpoints.py
+P55_FILE tests/test_demo3_run_request_gate.py
+P55_FILE tests/test_demo3_run_request_hygiene.py
+P55_FILE tests/test_demo3_run_request_packet.py
+P55_FILE tests/test_demo3_run_request_ruling_builder.py
+P55_FILE tests/test_demo3_run_request_ruling_record.py
+P55_FILE tests/test_demo3_seam_isolation.py
+P55_FILE tests/test_demo3_support_derivation.py
+P55_FILE tests/test_demo3_synthetic_criteria_sweep.py
+P55_FILE tests/test_demo3_w1_reach.py
+P55_FILE tests/test_demo3_w1_request.py
+P55_FILE tests/test_evaluation.py
+P55_FILE tests/test_github_api_invocation.py
+P55_FILE tests/test_governance_coverage_certification_recommendation.py
+P55_FILE tests/test_governance_coverage_phase_fourteen_checkpoint.py
+P55_FILE tests/test_governance_coverage_phase_fourteen_debt_closure.py
+P55_FILE tests/test_governance_coverage_phase_seven_security.py
+P55_FILE tests/test_governance_gate_mutation_kills.py
+P55_FILE tests/test_lint_line_length_regression.py
+P55_FILE tests/test_pilot_evaluators.py
+P55_FILE tests/test_pilot_semantics.py
+P55_FILE tests/test_portfolio_certification_gate.py
+P55_FILE tests/test_portfolio_certification_outcome_schema.py
+P55_FILE tests/test_portfolio_certification_record.py
+P55_FILE tests/test_portfolio_coverage_matrix.py
+P55_FILE tests/test_portfolio_coverage_matrix_schema.py
+P55_FILE tests/test_portfolio_enforced_claim_gate.py
+P55_FILE tests/test_portfolio_envelope_boundary_agreement.py
+P55_FILE tests/test_portfolio_phase_governance.py
+P55_FILE tests/test_portfolio_purity.py
+P55_FILE tests/test_run_service_applicability_pin.py
+P55_FILE tests/test_run_service_authorization.py
+P55_FILE tests/test_run_service_chain.py
+P55_FILE tests/test_run_service_chain_gates.py
+P55_FILE tests/test_run_service_command.py
+P55_FILE tests/test_run_service_consumption.py
+P55_FILE tests/test_run_service_crash_matrix.py
+P55_FILE tests/test_run_service_duplicate.py
+P55_FILE tests/test_run_service_entry.py
+P55_FILE tests/test_run_service_entry_gates.py
+P55_FILE tests/test_run_service_entry_sources.py
+P55_FILE tests/test_run_service_gates.py
+P55_FILE tests/test_run_service_identity.py
+P55_FILE tests/test_run_service_ledger.py
+P55_FILE tests/test_run_service_lifecycle.py
+P55_FILE tests/test_run_service_pins.py
+P55_FILE tests/test_run_service_recovery.py
+P55_FILE tests/test_run_service_recovery_gates.py
+P55_FILE tests/test_run_service_replay.py
+P55_FILE tests/test_run_service_request.py
+P55_FILE tests/test_run_service_request_gates.py
+P55_FILE tests/test_run_service_resume.py
+P55_FILE tests/test_run_service_retained.py
+P55_FILE tests/test_run_service_retained_closure.py
+P55_FILE tests/test_run_service_retained_entry.py
+P55_FILE tests/test_run_service_retained_gaps.py
+P55_FILE tests/test_run_service_retained_gaps_two.py
+P55_FILE tests/test_run_service_retained_gates.py
+P55_FILE tests/test_run_service_retained_recovery.py
+P55_FILE tests/test_run_service_retained_refusals.py
+P55_FILE tests/test_run_service_retained_seal.py
+P55_FILE tests/test_run_service_single_use.py
+P55_FILE tests/test_run_service_store.py
+P55_FILE tests/test_run_service_store_gates.py
+P55_FILE tests/test_run_service_store_journal.py
+P55_FILE tests/test_run_service_store_records.py
+P55_FILE tests/test_run_service_store_sealed.py
+P55_FILE tests/test_run_service_terminal.py
+P55_FILE tests/test_run_service_terminal_gates.py
+P55_FILE tests/test_stream_adapter_aa4.py
+P55_FILE tests/test_stream_adapter_cpp3.py
+P55_FILE tests/test_stream_adapter_ruby.py
+P55_FILE tests/test_stream_adapters_purity.py
+P55_FILE tests/test_stream_anchor_reachability_guard.py
+P55_FILE tests/test_stream_git_object_provider.py
+P55_FILE tests/test_stream_identity_authority.py
+P55_FILE tests/test_stream_mutation_proof.py
+P55_FILE tests/test_stream_phase_governance.py
+P55_FILE tests/test_stream_portfolio_envelope_schema.py
+P55_FILE tests/test_stream_portfolio_reader.py
+P55_FILE tests/test_suite_shard_completeness.py
+P55_FILE tests/test_suite_shard_completeness_bound.py
+P55_FILE tests/test_suite_shard_partition.py
+P55_FILE tests/test_suite_shard_phase45_measurement.py
+P55_FILE tests/test_suite_shard_signed_list.py
+P55_FILE tests/test_suite_shard_six_measurement.py
+P55_FILE tests/test_suite_shard_six_tools.py
+P55_FILE tests/test_v61_closing_gate.py
+P55_FILE tests/test_v61_closing_packet.py
+P55_FILE tests/test_v62_closing_gate.py
+P55_FILE tests/test_v62_closing_packet.py
+P55_FILE tests/test_v6_closing_gate.py
+P55_FILE tests/test_v6_closing_packet.py

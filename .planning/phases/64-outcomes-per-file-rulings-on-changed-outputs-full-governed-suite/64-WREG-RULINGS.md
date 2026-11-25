@@ -80,3 +80,75 @@ node with neither or both of its pair selected has no ruling line and is asked a
 **Ruling for tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record:** "Accept: no_reflog_identity"
 
 **Free-text notes (verbatim):** none
+
+## F05 -- tests/test_demo1a_readonly_proof.py, part 2 of 2
+
+**Asked:** 2026-11-25, by the orchestrator's own AskUserQuestion, batch 2.
+
+**Question as asked (verbatim):** "WREG-01 F05, tests/test_demo1a_readonly_proof.py, part 2 of 2 (part 1 asked two of the file's 3 unaccounted nodes): test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch. Before: no node-level baseline; in the Phase 55 failed ids (v6.2). After: FAILED (shard-3, same in its clean re-run). Recorded fact: assert None is not None on the origin/main ref and its newest reflog entry. Accept the new outcome, Carry red (named), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept the new outcome` -- "WREG-01 records FAILED for this node as accepted by you; no code or test changes."
+- `Carry red, named` -- "The node stays an open red, named in the record and carried to the milestone audit."
+- `Stop` -- "Pause the phase here; no later question is asked."
+
+**Option selected (verbatim):** "Accept the new outcome"
+
+**Ruling for tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch:** "Accept the new outcome"
+
+**Free-text notes (verbatim):** none
+
+## F06 -- tests/test_demo1a_reconciliation.py
+
+**Asked:** 2026-11-25, by the orchestrator's own AskUserQuestion, batch 2.
+
+**Question as asked (verbatim):** "WREG-01 F06, tests/test_demo1a_reconciliation.py (64-WREG-RESULT.md, Phase 64): 1 unaccounted node, test_the_committed_record_equals_a_fresh_build. Before: no node-level baseline; in the Phase 55 failed ids (v6.2). After: FAILED (shard-5). Recorded fact: the committed record differs from a fresh build (At index 4381 diff: b'f' != b't'). Accept the new outcome, Carry red (named), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept the new outcome` -- "WREG-01 records FAILED for this node as accepted by you; no code or test changes."
+- `Carry red, named` -- "The node stays an open red, named in the record and carried to the milestone audit."
+- `Stop` -- "Pause the phase here; no later question is asked."
+
+**Option selected (verbatim):** "Accept the new outcome"
+
+**Ruling for tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build:** "Accept the new outcome"
+
+**Free-text notes (verbatim):** none
+
+## F07 -- tests/test_demo1a_run_entrypoint.py
+
+**Asked:** 2026-11-25, by the orchestrator's own AskUserQuestion, batch 2.
+
+**Question as asked (verbatim):** "WREG-01 F07, tests/test_demo1a_run_entrypoint.py (64-WREG-RESULT.md, Phase 64): 1 unaccounted node, test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed. Before: no node-level baseline; not failed at v6.2. After: SKIPPED (shard-6): ac63778db8 is a root commit for src/hayes_verify/cli.py; no parent revision to plant against. Neither PASSED nor red, so B1/B2 do not settle it. Accept the new outcome (SKIPPED), Carry (named), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept the new outcome` -- "WREG-01 records SKIPPED for this node as accepted by you; no code or test changes."
+- `Carry red, named` -- "The node stays an open item, named in the record and carried to the milestone audit."
+- `Stop` -- "Pause the phase here; no later question is asked."
+
+**Option selected (verbatim):** "Accept the new outcome"
+
+**Ruling for tests/test_demo1a_run_entrypoint.py::test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed:** "Accept the new outcome"
+
+**Free-text notes (verbatim):** none
+
+## F08 -- tests/test_run_service_entry_sources.py
+
+**Asked:** 2026-11-25, by the orchestrator's own AskUserQuestion, batch 2.
+
+**Question as asked (verbatim):** "WREG-01 F08, tests/test_run_service_entry_sources.py (64-WREG-RESULT.md, Phase 64): 1 unaccounted node, test_the_pin_split_record_names_both_pin_checks. Before: ABSENT from the baseline (added after EV62-B by bea0f18e08, 63-07 WSPLIT-01). After: PASSED (shard-6). Accept the new outcome (PASSED), Carry (named), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept the new outcome` -- "WREG-01 records PASSED for this node as accepted by you; no code or test changes."
+- `Carry red, named` -- "The node stays an open item, named in the record and carried to the milestone audit."
+- `Stop` -- "Pause the phase here; no later question is asked."
+
+**Option selected (verbatim):** "Accept the new outcome"
+
+**Ruling for tests/test_run_service_entry_sources.py::test_the_pin_split_record_names_both_pin_checks:** "Accept the new outcome"
+
+**Free-text notes (verbatim):** none

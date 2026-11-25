@@ -61,7 +61,7 @@ any `demo1a_*`/`demo1b_*` module, the approved profile `docs/demo1a/DEMO_1A_APPR
 - [ ] **WREC-01**: The builder's output replaces `docs/run_service/PINNED_APPLICABILITY_RECORDS.json`. A test
   re-derives the file byte-for-byte from the vendored copy and the classification record, and asserts that all 21
   records are uniformly stamped and that their ids equal `APPROVED_CONTROL_IDS`. The v1 file's bytes stay recoverable
-  from git history only. [Q5]
+  from git history, plus the R63-01 negative-control fixture copy (`docs/ems_v2/ems_v2_run_records_v1_negative_control.json`). [Q5; R63-01]
 
 ### WBIND / WSPLIT / WGATE — Binding switch (Phase 63)
 

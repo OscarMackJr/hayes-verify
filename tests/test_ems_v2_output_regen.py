@@ -957,14 +957,43 @@ def expected_tree(admitted: set, fresh: dict, table: dict) -> dict[str, bytes | 
 # ---------------------------------------------------------------------------------------------
 
 
+SECTION_HEADING: Final[str] = r"^## (\S+) -- "
+
+
+def _malformed_headings(lines: list[str]) -> list[str]:
+    """Every `## ` line that is not a section heading `## <ID> -- ` (CR64-01)."""
+    return [x for x in lines if x.startswith("## ") and re.match(SECTION_HEADING, x) is None]
+
+
+def halt_reasons(text: str) -> list[str]:
+    """WR64-03 / D64-05: one reason per line of the record that halts the phase -- a malformed
+    section heading, a selected `Not ruled.`, or a selected `Stop` (` (Recommended)` stripped)."""
+    reasons = []
+    for line in (x.rstrip("\r") for x in text.split("\n")):
+        if line.startswith("## ") and re.match(SECTION_HEADING, line) is None:
+            reasons.append(f"malformed section heading {line!r}")
+        elif line == SELECTED + NOT_RULED:
+            reasons.append(NOT_RULED)
+        elif line.startswith(SELECTED):
+            rest = line[len(SELECTED) :]
+            quoted = len(rest) >= 2 and rest[0] == '"' and rest[-1] == '"'
+            if quoted and rest[1:-1].removesuffix(RECOMMENDED) == "Stop":
+                reasons.append("Stop")
+    return reasons
+
+
 def admitted_ids(text: str) -> set[str]:
     """The ids whose one selected label, ` (Recommended)` stripped, is their kind's admitting
-    label (`Accept` for W, `Rewrite` for N). An unknown id or label, a duplicated section or a
-    section without exactly one selected line raises RecordError; `Not ruled.` admits nothing."""
+    label (`Accept` for W, `Rewrite` for N). An unknown id or label, a duplicated section, a
+    section without exactly one selected line or a `## ` line that is not a section heading
+    `## <ID> -- ` (CR64-01) raises RecordError; `Not ruled.` admits nothing."""
     lines = [line.rstrip("\r") for line in text.split("\n")]
+    malformed = _malformed_headings(lines)
+    if malformed:
+        raise RecordError(f"malformed section heading {malformed[0]!r} (CR64-01)")
     labels: dict[str, str | None] = {}
     for index, line in enumerate(lines):
-        match = re.match(r"^## (\S+) -- ", line)
+        match = re.match(SECTION_HEADING, line)
         if match is None:
             continue
         qid = match.group(1)
@@ -1031,6 +1060,12 @@ def committed_admission() -> tuple[set[str], dict]:
     return (set() if record is None else admitted_ids(record.decode("utf-8"))), table
 
 
+def committed_halts() -> list[str]:
+    """`halt_reasons` of the rulings record at HEAD; [] while the record is absent."""
+    record = _blob("HEAD", RULINGS_RECORD)
+    return [] if record is None else halt_reasons(record.decode("utf-8"))
+
+
 # ---------------------------------------------------------------------------------------------
 # --apply (D64-07)
 # ---------------------------------------------------------------------------------------------
@@ -1079,9 +1114,14 @@ def matching_subsets(path: str, tree: bytes | None, others: set, edits: dict, fr
     return found
 
 
-def apply_plan(ids: list[str], admitted: set, table: dict, fresh: dict, tree: dict) -> dict:
-    """{path: bytes} to write for `ids`; ApplyRefused for anything not admitted, drift, or a
-    touched path whose tree bytes match no single subset of the other admitted ids' edits."""
+def apply_plan(
+    ids: list[str], admitted: set, table: dict, fresh: dict, tree: dict, *, halts: list[str]
+) -> dict:
+    """{path: bytes} to write for `ids`; ApplyRefused for a halting committed record (`halts`,
+    WR64-03), anything not admitted, drift, or a touched path whose tree bytes match no single
+    subset of the other admitted ids' edits."""
+    if halts:
+        raise ApplyRefused("the committed record halts (D64-05): " + "; ".join(halts))
     for qid in ids:
         if qid not in admitted:
             raise ApplyRefused(f"{qid} is not admitted by the committed record")
@@ -1326,11 +1366,15 @@ def main(argv: list[str]) -> int:
         print(f"sites {len(results[0]['sites'])}; whole {sorted(results[0]['whole'])}")
         return 0
     admitted, table = committed_admission()
+    halts = committed_halts()
+    if halts:
+        print("refused: the committed record halts (D64-05): " + "; ".join(halts), file=sys.stderr)
+        return 3
     with pytest.MonkeyPatch.context() as patch:
         fresh = regenerate(Path(tempfile.mkdtemp(prefix="apply-", dir=work_dir)), patch)
     tree = {path: _tree_bytes(path) for path in candidate_paths(table)}
     try:
-        planned = apply_plan(ids, admitted, table, fresh, tree)
+        planned = apply_plan(ids, admitted, table, fresh, tree, halts=halts)
     except ApplyRefused as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 3
@@ -1477,6 +1521,96 @@ def test_the_admitted_set_is_read_from_an_answered_record() -> None:
         admitted_ids(_answered_record({**labels, "P01": "Accept"}))
 
 
+def _halting_labels() -> dict[str, str]:
+    labels = {qid: {"file": "Keep old", "packet": "Keep old", "node": "Keep red"}[kind]
+              for qid, kind in QUESTION_KINDS.items()}
+    labels.update({"W09": "Accept", "N01": "Rewrite (Recommended)"})
+    labels.update({"P01": "Stop", "N07": NOT_RULED})
+    return labels
+
+
+_W13_HEADING: Final[str] = "## W13 -- some/path"
+_MALFORMED_W13: Final[tuple[str, ...]] = ("## W13 - some/path", "## W13 – some/path")
+
+
+def test_the_halt_reasons_name_stop_not_ruled_and_malformed_headings() -> None:
+    labels = _halting_labels()
+    text = _answered_record(labels)
+    assert halt_reasons(text) == ["Stop", "Not ruled."]
+    assert halt_reasons(text.replace("\n", "\r\n")) == ["Stop", "Not ruled."]
+    for malformed in _MALFORMED_W13:
+        planted = text.replace(_W13_HEADING, malformed)
+        assert planted != text
+        assert halt_reasons(planted) == [
+            f"malformed section heading {malformed!r}", "Stop", "Not ruled."
+        ]
+    # Per-check disarm legs (in memory): each halt cause removed removes exactly its reason.
+    assert halt_reasons(_answered_record({**labels, "P01": "Keep old"})) == ["Not ruled."]
+    assert halt_reasons(_answered_record({**labels, "N07": "Keep red"})) == ["Stop"]
+    assert halt_reasons(_answered_record({**labels, "P01": "Stop (Recommended)"}))[0] == "Stop"
+    answered = _answered_record({**labels, "P01": "Keep old", "N07": "Keep red"})
+    assert halt_reasons(answered) == []
+    assert admitted_ids(answered) == {"W09", "N01"}
+
+
+def test_admitted_ids_refuses_a_malformed_heading() -> None:
+    text = _answered_record({**_halting_labels(), "P01": "Keep old", "N07": "Keep red"})
+    assert admitted_ids(text) == {"W09", "N01"}
+    for malformed in _MALFORMED_W13:
+        planted = text.replace(_W13_HEADING, malformed)
+        assert planted != text
+        with pytest.raises(RecordError, match="malformed section heading"):
+            admitted_ids(planted)
+        # Restore leg: the same heading written well-formed parses again.
+        assert admitted_ids(planted.replace(malformed, _W13_HEADING)) == {"W09", "N01"}
+
+
+def test_apply_refuses_a_halting_record() -> None:
+    with pytest.raises(ApplyRefused, match=r"the committed record halts \(D64-05\): Stop"):
+        apply_plan(["W09"], {"W09"}, {}, {}, {}, halts=["Stop"])
+    # Load-bearing leg (in memory): without the halt the same call refuses for another cause.
+    with pytest.raises(ApplyRefused, match="has no entry in the committed edits table"):
+        apply_plan(["W09"], {"W09"}, {}, {}, {}, halts=[])
+
+
+def test_main_apply_refuses_a_halting_record_before_regenerating(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refusing(*_arguments: object, **_keywords: object) -> dict:
+        raise AssertionError("regenerate ran")
+
+    def not_applying(*_arguments: object, **_keywords: object) -> dict:
+        raise AssertionError("apply_plan ran")
+
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "regenerate", refusing)
+    monkeypatch.setattr(module, "apply_plan", not_applying)
+    monkeypatch.setattr(module, "_inside_repository", lambda _value: False)
+    monkeypatch.setattr(module, "committed_halts", lambda: ["Stop"])
+    work = tmp_path / "work"
+    assert main(["--work", str(work), "--apply", "W01"]) == 3
+    assert "refused: the committed record halts (D64-05): Stop" in capsys.readouterr().err
+    assert work.is_dir() and list(work.iterdir()) == []
+    # Load-bearing leg (in memory): with no halt the same call reaches regenerate.
+    monkeypatch.setattr(module, "committed_halts", list)
+    with pytest.raises(AssertionError, match="regenerate ran"):
+        main(["--work", str(work), "--apply", "W01"])
+
+
+def test_the_committed_record_does_not_halt_and_admits_21_ids() -> None:
+    raw = _blob("HEAD", RULINGS_RECORD)
+    assert raw is not None
+    text = raw.decode("utf-8")
+    assert halt_reasons(text) == []
+    expected = {f"N{k:02d}" for k in range(1, 8)} | {f"W{k:02d}" for k in range(1, 15)}
+    assert admitted_ids(text) == expected
+    # Load-bearing legs (in memory): the same record with a planted halt does halt.
+    assert halt_reasons(text + "\n" + SELECTED + '"Stop"\n') == ["Stop"]
+    assert halt_reasons(text + "\n## W13 - planted\n") == [
+        "malformed section heading '## W13 - planted'"
+    ]
+
+
 def test_apply_refuses_an_edit_whose_old_line_is_not_at_its_line(fresh: dict) -> None:
     start = start_bytes(CRASH)
     [site] = [s for s in fresh["sites"] if (s["path"], s["line"]) == (CRASH, 3960)]
@@ -1496,12 +1630,12 @@ def test_apply_refuses_an_edit_whose_old_line_is_not_at_its_line(fresh: dict) ->
     garbage = start + b"# planted\n"
     assert matching_subsets(CRASH, garbage, {"W07"}, edits, fresh) == []
     with pytest.raises(ApplyRefused):
-        apply_plan(["W07"], {"W07"}, table, fresh, {CRASH: garbage})
-    assert apply_plan(["W07"], {"W07"}, table, fresh, {CRASH: start}) == {
+        apply_plan(["W07"], {"W07"}, table, fresh, {CRASH: garbage}, halts=[])
+    assert apply_plan(["W07"], {"W07"}, table, fresh, {CRASH: start}, halts=[]) == {
         CRASH: expected_tree({"W07"}, fresh, {})[CRASH]
     }
     with pytest.raises(ApplyRefused):
-        apply_plan(["W07"], set(), table, fresh, {CRASH: start})
+        apply_plan(["W07"], set(), table, fresh, {CRASH: start}, halts=[])
     base = {"version": 1, "start_commit": START_COMMIT}
     noop_edit = {**base, "questions": [{"id": "W07", "edits": [{**site, "new": site["old"]}],
                                         "whole": None}]}

@@ -1,0 +1,16 @@
+# 64.1-WREG-EXPECTED: pre-registered before shard 1 (plan 64.1-03 Task 1, EV641-K, D64.1-03); written by script from the measured collection and committed records; rules on nothing
+# BASELINE: 64.1-WREG-BASELINE-F.txt (the Phase 64 F run 2fa5dfca9d, node level); the F reds ruled 'Accept the new outcome' in 64-WREG-RULINGS.md stay baselined red and are not re-asked
+# NAMED: D64.1-02 tests (plan 64.1-02, C641-T/C641-S) and the five post-F regen nodes (64-13, 35d9030fea), all must be PASSED
+# BY CONSTRUCTION: no existing test changes outcome from the 64.1 src edit (64.1-RESEARCH.md § Behavioural rehearsal: 1457/1457 over every run_service test file; source rehearsal: no pin tripped; plan 64.1-02 COMPARE_OK against BASEF). Expected changed outcomes of existing tests: none
+# CARRIED: none (CARRIED_SHA256 = _sha([]))
+# WATCH (not expected changes; any change is a FINDING for the developer): tests/test_demo0_summary.py (reads live EMS HEAD, R62-B1), the two tests/test_demo0_terminal_determinism.py subprocess nodes (F3/F4, Modern Standby), tests/test_run_service_crash_matrix.py::test_every_swept_src_file_matches_its_head_blob (src must be committed at the run commit)
+# COLLECTED 57,1534,1627,1498,1305,3374
+# WHOLE 9395
+NAMED tests/test_ems_v2_output_regen.py::test_admitted_ids_refuses_a_malformed_heading ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_apply_refuses_a_halting_record ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_main_apply_refuses_a_halting_record_before_regenerating ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_the_committed_record_does_not_halt_and_admits_21_ids ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_the_halt_reasons_name_stop_not_ruled_and_malformed_headings ## 64-13, after F (35d9030fea)
+NAMED tests/test_run_service_applicability_pin.py::test_resume_over_miscited_applicability_records_is_blocked_not_bound ## RESUME guard, planner proposal (64.1-RESEARCH.md M3)
+NAMED tests/test_run_service_applicability_pin.py::test_the_verify_applicability_binding_check_is_load_bearing ## D64.1-02
+NAMED tests/test_run_service_applicability_pin.py::test_verify_over_miscited_applicability_records_seals_failed_interrupted ## D64.1-02

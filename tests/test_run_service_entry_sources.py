@@ -71,19 +71,19 @@ MASKED_ROW: Final[tuple[str, str]] = ("UNSUPPORTED", "EVALUATOR_NOT_INVOKED")
 # pre-registered at planning (43-08-PLAN.md), and the clean run's pair.
 PLANT_DIGESTS: Final[dict[str, tuple[str, str]]] = {
     "drop_every_repository_record": (
-        "af33f8263b81acc0e0dc729d05d97607b70587062f5012f4fe511b90fee8a2da",
+        "ea731681c62147a9d0b1ceea491203ada478057c25f533f4d801aeb0e0226d80",
         "ce099e92f38dce9c11233dd6e8ce39184f09092951768f471161a77f592dcf15",
     ),
     "drop_every_platform_record": (
-        "0f2f19f494a2d61aebb13074d598cb5ff5b0e070c4dce5e123d9806af83b0e7e",
+        "cea706bb6504c2feea7c7d9a87f16ba2d5bb6176e27ab7335887ec1fcff2ca07",
         "13105fed76cbfe944a9a4acdf44058a55ab832f97f0e83096b73e4f656eaff1d",
     ),
     "drop_the_first_record": (
-        "95e5a54ee804226bf609deb630fa50596dd3dcfb3414f49fe1aed7552d9ab8fa",
+        "aeaa1396e191371e0f1eab01f898d1c5d1edb91e310509e775d28d47a2e03e33",
         "aa1b844eac2562793bd93d62a8da8d6ecd5d0a71350c7530ba31bf73661fc5be",
     ),
     "every_minimum_count_99": (
-        "483466ce8e03082f3db4ffde33fa1a6543fdf5bb2c79fa24ef55257e4ad8fe9b",
+        "f767a3a22019948675c7957bbf07663541f1b652d0d244c0e37fd918d032fbc6",
         "9821d6b224418802c710fa5631310ec503fdfcdbf9108d4a491403a378e95644",
     ),
 }
@@ -211,9 +211,118 @@ def test_a_missing_source_through_the_run_is_masked_by_the_applicability_gate(
     assert envelope["terminal_state"] == "SEALED", envelope
     assert entry.exit_code_of(envelope) == 0
     record = _sealed_state(store_root, repository_root, envelope["run_id"])["record"]
+    if plant == "drop_every_platform_record":
+        # R64-02 (N02): under the 2.0.3 records the gate no longer masks this plant;
+        # its rows are evaluated, and the outcomes below were measured from the run.
+        rows = record["control_accounting"]
+        counts: dict[tuple, int] = {}
+        for row in rows:
+            condition = row["unresolved_condition"]
+            code = None if condition is None else condition["condition_code"]
+            key = (row["accounting_state"], row["outcome"], code)
+            counts[key] = counts.get(key, 0) + 1
+        assert counts == {
+            ("EVALUATED", "HUMAN_REVIEW_REQUIRED", "PRESENCE_OBSERVED_HUMAN_REVIEW"): 5,
+            ("EVALUATED", "PASS", None): 9,
+            ("EVALUATED", "UNSUPPORTED", "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED"): 1,
+            ("EVALUATED", "UNSUPPORTED", "EMS_ISSUED_RECORD_ONLY"): 1,
+            ("EVALUATED", "UNSUPPORTED", "EVIDENCE_MISSING"): 2,
+            ("EVALUATED", "UNSUPPORTED", "OWNER_ISSUED_RECORD_ONLY"): 2,
+            ("EVALUATED", "UNSUPPORTED", "SHAPE_UNKNOWN"): 1,
+        }, counts
+        package_bytes = _sealed_state(store_root, repository_root, envelope["run_id"])["package"]
+        corpus_sha256 = json.loads(package_bytes)["bindings"]["fixture_corpus_sha256"]
+        assert (envelope["package_sha256"], corpus_sha256) == PLANT_DIGESTS[plant], plant
+        fresh = fixture_run.load_fixture(directory)
+        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)
+        # The committed clean package golden is the negative control on both digests.
+        golden = PACKAGE_GOLDEN_PATH.read_bytes()
+        assert envelope["package_sha256"] != hashlib.sha256(golden).hexdigest(), plant
+        assert corpus_sha256 != json.loads(golden)["bindings"]["fixture_corpus_sha256"]
+        return
     assert record["terminal_state"] == "SEALED"
+    if plant == "drop_every_repository_record":
+        # R64-02 (N03): under the 2.0.3 records the gate no longer masks this plant;
+        # its rows are evaluated, and the outcomes below were measured from the run.
+        rows = record["control_accounting"]
+        counts: dict[tuple, int] = {}
+        for row in rows:
+            condition = row["unresolved_condition"]
+            code = None if condition is None else condition["condition_code"]
+            key = (row["accounting_state"], row["outcome"], code)
+            counts[key] = counts.get(key, 0) + 1
+        assert counts == {
+            ("EVALUATED", "HUMAN_REVIEW_REQUIRED", "PRESENCE_OBSERVED_HUMAN_REVIEW"): 1,
+            ("EVALUATED", "PASS", None): 1,
+            ("EVALUATED", "UNSUPPORTED", "EMS_ISSUED_RECORD_ONLY"): 1,
+            ("EVALUATED", "UNSUPPORTED", "EVIDENCE_MISSING"): 15,
+            ("EVALUATED", "UNSUPPORTED", "OWNER_ISSUED_RECORD_ONLY"): 2,
+            ("EVALUATED", "UNSUPPORTED", "SHAPE_UNKNOWN"): 1,
+        }, counts
+        package_bytes = _sealed_state(store_root, repository_root, envelope["run_id"])["package"]
+        corpus_sha256 = json.loads(package_bytes)["bindings"]["fixture_corpus_sha256"]
+        assert (envelope["package_sha256"], corpus_sha256) == PLANT_DIGESTS[plant], plant
+        fresh = fixture_run.load_fixture(directory)
+        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)
+        # The committed clean package golden is the negative control on both digests.
+        golden = PACKAGE_GOLDEN_PATH.read_bytes()
+        assert envelope["package_sha256"] != hashlib.sha256(golden).hexdigest(), plant
+        assert corpus_sha256 != json.loads(golden)["bindings"]["fixture_corpus_sha256"]
+        return
     rows = record["control_accounting"]
+    if plant == "drop_the_first_record":
+        # R64-02 (N04): under the 2.0.3 records the gate no longer masks this plant;
+        # its rows are evaluated, and the outcomes below were measured from the run.
+        rows = record["control_accounting"]
+        counts: dict[tuple, int] = {}
+        for row in rows:
+            condition = row["unresolved_condition"]
+            code = None if condition is None else condition["condition_code"]
+            key = (row["accounting_state"], row["outcome"], code)
+            counts[key] = counts.get(key, 0) + 1
+        assert counts == {
+            ("EVALUATED", "HUMAN_REVIEW_REQUIRED", "PRESENCE_OBSERVED_HUMAN_REVIEW"): 6,
+            ("EVALUATED", "PASS", None): 9,
+            ("EVALUATED", "UNSUPPORTED", "CTRL_033_UNSUPPORTED_BY_DESIGN_RULED"): 1,
+            ("EVALUATED", "UNSUPPORTED", "EMS_ISSUED_RECORD_ONLY"): 1,
+            ("EVALUATED", "UNSUPPORTED", "EVIDENCE_MISSING"): 1,
+            ("EVALUATED", "UNSUPPORTED", "OWNER_ISSUED_RECORD_ONLY"): 2,
+            ("EVALUATED", "UNSUPPORTED", "SHAPE_UNKNOWN"): 1,
+        }, counts
+        package_bytes = _sealed_state(store_root, repository_root, envelope["run_id"])["package"]
+        corpus_sha256 = json.loads(package_bytes)["bindings"]["fixture_corpus_sha256"]
+        assert (envelope["package_sha256"], corpus_sha256) == PLANT_DIGESTS[plant], plant
+        fresh = fixture_run.load_fixture(directory)
+        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)
+        # The committed clean package golden is the negative control on both digests.
+        golden = PACKAGE_GOLDEN_PATH.read_bytes()
+        assert envelope["package_sha256"] != hashlib.sha256(golden).hexdigest(), plant
+        assert corpus_sha256 != json.loads(golden)["bindings"]["fixture_corpus_sha256"]
+        return
     assert len(rows) == 21
+    if plant == "every_minimum_count_99":
+        # R64-02 (N05): under the 2.0.3 records the gate no longer masks this plant;
+        # its rows are evaluated, and the outcomes below were measured from the run.
+        rows = record["control_accounting"]
+        counts: dict[tuple, int] = {}
+        for row in rows:
+            condition = row["unresolved_condition"]
+            code = None if condition is None else condition["condition_code"]
+            key = (row["accounting_state"], row["outcome"], code)
+            counts[key] = counts.get(key, 0) + 1
+        assert counts == {
+            ("EVALUATED", "UNSUPPORTED", "EVIDENCE_INSUFFICIENT"): 21,
+        }, counts
+        package_bytes = _sealed_state(store_root, repository_root, envelope["run_id"])["package"]
+        corpus_sha256 = json.loads(package_bytes)["bindings"]["fixture_corpus_sha256"]
+        assert (envelope["package_sha256"], corpus_sha256) == PLANT_DIGESTS[plant], plant
+        fresh = fixture_run.load_fixture(directory)
+        assert corpus_sha256 == fixture_run.fixture_corpus_sha256(fresh)
+        # The committed clean package golden is the negative control on both digests.
+        golden = PACKAGE_GOLDEN_PATH.read_bytes()
+        assert envelope["package_sha256"] != hashlib.sha256(golden).hexdigest(), plant
+        assert corpus_sha256 != json.loads(golden)["bindings"]["fixture_corpus_sha256"]
+        return
     for row in rows:
         assert row["accounting_state"] == "EVALUATED", row
         condition = row["unresolved_condition"]

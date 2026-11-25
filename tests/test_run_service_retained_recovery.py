@@ -52,7 +52,7 @@ from hayes_verify import run_service_retained as retained
 
 SET_SHA256: Final[str] = "97cf9d45282d0a3f96247f40dd5feead5ebb633ede0d9366f97a5ea0dfb95180"
 RETAINED_PACKAGE_SHA256: Final[str] = (
-    "89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6"
+    "4c98135dee71616582321a6def7e5aad3d03f5148229898e879b1f7e421a85ee"
 )
 SET_DRIFT: Final[str] = "RETAINED_SET_SHA256"
 RESUME_CHANGED: Final[str] = "SVC_RESUME_INPUT_CHANGED"

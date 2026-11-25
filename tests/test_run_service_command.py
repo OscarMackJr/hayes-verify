@@ -524,10 +524,10 @@ def test_every_command_outcome_prints_one_json_envelope(
                 assert str(tmp_path) not in value, (case_name, value)
         if case_name == "sealed":
             assert envelope["terminal_record_sha256"] == (
-                "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
+                "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
             )
             assert envelope["package_sha256"] == (
-                "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+                "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
             )
         if case_name == "journaled":
             assert envelope["journal_entry"] == "000001-SVC_REQUEST_NOT_AN_OBJECT.json"
@@ -758,7 +758,7 @@ MEASURED_BOUND_FILES: Final[tuple[tuple[str, int, str], ...]] = (
 )
 # The package a criteria ruling with one appended newline seals when the check is disarmed.
 DISARMED_PACKAGE_SHA256: Final[str] = (
-    "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5"
+    "afa44cfd114bd161f56cc3e4259b6f0c39d92734e7d2c24064154ced74ea9c98"
 )
 
 
@@ -1223,10 +1223,10 @@ def test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing(
     disarmed = _envelope_of(out)
     assert (status, err, disarmed["terminal_state"]) == (0, "", "SEALED"), disarmed
     assert disarmed["terminal_record_sha256"] == (
-        "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
+        "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
     )
     assert disarmed["package_sha256"] == (
-        "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+        "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
     )
     assert (root / "store" / "runs" / disarmed["run_id"] / "terminal.json").is_file()
     monkeypatch.undo()

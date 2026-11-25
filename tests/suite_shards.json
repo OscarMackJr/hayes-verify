@@ -110,6 +110,7 @@
         "tests/test_ems_v2_decision_reader.py",
         "tests/test_ems_v2_decision_reader_purity.py",
         "tests/test_ems_v2_decision_view.py",
+        "tests/test_ems_v2_output_regen.py",
         "tests/test_ems_v2_pin_copy.py",
         "tests/test_ems_v2_run_records.py",
         "tests/test_ems_v2_run_records_purity.py",

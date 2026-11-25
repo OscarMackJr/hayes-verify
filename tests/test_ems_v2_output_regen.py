@@ -1,0 +1,1582 @@
+"""Plan 64-03 (WOUT-01, D64-02, D64-03): the run-service output regenerator and its tests.
+
+What this proves. Every candidate output of Phase 64 -- the run-service package golden at its
+R64-01 path, `docs/run_service/TERMINAL_RECORD_GOLDEN.json`, and 48 inline digest and length
+constants in twelve run-service test modules, plus the R64-01 `PACKAGE_GOLDEN_PATH` re-point --
+is produced by driving `hayes_verify.run_service_entry.run` (or its `main`) offline, in fixture
+mode, through the test-side scenario builders of the module that asserts it (D64-02). No value is
+read from a failing assertion, from an asserting helper or from a site constant (AST-checked).
+Every edit is made by site identity (path, line, old line) over the bytes pinned at START_COMMIT
+(E63), never by a global replace (D64-01, Pitfall 2). Two regenerations are byte-identical, and
+every candidate path in the tree equals the E63 bytes plus exactly the edits of the ids the
+committed `64-WOUT-RULINGS.md` admits, for any admitted subset (D64-03). A child process that
+serves the helper modules from their E63 bytes, and again from their all-edits-applied bytes,
+regenerates the same values (W-A).
+
+What this does not prove. It rules on nothing: which outputs change is the developer's per-file
+ruling (64-06), and `--apply` writes only paths whose id the committed record admits (D64-07). It
+attributes no value beyond naming its producer (D64-06 belongs to 64-04 and 64-05), and it does
+not run the carried red nodes.
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_ems_v2_output_regen.py
+    ./.venv/Scripts/python.exe tests/test_ems_v2_output_regen.py --work <dir> --out <dir>
+    ./.venv/Scripts/python.exe tests/test_ems_v2_output_regen.py --work <dir> --apply <ID>...
+Both directories must lie outside the repository (`main` refuses either inside it, exit 2). Run
+as a script, the tests directory is the script's own directory, first on `sys.path`, the way the
+sibling modules expect.
+"""
+
+from __future__ import annotations
+
+import ast
+import contextlib
+import copy
+import functools
+import hashlib
+import io
+import itertools
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable
+from pathlib import Path
+from typing import Final, NamedTuple
+
+import pytest
+import run_service_retained_stage1 as stage1
+import test_run_service_command as command_tests
+import test_run_service_crash_matrix as crash_tests
+import test_run_service_resume as resume_tests
+import test_run_service_retained_entry as retained_entry_tests
+import test_run_service_retained_gaps_two as gaps_two_tests
+import test_run_service_retained_recovery as recovery_tests
+from demo3_fixture_run_corpus import CLEAN_DIRECTORY
+from test_run_service_authorization import NOW, VALID_AUTHORIZATION, VALID_REQUEST
+from test_run_service_entry import HAYES_COMMIT, _case, _records, _run
+
+import hayes_verify.demo3_fixture_run as fixture_run
+import hayes_verify.run_service_entry as entry
+import hayes_verify.run_service_store as store
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_retained as retained
+from hayes_verify import run_service_terminal as terminal
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parent.parent
+START_COMMIT: Final[str] = "11d7e413cdd885ed86df900cbd28d2a0c5b902cb"
+PH64: Final[str] = (
+    ".planning/phases/64-outcomes-per-file-rulings-on-changed-outputs-full-governed-suite"
+)
+RULINGS_RECORD: Final[str] = PH64 + "/64-WOUT-RULINGS.md"
+EDITS_TABLE: Final[str] = PH64 + "/64-WOUT-EDITS.json"
+NEWGOLD: Final[str] = "docs/ems_v2/ems_v2_run_service_package_golden.json"
+TERMINAL_GOLDEN: Final[str] = "docs/run_service/TERMINAL_RECORD_GOLDEN.json"
+NETBLOCK_FLAG: Final[str] = "_hayes_verify_aa4_netblock_installed"
+
+ENTRY: Final[str] = "tests/test_run_service_entry.py"
+REPLAY: Final[str] = "tests/test_run_service_replay.py"
+RESUME: Final[str] = "tests/test_run_service_resume.py"
+GAPS: Final[str] = "tests/test_run_service_retained_gaps.py"
+CRASH: Final[str] = "tests/test_run_service_crash_matrix.py"
+SEAL: Final[str] = "tests/test_run_service_retained_seal.py"
+COMMAND: Final[str] = "tests/test_run_service_command.py"
+RECOVERY: Final[str] = "tests/test_run_service_retained_recovery.py"
+RETAINED_ENTRY: Final[str] = "tests/test_run_service_retained_entry.py"
+DUPLICATE: Final[str] = "tests/test_run_service_duplicate.py"
+LEDGER: Final[str] = "tests/test_run_service_ledger.py"
+GAPS_TWO: Final[str] = "tests/test_run_service_retained_gaps_two.py"
+ENTRY_SOURCES: Final[str] = "tests/test_run_service_entry_sources.py"
+
+# The 22 question ids in the 64-01 § Common order, their kinds, closed label sets, admitting label.
+QUESTION_KINDS: Final[dict[str, str]] = {
+    **{f"W{k:02d}": "file" for k in range(1, 15)},
+    "P01": "packet",
+    **{f"N{k:02d}": "node" for k in range(1, 8)},
+}
+CLOSED_LABELS: Final[dict[str, tuple[str, ...]]] = {
+    "file": ("Accept", "Keep old", "Stop"),
+    "packet": ("Keep old", "Stop"),
+    "node": ("Rewrite", "Keep red", "Stop"),
+}
+ADMITTING: Final[dict[str, str | None]] = {"file": "Accept", "packet": None, "node": "Rewrite"}
+SELECTED: Final[str] = "**Option selected (verbatim):** "
+NOT_RULED: Final[str] = "Not ruled."
+RECOMMENDED: Final[str] = " (Recommended)"
+
+# The old literals at START_COMMIT (64-RESEARCH.md § Per-file map).
+_L991: Final[str] = "991ca255a333bee43932840b9bebc369ead337776813f6b6ccd75ffedb26b2eb"
+_L948: Final[str] = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
+_L89C: Final[str] = "89c5f65245c95daa83e420639907a7a76251e2ce0bced042bda7b24a3fc449d6"
+_L09F: Final[str] = "09f4517152e8dbb9df7148d5e07fc5ce821edc8ae33aefcdd2c9d7f8f8558bc5"
+_LDF4: Final[str] = "df48a55de08c2b62b6b033b3658d329d27256b2d2227d5136438df4bd6c5a9fe"
+_L106: Final[str] = "106ffe0c8923c26cde01388bc65d47f1a5d29cb2d2c176e708086a3482a18516"
+_L41E: Final[str] = "41e0e0e0280e6ea6d9d035f7843fa3a79d0a1df656f53681b9d8902a85479ed0"
+_L17F: Final[str] = "17f6aa3bfce6bc6dd5fb420acb3af33d8c27a3ebe37fad6436058372394b2829"
+_LLEN: Final[str] = "9862"
+_Q4: Final[str] = '    "'
+_Q8: Final[str] = '        "'
+_Q16: Final[str] = " " * 16 + '"'
+_E: Final[str] = '"'
+_EC: Final[str] = '",'
+_TS: Final[str] = 'TERMINAL_SHA256: Final[str] = "'
+_TL: Final[str] = "TERMINAL_LENGTH: Final[int] = "
+_PS: Final[str] = 'PACKAGE_SHA256: Final[str] = "'
+_BS: Final[str] = 'BASE_PACKAGE_SHA256: Final[str] = "'
+_REPOINT_OLD: Final[str] = (
+    'PACKAGE_GOLDEN_PATH = REPO_ROOT / "docs" / "demo3" / "FIXTURE_RUN_PACKAGE.json"'
+)
+REPOINT_NEW: Final[str] = (
+    'PACKAGE_GOLDEN_PATH = REPO_ROOT / "docs" / "ems_v2" / "ems_v2_run_service_package_golden.json"'
+)
+_DUP_TEST: Final[str] = "test_a_duplicate_of_a_sealed_run_returns_the_existing_record"
+_CMD_TEST: Final[str] = "test_every_command_outcome_prints_one_json_envelope"
+_REL_TEST: Final[str] = "test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing"
+_LEDGER_TEST: Final[str] = "test_a_run_publishes_its_ledger_record_before_consumed"
+_REPLAY_TEST: Final[str] = "test_the_sealed_replay_bound_file_check_is_load_bearing"
+
+
+class Site(NamedTuple):
+    """One constant site: the old line at START_COMMIT is `prefix + literal + suffix`."""
+
+    qid: str
+    path: str
+    line: int
+    constant: str
+    prefix: str
+    literal: str | None
+    suffix: str
+    producer: str | None
+    key: str | None
+
+    @property
+    def old(self) -> str:
+        return self.prefix + (self.literal or "") + self.suffix
+
+
+_X = "extra_next_"
+OUTPUTS: Final[tuple[Site, ...]] = (
+    Site("W03", ENTRY, 56, "PACKAGE_GOLDEN_PATH", _REPOINT_OLD, None, "", None, None),
+    Site("W03", ENTRY, 66, "TERMINAL_SHA256", _TS, _L991, _E, "clean_run", "terminal_sha256"),
+    Site("W03", ENTRY, 67, "TERMINAL_LENGTH", _TL, _LLEN, "", "clean_run", "terminal_length"),
+    Site(
+        "W03",
+        ENTRY,
+        912,
+        "A2_PACKAGE_SHA256",
+        'A2_PACKAGE_SHA256: Final[str] = "',
+        _L17F,
+        _E,
+        "entry_a2",
+        "package_sha256",
+    ),
+    Site(
+        "W03", ENTRY, 917, "DISARMED_PACKAGE_SHA256", _Q4, _L09F, _E, "entry_disarmed",
+        "package_sha256",
+    ),
+    Site("W04", REPLAY, 61, "TERMINAL_LENGTH", _TL, _LLEN, "", "clean_run", "terminal_length"),
+    Site("W04", REPLAY, 62, "TERMINAL_SHA256", _TS, _L991, _E, "clean_run", "terminal_sha256"),
+    Site("W04", REPLAY, 64, "PACKAGE_SHA256", _PS, _L948, _E, "clean_run", "package_sha256"),
+    Site(
+        "W04", REPLAY, 523, _REPLAY_TEST, _Q8, _L09F, _E, "replay_disarmed", "package_sha256"
+    ),
+    Site("W05", RESUME, 82, "TERMINAL_SHA256", _TS, _L991, _E, "resume_finish", "terminal_sha256"),
+    Site("W05", RESUME, 83, "PACKAGE_SHA256", _PS, _L948, _E, "resume_verify", "package_sha256"),
+    Site(
+        "W06", GAPS, 80, "RETAINED_PACKAGE_SHA256", _Q4, _L89C, _E, "retained_alias_disarmed",
+        "package_sha256",
+    ),
+    Site("W07", CRASH, 456, "TERMINAL_SHA256", _TS, _L991, _E, "crash_row_20", "terminal_sha256"),
+    Site(
+        "W07", CRASH, 1567, "VERIFY_TERMINAL_SHA256", _Q4, _LDF4, _E, "verify_seal",
+        "terminal_sha256",
+    ),
+    Site(
+        "W07", CRASH, 1571, "VERIFY_RESEALED_SHA256", _Q4, _L106, _E, "verify_row_41",
+        "terminal_sha256",
+    ),
+    Site(
+        "W07", CRASH, 1574, "VERIFY_PACKAGE_SHA256", _Q4, _L948, _E, "verify_seal",
+        "package_sha256",
+    ),
+    Site("W07", CRASH, 1967, "SEAL_ENVELOPES", _Q8, _L991, _EC, "seal_finish", "terminal_sha256"),
+    Site("W07", CRASH, 1968, "SEAL_ENVELOPES", _Q8, _L948, _EC, "seal_finish", "package_sha256"),
+    Site(
+        "W07", CRASH, 3891, "EXTRA_SEAL_ENVELOPES", _Q8, _LDF4, _EC, "extra_resume_seal",
+        "terminal_sha256",
+    ),
+    Site(
+        "W07", CRASH, 3892, "EXTRA_SEAL_ENVELOPES", _Q8, _L948, _EC, "extra_resume_seal",
+        "package_sha256",
+    ),
+    Site("W07", CRASH, 3959, "EXTRA_SEAL_NEXT", _Q8, _L106, _EC, _X + "83", "terminal_sha256"),
+    Site("W07", CRASH, 3960, "EXTRA_SEAL_NEXT", _Q8, _L948, _EC, _X + "83", "package_sha256"),
+    Site("W07", CRASH, 3986, "EXTRA_SEAL_NEXT", _Q8, _L106, _EC, _X + "87", "terminal_sha256"),
+    Site("W07", CRASH, 3987, "EXTRA_SEAL_NEXT", _Q8, _L948, _EC, _X + "87", "package_sha256"),
+    Site("W07", CRASH, 4040, "EXTRA_SEAL_NEXT", _Q8, _L106, _EC, _X + "96", "terminal_sha256"),
+    Site("W07", CRASH, 4041, "EXTRA_SEAL_NEXT", _Q8, _L948, _EC, _X + "96", "package_sha256"),
+    Site("W07", CRASH, 4046, "EXTRA_SEAL_NEXT", _Q8, _L106, _EC, _X + "97", "terminal_sha256"),
+    Site("W07", CRASH, 4047, "EXTRA_SEAL_NEXT", _Q8, _L948, _EC, _X + "97", "package_sha256"),
+    Site("W07", CRASH, 4052, "EXTRA_SEAL_NEXT", _Q8, _LDF4, _EC, _X + "98", "terminal_sha256"),
+    Site("W07", CRASH, 4053, "EXTRA_SEAL_NEXT", _Q8, _L948, _EC, _X + "98", "package_sha256"),
+    Site("W07", CRASH, 4058, "EXTRA_SEAL_NEXT", _Q8, _LDF4, _EC, _X + "99", "terminal_sha256"),
+    Site("W07", CRASH, 4059, "EXTRA_SEAL_NEXT", _Q8, _L948, _EC, _X + "99", "package_sha256"),
+    Site("W07", CRASH, 4064, "EXTRA_SEAL_NEXT", _Q8, _LDF4, _EC, _X + "100", "terminal_sha256"),
+    Site("W07", CRASH, 4065, "EXTRA_SEAL_NEXT", _Q8, _L948, _EC, _X + "100", "package_sha256"),
+    Site(
+        "W08", SEAL, 54, "RETAINED_PACKAGE_SHA256", _Q4, _L89C, _E, "retained_outer_disarmed",
+        "package_sha256",
+    ),
+    Site(
+        "W08", SEAL, 56, "BASE_PACKAGE_SHA256", _BS, _L948, _E, "clean_document",
+        "package_sha256",
+    ),
+    Site(
+        "W08", SEAL, 58, "FIXTURE_ONLY_TERMINAL_SHA256", _Q4, _L991, _E, "clean_run",
+        "terminal_sha256",
+    ),
+    Site("W09", COMMAND, 527, _CMD_TEST, _Q16, _L991, _E, "command_sealed", "terminal_sha256"),
+    Site("W09", COMMAND, 530, _CMD_TEST, _Q16, _L948, _E, "command_sealed", "package_sha256"),
+    Site(
+        "W09", COMMAND, 761, "DISARMED_PACKAGE_SHA256", _Q4, _L09F, _E, "command_disarmed",
+        "package_sha256",
+    ),
+    Site("W09", COMMAND, 1226, _REL_TEST, _Q8, _L991, _E, "command_relative", "terminal_sha256"),
+    Site("W09", COMMAND, 1229, _REL_TEST, _Q8, _L948, _E, "command_relative", "package_sha256"),
+    Site(
+        "W10", RECOVERY, 55, "RETAINED_PACKAGE_SHA256", _Q4, _L89C, _E, "retained_resumed",
+        "package_sha256",
+    ),
+    Site(
+        "W11", RETAINED_ENTRY, 59, "RETAINED_PACKAGE_SHA256", _Q4, _L89C, _E, "retained_run",
+        "package_sha256",
+    ),
+    Site(
+        "W11", RETAINED_ENTRY, 61, "BASE_PACKAGE_SHA256", _BS, _L948, _E,
+        "retained_stage_two_disarmed", "package_sha256",
+    ),
+    Site("W12", DUPLICATE, 179, _DUP_TEST, _Q8, _L991, _E, "duplicate_sealed", "terminal_sha256"),
+    Site("W12", DUPLICATE, 184, _DUP_TEST, _Q8, _L948, _E, "duplicate_sealed", "package_sha256"),
+    Site("W13", LEDGER, 496, _LEDGER_TEST, _Q8, _L991, _E, "clean_run", "terminal_sha256"),
+    Site(
+        "W14", GAPS_TWO, 63, "RETAINED_VARIANT_PACKAGE", _Q4, _L41E, _E,
+        "retained_variant_disarmed", "package_sha256",
+    ),
+)
+# The two whole-file outputs: id, path, producer, value key.
+WHOLE_OUTPUTS: Final[tuple[tuple[str, str, str, str], ...]] = (
+    ("W01", NEWGOLD, "clean_run", "package"),
+    ("W02", TERMINAL_GOLDEN, "clean_run", "terminal"),
+)
+_WHOLE_OWNER: Final[dict[str, str]] = {path: qid for qid, path, _p, _k in WHOLE_OUTPUTS}
+# Same literal, different meaning (64-RESEARCH.md): never a site.
+SAME_LITERAL_EXCLUDED: Final[tuple[str, ...]] = (
+    "tests/test_run_service_retained.py",
+    "tests/test_run_service_terminal.py",
+    "tests/test_demo3_run_request.py",
+)
+# W-A: the 13 run-service candidate test modules (W03..W14 and the N02..N05 seam module).
+HELPER_SOURCE_MODULES: Final[tuple[str, ...]] = (
+    "test_run_service_command",
+    "test_run_service_crash_matrix",
+    "test_run_service_duplicate",
+    "test_run_service_entry",
+    "test_run_service_entry_sources",
+    "test_run_service_ledger",
+    "test_run_service_replay",
+    "test_run_service_resume",
+    "test_run_service_retained_entry",
+    "test_run_service_retained_gaps",
+    "test_run_service_retained_gaps_two",
+    "test_run_service_retained_recovery",
+    "test_run_service_retained_seal",
+)
+EXTRA_NEXT_ROWS: Final[tuple[int, ...]] = (83, 87, 96, 97, 98, 99, 100)
+
+
+class SiteMismatch(ValueError):
+    """An edit whose `old` is not at its `line` in the bytes it is applied to, or overlapping."""
+
+
+class NoOpEdit(ValueError):
+    """An edits-table entry that changes nothing (W1: it would make two subsets equal)."""
+
+
+class RecordError(ValueError):
+    """A rulings record that does not parse in the 64-01 § Common form."""
+
+
+class TableError(ValueError):
+    """An edits table that does not parse in the 64-01 § Common form."""
+
+
+class ApplyRefused(RuntimeError):
+    """`--apply` refuses: not admitted, drift, or a tree that matches no single subset."""
+
+
+class ProducerError(RuntimeError):
+    """A producer whose scenario did not yield a value (D64-02: a STOP, never a guess)."""
+
+
+# ---------------------------------------------------------------------------------------------
+# Pinned start bytes and committed records (git plumbing, replace refs ignored)
+# ---------------------------------------------------------------------------------------------
+
+
+def _git(*arguments: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", f"--git-dir={REPO_ROOT / '.git'}", "--no-replace-objects", *arguments],
+        capture_output=True,
+        check=False,
+    )
+
+
+def _blob(rev: str, path: str) -> bytes | None:
+    """The committed bytes of `path` at `rev` (`cat-file blob`: no textconv, no line-ending
+    filter); None only when the path is absent at that rev. An unresolvable rev raises."""
+    if _git("rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}").returncode != 0:
+        raise ValueError(f"revision {rev!r} does not resolve to a commit")
+    if _git("cat-file", "-e", f"{rev}:{path}").returncode != 0:
+        return None
+    done = _git("cat-file", "blob", f"{rev}:{path}")
+    if done.returncode != 0:
+        raise ValueError(f"cat-file blob {rev}:{path} failed: {done.stderr!r}")
+    return done.stdout
+
+
+@functools.cache
+def start_bytes(path: str) -> bytes | None:
+    """`path` at START_COMMIT: candidates are never computed from the working tree."""
+    return _blob(START_COMMIT, path)
+
+
+def _tree_bytes(path: str) -> bytes | None:
+    target = REPO_ROOT / path
+    return target.read_bytes() if target.is_file() else None
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+# ---------------------------------------------------------------------------------------------
+# The only edit primitive (Pitfall 2: by site identity, never a replace on file content)
+# ---------------------------------------------------------------------------------------------
+
+
+def apply_edits(raw: bytes | None, edits: list[dict]) -> bytes:
+    """`raw` with each edit's lines `line`..`line + old.count("\\n")` replaced by its `new`, in
+    descending line order. Raises SiteMismatch when an `old` is not at its line, when a range
+    leaves the file, or when two ranges overlap."""
+    if raw is None:
+        raise SiteMismatch("no start bytes to edit")
+    lines = raw.decode("utf-8").split("\n")
+    spans: list[tuple[int, int, dict]] = []
+    for edit in edits:
+        first = edit["line"]
+        last = first + edit["old"].count("\n")
+        where = f"{edit.get('path', '?')}:{first}"
+        if first < 1 or last > len(lines):
+            raise SiteMismatch(f"{where} is outside the file")
+        if "\n".join(lines[first - 1 : last]) != edit["old"]:
+            raise SiteMismatch(f"{where} does not hold its old line")
+        spans.append((first, last, edit))
+    spans.sort(key=lambda span: span[0])
+    for (_a0, a1, _ea), (b0, _b1, eb) in itertools.pairwise(spans):
+        if b0 <= a1:
+            raise SiteMismatch(f"{eb.get('path', '?')}:{b0} overlaps the edit before it")
+    for first, last, edit in reversed(spans):
+        lines[first - 1 : last] = edit["new"].split("\n")
+    return "\n".join(lines).encode("utf-8")
+
+
+# ---------------------------------------------------------------------------------------------
+# Producers (D64-02): each rebuilds the asserting test's scenario and captures the envelope or
+# file bytes. None calls an asserting helper or reads a site's owning constant.
+# ---------------------------------------------------------------------------------------------
+
+
+def _digests(envelope: dict, what: str) -> dict:
+    """The SEALED envelope's two digests; anything else is a STOP (no value to take)."""
+    terminal_sha256 = envelope.get("terminal_record_sha256")
+    package_sha256 = envelope.get("package_sha256")
+    hexes = all(
+        type(value) is str and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+        for value in (terminal_sha256, package_sha256)
+    )
+    if envelope.get("terminal_state") != "SEALED" or not hexes:
+        raise ProducerError(f"{what}: the scenario did not seal with both digests: {envelope!r}")
+    return {"terminal_sha256": terminal_sha256, "package_sha256": package_sha256}
+
+
+def _main_envelope(argv: list[str]) -> dict:
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        entry.main(argv)
+    lines = buffer.getvalue().split("\n")
+    if len(lines) != 2 or lines[1] != "":
+        raise ProducerError(f"main printed {buffer.getvalue()!r}")
+    return json.loads(lines[0])
+
+
+def _expect_crash(call: Callable[[], object]) -> None:
+    try:
+        call()
+    except crash_tests.SimulatedCrash:
+        return
+    raise ProducerError("the crashing seam did not fire")
+
+
+def _criteria(repository_root: Path) -> Path:
+    return repository_root / "docs" / "demo3" / "CRITERIA_RULING_RECORD.json"
+
+
+def _true(*_arguments: object, **_keywords: object) -> bool:
+    return True
+
+
+def _p_clean_run(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_entry.py::test_a_clean_run_is_sealed_with_21_evaluated_rows."""
+    store_root, repository_root = _case(work)
+    envelope = _run(store_root, repository_root)
+    found = _digests(envelope, "clean_run")
+    run_directory = store_root / "runs" / envelope["run_id"]
+    package = (run_directory / "package.json").read_bytes()
+    terminal_bytes = (run_directory / "terminal.json").read_bytes()
+    if found != {"terminal_sha256": _sha(terminal_bytes), "package_sha256": _sha(package)}:
+        raise ProducerError("clean_run: the envelope digests are not the sealed files'")
+    return {
+        **found,
+        "terminal_length": str(len(terminal_bytes)),
+        "package": package,
+        "terminal": terminal_bytes,
+    }
+
+
+def _p_clean_document(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_retained_seal.py `_built(CLEAN_DIRECTORY, ...)`."""
+    _store_root, repository_root = _case(work)
+    document = fixture_run.build_document(
+        fixture_directory=CLEAN_DIRECTORY,
+        applicability_records=_records(),
+        repository_root=repository_root,
+    )
+    return {"package_sha256": chain.sha256_hex(chain.record_bytes(document))}
+
+
+def _p_duplicate_sealed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_duplicate.py: a duplicate of a sealed run."""
+    store_root, repository_root = _case(work)
+    _digests(_run(store_root, repository_root), "duplicate_sealed first run")
+    duplicate = _run(store_root, repository_root)
+    if duplicate.get("submission") != "RUN_EXISTS":
+        raise ProducerError(f"duplicate_sealed: {duplicate!r}")
+    return _digests(duplicate, "duplicate_sealed")
+
+
+def _p_command_sealed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_command.py: the `sealed` outcome through `main`."""
+    driven = command_tests._prepare_outcome("sealed", work)
+    return _digests(_main_envelope(driven["argv"]), "command_sealed")
+
+
+def _p_command_disarmed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_command.py: the bound-file leg, disarmed in memory."""
+    case = command_tests._command_case(work)
+    criteria = _criteria(case["repository_root"])
+    criteria.write_bytes(criteria.read_bytes() + b"\n")
+    patch.setattr(entry, "_bound_files_pinned", _true)
+    patch.setattr(entry, "_document_bindings_pinned", _true)
+    return _digests(_main_envelope(command_tests._argv(case)), "command_disarmed")
+
+
+def _p_command_relative(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_command.py: all-relative argv with `_paths_absolute` disarmed."""
+    relative = {
+        "--request": "inputs/request.json",
+        "--authorization": "inputs/authorization.json",
+        "--fixture-dir": "fixture",
+        "--store-root": "store",
+        "--repository-root": "repo",
+    }
+    case = command_tests._command_case(work)
+    root = case["store_root"].parent
+    shutil.copytree(CLEAN_DIRECTORY, root / "fixture")
+    patch.chdir(root)
+    patch.setattr(entry, "_paths_absolute", _true)
+    return _digests(_main_envelope(command_tests._argv(case, relative)), "command_relative")
+
+
+def _p_entry_a2(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_entry.py: probe A2 with the bindings check disarmed."""
+    original = fixture_run._read_bound_inputs
+
+    def restoring(repository_root: object) -> dict:
+        path = _criteria(Path(repository_root))
+        pinned = path.read_bytes()
+        record = json.loads(pinned)
+        record["criteria"].pop(min(record["criteria"]))
+        path.write_bytes(json.dumps(record, indent=2).encode("utf-8"))
+        try:
+            return original(repository_root)
+        finally:
+            path.write_bytes(pinned)
+
+    store_root, repository_root = _case(work)
+    patch.setattr(entry, "_document_bindings_pinned", _true)
+    patch.setattr(fixture_run, "_read_bound_inputs", restoring)
+    return _digests(_run(store_root, repository_root), "entry_a2")
+
+
+def _p_entry_disarmed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_entry.py: the run bound-file leg, disarmed in memory."""
+    store_root, repository_root = _case(work)
+    criteria = _criteria(repository_root)
+    criteria.write_bytes(criteria.read_bytes() + b"\n")
+    patch.setattr(entry, "_bound_files_pinned", _true)
+    patch.setattr(entry, "_document_bindings_pinned", _true)
+    return _digests(_run(store_root, repository_root), "entry_disarmed")
+
+
+def _p_replay_disarmed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_replay.py: the PF run, sealed with the recheck disarmed."""
+    store_root, repository_root = _case(work)
+    criteria = _criteria(repository_root)
+    original_build = fixture_run.build_document
+
+    def changing(**arguments: object) -> dict:
+        criteria.write_bytes(criteria.read_bytes() + b"\n")
+        return original_build(**arguments)
+
+    patch.setattr(entry, "_bound_files_unchanged", _true)
+    patch.setattr(entry, "_document_bindings_pinned", _true)
+    patch.setattr(fixture_run, "build_document", changing)
+    return _digests(_run(store_root, repository_root), "replay_disarmed")
+
+
+def _resume_residue(
+    store_root: Path, repository_root: Path, package: bytes, *, sealed: bool
+) -> tuple[str, bytes | None]:
+    """The resume module's residue (events through EVALUATING, this run's ledger record, the
+    package), rebuilt with the store's own functions over the regenerated package golden."""
+    roots = {"store_root": store_root, "repository_root": repository_root}
+    clean_digest = fixture_run.fixture_corpus_sha256(fixture_run.load_fixture(CLEAN_DIRECTORY))
+    manifest = chain.manifest_for(
+        copy.deepcopy(VALID_REQUEST),
+        copy.deepcopy(VALID_AUTHORIZATION),
+        hayes_code_commit=HAYES_COMMIT,
+        fixture_corpus_sha256=clean_digest,
+    )
+    run_id = store._write_manifest(manifest, **roots)
+    for state in resume_tests.THROUGH["EVALUATING"]:
+        store.append_event(run_id=run_id, entered_state=state, entered_at_utc=NOW, **roots)
+    manifest_bytes, _events = store.read_run(run_id=run_id, **roots)
+    manifest_sha256 = _sha(manifest_bytes)
+    authorization_id = resume_tests.AUTHORIZATION_ID
+    record = chain.consumption_record_for(
+        authorization_id=authorization_id,
+        run_id=run_id,
+        manifest_sha256=manifest_sha256,
+        consumed_at_utc=NOW,
+    )
+    store.publish_consumption(
+        chain.record_bytes(record), authorization_id=authorization_id, **roots
+    )
+    store.publish_package(package, run_id=run_id, **roots)
+    if not sealed:
+        return run_id, None
+    sealed_record = terminal.terminal_record_for(
+        manifest=manifest,
+        manifest_sha256=manifest_sha256,
+        terminal_state="SEALED",
+        stopped_at=None,
+        reason_code=None,
+        cause_code=None,
+        package=json.loads(package),
+        sealed_at_utc=NOW,
+    )
+    data = chain.record_bytes(sealed_record)
+    store.publish_terminal_record(data, run_id=run_id, **roots)
+    return run_id, data
+
+
+def _p_resume_finish(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_resume.py: a terminal record without its final event is finished."""
+    store_root, repository_root = _case(work)
+    package = values["clean_run"]["package"]
+    _run_id, data = _resume_residue(store_root, repository_root, package, sealed=True)
+    found = _digests(resume_tests._next(store_root, repository_root), "resume_finish")
+    if data is None or _sha(data) != found["terminal_sha256"]:
+        raise ProducerError("resume_finish: the residue's terminal is not the envelope's")
+    return found
+
+
+def _p_resume_verify(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_resume.py: a durable package is verified by rebuilding and sealed."""
+    store_root, repository_root = _case(work)
+    package = values["clean_run"]["package"]
+    _resume_residue(store_root, repository_root, package, sealed=False)
+    return _digests(resume_tests._next(store_root, repository_root), "resume_verify")
+
+
+def _crash_then(work: Path, patch: pytest.MonkeyPatch, index: int, side: str, now: str) -> dict:
+    roots = crash_tests._crashed_case(index, side, work, patch)
+    return _run(
+        roots["store_root"],
+        roots["repository_root"],
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=now,
+    )
+
+
+def _p_crash_row_20(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_crash_matrix.py: row 20 (terminal.json after), next invocation."""
+    [row] = [row for row in crash_tests.ROWS if row[0] == 20]
+    index = crash_tests._crash_index(row)
+    envelope = _crash_then(work, patch, index, row[2], crash_tests.NEXT_NOW)
+    return _digests(envelope, "crash_row_20")
+
+
+def _p_verify_seal(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_crash_matrix.py: the VERIFY seal from row 18's residue."""
+    index, side = crash_tests.VERIFY_START
+    return _digests(_crash_then(work, patch, index, side, crash_tests.NEXT_NOW), "verify_seal")
+
+
+def _p_verify_row_41(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_crash_matrix.py: VERIFY row 41, third invocation at THIRD_NOW."""
+    [row] = [row for row in crash_tests.VERIFY_ROWS if row[0] == 41]
+    index = crash_tests._verify_key(row)[0]
+    roots = crash_tests._crashed_case(*crash_tests.VERIFY_START, work, patch)
+    patch.setattr(store, "_publish_exclusive", crash_tests.crashing_seam(index, row[3], []))
+    try:
+        _expect_crash(
+            lambda: _run(
+                roots["store_root"],
+                roots["repository_root"],
+                consumed_ids=store.read_consumed_ids(**roots),
+                now=crash_tests.NEXT_NOW,
+            )
+        )
+    finally:
+        patch.setattr(store, "_publish_exclusive", crash_tests.REAL_PUBLISH)
+    envelope = _run(
+        roots["store_root"],
+        roots["repository_root"],
+        consumed_ids=store.read_consumed_ids(**roots),
+        now=crash_tests.THIRD_NOW,
+    )
+    return _digests(envelope, "verify_row_41")
+
+
+def _seal_once(table: dict, path: str, work: Path, patch: pytest.MonkeyPatch) -> dict:
+    roots, overrides = crash_tests._seal_case(table, path, work, patch)
+    return crash_tests._run_sealing(
+        table, path, roots, overrides, crash_tests.REAL_PUBLISH, patch
+    )
+
+
+def _p_seal_finish(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_crash_matrix.py: the `finish` path's sealing invocation."""
+    envelope = _seal_once(crash_tests.SEAL_TABLE, "finish", work, patch)
+    return _digests(envelope, "seal_finish")
+
+
+def _p_extra_resume_seal(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_crash_matrix.py: the `resume` path's sealing invocation."""
+    envelope = _seal_once(crash_tests.EXTRA_SEAL_TABLE, "resume", work, patch)
+    return _digests(envelope, "extra_resume_seal")
+
+
+def _extra_next(number: int) -> Callable[[Path, pytest.MonkeyPatch, dict], dict]:
+    def produce(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+        """test_run_service_crash_matrix.py: one extra-seal row's next invocation."""
+        table = crash_tests.EXTRA_SEAL_TABLE
+        [row] = [row for row in crash_tests.EXTRA_SEAL_ROWS if row[0] == number]
+        path, side = row[1], row[3]
+        index = crash_tests._seal_key(table, row)[1]
+        prefix = table["prefix"][path]
+        roots, overrides = crash_tests._seal_case(table, path, work, patch)
+        seam = crash_tests.crashing_seam(prefix + index, side, [])
+        _expect_crash(
+            lambda: crash_tests._run_sealing(table, path, roots, overrides, seam, patch)
+        )
+        arguments = crash_tests._seal_arguments(table, path, roots, overrides, sealing=False)
+        envelope = _run(roots["store_root"], roots["repository_root"], **arguments)
+        return _digests(envelope, f"extra_next_{number}")
+
+    return produce
+
+
+def _retained_set(work: Path, name: str = "set") -> Path:
+    return stage1.build_retained_set(work / name)["root"]
+
+
+def _p_retained_outer_disarmed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_retained_seal.py: the outer-record check, disarmed in memory."""
+    root = _retained_set(work)
+    store_root, repository_root = _case(work)
+    derived = fixture_run.build_document(
+        fixture_directory=root / "materialised",
+        applicability_records=_records(),
+        repository_root=repository_root,
+    )
+    patch.setattr(entry, "_acquire_document", lambda **_arguments: derived)
+    patch.setattr(entry, "_retained_package_problem", lambda *_a, **_k: None)
+    return _digests(_run(store_root, repository_root), "retained_outer_disarmed")
+
+
+def _p_retained_run(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_retained_entry.py: an accepted retained run seals."""
+    root = _retained_set(work)
+    store_root, repository_root = _case(work)
+    envelope = _run(store_root, repository_root, retained_set_directory=root)
+    return _digests(envelope, "retained_run")
+
+
+def _p_retained_stage_two_disarmed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_retained_entry.py: the stage-two swap disarmed; the document built."""
+    root = _retained_set(work, "disarmed")
+    built: list = []
+
+    def without_stage_two(arguments: dict) -> dict:
+        kept = dict(arguments)
+        kept.pop("retained_set_directory", None)
+        kept.pop("retained_set_sha256", None)
+        return kept
+
+    patch.setattr(entry, "_stage_two_arguments", without_stage_two)
+    retained_entry_tests._wrapped_acquisition(
+        patch,
+        before=retained_entry_tests._append_byte_to_materialised(root),
+        returned=built,
+    )
+    store_root, repository_root = _case(work)
+    _run(store_root, repository_root, retained_set_directory=root)
+    if len(built) != 1:
+        raise ProducerError(f"retained_stage_two_disarmed: {len(built)} documents built")
+    return {"package_sha256": chain.sha256_hex(chain.record_bytes(built[0]))}
+
+
+def _p_retained_alias_disarmed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_retained_gaps.py: the retained alias refusal, disarmed in memory."""
+    root = _retained_set(work)
+    patch.setattr(retained, "carries_retained_alias", lambda _manifest: False)
+    store_root, repository_root = _case(work)
+    envelope = _run(store_root, repository_root, fixture_directory=root / "materialised")
+    return _digests(envelope, "retained_alias_disarmed")
+
+
+def _p_retained_resumed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_retained_recovery.py: an unconsumed retained run resumed over its set."""
+    root = _retained_set(work)
+    store_root, repository_root = recovery_tests._unconsumed(work, root)
+    envelope = resume_tests._next(store_root, repository_root, retained_set_directory=root)
+    return _digests(envelope, "retained_resumed")
+
+
+def _p_retained_variant_disarmed(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_retained_gaps_two.py: `_source_names_retained` disarmed in memory."""
+    root = _retained_set(work)
+    directory = gaps_two_tests._variant_directory(work, root, "Retained")
+    patch.setattr(
+        retained,
+        "_source_names_retained",
+        lambda source: type(source) is str and source.startswith("fixture:retained/"),
+    )
+    store_root, repository_root = _case(work)
+    envelope = _run(store_root, repository_root, fixture_directory=directory)
+    return _digests(envelope, "retained_variant_disarmed")
+
+
+PRODUCERS: Final[dict[str, Callable[[Path, pytest.MonkeyPatch, dict], dict]]] = {
+    "clean_run": _p_clean_run,
+    "clean_document": _p_clean_document,
+    "duplicate_sealed": _p_duplicate_sealed,
+    "command_sealed": _p_command_sealed,
+    "command_disarmed": _p_command_disarmed,
+    "command_relative": _p_command_relative,
+    "entry_a2": _p_entry_a2,
+    "entry_disarmed": _p_entry_disarmed,
+    "replay_disarmed": _p_replay_disarmed,
+    "resume_finish": _p_resume_finish,
+    "resume_verify": _p_resume_verify,
+    "crash_row_20": _p_crash_row_20,
+    "verify_seal": _p_verify_seal,
+    "verify_row_41": _p_verify_row_41,
+    "seal_finish": _p_seal_finish,
+    "extra_resume_seal": _p_extra_resume_seal,
+    **{f"extra_next_{number}": _extra_next(number) for number in EXTRA_NEXT_ROWS},
+    "retained_outer_disarmed": _p_retained_outer_disarmed,
+    "retained_run": _p_retained_run,
+    "retained_stage_two_disarmed": _p_retained_stage_two_disarmed,
+    "retained_alias_disarmed": _p_retained_alias_disarmed,
+    "retained_resumed": _p_retained_resumed,
+    "retained_variant_disarmed": _p_retained_variant_disarmed,
+}
+
+
+# ---------------------------------------------------------------------------------------------
+# Regeneration, the expected tree, comparison
+# ---------------------------------------------------------------------------------------------
+
+
+def _cause(site: Site) -> str:
+    if site.producer is None:
+        return "R64-01 re-point"
+    return "evaluators run" if site.key == "terminal_length" else "digest chain"
+
+
+def _site_value(values: dict, site: Site) -> str:
+    value = values[site.producer][site.key]
+    pattern = r"[0-9]+" if site.key == "terminal_length" else r"[0-9a-f]{64}"
+    if type(value) is not str or re.fullmatch(pattern, value) is None:
+        raise ProducerError(f"{site.path}:{site.line}: no value from {site.producer}: {value!r}")
+    return value
+
+
+def module_paths() -> list[str]:
+    return sorted({site.path for site in OUTPUTS})
+
+
+def regenerate(work: Path, patch: pytest.MonkeyPatch) -> dict:
+    """Run every producer once (each in its own directory, its rebindings undone after it) and
+    return the candidate bytes of every output, the per-site list and the whole-file facts."""
+    values: dict[str, dict] = {}
+    for name, produce in PRODUCERS.items():
+        directory = work / name
+        directory.mkdir(parents=True)
+        try:
+            values[name] = produce(directory, patch, values)
+        finally:
+            patch.undo()
+    sites = []
+    for site in OUTPUTS:
+        if site.producer is None:
+            new = REPOINT_NEW
+        else:
+            new = site.prefix + _site_value(values, site) + site.suffix
+        sites.append(
+            {
+                "id": site.qid,
+                "path": site.path,
+                "line": site.line,
+                "constant": site.constant,
+                "literal": site.literal,
+                "old": site.old,
+                "new": new,
+                "cause": _cause(site),
+                "producer": site.producer,
+            }
+        )
+    files: dict[str, bytes | None] = {}
+    whole: dict[str, dict] = {}
+    for qid, path, producer, key in WHOLE_OUTPUTS:
+        data = values[producer][key]
+        start = start_bytes(path)
+        files[path] = data
+        whole[path] = {
+            "id": qid,
+            "old_sha256": None if start is None else _sha(start),
+            "old_length": None if start is None else len(start),
+            "new_sha256": _sha(data),
+            "new_length": len(data),
+        }
+    for path in module_paths():
+        files[path] = apply_edits(start_bytes(path), [s for s in sites if s["path"] == path])
+    return {"files": files, "sites": sites, "whole": whole}
+
+
+def _describe(data: bytes | None) -> str:
+    return "absent" if data is None else f"{len(data)} B sha256 {_sha(data)[:16]}"
+
+
+def output_problems(actual: dict, expected: dict) -> list[str]:
+    """One problem per path whose bytes differ between the two forms (None = absent)."""
+    problems = []
+    for path in sorted(set(actual) | set(expected)):
+        if path not in actual or path not in expected:
+            problems.append(f"{path}: not in both forms")
+        elif actual[path] != expected[path]:
+            problems.append(f"{path}: {_describe(actual[path])} is not {_describe(expected[path])}")
+    return problems
+
+
+def _site_facts(sites: list[dict]) -> list[tuple]:
+    keys = ("id", "path", "line", "constant", "literal", "old", "new", "cause")
+    return [tuple(site[key] for key in keys) for site in sites]
+
+
+def regeneration_problems(first: dict, second: dict) -> list[str]:
+    problems = output_problems(first["files"], second["files"])
+    if _site_facts(first["sites"]) != _site_facts(second["sites"]):
+        problems.append("the per-site values differ")
+    if first["whole"] != second["whole"]:
+        problems.append("the whole-file facts differ")
+    return problems
+
+
+def _edits_by_id(fresh: dict, table: dict) -> dict[str, list[dict]]:
+    """W constant edits from a fresh regeneration; N logic edits from the committed table."""
+    edits: dict[str, list[dict]] = {}
+    for site in fresh["sites"]:
+        edits.setdefault(site["id"], []).append(site)
+    for qid, entry_ in table.items():
+        if entry_["kind"] == "node":
+            edits[qid] = list(entry_["edits"])
+    return edits
+
+
+def _path_bytes(path: str, ids: set, edits: dict, fresh: dict) -> bytes | None:
+    owner = _WHOLE_OWNER.get(path)
+    if owner is not None:
+        return fresh["files"][path] if owner in ids else start_bytes(path)
+    chosen = [edit for qid in sorted(ids) for edit in edits.get(qid, []) if edit["path"] == path]
+    return apply_edits(start_bytes(path), chosen)
+
+
+def candidate_paths(table: dict) -> list[str]:
+    paths = set(_WHOLE_OWNER) | set(module_paths()) | {ENTRY_SOURCES}
+    for entry_ in table.values():
+        paths |= {edit["path"] for edit in entry_["edits"]}
+    return sorted(paths)
+
+
+def expected_tree(admitted: set, fresh: dict, table: dict) -> dict[str, bytes | None]:
+    """Every candidate path: the E63 bytes plus exactly the admitted ids' edits (None: absent)."""
+    edits = _edits_by_id(fresh, table)
+    return {path: _path_bytes(path, admitted, edits, fresh) for path in candidate_paths(table)}
+
+
+# ---------------------------------------------------------------------------------------------
+# Record readers (64-01 § Common forms)
+# ---------------------------------------------------------------------------------------------
+
+
+def admitted_ids(text: str) -> set[str]:
+    """The ids whose one selected label, ` (Recommended)` stripped, is their kind's admitting
+    label (`Accept` for W, `Rewrite` for N). An unknown id or label, a duplicated section or a
+    section without exactly one selected line raises RecordError; `Not ruled.` admits nothing."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    labels: dict[str, str | None] = {}
+    for index, line in enumerate(lines):
+        match = re.match(r"^## (\S+) -- ", line)
+        if match is None:
+            continue
+        qid = match.group(1)
+        if qid not in QUESTION_KINDS:
+            raise RecordError(f"section id {qid!r} is not a Phase 64 question id")
+        if qid in labels:
+            raise RecordError(f"{qid} has a second section")
+        body = list(itertools.takewhile(lambda x: not x.startswith("## "), lines[index + 1 :]))
+        selected = [x for x in body if x.startswith(SELECTED)]
+        if len(selected) != 1:
+            raise RecordError(f"{qid}: {len(selected)} selected lines")
+        rest = selected[0][len(SELECTED) :]
+        if rest == NOT_RULED:
+            labels[qid] = None
+            continue
+        if len(rest) < 2 or rest[0] != '"' or rest[-1] != '"':
+            raise RecordError(f"{qid}: the selected label is not quoted")
+        label = rest[1:-1]
+        label = label.removesuffix(RECOMMENDED)
+        kind = QUESTION_KINDS[qid]
+        if label not in CLOSED_LABELS[kind]:
+            raise RecordError(f"{qid}: {label!r} is not in the {kind} label set")
+        labels[qid] = label
+    return {
+        qid
+        for qid, label in labels.items()
+        if label is not None and label == ADMITTING[QUESTION_KINDS[qid]]
+    }
+
+
+def edits_table(raw: bytes) -> dict:
+    """{id: {"kind", "edits", "whole"}} from 64-WOUT-EDITS.json; NoOpEdit for an edit with
+    `new == old` or a whole entry with `new_sha256 == old_sha256`."""
+    try:
+        document = json.loads(raw.decode("utf-8"))
+        questions = document["questions"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise TableError(f"the edits table does not parse: {exc!r}") from exc
+    if document.get("version") != 1 or document.get("start_commit") != START_COMMIT:
+        raise TableError("the edits table is not version 1 at START_COMMIT")
+    table: dict = {}
+    for question in questions:
+        qid = question.get("id")
+        if qid not in QUESTION_KINDS or qid in table:
+            raise TableError(f"question id {qid!r} unknown or repeated")
+        edits = list(question.get("edits") or [])
+        for edit in edits:
+            if edit["new"] == edit["old"]:
+                raise NoOpEdit(f"{qid}: {edit['path']}:{edit['line']} has new == old")
+        whole = question.get("whole")
+        if whole is not None and whole["new_sha256"] == whole["old_sha256"]:
+            raise NoOpEdit(f"{qid}: whole entry {whole['path']} has new_sha256 == old_sha256")
+        table[qid] = {"kind": QUESTION_KINDS[qid], "edits": edits, "whole": whole}
+    return table
+
+
+def committed_admission() -> tuple[set[str], dict]:
+    """(admitted ids, edits table) read at HEAD; both empty while the table is absent."""
+    raw = _blob("HEAD", EDITS_TABLE)
+    if raw is None:
+        return set(), {}
+    table = edits_table(raw)
+    record = _blob("HEAD", RULINGS_RECORD)
+    return (set() if record is None else admitted_ids(record.decode("utf-8"))), table
+
+
+# ---------------------------------------------------------------------------------------------
+# --apply (D64-07)
+# ---------------------------------------------------------------------------------------------
+
+
+def _id_paths(entry_: dict) -> set[str]:
+    paths = {edit["path"] for edit in entry_["edits"]}
+    if entry_["whole"] is not None:
+        paths.add(entry_["whole"]["path"])
+    return paths
+
+
+def table_drift(table: dict, fresh: dict) -> list[str]:
+    """Every file question whose recorded constant edits or whole sha differ from a fresh
+    regeneration."""
+    drift = []
+    for qid, entry_ in sorted(table.items()):
+        if entry_["kind"] != "file":
+            continue
+        recorded = sorted((e["path"], e["line"], e["old"], e["new"]) for e in entry_["edits"])
+        fresh_edits = sorted(
+            (s["path"], s["line"], s["old"], s["new"]) for s in fresh["sites"] if s["id"] == qid
+        )
+        if recorded != fresh_edits:
+            drift.append(f"{qid}: the recorded edits differ from a fresh regeneration")
+        whole = entry_["whole"]
+        if whole is not None:
+            data = fresh["files"].get(whole["path"])
+            recorded_whole = (whole["new_sha256"], whole["new_length"])
+            if data is None or (_sha(data), len(data)) != recorded_whole:
+                drift.append(f"{qid}: {whole['path']} differs from a fresh regeneration")
+    return drift
+
+
+def matching_subsets(path: str, tree: bytes | None, others: set, edits: dict, fresh: dict) -> list:
+    """Every subset T of `others` whose edits, applied to the E63 bytes, give `tree`."""
+    found = []
+    ordered = sorted(others)
+    for size in range(len(ordered) + 1):
+        for subset in itertools.combinations(ordered, size):
+            try:
+                if _path_bytes(path, set(subset), edits, fresh) == tree:
+                    found.append(frozenset(subset))
+            except SiteMismatch:
+                continue
+    return found
+
+
+def apply_plan(ids: list[str], admitted: set, table: dict, fresh: dict, tree: dict) -> dict:
+    """{path: bytes} to write for `ids`; ApplyRefused for anything not admitted, drift, or a
+    touched path whose tree bytes match no single subset of the other admitted ids' edits."""
+    for qid in ids:
+        if qid not in admitted:
+            raise ApplyRefused(f"{qid} is not admitted by the committed record")
+        if qid not in table or not _id_paths(table[qid]):
+            raise ApplyRefused(f"{qid} has no entry in the committed edits table")
+    drift = table_drift(table, fresh)
+    if drift:
+        raise ApplyRefused("drift (a STOP): " + "; ".join(drift))
+    edits = {qid: list(entry_["edits"]) for qid, entry_ in table.items()}
+    planned = {}
+    for path in sorted(set().union(*(_id_paths(table[qid]) for qid in ids))):
+        others = {q for q in admitted if q in table and path in _id_paths(table[q])} - set(ids)
+        matches = matching_subsets(path, tree.get(path), others, edits, fresh)
+        if len(matches) != 1:
+            raise ApplyRefused(f"{path}: the tree matches {len(matches)} subsets of {others}")
+        planned[path] = _path_bytes(path, set(matches[0]) | set(ids), edits, fresh)
+    return planned
+
+
+# ---------------------------------------------------------------------------------------------
+# Output files, the helper-source child (W-A), main()
+# ---------------------------------------------------------------------------------------------
+
+
+def write_out(result: dict, out: Path) -> None:
+    for path, data in result["files"].items():
+        if data is not None:
+            target = out / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+    report = {"start_commit": START_COMMIT, "sites": result["sites"], "whole": result["whole"]}
+    text = json.dumps(report, indent=2, sort_keys=True) + "\n"
+    (out / "regen.json").write_bytes(text.encode("utf-8"))
+
+
+_CHILD_BOOTSTRAP: Final[str] = '''\
+import hashlib
+import importlib.abc
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+root, served_json, work, out = (Path(argument) for argument in sys.argv[1:5])
+sys.path.insert(0, str(root / "src"))
+sys.path.insert(0, str(root / "tests"))
+import aa4_suite_netblock
+
+aa4_suite_netblock.install_network_block()
+paths = json.loads(served_json.read_bytes().decode("utf-8"))
+served = {name: Path(path).read_bytes() for name, path in paths.items()}
+
+
+class Loader(importlib.abc.Loader):
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        origin = str(root / "tests" / (module.__name__ + ".py"))
+        module.__file__ = origin
+        exec(compile(served[module.__name__], origin, "exec"), module.__dict__)
+
+
+class Finder(importlib.abc.MetaPathFinder):
+    def find_spec(self, name, path=None, target=None):
+        if name not in served:
+            return None
+        origin = str(root / "tests" / (name + ".py"))
+        spec = importlib.util.spec_from_loader(name, LOADER, origin=origin)
+        spec.has_location = True
+        return spec
+
+
+LOADER = Loader()
+sys.meta_path.insert(0, Finder())
+import pytest
+import test_ems_v2_output_regen as regen
+
+with pytest.MonkeyPatch.context() as patch:
+    result = regen.regenerate(work, patch)
+regen.write_out(result, out)
+modules = {}
+for name, data in served.items():
+    module = sys.modules.get(name)
+    modules[name] = {
+        "bootstrap_loader": module is not None and module.__loader__ is LOADER,
+        "imported": module is not None,
+        "sha256": hashlib.sha256(data).hexdigest(),
+    }
+report = {
+    "hayes_verify_file": sys.modules["hayes_verify"].__file__,
+    "modules": modules,
+    "netblock_installed": True,
+}
+text = json.dumps(report, indent=2, sort_keys=True) + "\\n"
+(out / "served.json").write_bytes(text.encode("utf-8"))
+'''
+
+
+def helper_source_sets(fresh: dict, table: dict) -> dict[str, dict[str, bytes]]:
+    """W-A: each helper module's E63 bytes, and its all-edits-applied form (every fresh site
+    edit on it plus every N logic edit on it from the committed table)."""
+    edits = [dict(site) for site in fresh["sites"]]
+    for entry_ in table.values():
+        if entry_["kind"] == "node":
+            edits.extend(entry_["edits"])
+    sets: dict[str, dict[str, bytes]] = {"e63": {}, "applied": {}}
+    for name in HELPER_SOURCE_MODULES:
+        path = f"tests/{name}.py"
+        start = start_bytes(path)
+        sets["e63"][name] = start
+        sets["applied"][name] = apply_edits(start, [e for e in edits if e["path"] == path])
+    return sets
+
+
+def run_child(served: dict[str, bytes], base: Path) -> tuple[subprocess.CompletedProcess, Path]:
+    """Regenerate once in a fresh interpreter that serves `served` for those module names."""
+    holder = base / "served"
+    holder.mkdir(parents=True)
+    paths = {}
+    for name, data in served.items():
+        paths[name] = str(holder / f"{name}.bin")
+        Path(paths[name]).write_bytes(data)
+    served_json = base / "served.json"
+    served_json.write_bytes(json.dumps(paths, sort_keys=True).encode("utf-8"))
+    work, out = base / "work", base / "out"
+    work.mkdir()
+    out.mkdir()
+    environment = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    arguments = [str(REPO_ROOT), str(served_json), str(work), str(out)]
+    completed = subprocess.run(
+        [sys.executable, "-c", _CHILD_BOOTSTRAP, *arguments],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        env=environment,
+        timeout=900,
+        check=False,
+    )
+    return completed, out
+
+
+def regen_helper_imports() -> set[str]:
+    """The HELPER_SOURCE_MODULES this module imports directly (by AST)."""
+    tree = ast.parse(Path(__file__).read_bytes().decode("utf-8"))
+    names = set()
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            names |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module is not None:
+            names.add(node.module)
+    return names & set(HELPER_SOURCE_MODULES)
+
+
+def child_problems(completed: subprocess.CompletedProcess, out: Path, served: dict, fresh: dict):
+    """Every way a child run differs from the in-process regeneration or its serving contract."""
+    if completed.returncode != 0:
+        tail = completed.stderr.decode("utf-8", errors="replace")[-3000:]
+        return [f"child exit {completed.returncode}: {tail}"]
+    files = {path: _read_optional(out / path) for path in fresh["files"]}
+    problems = output_problems(files, fresh["files"])
+    report = json.loads((out / "regen.json").read_bytes().decode("utf-8"))
+    if _site_facts(report["sites"]) != _site_facts(fresh["sites"]):
+        problems.append("the child's per-site values differ")
+    served_report = json.loads((out / "served.json").read_bytes().decode("utf-8"))
+    if served_report.get("netblock_installed") is not True:
+        problems.append("the child did not install the network block")
+    try:
+        Path(served_report["hayes_verify_file"]).resolve().relative_to(REPO_ROOT / "src")
+    except (KeyError, ValueError):
+        problems.append(f"hayes_verify came from {served_report.get('hayes_verify_file')!r}")
+    modules = served_report["modules"]
+    for name, data in served.items():
+        fact = modules.get(name, {})
+        if fact.get("sha256") != _sha(data):
+            problems.append(f"{name}: served bytes sha256 differs")
+        if fact.get("imported") and not fact.get("bootstrap_loader"):
+            problems.append(f"{name}: imported, but not through the bootstrap loader")
+    for name in sorted(regen_helper_imports()):
+        if not modules.get(name, {}).get("imported"):
+            problems.append(f"{name}: imported by REGEN, but not imported in the child")
+    return problems
+
+
+def _read_optional(path: Path) -> bytes | None:
+    return path.read_bytes() if path.is_file() else None
+
+
+def _inside_repository(value: str) -> bool:
+    resolved = os.path.normcase(str(Path(os.path.abspath(value)).resolve()))
+    root = os.path.normcase(str(REPO_ROOT.resolve()))
+    return resolved == root or resolved.startswith(root + os.sep)
+
+
+USAGE: Final[str] = (
+    "usage: test_ems_v2_output_regen.py --work <dir> (--out <dir> | --apply <ID>...)"
+)
+
+
+def main(argv: list[str]) -> int:
+    work: str | None = None
+    out: str | None = None
+    ids: list[str] | None = None
+    index = 0
+    while index < len(argv):
+        flag = argv[index]
+        if flag in ("--work", "--out") and index + 1 < len(argv):
+            if flag == "--work":
+                work = argv[index + 1]
+            else:
+                out = argv[index + 1]
+            index += 2
+        elif flag == "--apply" and ids is None:
+            ids = []
+            index += 1
+            while index < len(argv) and not argv[index].startswith("--"):
+                ids.append(argv[index])
+                index += 1
+        else:
+            print(USAGE, file=sys.stderr)
+            return 2
+    if work is None or (out is None) == (ids is None) or ids == []:
+        print(USAGE, file=sys.stderr)
+        return 2
+    for value in (work, out):
+        if value is not None and _inside_repository(value):
+            print(f"refused: {value} is inside the repository", file=sys.stderr)
+            return 2
+    work_dir = Path(work).resolve()
+    work_dir.mkdir(parents=True, exist_ok=True)
+    if out is not None:
+        results = []
+        for name in ("first", "second"):
+            with pytest.MonkeyPatch.context() as patch:
+                target = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=work_dir))
+                results.append(regenerate(target, patch))
+        problems = regeneration_problems(results[0], results[1])
+        if problems:
+            print("refused: two regenerations differ: " + "; ".join(problems), file=sys.stderr)
+            return 1
+        write_out(results[0], Path(out).resolve())
+        print(f"sites {len(results[0]['sites'])}; whole {sorted(results[0]['whole'])}")
+        return 0
+    admitted, table = committed_admission()
+    with pytest.MonkeyPatch.context() as patch:
+        fresh = regenerate(Path(tempfile.mkdtemp(prefix="apply-", dir=work_dir)), patch)
+    tree = {path: _tree_bytes(path) for path in candidate_paths(table)}
+    try:
+        planned = apply_plan(ids, admitted, table, fresh, tree)
+    except ApplyRefused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 3
+    for path, data in planned.items():
+        (REPO_ROOT / path).write_bytes(data)
+        print(f"wrote {path} ({_describe(data)})")
+    return 0
+
+
+# ---------------------------------------------------------------------------------------------
+# D64-03 tests
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def regenerations(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict, dict]:
+    """The module's two in-process regenerations, each on its own MonkeyPatch."""
+    results = []
+    for name in ("first", "second"):
+        with pytest.MonkeyPatch.context() as patch:
+            results.append(regenerate(tmp_path_factory.mktemp(f"regen-{name}"), patch))
+    return results[0], results[1]
+
+
+@pytest.fixture(scope="module")
+def fresh(regenerations: tuple[dict, dict]) -> dict:
+    return regenerations[0]
+
+
+def site_constant_reads(source: str) -> list[str]:
+    """Every Name, Attribute or imported alias in `source` that names an OUTPUTS owning
+    constant (the names may appear only as string data)."""
+    names = {site.constant for site in OUTPUTS}
+    found = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name) and node.id in names:
+            found.append(f"Name {node.id} at line {node.lineno}")
+        elif isinstance(node, ast.Attribute) and node.attr in names:
+            found.append(f"Attribute {node.attr} at line {node.lineno}")
+        elif isinstance(node, ast.alias) and (node.name in names or node.asname in names):
+            found.append(f"alias {node.name}")
+    return found
+
+
+def test_two_regenerations_are_byte_identical(regenerations: tuple[dict, dict]) -> None:
+    first, second = regenerations
+    assert regeneration_problems(first, second) == []
+    assert _site_facts(first["sites"]) == _site_facts(second["sites"])
+    assert len(first["sites"]) == len(OUTPUTS) == 49
+    assert len({(s["path"], s["line"]) for s in first["sites"]}) == 49
+    assert sorted(first["files"]) == sorted(set(_WHOLE_OWNER) | set(module_paths()))
+
+
+def test_every_admitted_output_equals_a_fresh_regeneration(fresh: dict) -> None:
+    admitted, table = committed_admission()
+    expected = expected_tree(admitted, fresh, table)
+    actual = {path: _tree_bytes(path) for path in expected}
+    assert output_problems(actual, expected) == []
+    if not admitted:
+        assert expected == {path: start_bytes(path) for path in expected}
+        assert expected[NEWGOLD] is None
+
+
+def test_the_fresh_regeneration_check_is_load_bearing(fresh: dict) -> None:
+    admitted = {"W02", "W04"}
+    tree = expected_tree(admitted, fresh, {})
+    assert output_problems(tree, expected_tree(admitted, fresh, {})) == []
+    flipped = copy.deepcopy(fresh)
+    data = bytearray(flipped["files"][TERMINAL_GOLDEN])
+    data[len(data) // 2] ^= 0x01
+    flipped["files"][TERMINAL_GOLDEN] = bytes(data)
+    problems = output_problems(tree, expected_tree(admitted, flipped, {}))
+    assert [p.split(":")[0] for p in problems] == [TERMINAL_GOLDEN], problems
+    changed = copy.deepcopy(fresh)
+    [site] = [s for s in changed["sites"] if (s["path"], s["line"]) == (REPLAY, 62)]
+    at = len(_TS)
+    digit = "0" if site["new"][at] != "0" else "1"
+    site["new"] = site["new"][:at] + digit + site["new"][at + 1 :]
+    problems = output_problems(tree, expected_tree(admitted, changed, {}))
+    assert [p.split(":")[0] for p in problems] == [REPLAY], problems
+
+
+def test_the_site_check_accepts_any_subset_of_applied_edits(fresh: dict) -> None:
+    w_ids = sorted({site["id"] for site in fresh["sites"]} | set(_WHOLE_OWNER.values()))
+    assert w_ids == [f"W{k:02d}" for k in range(1, 15)]
+    subsets = [set(), set(w_ids)] + [{qid} for qid in w_ids]
+    for subset in subsets:
+        tree = expected_tree(subset, fresh, {})
+        assert output_problems(tree, expected_tree(subset, fresh, {})) == [], subset
+        for qid in w_ids:
+            other = subset ^ {qid}
+            assert output_problems(tree, expected_tree(other, fresh, {})) != [], (subset, qid)
+    partial = expected_tree(set(), fresh, {})
+    w07 = [s for s in fresh["sites"] if s["id"] == "W07" and s["line"] != 3960]
+    partial[CRASH] = apply_edits(start_bytes(CRASH), w07)
+    rejected = output_problems(partial, expected_tree({"W07"}, fresh, {}))
+    assert [problem.split(":")[0] for problem in rejected] == [CRASH], rejected
+    assert output_problems(partial, expected_tree(set(), fresh, {})) != []
+
+
+def test_duplicate_site_lines_are_edited_by_position(fresh: dict) -> None:
+    start = start_bytes(CRASH)
+    old_lines = start.decode("utf-8").split("\n")
+    assert old_lines[3959] == old_lines[3891]
+    [site] = [s for s in fresh["sites"] if (s["path"], s["line"]) == (CRASH, 3960)]
+    assert site["new"] != site["old"]
+    new_lines = apply_edits(start, [site]).decode("utf-8").split("\n")
+    assert new_lines[3959] == site["new"]
+    assert new_lines[3891] == old_lines[3891]
+    assert [i for i, (a, b) in enumerate(zip(old_lines, new_lines)) if a != b] == [3959]
+    text = start.decode("utf-8")
+    for literal, count in ((_L948, 10), (_LDF4, 5), (_L106, 5)):
+        table_count = sum(1 for s in OUTPUTS if (s.path, s.literal) == (CRASH, literal))
+        assert text.count(literal) == table_count == count, literal[:8]
+
+
+def _answered_record(labels: dict[str, str]) -> str:
+    sections = []
+    for qid in QUESTION_KINDS:
+        label = labels[qid]
+        selected = SELECTED + (NOT_RULED if label == NOT_RULED else f'"{label}"')
+        sections.append(
+            f"## {qid} -- some/path\n\n"
+            f"**Asked:** 2026-11-24, by the orchestrator's own AskUserQuestion, batch 1.\n\n"
+            f'**Question as asked (verbatim):** "question {qid}"\n\n'
+            f"{selected}\n\n**Free-text notes (verbatim):** none\n"
+        )
+    return "# record\n\n" + "\n".join(sections)
+
+
+def test_the_admitted_set_is_read_from_an_answered_record() -> None:
+    labels = {qid: {"file": "Keep old", "packet": "Keep old", "node": "Keep red"}[kind]
+              for qid, kind in QUESTION_KINDS.items()}
+    labels.update({"W09": "Accept", "W02": "Keep old", "N01": "Rewrite (Recommended)"})
+    labels.update({"P01": "Stop", "N07": NOT_RULED})
+    text = _answered_record(labels)
+    assert admitted_ids(text) == {"W09", "N01"}
+    with pytest.raises(RecordError):
+        admitted_ids(_answered_record({**labels, "W05": "Approve"}))
+    duplicated = text + "\n## W04 -- again\n\n" + SELECTED + '"Accept"\n'
+    with pytest.raises(RecordError):
+        admitted_ids(duplicated)
+    with pytest.raises(RecordError):
+        admitted_ids(_answered_record({**labels, "P01": "Accept"}))
+
+
+def test_apply_refuses_an_edit_whose_old_line_is_not_at_its_line(fresh: dict) -> None:
+    start = start_bytes(CRASH)
+    [site] = [s for s in fresh["sites"] if (s["path"], s["line"]) == (CRASH, 3960)]
+    [first] = [s for s in fresh["sites"] if (s["path"], s["line"]) == (CRASH, 456)]
+    with pytest.raises(SiteMismatch):
+        apply_edits(start, [{**site, "line": 456}])
+    with pytest.raises(SiteMismatch):
+        apply_edits(start, [{**first, "line": 457}])
+    with pytest.raises(SiteMismatch):
+        apply_edits(start, [site, {**site, "new": site["new"] + " "}])
+    with pytest.raises(SiteMismatch):
+        apply_edits(apply_edits(start, [site]), [site])
+    table = {"W07": {"kind": "file", "edits": [s for s in fresh["sites"] if s["id"] == "W07"],
+                     "whole": None}}
+    edits = {"W07": table["W07"]["edits"]}
+    assert matching_subsets(CRASH, start, {"W07"}, edits, fresh) == [frozenset()]
+    garbage = start + b"# planted\n"
+    assert matching_subsets(CRASH, garbage, {"W07"}, edits, fresh) == []
+    with pytest.raises(ApplyRefused):
+        apply_plan(["W07"], {"W07"}, table, fresh, {CRASH: garbage})
+    assert apply_plan(["W07"], {"W07"}, table, fresh, {CRASH: start}) == {
+        CRASH: expected_tree({"W07"}, fresh, {})[CRASH]
+    }
+    with pytest.raises(ApplyRefused):
+        apply_plan(["W07"], set(), table, fresh, {CRASH: start})
+    base = {"version": 1, "start_commit": START_COMMIT}
+    noop_edit = {**base, "questions": [{"id": "W07", "edits": [{**site, "new": site["old"]}],
+                                        "whole": None}]}
+    with pytest.raises(NoOpEdit):
+        edits_table(json.dumps(noop_edit).encode("utf-8"))
+    noop_whole = {**base, "questions": [{"id": "W02", "edits": [], "whole": {
+        "path": TERMINAL_GOLDEN, "old_sha256": "a" * 64, "old_length": 1,
+        "new_sha256": "a" * 64, "new_length": 1}}]}
+    with pytest.raises(NoOpEdit):
+        edits_table(json.dumps(noop_whole).encode("utf-8"))
+
+
+def test_the_site_table_excludes_the_same_literal_sites() -> None:
+    for site in OUTPUTS:
+        assert site.path not in SAME_LITERAL_EXCLUDED, site
+        assert not site.path.startswith("docs/demo3/"), site
+    assert all(not path.startswith("docs/demo3/") for path in _WHOLE_OWNER)
+    per_module: dict[tuple[str, str], int] = {}
+    for site in OUTPUTS:
+        if site.literal is not None:
+            per_module[(site.path, site.literal)] = per_module.get((site.path, site.literal), 0) + 1
+    assert sum(per_module.values()) == 48
+    for (path, literal), count in sorted(per_module.items()):
+        assert start_bytes(path).decode("utf-8").count(literal) == count, (path, literal[:8])
+    for site in OUTPUTS:
+        lines = start_bytes(site.path).decode("utf-8").split("\n")
+        assert lines[site.line - 1] == site.old, (site.path, site.line)
+
+
+def test_the_generator_reads_no_site_constant() -> None:
+    source = Path(__file__).read_bytes().decode("utf-8")
+    assert site_constant_reads(source) == []
+    planted = source + "\n_planted = crash_tests.VERIFY_TERMINAL_SHA256\n"
+    assert len(site_constant_reads(planted)) == 1
+
+
+def test_main_refuses_a_directory_inside_the_repository(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def refusing(*_arguments: object, **_keywords: object) -> dict:
+        raise AssertionError("regenerate ran")
+
+    monkeypatch.setattr(sys.modules[__name__], "regenerate", refusing)
+    inside = REPO_ROOT / "64-03-refusal-probe"
+    assert not inside.exists()
+    assert main(["--out", str(inside), "--work", str(tmp_path / "work")]) == 2
+    assert main(["--out", str(tmp_path / "out"), "--work", str(inside)]) == 2
+    assert main(["--work", str(inside), "--apply", "W01"]) == 2
+    assert not inside.exists()
+    assert not (tmp_path / "out").exists() and not (tmp_path / "work").exists()
+
+
+def test_the_generator_runs_offline_through_the_run_service(fresh: dict) -> None:
+    assert getattr(sys, NETBLOCK_FLAG, False) is True
+    record = json.loads(fresh["files"][TERMINAL_GOLDEN])
+    assert record["record_kind"] == "RUN_SERVICE_TERMINAL_RECORD"
+    assert record["terminal_state"] == "SEALED"
+    rows = record["control_accounting"]
+    assert len(rows) == 21
+    assert {row["accounting_state"] for row in rows} == {"EVALUATED"}
+    assert record["package_sha256"] == _sha(fresh["files"][NEWGOLD])
+
+
+def test_the_regeneration_does_not_depend_on_the_helper_modules_edits(
+    fresh: dict, tmp_path: Path
+) -> None:
+    _admitted, table = committed_admission()
+    sets = helper_source_sets(fresh, table)
+    name = "test_run_service_entry"
+    assert sets["applied"][name] != sets["e63"][name]
+    assert regen_helper_imports() >= {"test_run_service_entry", "test_run_service_crash_matrix"}
+    for label, served in sets.items():
+        completed, out = run_child(served, tmp_path / label)
+        assert child_problems(completed, out, served, fresh) == [], label
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

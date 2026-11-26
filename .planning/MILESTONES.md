@@ -1,5 +1,45 @@
 # Milestones
 
+## v6.5 EMS 2.0.3 Wiring (Shipped: 2026-11-26)
+
+**Phases completed:** 4 phases (62, 63, 64, 64.1), 37 plans
+**Requirements:** 8/8 ticked (WGOV-01, WBLD-01, WREC-01, WBIND-01, WSPLIT-01, WGATE-01, WOUT-01, WREG-01)
+**Timeline:** 2026-11-22 → 2026-11-26, 192 commits from `v6.4` to d4f4d8d01f (the close commit not counted); close commit: see tag v6.5 (local, annotated, not pushed)
+**Audit:** two rounds; the close rests on round 2. Round 2: `v6.5-MILESTONE-AUDIT-R2.md` (audited at d5117d49aa, committed at 2ada93fc22) — status `tech_debt`, no gaps; phases 4/4 passed (62 5/5, 63 5/5, 64 5/5, 64.1 4/4); requirements 8/8 `[x]` and Complete (strict 3-source matrix 0/8 satisfied, 8/8 partial on SUMMARY metadata only, META-65); integration 9/9 + 1 new; flows 3/3; Nyquist partial for 62, 63, 64 and 64.1; three items needing a ruling, ruled R2-1..3 (091d5f9139). Round 1: `v6.5-MILESTONE-AUDIT.md` (audited at 9314d6e901, committed at d12510c50b) — status `tech_debt`; its N07 item was ruled a gap against WBIND-01 at A1 (5f26a80403) and closed by Phase 64.1. Round 1 is not edited, because A1 cites it; neither audit is edited or moved
+
+**Delivered:** on fixtures only (start ruling Q1), the run service now resolves applicability from EMS 2.0.3 instead
+of the v1 authority at 62a8955 (Q2, Q3), and the 21 approved controls reach their evaluators: the v6.5 dispatch rule
+and seam check with a baseline (WGOV-01); the offline `ems_v2_run_records` builder, stamp `EMS_AUTHORITY` and code
+mapping ruled by the developer (D62-01, D62-02), writing the same 8-key records (WBLD-01); the records file
+re-derived byte-for-byte (f1570977) and installed over `PINNED_APPLICABILITY_RECORDS.json` (WREC-01); the run service
+bound only to 1544dc1, the v2 path and blob e8637ed0aa, with the v1 bytes and the v1 citation each refused by a named
+stop (WBIND-01); the profile/authority split recorded and tested, profile 347364b8 unchanged (WSPLIT-01); the
+not-wired gate narrowed to the builder (WGATE-01); every changed output ruled per file by the developer (WOUT-01;
+W01..W14, P01, N01..N07); and the full governed suite run once at F 2fa5dfca9d with 11 findings ruled per test, then
+once more at F641 bd3d77e483 with FINDINGS 0 (WREG-01). Phase 64.1 closed the A1 gap: a verify over a miscited
+applicability set seals FAILED, and resume is BLOCKED. No live run, network, push, merge or `../ems` change by an
+agent. CLAUDE.md § Scope is unamended; the developer's uncommitted CLAUDE.md swap and the other modified tracked paths
+stay uncommitted (porcelain 268 at every audit check).
+
+**Rulings:** start Q0-Q13; D62-01..05, R62-01..03, R62-B1, R62-S1, R62E-01..03; D63-01..05, R63-01..04, P1, F1-F6, N1,
+RV1-RV25; D64-01..14, R64-01..07 (R64-05 an agent pick), S1, W01..W14, P01, N01..N07, S2, B1, B2, F01..F11,
+G00..G03; audit A1 "Unacceptable: insert 64.1 (Recommended)"; D64.1-01..03, R641-E1, R641-E2; round-2 R2-1 META-65
+"Carry as debt (Recommended)", R2-2 Nyquist "Carry as debt (Recommended)", R2-3 FINISH_SEAL "Outside A1, carry as
+debt". Close rulings (d4f4d8d01f): C1 "Close by hand (Recommended)"; C2 "Local annotated v6.5 tag (Recommended)"; C3
+tech debt "Close, carry as listed (Recommended)"; C4 open artifacts "Note in rulings only (Recommended)".
+
+**Known gaps at close:** META-65 (R2-1; no SUMMARY changed), Nyquist frontmatter (R2-2; discovery only, no
+VALIDATION file changed) and FINISH_SEAL scope (R2-3; outside A1, a miscited set supplied at FINISH_SEAL still
+finishes). CR641-W1/W2 and CR641-I1..I4, carried under R641-E2. Tech debt carried by C3 exactly as the round-2 audit
+lists it: the round-1 milestone-wide items (the F run's 15 reds ruled not fixed, the F2 shard counts, the
+demo1a_profile_boundaries reds, the superseded 62/63 dispatch checks, the CHECK64 v1 self-test D7 tree-dependence);
+the 15 BASELINED reds at F641 (the suite is not green); CHECK64R2 superseded by CHECK641; the round-1 Phase 62, 63
+and 64 items; and for Phase 64.1 the CR641 items, Integration Notes 3-5 and the 64.1-04 run disclosures. The 13
+audit-open items predate v6.5 and are listed in `v6.5-CLOSE-RULINGS.md` only (C4). Not decided at the close: the next
+milestone, and any run authorization. The full list is in the audits and the archive.
+
+**Archive:** `milestones/v6.5-ROADMAP.md`, `milestones/v6.5-REQUIREMENTS.md`; close rulings `v6.5-CLOSE-RULINGS.md`; audits `v6.5-MILESTONE-AUDIT.md`, `v6.5-MILESTONE-AUDIT-R2.md`; audit rulings `v6.5-AUDIT-RULINGS.md`, `v6.5-AUDIT-R2-RULINGS.md`. Next milestone: undecided.
+
 ## v6.4 EMS 2.0.3 Decision Reader (Shipped: 2026-11-22)
 
 **Phases completed:** 3 phases (59-61), 36 plans

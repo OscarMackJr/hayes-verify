@@ -1,0 +1,32 @@
+# 65-WREG-EXPECTED: pre-registered before shard 1 (plan 65-02 Task 1, D65-08 step 2); written by script from the measured collection and committed records; rules on nothing
+# BASELINE: 64.1-WREG-BASELINE-F.txt (the Phase 64 F run 2fa5dfca9d, node level), the reference before-state for D65-09; F641 (bd3d77e483) classified FINDINGS 0 against it (64.1-WREG-RESULT.md)
+# PRIOR: the 15 F641 reds, node level (shard-2 x2, shard-3 x7, shard-5 x3, shard-6 x3), must stay red; one now passing is a FINDING (CLASS.prior_green, D65-09)
+# NAMED: the eight 64.1 NAMED nodes, carried from 64.1-WREG-EXPECTED.txt, all must be PASSED
+# BY CONSTRUCTION: no existing test changes outcome before the first DDEBT commit (only .planning/ changed since fdd84a4be9; .planning/v6.6-DISPATCH-CHECK.py.txt is new). Expected changed outcomes of existing tests: none
+# CARRIED: none (CARRIED_SHA256 = _sha([]))
+# WATCH (not expected changes; any change is a FINDING for the developer): the two PRIOR tests/test_demo0_summary.py nodes read live ../ems HEAD (R62-B1); the two tests/test_demo0_terminal_determinism.py subprocess nodes (Modern Standby); tests/test_lint_line_length_regression.py (65-01's check was renamed to .planning/v6.6-DISPATCH-CHECK.py.txt by developer ruling after it turned this test red; green at 332b229740); tests/test_run_service_crash_matrix.py::test_every_swept_src_file_matches_its_head_blob
+# COLLECTED 57,1534,1627,1498,1305,3374
+# WHOLE 9395
+PRIOR tests/test_demo0_source_classifier.py::test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible ## F641 red, shard-6
+PRIOR tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected ## F641 red, shard-2
+PRIOR tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value ## F641 red, shard-2
+PRIOR tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest ## F641 red, shard-3
+PRIOR tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces ## F641 red, shard-6
+PRIOR tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify ## F641 red, shard-6
+PRIOR tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set ## F641 red, shard-5
+PRIOR tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set ## F641 red, shard-5
+PRIOR tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record ## F641 red, shard-3
+PRIOR tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim ## F641 red, shard-3
+PRIOR tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch ## F641 red, shard-3
+PRIOR tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build ## F641 red, shard-5
+NAMED tests/test_ems_v2_output_regen.py::test_admitted_ids_refuses_a_malformed_heading ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_apply_refuses_a_halting_record ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_main_apply_refuses_a_halting_record_before_regenerating ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_the_committed_record_does_not_halt_and_admits_21_ids ## 64-13, after F (35d9030fea)
+NAMED tests/test_ems_v2_output_regen.py::test_the_halt_reasons_name_stop_not_ruled_and_malformed_headings ## 64-13, after F (35d9030fea)
+NAMED tests/test_run_service_applicability_pin.py::test_resume_over_miscited_applicability_records_is_blocked_not_bound ## RESUME guard, planner proposal (64.1-RESEARCH.md M3)
+NAMED tests/test_run_service_applicability_pin.py::test_the_verify_applicability_binding_check_is_load_bearing ## D64.1-02
+NAMED tests/test_run_service_applicability_pin.py::test_verify_over_miscited_applicability_records_seals_failed_interrupted ## D64.1-02
+PRIOR tests/test_suite_shard_partition.py::test_the_recorded_collected_counts_sum_and_clear_the_ast_floor ## F641 red, shard-3
+PRIOR tests/test_v62_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs ## F641 red, shard-3
+PRIOR tests/test_v62_closing_packet.py::test_the_committed_packet_passes_every_sweep ## F641 red, shard-3

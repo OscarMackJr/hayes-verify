@@ -407,7 +407,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [x] **Phase 64: Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite** - Every changed
   expected and golden output is ruled per file at a blocking checkpoint, WREG-01 is verified, and the
   full governed suite runs once before the audit
-- [ ] **Phase 64.1: Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED)** - A verify or
+- [x] **Phase 64.1: Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED)** - A verify or
   resume over a miscited applicability records set ends in a governed stop, not SEALED (audit ruling A1)
 
 ### 📋 Deferred — not yet planned
@@ -2959,10 +2959,10 @@ planning picks are agent picks under the developer's 'continue unattended using 
 plan-checker passed round 2 (round 1: 4 blockers, 6 warnings fixed); plans P0 874c18d516
 
 Plans:
-- [ ] 64.1-01-PLAN.md -- CHECK641 dispatch check (64.1 plan-name admission) and node-level F baseline 64.1-WREG-BASELINE-F.txt (WREG-01)
-- [ ] 64.1-02-PLAN.md -- STOPTEST/LEGTEST/RESUMETEST first (RED), then one _applicability_bound clause in _verified_rebuild; targeted compare vs F (WBIND-01, WREG-01)
-- [ ] 64.1-03-PLAN.md -- pre-registration: 64.1-WREG-EXPECTED.txt and classifier CLASS641, committed alone before shard 1 (WREG-01)
-- [ ] 64.1-04-PLAN.md -- full governed suite once, classify, run record and SC4 evidence, per-test rulings checkpoint -- orchestrator-run (WBIND-01, WREG-01)
+- [x] 64.1-01-PLAN.md -- CHECK641 dispatch check (64.1 plan-name admission) and node-level F baseline 64.1-WREG-BASELINE-F.txt (WREG-01)
+- [x] 64.1-02-PLAN.md -- STOPTEST/LEGTEST/RESUMETEST first (RED), then one _applicability_bound clause in _verified_rebuild; targeted compare vs F (WBIND-01, WREG-01)
+- [x] 64.1-03-PLAN.md -- pre-registration: 64.1-WREG-EXPECTED.txt and classifier CLASS641, committed alone before shard 1 (WREG-01)
+- [x] 64.1-04-PLAN.md -- full governed suite once, classify, run record and SC4 evidence, per-test rulings checkpoint -- orchestrator-run (WBIND-01, WREG-01)
 
 ## Progress
 
@@ -3035,7 +3035,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 62. Translation -- Dispatch Rule, ems_v2_run_records Builder & 2.0.3 Records File | v6.5 | 8/8 | Complete | 2026-11-23 |
 | 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 10/10 | Complete | 2026-11-24 |
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
-| 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 0/4 | Planned | - |
+| 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

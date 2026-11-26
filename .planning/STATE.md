@@ -3,18 +3,18 @@ gsd_state_version: "1.0"
 milestone: v6.5
 milestone_name: EMS 2.0.3 Wiring
 status: executing
-stopped_at: Phase 64.1 PLANNED 2026-11-25 (/gsd-plan-phase 64.1; developer chose research first, then 'continue unattended using recommended actions' -- agent picks marked): 4 plans 64.1-01..04, 4 strictly sequential waves; 64.1-04 (full suite once, per-test rulings) orchestrator-run, not autonomous; research aee6c1f6df (RESUME with the miscite plant measured BLOCKED SVC_APPLICABILITY_NOT_BOUND exit 30, no STOP; VERIFY reproduces A1 SEALED); agent picks: Option A clause in _verified_rebuild, tests in tests/test_run_service_applicability_pin.py (resume file is outside the seam and a regen candidate), CHECK641 copy with no dispatch-rule append (that edit would need a ruling), RESUMETEST guard; plan-checker passed round 2 (round 1: 4B/6W fixed); 32 threat rows audited every-row; plans P0 874c18d516; next - /gsd-execute-phase 64.1 (64.1-01 first: the F-run outputs live only in another session's scratch). Previously: v6.5 audit d12510c50b (tech_debt), then audit ruling A1 5f26a80403 ruled N07 'Unacceptable: insert 64.1 (Recommended)'; Phase 64.1 inserted by hand 2026-11-25; context 823db3c3ba (D64.1-01..03)
+stopped_at: Phase 64.1 COMPLETE 2026-11-25 (/gsd-execute-phase 64.1; no execute delegation, every checkpoint asked): 4/4 plans; 64.1-01 CHECK641 + BASEF, 64.1-02 VERIFY seals FAILED on a miscited applicability set (C641-T 1c79be439b RED, C641-S 4925b5da4d), 64.1-03 EV641-K d0f911ae80, 64.1-04 full governed suite once at F641 bd3d77e483 (shutdown during shard 3; R641-E1 'Continue same run (Recommended)'; shards 2+3 re-run clean), FINDINGS 0, no question put (EV641-E 1e26fc3199); code review 64.1-REVIEW.md a10c20cc66 0 critical, CR641-W1/W2 + I1-I4 carried under R641-E2 'Carry as debt, verify now' (7cc4633dcc); 64.1-VERIFICATION.md passed 4/4 (ec13ee85f1); WBIND-01, WREG-01 rows amended; next - /gsd-audit-milestone v6.5 (re-audit after the A1 gap). Previously: Phase 64.1 PLANNED 2026-11-25 (/gsd-plan-phase 64.1; developer chose research first, then 'continue unattended using recommended actions' -- agent picks marked): 4 plans 64.1-01..04, 4 strictly sequential waves; 64.1-04 (full suite once, per-test rulings) orchestrator-run, not autonomous; research aee6c1f6df (RESUME with the miscite plant measured BLOCKED SVC_APPLICABILITY_NOT_BOUND exit 30, no STOP; VERIFY reproduces A1 SEALED); agent picks: Option A clause in _verified_rebuild, tests in tests/test_run_service_applicability_pin.py (resume file is outside the seam and a regen candidate), CHECK641 copy with no dispatch-rule append (that edit would need a ruling), RESUMETEST guard; plan-checker passed round 2 (round 1: 4B/6W fixed); 32 threat rows audited every-row; plans P0 874c18d516; next - /gsd-execute-phase 64.1 (64.1-01 first: the F-run outputs live only in another session's scratch). Previously: v6.5 audit d12510c50b (tech_debt), then audit ruling A1 5f26a80403 ruled N07 'Unacceptable: insert 64.1 (Recommended)'; Phase 64.1 inserted by hand 2026-11-25; context 823db3c3ba (D64.1-01..03)
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-25
-last_activity_desc: Phase 64.1 planned (4 plans, P0 874c18d516); next /gsd-execute-phase 64.1.
+last_activity_desc: Phase 64.1 complete (4/4, verified 4/4); next /gsd-audit-milestone v6.5.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 37
-  completed_plans: 33
-  percent: 75
+  completed_plans: 37
+  percent: 100
 # v6.5 opened 2026-11-22: progress derived by hand -- phases 62-64 ruled at Q8 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-22: v6.5 roadmap approved (Q13), phases 62-64 (3), plans TBD -> total_phases 3, plans 0/0, percent 0.
 # 2026-11-22: Phase 62 planned, 5 plans (62-01..05) -> plans 0/5; percent unchanged (phases).
@@ -25,6 +25,7 @@ progress:
 # 2026-11-25: gap plans 64-11..64-15 added after code review (64-REVIEW.md) -> plans 18/33; all 15 executed; Phase 64 Complete (15/15, ROADMAP Progress row; 64-VERIFICATION.md passed 5/5, 8b24ea13c4) -> completed_phases 3 of 3, plans 33/33, percent 100.
 # 2026-11-25: v6.5 audit d12510c50b (tech_debt); ruling A1 (5f26a80403) made N07 a gap against WBIND-01 -> Phase 64.1 inserted by hand, plans TBD -> total_phases 4, completed_phases 3, plans 33/33, percent 3/4 = 75.
 # 2026-11-25: Phase 64.1 planned, 4 plans (64.1-01..04) -> plans 33/37; percent unchanged (phases).
+# 2026-11-25: 64.1-01..04 executed; Phase 64.1 Complete (4/4, ROADMAP Progress row; 64.1-VERIFICATION.md passed 4/4, ec13ee85f1) -> completed_phases 4 of 4, plans 37/37, percent 100.
 # The v6.4 derivation below is history (shipped 3/3, 36/36).
 # v6.4 opened 2026-11-20: progress derived by hand -- phases 59-61 ruled at Q12 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-20: Phase 59 planned, 6 plans (59-01..06) -> plans 0/6; percent unchanged (phases).
@@ -359,10 +360,10 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: 64.1 of 62-64.1 (Close Gap -- WBIND-01 Verify-Path Citation Binding, INSERTED) -- planned; 62, 63, 64 complete (64-VERIFICATION.md passed 5/5, 8b24ea13c4)
-Plan: 0 of 4 executed (64.1-01..04 planned, P0 874c18d516; 64.1-04 orchestrator-run); Phase 64 15 of 15 executed
-Status: v6.5 audit tech_debt (d12510c50b); N07 ruled a gap against WBIND-01 (A1, 5f26a80403); Phase 64.1 context 823db3c3ba, planned 874c18d516; next /gsd-execute-phase 64.1
-Last activity: 2026-11-25 — Phase 64.1 discussed and planned (4 plans)
+Phase: 64.1 of 62-64.1 (Close Gap -- WBIND-01 Verify-Path Citation Binding, INSERTED) -- complete (4/4; 64.1-VERIFICATION.md passed 4/4, ec13ee85f1); all four v6.5 phases complete
+Plan: 4 of 4 executed (64.1-04 orchestrator-run, full governed suite at F641 bd3d77e483, FINDINGS 0); code review 64.1-REVIEW.md 0 critical, CR641 items carried (R641-E2)
+Status: Phase 64.1 complete; the A1 gap is closed; ready for /gsd-audit-milestone v6.5 (re-audit)
+Last activity: 2026-11-25 — Phase 64.1 executed (resumed full suite after a shutdown), reviewed and verified
 
 *Prior position (v6.4), retained as written; it records the v6.4 close:*
 

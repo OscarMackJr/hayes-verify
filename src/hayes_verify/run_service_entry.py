@@ -1431,6 +1431,15 @@ def _existing_run(
                 **_retained_keyword(retained_set_directory),
             )
         if action == recovery.FINISH_SEAL:
+            # D65-01, D65-02 (DDEBT-01): refuse before either arm; nothing is written; the run
+            # stays open for a later invocation with the bound set.
+            if (
+                globals()["_applicability_bound"](
+                    applicability_records, manifest, fixture_directory
+                )
+                is not True
+            ):
+                return _envelope(reason_code=terminal.SVC_APPLICABILITY_NOT_BOUND)
             # D44-14: a durable terminal record is finished by the final event citing it, at
             # its own `sealed_at_utc`; it is never re-sealed.
             terminal_bytes = found["terminal"]

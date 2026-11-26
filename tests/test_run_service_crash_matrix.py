@@ -2322,6 +2322,11 @@ def _seal_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dict:
     return {}
 
 
+# R65-01 (DDEBT-01): the SEAL_TABLE rows (matrix row id `row[0]`, never `_seal_key`'s publish
+# index) whose next invocation finishes with `_run`'s bound default set; the invocation that
+# builds their BLOCKED record keeps the seam set.
+R65_01_BOUND_FINISH_ROWS: Final[frozenset[int]] = frozenset({46, 47})
+
 # The per-table values the generic seal helpers below read.
 SEAL_TABLE: Final[dict] = {
     "starts": SEAL_STARTS,
@@ -2473,7 +2478,14 @@ def drive_seal_row(
     envelope = _run(
         store_root,
         repository_root,
-        **_seal_arguments(table, path, roots, overrides, sealing=False),
+        **{
+            key: value
+            for key, value in _seal_arguments(
+                table, path, roots, overrides, sealing=False
+            ).items()
+            # R65-01 (DDEBT-01): rows 46/47 finish with `_run`'s bound default set.
+            if not (key == "applicability_records" and row[0] in R65_01_BOUND_FINISH_ROWS)
+        },
     )
     monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
 
@@ -4457,6 +4469,10 @@ def _extra_seal_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dic
     after `terminal.json`) and `finish_failed` (a fresh run sealed FAILED by the R43-04 handler,
     crashed after `terminal.json`); returns the overrides of every later invocation.
 
+    R65-01 (DDEBT-01): for `finish_blocked` only the set-up invocation that builds the BLOCKED
+    record takes the seam records; every later invocation gets `{}`, so it finishes with `_run`'s
+    bound default set.
+
     The rebindings go through a local MonkeyPatch, undone in `finally`. Then no binding of
     `entry`, `store` or `fixture_run` may differ from the set-up's entry (T-44-75)."""
     before = tuple(dict(vars(module)) for module in SNAPSHOT_MODULES)
@@ -4464,7 +4480,7 @@ def _extra_seal_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dic
     patch = pytest.MonkeyPatch()
     try:
         if path == "finish_blocked":
-            overrides = {
+            seam_overrides = {
                 "applicability_records": seam_applicability_records(sorted(PINNED_RECORDS))
             }
             patch.setattr(store, "_publish_exclusive", crashing_seam(1, "after", []))
@@ -4474,7 +4490,7 @@ def _extra_seal_set_up(path: str, roots: dict[str, Path], tmp_path: Path) -> dic
                     roots["repository_root"],
                     now="2026-10-17T12:00:07Z",
                     consumed_ids=store.read_consumed_ids(**roots),
-                    **overrides,
+                    **seam_overrides,
                 )
         elif path == "finish_failed":
             patch.setattr(fixture_run, "build_document", _raise_planted_uncoded_error)
@@ -5628,7 +5644,14 @@ def drive_seal_row_with_the_next_tree_checked(
     envelope = _run(
         store_root,
         repository_root,
-        **_seal_arguments(table, path, roots, overrides, sealing=False),
+        **{
+            key: value
+            for key, value in _seal_arguments(
+                table, path, roots, overrides, sealing=False
+            ).items()
+            # R65-01 (DDEBT-01): rows 46/47 finish with `_run`'s bound default set.
+            if not (key == "applicability_records" and row[0] in R65_01_BOUND_FINISH_ROWS)
+        },
     )
     monkeypatch.setattr(store, "_publish_exclusive", REAL_PUBLISH)
     after_next = _case_tree_entries(repository_root)

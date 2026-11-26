@@ -1,20 +1,22 @@
 ---
 gsd_state_version: "1.0"
-milestone: v6.5
-milestone_name: EMS 2.0.3 Wiring
-status: milestone_complete
-stopped_at: v6.5 SHIPPED 2026-11-26 -- closed by hand on /gsd-complete-milestone v6.5 and rulings C1-C4 (.planning/v6.5-CLOSE-RULINGS.md, d4f4d8d01f); audit R2 tech_debt 2ada93fc22; R2-1..3 (091d5f9139); local annotated tag v6.5, not pushed; META-65, Nyquist, FINISH_SEAL, CR641 items and the audit's tech debt carried; no milestone open. Previously: Phase 64.1 COMPLETE 2026-11-25 (/gsd-execute-phase 64.1; no execute delegation, every checkpoint asked): 4/4 plans; 64.1-01 CHECK641 + BASEF, 64.1-02 VERIFY seals FAILED on a miscited applicability set (C641-T 1c79be439b RED, C641-S 4925b5da4d), 64.1-03 EV641-K d0f911ae80, 64.1-04 full governed suite once at F641 bd3d77e483 (shutdown during shard 3; R641-E1 'Continue same run (Recommended)'; shards 2+3 re-run clean), FINDINGS 0, no question put (EV641-E 1e26fc3199); code review 64.1-REVIEW.md a10c20cc66 0 critical, CR641-W1/W2 + I1-I4 carried under R641-E2 'Carry as debt, verify now' (7cc4633dcc); 64.1-VERIFICATION.md passed 4/4 (ec13ee85f1); WBIND-01, WREG-01 rows amended; next - /gsd-audit-milestone v6.5 (re-audit after the A1 gap). Previously: Phase 64.1 PLANNED 2026-11-25 (/gsd-plan-phase 64.1; developer chose research first, then 'continue unattended using recommended actions' -- agent picks marked): 4 plans 64.1-01..04, 4 strictly sequential waves; 64.1-04 (full suite once, per-test rulings) orchestrator-run, not autonomous; research aee6c1f6df (RESUME with the miscite plant measured BLOCKED SVC_APPLICABILITY_NOT_BOUND exit 30, no STOP; VERIFY reproduces A1 SEALED); agent picks: Option A clause in _verified_rebuild, tests in tests/test_run_service_applicability_pin.py (resume file is outside the seam and a regen candidate), CHECK641 copy with no dispatch-rule append (that edit would need a ruling), RESUMETEST guard; plan-checker passed round 2 (round 1: 4B/6W fixed); 32 threat rows audited every-row; plans P0 874c18d516; next - /gsd-execute-phase 64.1 (64.1-01 first: the F-run outputs live only in another session's scratch). Previously: v6.5 audit d12510c50b (tech_debt), then audit ruling A1 5f26a80403 ruled N07 'Unacceptable: insert 64.1 (Recommended)'; Phase 64.1 inserted by hand 2026-11-25; context 823db3c3ba (D64.1-01..03)
+milestone: v6.6
+milestone_name: EMS 2.0.3 Live Demo Readiness
+status: planning
+stopped_at: v6.6 OPENED 2026-11-26 (/gsd-new-milestone; start rulings Q1-Q11 in .planning/v6.6-MILESTONE-START-RULINGS.md, 238d6bab2b Q1-Q10, Q11 in the opening commit); 14 requirements approved (Q11); phases from 65, roadmap not yet created; next - roadmap approval, then /gsd-discuss-phase 65. Fixture-only; ends at a go/no-go gate; nothing authorizes a run. This file written by hand, no state.* helper. Previously: v6.5 SHIPPED 2026-11-26 -- closed by hand on /gsd-complete-milestone v6.5 and rulings C1-C4 (.planning/v6.5-CLOSE-RULINGS.md, d4f4d8d01f); audit R2 tech_debt 2ada93fc22; R2-1..3 (091d5f9139); local annotated tag v6.5, not pushed; META-65, Nyquist, FINISH_SEAL, CR641 items and the audit's tech debt carried; no milestone open. Previously: Phase 64.1 COMPLETE 2026-11-25 (/gsd-execute-phase 64.1; no execute delegation, every checkpoint asked): 4/4 plans; 64.1-01 CHECK641 + BASEF, 64.1-02 VERIFY seals FAILED on a miscited applicability set (C641-T 1c79be439b RED, C641-S 4925b5da4d), 64.1-03 EV641-K d0f911ae80, 64.1-04 full governed suite once at F641 bd3d77e483 (shutdown during shard 3; R641-E1 'Continue same run (Recommended)'; shards 2+3 re-run clean), FINDINGS 0, no question put (EV641-E 1e26fc3199); code review 64.1-REVIEW.md a10c20cc66 0 critical, CR641-W1/W2 + I1-I4 carried under R641-E2 'Carry as debt, verify now' (7cc4633dcc); 64.1-VERIFICATION.md passed 4/4 (ec13ee85f1); WBIND-01, WREG-01 rows amended; next - /gsd-audit-milestone v6.5 (re-audit after the A1 gap). Previously: Phase 64.1 PLANNED 2026-11-25 (/gsd-plan-phase 64.1; developer chose research first, then 'continue unattended using recommended actions' -- agent picks marked): 4 plans 64.1-01..04, 4 strictly sequential waves; 64.1-04 (full suite once, per-test rulings) orchestrator-run, not autonomous; research aee6c1f6df (RESUME with the miscite plant measured BLOCKED SVC_APPLICABILITY_NOT_BOUND exit 30, no STOP; VERIFY reproduces A1 SEALED); agent picks: Option A clause in _verified_rebuild, tests in tests/test_run_service_applicability_pin.py (resume file is outside the seam and a regen candidate), CHECK641 copy with no dispatch-rule append (that edit would need a ruling), RESUMETEST guard; plan-checker passed round 2 (round 1: 4B/6W fixed); 32 threat rows audited every-row; plans P0 874c18d516; next - /gsd-execute-phase 64.1 (64.1-01 first: the F-run outputs live only in another session's scratch). Previously: v6.5 audit d12510c50b (tech_debt), then audit ruling A1 5f26a80403 ruled N07 'Unacceptable: insert 64.1 (Recommended)'; Phase 64.1 inserted by hand 2026-11-25; context 823db3c3ba (D64.1-01..03)
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-26
-last_activity_desc: v6.5 EMS 2.0.3 Wiring shipped (2026-11-26) -- closed by hand, local tag v6.5; no milestone open.
+last_activity_desc: Milestone v6.6 EMS 2.0.3 Live Demo Readiness opened (2026-11-26) -- requirements approved; roadmap next.
 state_head: 5d696f590872f3dad6c9eb3de53e482d0f78a97d
 progress:
-  total_phases: 4
-  completed_phases: 4
-  total_plans: 37
-  completed_plans: 37
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+# v6.6 opened 2026-11-26: progress derived by hand -- phase count not ruled, roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
+# The v6.5 derivation below is history (shipped 4/4, 37/37).
 # v6.5 opened 2026-11-22: progress derived by hand -- phases 62-64 ruled at Q8 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-22: v6.5 roadmap approved (Q13), phases 62-64 (3), plans TBD -> total_phases 3, plans 0/0, percent 0.
 # 2026-11-22: Phase 62 planned, 5 plans (62-01..05) -> plans 0/5; percent unchanged (phases).
@@ -360,6 +362,13 @@ phase first fits the full suite inside the 2-hour in-session limit. Rulings: `.p
 START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 shipped (tag v4.1).
 
 ## Current Position
+
+Phase: Not started (roadmap pending; phases from 65)
+Plan: —
+Status: Requirements approved (Q11); roadmap next
+Last activity: 2026-11-26 — Milestone v6.6 started
+
+*Prior position (v6.5), retained as written; it records the v6.5 close:*
 
 Phase: 64.1 of 62-64.1 (Close Gap -- WBIND-01 Verify-Path Citation Binding, INSERTED) -- complete (4/4; 64.1-VERIFICATION.md passed 4/4, ec13ee85f1); all four v6.5 phases complete
 Plan: 4 of 4 executed (64.1-04 orchestrator-run, full governed suite at F641 bd3d77e483, FINDINGS 0); code review 64.1-REVIEW.md 0 critical, CR641 items carried (R641-E2)

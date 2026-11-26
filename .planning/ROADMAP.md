@@ -3028,7 +3028,18 @@ a dict subclass with an overridden `.get` cannot pass the binding check through 
   5. The 64.1 binding-clause leg disarms only that clause, asserts the call count, and carries the assertions
      64.1-REVIEW.md CR641-W2 found missing; any existing test whose outcome changes against the baseline is
      named by a Phase 65 plan or put to the developer per test.
-**Plans**: TBD
+**Plans**: 5 plans (65-01..65-05), 5 strictly sequential waves (D65-08 rule -> pre-register -> baseline -> debt);
+65-03 (full governed suite baseline, per-test rulings at a blocking checkpoint) is orchestrator-run, not
+autonomous; decisions D65-01..09 in 65-CONTEXT.md; plan-time rulings R65-01..03 in 65-PLAN-RULINGS.md (OQ2/4/6/7
+agent picks marked); plan-checker passed round 2 (round 1: 0 blockers, 5 warnings fixed); 37 threat rows audited
+every-row
+
+Plans:
+- [ ] 65-01-PLAN.md -- .planning/v6.6-DISPATCH-RULE.md + .planning/v6.6-DISPATCH-CHECK.py (self-test, base fdd84a4be9), committed first (DGOV-01)
+- [ ] 65-02-PLAN.md -- pre-registration 65-WREG-EXPECTED.txt (15 F641 reds PRIOR, 8 NAMED) and classifier, committed alone before shard 1 (DREG-01)
+- [ ] 65-03-PLAN.md -- full governed six-shard baseline, Kernel-Power reads, node-level record, per-test divergence rulings -- orchestrator-run (DREG-01)
+- [ ] 65-04-PLAN.md -- FINISH_SEAL NOT_BOUND stop on both arms (RED first), the 35 crash-matrix nodes named and rows 46/47/101/102 edited per R65-01 (DDEBT-01, DREG-01)
+- [ ] 65-05-PLAN.md -- exact-type _applicability_bound (CR641-W1) and the clause-specific 64.1 load-bearing leg (CR641-W2) (DDEBT-02, DDEBT-03)
 
 ### Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test
 **Goal**: Each of the 15 tests red at both F (Phase 64) and F641 (Phase 64.1), as confirmed against the Phase
@@ -3199,7 +3210,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 10/10 | Complete | 2026-11-24 |
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
-| 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 0/TBD | Not started | - |
+| 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 0/5 | Planned | - |
 | 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 0/TBD | Not started | - |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |

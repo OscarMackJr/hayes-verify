@@ -440,3 +440,218 @@ def test_resume_over_miscited_applicability_records_is_blocked_not_bound(
         assert acquired == [0], events
         assert _consumed_ids(store_root, repository_root) == frozenset(), events
         assert not (store_root / "consumed").exists(), events
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 65 (DDEBT-01, D65-01, D65-02): FINISH_SEAL refuses an unbound applicability set before
+# either arm.
+# ---------------------------------------------------------------------------------------------
+
+FINISH_ARMS: Final[tuple[str, ...]] = ("_finishable", "_finishable_beside_stray_package")
+
+
+def _finish_seal_residue(tmp_path: Path, arm: str) -> tuple[Path, Path]:
+    """A FINISH_SEAL residue in a fresh `tmp_path` sub-directory: a SEALED record (the
+    `_finishable` arm) or a FAILED interrupted record beside a package (the
+    `_finishable_beside_stray_package` arm, as the crash matrix's finished legs)."""
+    from test_run_service_entry import _case
+    from test_run_service_resume import THROUGH, _residue
+
+    store_root, repository_root = _case(tmp_path)
+    if arm == "SEALED":
+        _residue(
+            store_root,
+            repository_root,
+            events=THROUGH["EVALUATING"],
+            ledger="this",
+            package=True,
+            terminal_state="SEALED",
+        )
+    else:
+        _residue(
+            store_root,
+            repository_root,
+            events=THROUGH["EVALUATING"],
+            ledger="this",
+            package=True,
+            terminal_state="FAILED",
+            reason_code="SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
+            stopped_at="EVALUATING",
+        )
+    return store_root, repository_root
+
+
+def _recorded_next(store_root: Path, repository_root: Path, **overrides) -> tuple[dict, list]:
+    """`_next` with both FINISH_SEAL arms wrapped in memory by a recorder that calls the real
+    arm and appends `(name, result)`; undone in `finally`."""
+    from test_run_service_resume import _next
+
+    record: list[tuple[str, object]] = []
+    arms = pytest.MonkeyPatch()
+    try:
+        for name in FINISH_ARMS:
+            original = getattr(entry, name)
+
+            def recording(*args, _name=name, _original=original, **kwargs):
+                result = _original(*args, **kwargs)
+                record.append((_name, result))
+                return result
+
+            arms.setattr(entry, name, recording)
+        envelope = _next(store_root, repository_root, **overrides)
+    finally:
+        arms.undo()
+    return envelope, record
+
+
+def _assert_finish_refused(envelope: dict) -> None:
+    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope
+    assert envelope["terminal_state"] is None, envelope
+    assert entry.exit_code_of(envelope) == 34, envelope
+
+
+FINISHED_OF_ARM: Final[dict[str, tuple[str, int, list[tuple[str, bool]]]]] = {
+    "SEALED": ("SEALED", 0, [("_finishable", True)]),
+    "FAILED": (
+        "FAILED",
+        31,
+        [("_finishable", False), ("_finishable_beside_stray_package", True)],
+    ),
+}
+
+
+def test_finish_seal_over_miscited_applicability_records_is_refused_on_both_arms(
+    tmp_path: Path,
+) -> None:
+    """D65-01, D65-02 (DDEBT-01): FINISH_SEAL over records whose citation is not the 2.0.3
+    triple returns the existing SVC_APPLICABILITY_NOT_BOUND envelope (terminal_state None, exit
+    34), writes nothing and consults neither arm; the same residue then finishes with the bound
+    set (SEALED exit 0 through `_finishable`, FAILED exit 31 through
+    `_finishable_beside_stray_package`), so the run stays open for a later invocation.
+
+    Reachability: through `main`, `_PINNED_CHECKS` refuses a miscited pinned file first with exit
+    34, so the stop is reachable only through in-process `run()`; this test drives `run()`
+    (through `test_run_service_resume._next`)."""
+    from test_run_service_store import _target_snapshot
+
+    for arm, (state, code, arm_record) in FINISHED_OF_ARM.items():
+        store_root, repository_root = _finish_seal_residue(tmp_path / arm, arm)
+        before = _target_snapshot(store_root)
+        envelope, record = _recorded_next(
+            store_root, repository_root, applicability_records=_miscited_records()
+        )
+        _assert_finish_refused(envelope)
+        assert _target_snapshot(store_root) == before, arm
+        assert record == [], arm
+        envelope, record = _recorded_next(store_root, repository_root)
+        assert envelope["terminal_state"] == state, envelope
+        assert entry.exit_code_of(envelope) == code, envelope
+        assert record == arm_record, arm
+
+
+def test_the_finish_seal_applicability_stop_is_load_bearing(tmp_path: Path) -> None:
+    """D65-02: armed, the miscited set is refused on both arms; with `_applicability_bound`
+    replaced in memory by a counting stand-in returning True it finishes (SEALED 0 / FAILED 31)
+    with exactly one call, so FINISH_SEAL is the only call site on this path; restored, a fresh
+    residue refuses again. Each leg on a fresh residue."""
+    from test_run_service_entry import CLEAN_DIRECTORY
+    from test_run_service_resume import _next
+
+    for arm in FINISHED_OF_ARM:
+        store_root, repository_root = _finish_seal_residue(tmp_path / f"armed-{arm}", arm)
+        envelope = _next(store_root, repository_root, applicability_records=_miscited_records())
+        _assert_finish_refused(envelope)
+    for arm, (state, code, _arm_record) in FINISHED_OF_ARM.items():
+        store_root, repository_root = _finish_seal_residue(tmp_path / f"disarmed-{arm}", arm)
+        records = _miscited_records()
+        calls: list[tuple[tuple, dict]] = []
+
+        def counting(*args, _calls=calls, **kwargs):
+            _calls.append((args, kwargs))
+            return True
+
+        disarm = pytest.MonkeyPatch()
+        try:
+            disarm.setattr(entry, "_applicability_bound", counting)
+            envelope = _next(store_root, repository_root, applicability_records=records)
+        finally:
+            disarm.undo()
+        assert envelope["terminal_state"] == state, envelope
+        assert entry.exit_code_of(envelope) == code, envelope
+        assert len(calls) == 1, calls
+        assert calls[0][1] == {}
+        assert calls[0][0][0] is records
+        assert type(calls[0][0][1]) is dict
+        assert calls[0][0][1]["control_ids"] == sorted(records)
+        assert calls[0][0][2] == CLEAN_DIRECTORY
+    for arm in FINISHED_OF_ARM:
+        store_root, repository_root = _finish_seal_residue(tmp_path / f"restored-{arm}", arm)
+        envelope = _next(store_root, repository_root, applicability_records=_miscited_records())
+        _assert_finish_refused(envelope)
+
+
+def _globals_key(node: ast.AST) -> str | None:
+    """The string key of a `globals()["<name>"](...)` call, else None."""
+    if not isinstance(node, ast.Call):
+        return None
+    func = node.func
+    if not (
+        isinstance(func, ast.Subscript)
+        and isinstance(func.value, ast.Call)
+        and isinstance(func.value.func, ast.Name)
+        and func.value.func.id == "globals"
+        and isinstance(func.slice, ast.Constant)
+        and type(func.slice.value) is str
+    ):
+        return None
+    return func.slice.value
+
+
+def test_the_finish_seal_stop_precedes_both_arms() -> None:
+    """D65-02 by AST: the first statement of `_existing_run`'s FINISH_SEAL branch is an `if` on
+    `globals()["_applicability_bound"](...)` whose body is the one
+    `return _envelope(reason_code=terminal.SVC_APPLICABILITY_NOT_BOUND)`, and that call's line
+    precedes every `globals()["_finishable"]` and `globals()["_finishable_beside_stray_package"]`
+    call in the branch."""
+    tree = ast.parse(Path(entry.__file__).read_bytes().decode("utf-8"))
+    [function] = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_existing_run"
+    ]
+    branches = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.If)
+        and isinstance(node.test, ast.Compare)
+        and isinstance(node.test.left, ast.Name)
+        and node.test.left.id == "action"
+        and len(node.test.comparators) == 1
+        and isinstance(node.test.comparators[0], ast.Attribute)
+        and isinstance(node.test.comparators[0].value, ast.Name)
+        and node.test.comparators[0].value.id == "recovery"
+        and node.test.comparators[0].attr == "FINISH_SEAL"
+    ]
+    assert len(branches) == 1, len(branches)
+    [branch] = branches
+    stop = branch.body[0]
+    assert isinstance(stop, ast.If), (
+        f"no stop: the FINISH_SEAL branch opens with {type(stop).__name__} at line {stop.lineno}"
+    )
+    bound_calls = [
+        node for node in ast.walk(stop.test) if _globals_key(node) == "_applicability_bound"
+    ]
+    assert len(bound_calls) == 1, "the stop's test does not call globals()['_applicability_bound']"
+    assert len(stop.body) == 1 and isinstance(stop.body[0], ast.Return), "stop body"
+    returned = stop.body[0].value
+    assert isinstance(returned, ast.Call), "stop return"
+    assert isinstance(returned.func, ast.Name) and returned.func.id == "_envelope"
+    assert [keyword.arg for keyword in returned.keywords] == ["reason_code"]
+    value = returned.keywords[0].value
+    assert isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name)
+    assert (value.value.id, value.attr) == ("terminal", "SVC_APPLICABILITY_NOT_BOUND")
+    stop_line = bound_calls[0].lineno
+    for name in FINISH_ARMS:
+        arm_lines = [node.lineno for node in ast.walk(branch) if _globals_key(node) == name]
+        assert arm_lines, name
+        assert all(stop_line < line for line in arm_lines), (name, stop_line, arm_lines)

@@ -15,6 +15,7 @@
 - 🚧 **v6.3 — DEMO-4 Record Closure** — Phases 56–58 (in progress)
 - 🚧 **v6.4 — EMS 2.0.3 Decision Reader** — Phases 59–61 (in progress)
 - 🚧 **v6.5 — EMS 2.0.3 Wiring** — Phases 62–64 (in progress)
+- 🚧 **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -409,6 +410,44 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
   full governed suite runs once before the audit
 - [x] **Phase 64.1: Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED)** - A verify or
   resume over a miscited applicability records set ends in a governed stop, not SEALED (audit ruling A1)
+
+### 🚧 v6.6 — EMS 2.0.3 Live Demo Readiness (Phases 65–69, in progress)
+
+**Milestone Goal:** On fixtures only, the 2.0.3-wired run service is ready for one live demo run against
+RiskMVP `42aa362c`, and the milestone stops at a blocking go/no-go gate with no run started (Q1, Q2). The
+carried debt is closed first (Q4): FINISH_SEAL refuses a miscited set, CR641-W1/W2 are closed, and the 15
+reds are fixed or re-baselined per test by the developer. The whole run is then pinned to EMS 2.0.3, request
+and profile, retiring the v6.5 split (Q7). A separate fetch command, not `run_service_*`, fills a retained set
+and is proven only against a recorded opener (Q5).
+
+- One EMS pin everywhere: commit `1544dc19ba235d732c832d1651895550ed5a265d`, the v2 path and blob
+  `e8637ed0aa`. A request citing 62a8955 or blob 26197f68 is refused (Q7).
+- Controls 030, 052, 062 and 075 keep their supplied placeholders, labelled synthetic in words (Q6).
+- LIVE-04, the run-service no-network gates and the crash-matrix module lists are unchanged (Q5).
+- `demo1a_*`/`demo1b_*`, the DEMO-1A/1B chain, `.gitignore`, the v4.1 consumption record and audit marker,
+  and the first 8091 bytes of CLAUDE.md are not edited. The one-run amendment is drafted as text only.
+- Every new profile digest, changed golden and re-baselined red is accepted only by the developer at a
+  blocking checkpoint, recorded verbatim. Owner approval and go/no-go are separate developer checkpoints,
+  never auto-approved (Q3).
+- Nothing runs live. CLAUDE.md § Scope governs unamended, and every success criterion is checkable by fixture
+  test, code inspection, or written record.
+- The full governed six-shard suite runs as a baseline in Phase 65 before the first source edit, and once
+  more in Phase 69 before the go/no-go gate; targeted tests run at each phase end (Q8).
+
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6.6-MILESTONE-START-RULINGS.md` (Q1-Q11).
+
+- [ ] **Phase 65: Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2** - The
+  v6.6 seam is recorded and checked, the full-suite baseline is taken before the first source edit, and
+  FINISH_SEAL and the binding check refuse what VERIFY and RESUME already refuse
+- [ ] **Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test** - Each test red at both F and F641 is
+  diagnosed and either fixed or re-baselined, every re-baseline ruled by the developer one test at a time
+- [ ] **Phase 67: Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs** - The request and the approved profile
+  pin only EMS 2.0.3, the developer approves the new profile digest, and every changed output is ruled per file
+- [ ] **Phase 68: Fetch Command & Offline End to End** - A read-only fetch command proven on a recorded opener
+  writes a retained set that the 2.0.3-pinned run service turns into a sealed package offline
+- [ ] **Phase 69: Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go** - The run package is drafted
+  and validated with the four synthetic controls labelled, the full suite runs once more, and the milestone ends
+  at the developer's go/no-go gate with no run started
 
 ### 📋 Deferred — not yet planned
 
@@ -2964,6 +3003,130 @@ Plans:
 - [x] 64.1-03-PLAN.md -- pre-registration: 64.1-WREG-EXPECTED.txt and classifier CLASS641, committed alone before shard 1 (WREG-01)
 - [x] 64.1-04-PLAN.md -- full governed suite once, classify, run record and SC4 evidence, per-test rulings checkpoint -- orchestrator-run (WBIND-01, WREG-01)
 
+### Phase 65: Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2
+**Goal**: `.planning/v6.6-DISPATCH-RULE.md` records the v6.6 seam for all 14 requirements, and a committed
+check holds every v6.6 plan to it (Q1, Q5, Q7). The full governed six-shard suite runs as the DREG-01
+baseline before the first source edit (Q8). The carried debt is then closed first (Q4): FINISH_SEAL refuses
+an applicability set that does not bind to the 2.0.3 triple, as VERIFY and RESUME already do (v6.5 R2-3);
+a dict subclass with an overridden `.get` cannot pass the binding check through `run()` (CR641-W1); and the
+64.1 binding clause gets a clause-specific load-bearing leg (CR641-W2).
+**Depends on**: Nothing (first phase of v6.6; follows Phase 64.1)
+**Requirements**: DGOV-01, DDEBT-01, DDEBT-02, DDEBT-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `.planning/v6.6-DISPATCH-RULE.md` states which existing files each requirement may edit and the
+     never-edited set (`demo1a_*`/`demo1b_*`, the DEMO-1A/1B chain, `.gitignore`, the v4.1 consumption record
+     and audit marker, the first 8091 bytes of CLAUDE.md). A committed check asserts that every v6.6 plan
+     carries a permitted-paths section and that every existing-file path it lists lies inside the seam, with
+     a self-test whose negative controls show it refuses an out-of-seam path.
+  2. The DREG-01 baseline of the full governed suite (six shards, background, Kernel-Power reads) is
+     committed as a written record before the commit of the first v6.6 source edit, as `git log` order shows.
+  3. A named test shows FINISH_SEAL refusing an applicability set whose citation is not the 2.0.3 triple, and
+     an in-memory load-bearing leg shows the clause matters. No existing refusal code or outcome changes beyond
+     what that test names.
+  4. A named test drives a dict subclass with an overridden `.get` through `run()` and asserts the binding
+     check refuses it (CR641-W1).
+  5. The 64.1 binding-clause leg disarms only that clause, asserts the call count, and carries the assertions
+     64.1-REVIEW.md CR641-W2 found missing; any existing test whose outcome changes against the baseline is
+     named by a Phase 65 plan or put to the developer per test.
+**Plans**: TBD
+
+### Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test
+**Goal**: Each of the 15 tests red at both F (Phase 64) and F641 (Phase 64.1), as confirmed against the Phase
+65 baseline, is diagnosed and then either fixed or re-baselined (Q4). Every re-baseline is the developer's
+ruling for that one test, recorded verbatim; recorded environmental causes, such as the DEMO-0 provenance
+tests that read live `../ems` HEAD, are named as such. No agent decides that a red is expected.
+**Depends on**: Phase 65
+**Requirements**: DRED-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A written diagnosis record lists all 15 test node ids, each with its observed failure at F, F641 and the
+     Phase 65 baseline, and its diagnosed cause; an environmental cause is named as environmental with the
+     evidence for it.
+  2. Every test is either fixed, and passes in a targeted run at the phase end, or re-baselined. Each
+     re-baseline carries a verbatim developer ruling for that test from a blocking `checkpoint:human-verify`,
+     never agent-authored or auto-approved; a test left unruled is left as it was and the phase pauses.
+  3. A test-count check over the diagnosis record asserts 15 rows, each with a disposition of fixed or a
+     ruling reference, and no disposition of "expected" without a ruling.
+  4. No `../ems` command or change is made by an agent, and any existing test outside the 15 whose outcome
+     changes against the baseline is named by a Phase 66 plan or put to the developer per test.
+**Plans**: TBD
+
+### Phase 67: Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs
+**Goal**: One EMS pin, 2.0.3, governs the whole run (Q7). The run request's `ems_authority_pin` cites
+`1544dc19ba235d732c832d1651895550ed5a265d`, `registry/archive_assessment_applicability_authority_v2.json` and
+blob `e8637ed0aa`, in `schemas/run_service_request.schema.json` and `run_service_request.py`. The run service's
+approved profile pins 2.0.3, giving a new profile digest that the developer approves. The v6.5 WSPLIT-01 split
+is retired by a committed record. Every expected or golden output that changes because of the re-pin or the
+Phase 65 debt fixes is regenerated by script and ruled per file; DOUT-01 also governs every golden changed
+later in v6.6 (Phases 68-69).
+**Depends on**: Phase 66
+**Requirements**: DPIN-01, DPIN-02, DOUT-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The request schema and `run_service_request.py` accept only the 2.0.3 triple. A committed negative control
+     shows a request citing 62a8955 or blob 26197f68 refused with a named stop.
+  2. The developer's choice of a new profile file (leaving the DEMO-1A profile and its 45 byte pins untouched)
+     or an edit to the existing one, and the developer's approval of the new profile digest, are each recorded
+     verbatim from a blocking checkpoint; neither is agent-authored or auto-approved.
+  3. A committed record states that WSPLIT-01 is retired, and a named test proves that the single 2.0.3 pin
+     governs both control selection and applicability, with a load-bearing leg.
+  4. Every changed expected or golden output is regenerated by a committed script, shown as a before/after
+     diff, and accepted only by a verbatim developer ruling for that file at a blocking
+     `checkpoint:human-verify`; an unruled file is not changed, and the tests that read the accepted outputs
+     pass at the phase end.
+  5. Any existing test whose outcome changes against the Phase 65 baseline is named by a Phase 67 plan,
+     covered by a DOUT-01 ruling, or put to the developer per test.
+**Plans**: TBD
+
+### Phase 68: Fetch Command & Offline End to End
+**Goal**: A new fetch command, whose prefix is not `run_service_*`, fetches RiskMVP at `42aa362c` over
+read-only GitHub (GET only, an allowlist of that repository and commit, the token read from the developer's
+environment) and writes a retained set in the exact form `--retained-set` accepts (Q5). It is built and proven
+only against a recorded opener; no test reaches the network. The 2.0.3-pinned run service then consumes that
+retained set and produces a sealed terminal record and assessment package offline, end to end, stating its
+evidence source as recorded, not live (Q1).
+**Depends on**: Phase 67
+**Requirements**: DFETCH-01, DE2E-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Named tests drive the fetch command through a recorded opener and assert that only GET requests are
+     issued, that a request outside the RiskMVP/`42aa362c` allowlist is refused, and that the token is read
+     only from the environment; a committed check asserts no test in the phase opens a socket or reaches the
+     network.
+  2. A named test asserts the fetch command's output is accepted unchanged by `--retained-set`.
+  3. LIVE-04, the run-service no-network gates and the four crash-matrix module lists are unchanged, each
+     asserted by its existing named test passing and by `git diff --quiet` over their files.
+  4. A named end-to-end test feeds the recorded-opener retained set to the 2.0.3-pinned run service and asserts
+     a sealed terminal record and an assessment package whose evidence source reads recorded, not live.
+  5. Any existing test whose outcome changes against the Phase 65 baseline is named by a Phase 68 plan or put
+     to the developer per test; any golden that changes is regenerated by script and ruled per file under
+     DOUT-01.
+**Plans**: TBD
+
+### Phase 69: Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go
+**Goal**: The run package for one later live run is drafted, and nothing in it is applied (Q1, Q2): the run
+request (RiskMVP @ `42aa362c`, the 2.0.3 profile, the 21 controls), an `RSA-` authorization record draft with
+its window left for the developer, the exact `!` commands for the fetch and the run, the text of a CLAUDE.md
+one-run amendment (to be appended past byte 8091 only when a later milestone opens for the run), and a demo
+walkthrough. Controls 030, 052, 062 and 075 are labelled synthetic in the package, the terminal record and the
+walkthrough (Q6). The full governed suite runs once more and DREG-01 is verified. The developer answers the
+owner-approval and go/no-go checkpoints, and the milestone ends at go/no-go whatever its answer; no run starts.
+**Depends on**: Phase 68
+**Requirements**: DSYN-01, DPKG-01, DREG-01 (baseline taken in Phase 65; verified here), DGATE-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A committed check validates the drafted run request and `RSA-` authorization draft against their schemas,
+     and asserts the draft scopes RiskMVP, `42aa362c` and the 2.0.3 profile with its window unset. CLAUDE.md
+     is byte-unchanged; the amendment exists only as drafted text.
+  2. A named test asserts that the assessment package, the terminal record and the walkthrough each label
+     controls 030, 052, 062 and 075 as synthetic in words; any golden the labels change is regenerated by
+     script and ruled per file under DOUT-01.
+  3. The full governed suite has run once more (six shards, background, Kernel-Power reads) before the go/no-go
+     checkpoint. A written record compares it with the Phase 65 baseline, and every outcome change is named by
+     a v6.6 plan, covered by a DOUT-01 or DRED-01 ruling, or ruled per test by the developer.
+  4. The owner-approval checkpoint and then the go/no-go checkpoint are each answered by the developer and
+     recorded verbatim, in separate records; neither is agent-authored, inferred or auto-approved, and a
+     partial answer closes only what it names.
+  5. No run, fetch, network access, push, merge, dispatch or activation occurs in the phase, as the written
+     phase record and the unchanged consumption record show; the milestone ends at the go/no-go record.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -3036,6 +3199,11 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 10/10 | Complete | 2026-11-24 |
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
+| 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 0/TBD | Not started | - |
+| 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 0/TBD | Not started | - |
+| 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
+| 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |
+| 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

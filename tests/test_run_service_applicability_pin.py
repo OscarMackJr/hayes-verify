@@ -25,6 +25,7 @@ import ast
 import copy
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -868,6 +869,7 @@ def test_the_exact_type_check_is_load_bearing(
 EXACT_TYPE_SUBJECTS: Final[frozenset[str]] = frozenset(
     {"applicability_records", "record", "citations", "citations[0]"}
 )
+EXACT_STR_SUBJECTS: Final[frozenset[str]] = frozenset({"key", "field", "value"})
 
 
 def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
@@ -908,11 +910,12 @@ def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
             and len(node.left.args) == 1
             and [type(op) for op in node.ops] == [ast.IsNot]
             and isinstance(node.comparators[0], ast.Name)
-            and node.comparators[0].id in ("dict", "list")
+            and node.comparators[0].id in ("dict", "list", "str")
         ):
             exact.add(ast.unparse(node.left.args[0]))
     assert loose == [], loose
     assert EXACT_TYPE_SUBJECTS <= exact, sorted(EXACT_TYPE_SUBJECTS - exact)
+    assert EXACT_STR_SUBJECTS <= exact, sorted(EXACT_STR_SUBJECTS - exact)
     assert len(dict_gets) == 1, dict_gets
     loops = [node for node in ast.walk(function) if isinstance(node, ast.For)]
     kinds = [
@@ -924,3 +927,152 @@ def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
     ]
     assert len(loops) == 1 and len(kinds) == 1, (len(loops), len(kinds))
     assert loops[0].lineno < kinds[0].lineno, (loops[0].lineno, kinds[0].lineno)
+    handlers = [node for node in ast.walk(function) if isinstance(node, ast.ExceptHandler)]
+    assert len(handlers) == 1, [node.lineno for node in handlers]
+    [handler] = handlers
+    assert isinstance(handler.type, ast.Name) and handler.type.id == "Exception", ast.dump(handler)
+    assert len(handler.body) == 1 and isinstance(handler.body[0], ast.Return), handler.lineno
+    returned = handler.body[0].value
+    assert isinstance(returned, ast.Constant) and returned.value is False, handler.lineno
+    owners = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Try) and any(each is handler for each in node.handlers)
+    ]
+    assert len(owners) == 1, len(owners)
+    inside = [node for statement in owners[0].body for node in ast.walk(statement)]
+    assert any(node is loops[0] for node in inside), "the loop is outside the try"
+    assert any(node is kinds[0] for node in inside), "the kind check is outside the try"
+
+
+# Phase 65.1 (DDEBT-01, DDEBT-02, D65.1-02): the predicate never raises and requires exact str.
+
+
+class _RaisingOrderStr(str):
+    """CR65-W1's key plant: a records key whose ordering raises."""
+
+    def __lt__(self, other: object) -> bool:
+        raise ValueError("planted ordering")
+
+    def __gt__(self, other: object) -> bool:
+        raise ValueError("planted ordering")
+
+
+class _RaisingEqStr(str):
+    """CR65-W1's value plant: a citation value or stamp whose comparison raises."""
+
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        raise RuntimeError("planted __eq__")
+
+    def __ne__(self, other: object) -> bool:
+        raise RuntimeError("planted __eq__")
+
+
+class _LiarEqStr(str):
+    """CR65-IN-01's plant (OQ6): a str subclass that claims equality with anything."""
+
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+
+HOSTILE_PLANTS: Final[tuple[str, ...]] = ("raising_lt_key", "raising_eq_value", "raising_eq_stamp")
+
+
+def _hostile_records(plant: str) -> dict:
+    """The bound pinned set (not miscited, so only the plant can refuse) with one hostile
+    object planted in its first record."""
+    from test_run_service_entry import PINNED_RECORDS
+
+    records = copy.deepcopy(PINNED_RECORDS)
+    first = min(records)
+    if plant == "raising_lt_key":
+        return {
+            (_RaisingOrderStr(key) if key == first else key): value
+            for key, value in records.items()
+        }
+    if plant == "raising_eq_value":
+        citation = records[first]["applicability_rule_citations"][0]
+        citation["blob"] = _RaisingEqStr(citation["blob"])
+        return records
+    assert plant == "raising_eq_stamp", plant
+    records[first]["applicability_source"] = _RaisingEqStr(records[first]["applicability_source"])
+    return records
+
+
+def _liar_commit_records() -> dict:
+    records = _miscited_records()
+    records[min(records)]["applicability_rule_citations"][0]["ems_commit"] = _LiarEqStr("1" * 40)
+    return records
+
+
+def _raised_as_assertion(call: Callable[[], tuple[dict, list]]) -> tuple[dict, list]:
+    """The RED wrapper: any raise out of `call` becomes an AssertionError naming it."""
+    try:
+        return call()
+    except Exception as exc:  # the RED wrapper converts every raise
+        raise AssertionError(f"run() raised {type(exc).__name__}: {exc}") from exc
+
+
+@pytest.mark.parametrize("plant", HOSTILE_PLANTS)
+def test_finish_seal_over_hostile_applicability_records_is_refused_not_raised(
+    plant: str, tmp_path: Path
+) -> None:
+    """D65.1-02 (CR65-W1): FINISH_SEAL over records holding a key whose ordering raises, a
+    citation value whose `__eq__` raises or an `applicability_source` stamp whose `__eq__` raises
+    returns the D65-01 envelope (SVC_APPLICABILITY_NOT_BOUND, terminal_state None, exit 34) on
+    both arms instead of raising out of `run()`: nothing is written, neither arm is consulted, and
+    the same residue then finishes with the bound set, so the run stays open."""
+    from test_run_service_store import _target_snapshot
+
+    for arm, (state, code, arm_record) in FINISHED_OF_ARM.items():
+        store_root, repository_root = _finish_seal_residue(tmp_path / arm, arm)
+        before = _target_snapshot(store_root)
+        envelope, record = _raised_as_assertion(
+            lambda store_root=store_root, repository_root=repository_root: _recorded_next(
+                store_root, repository_root, applicability_records=_hostile_records(plant)
+            )
+        )
+        _assert_finish_refused(envelope)
+        assert _target_snapshot(store_root) == before, arm
+        assert record == [], arm
+        envelope, record = _recorded_next(store_root, repository_root)
+        assert envelope["terminal_state"] == state, envelope
+        assert entry.exit_code_of(envelope) == code, envelope
+        assert record == arm_record, arm
+
+
+def test_a_str_subclass_citation_is_refused_through_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D65.1-02 (CR65-IN-01, OQ6 folded): a citation `ems_commit` that is a str subclass whose
+    `__eq__` claims equality over a miscited value is refused through `run()`: a fresh run is
+    SVC_APPLICABILITY_NOT_BOUND (exit 34) with nothing written; a VERIFY seals FAILED interrupted
+    (exit 31, `0007-FAILED.json`) with one rebuild and the package unchanged."""
+    from test_run_service_entry import PACKAGE_GOLDEN_PATH, _case, _files_under, _run
+    from test_run_service_resume import _assert_interrupted
+
+    records = _liar_commit_records()
+    planted = records[min(records)]["applicability_rule_citations"][0]["ems_commit"]
+    real = _wanted()[0]["ems_commit"]
+    assert type(planted) is _LiarEqStr
+    assert planted == real
+    assert str.__eq__(planted, real) is False
+    store_root, repository_root = _case(tmp_path / "fresh")
+    envelope = _run(store_root, repository_root, applicability_records=records)
+    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND"
+    assert entry.exit_code_of(envelope) == 34, envelope
+    assert _files_under(store_root) == []
+    envelope, state, rebuilt = _verify_over_miscited(
+        monkeypatch, tmp_path / "verify", records=records
+    )
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert state["names"][-1] == "0007-FAILED.json"
+    assert rebuilt == [1]
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()

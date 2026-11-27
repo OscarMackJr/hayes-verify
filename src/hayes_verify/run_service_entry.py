@@ -578,7 +578,8 @@ def _applicability_bound(
     `_pinned_records_bound`; a subclass is refused. D65.1-02 (CR65-W1, CR65-IN-01): every records
     key, citation field name and citation value must be exactly `str`, and every check after the
     first two runs inside one `except Exception` that returns False. Never raises: an input whose
-    comparison, ordering or kind check raises is not bound.
+    comparison, ordering or kind check raises is not bound. R65.1-E5 (CR651-C1): each record's
+    `applicability_source` stamp must be exactly `str` before the kind check compares it.
     """
     if type(applicability_records) is not dict or not applicability_records:
         return False
@@ -594,6 +595,9 @@ def _applicability_bound(
             return False
         for record in applicability_records.values():
             if type(record) is not dict:
+                return False
+            stamp = dict.get(record, "applicability_source")
+            if type(stamp) is not str:
                 return False
             citations = dict.get(record, "applicability_rule_citations")
             if (

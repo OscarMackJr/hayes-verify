@@ -820,7 +820,7 @@ EXACT_STR_SUBJECTS: Final[frozenset[str]] = frozenset({"key", "field", "value"})
 def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
     """D65-03 by AST: `_applicability_bound` has no `isinstance` call on the records, a record or
     the citations and no `record.get` call; it has a `type(...) is not` comparison for each of
-    the records, the record, the citations and `citations[0]`, one `dict.get(record, ...)` call,
+    the records, the record, the citations and `citations[0]`, two `dict.get(record, ...)` calls,
     and its loop precedes the `document_kind_of` call (65-RESEARCH.md Pitfall 3)."""
     function = _entry_function(_entry_tree(), "_applicability_bound")
     loose: list[str] = []
@@ -861,7 +861,8 @@ def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
     assert loose == [], loose
     assert EXACT_TYPE_SUBJECTS <= exact, sorted(EXACT_TYPE_SUBJECTS - exact)
     assert EXACT_STR_SUBJECTS <= exact, sorted(EXACT_STR_SUBJECTS - exact)
-    assert len(dict_gets) == 1, dict_gets
+    # R65.1-E5 (CR651-C1): the stamp read is the second `dict.get(record, ...)` call.
+    assert len(dict_gets) == 2, dict_gets
     loops = [node for node in ast.walk(function) if isinstance(node, ast.For)]
     kinds = [
         node
@@ -1188,7 +1189,16 @@ EXACT_CLAUSE_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], str], ...
     ("value_str", (("type(value) is not str", "False"),), "liar_value"),
     # R65.1-E5 (CR651-C1): the stamp's exact-type check, before the kind check compares it.
     ("stamp_str", (("type(stamp) is not str", "False"),), "liar_stamp"),
-    ("broad_except", (("except Exception:", "except ZeroDivisionError:"),), "raising_eq_stamp"),
+    # R65.1-05: the stamp's exact-type check now refuses the raising stamp before any comparison,
+    # so this leg loosens that check too (two clauses together, as `record_pair` does).
+    (
+        "broad_except",
+        (
+            ("except Exception:", "except ZeroDivisionError:"),
+            ("type(stamp) is not str", "False"),
+        ),
+        "raising_eq_stamp",
+    ),
 )
 
 

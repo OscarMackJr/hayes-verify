@@ -3062,12 +3062,22 @@ option text, to be confirmed at discuss-phase):
      asserts exit 34 with nothing written.
   3. Each exact-type clause that is the only guard against a plant has a leg that loosens it alone and a test
      that drives that plant.
-  4. `## Seam -- Phase 65.1` in `.planning/v6.6-DISPATCH-RULE.md` names exactly the three existing files of
-     R65-E2/R65-E3, appended in the same commit as the narrowing of check self-test case `rule Phase 65 seam
+  4. `## Seam -- Phase 65.1` in `.planning/v6.6-DISPATCH-RULE.md` names exactly the four existing files of
+     R65-E2/R65-E3/R65.1-01, appended in the same commit as the narrowing of check self-test case `rule Phase 65 seam
      parses as pinned` to the Phase 65 entry, with a negative control (R65-E5), and the self-test passes; any
      existing test whose outcome changes against the Phase 65 baseline is named by a 65.1 plan or put to the
      developer per test.
-**Plans**: TBD
+**Plans**: 5 plans (65.1-01..65.1-05), 5 strictly sequential waves; the R65-E5/R65.1-01 check-and-seam commit
+is first and alone; decisions D65.1-01..04 in 65.1-CONTEXT.md; plan-time ruling R65.1-01 in
+65.1-PLAN-RULINGS.md (handler pin 4 -> 5, seam widened to four files); plan-checker passed round 1 (0
+blockers, 4 warnings); 40 threat rows audited every-row; plans P0 c2bcc1a075
+
+Plans:
+- [ ] 65.1-01-PLAN.md -- check self-test case 416 narrowed + negative control, four-file Phase 65.1 seam appended, one commit first (R65-E5, R65.1-01) (DREG-01)
+- [ ] 65.1-02-PLAN.md -- regen ruled-commit chain ADMISSION_CHAIN (crash matrix, edc3132a4c, R65-01) + CHAINLEG (DDEBT-01, DREG-01)
+- [ ] 65.1-03-PLAN.md -- HOSTILE/STRSUB/EXACTAST RED, then the total exact-str _applicability_bound + handler pin 4 -> 5 (DDEBT-01, DDEBT-02)
+- [ ] 65.1-04-PLAN.md -- per-clause EXACTLEG (8 ids) and PLANTTEST (8 plants) (DDEBT-02)
+- [ ] 65.1-05-PLAN.md -- background TARGETED vs BASE65, COMPARE_OK with NEW 27 (DREG-01)
 
 ### Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test
 **Goal**: Each of the 15 tests red at both F (Phase 64) and F641 (Phase 64.1), as confirmed against the Phase
@@ -3239,7 +3249,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
 | 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 5/5 | Complete (gaps G1-G3 to 65.1) | 2026-11-26 |
-| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 0/TBD | Not started | - |
+| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 0/5 | Planned | - |
 | 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 0/TBD | Not started | - |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |

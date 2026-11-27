@@ -436,9 +436,12 @@ and is proven only against a recorded opener (Q5).
 
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6.6-MILESTONE-START-RULINGS.md` (Q1-Q11).
 
-- [ ] **Phase 65: Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2** - The
+- [x] **Phase 65: Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2** - The
   v6.6 seam is recorded and checked, the full-suite baseline is taken before the first source edit, and
   FINISH_SEAL and the binding check refuse what VERIFY and RESUME already refuse
+- [ ] **Phase 65.1: Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED)** - The regen pin
+  admits the R65-01 crash-matrix bytes, the binding check refuses instead of raising, and each exact-type
+  clause gets its own load-bearing leg (rulings R65-E1..R65-E3)
 - [ ] **Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test** - Each test red at both F and F641 is
   diagnosed and either fixed or re-baselined, every re-baseline ruled by the developer one test at a time
 - [ ] **Phase 67: Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs** - The request and the approved profile
@@ -3032,21 +3035,46 @@ a dict subclass with an overridden `.get` cannot pass the binding check through 
 65-03 (full governed suite baseline, per-test rulings at a blocking checkpoint) is orchestrator-run, not
 autonomous; decisions D65-01..09 in 65-CONTEXT.md; plan-time rulings R65-01..03 in 65-PLAN-RULINGS.md (OQ2/4/6/7
 agent picks marked); plan-checker passed round 2 (round 1: 0 blockers, 5 warnings fixed); 37 threat rows audited
-every-row
+every-row. Executed 2026-11-26: 5/5 plans; baseline FINDINGS 0 (eeb7e6e813); verification gaps_found 3/5
+(f850340c14), gaps G1-G3 routed to Phase 65.1 by execute rulings R65-E1..R65-E3; SC1 met under the OQ4
+reading by R65-E4 (65-RULINGS-EXECUTE.md)
 
 Plans:
-- [ ] 65-01-PLAN.md -- .planning/v6.6-DISPATCH-RULE.md + .planning/v6.6-DISPATCH-CHECK.py (self-test, base fdd84a4be9), committed first (DGOV-01)
-- [ ] 65-02-PLAN.md -- pre-registration 65-WREG-EXPECTED.txt (15 F641 reds PRIOR, 8 NAMED) and classifier, committed alone before shard 1 (DREG-01)
-- [ ] 65-03-PLAN.md -- full governed six-shard baseline, Kernel-Power reads, node-level record, per-test divergence rulings -- orchestrator-run (DREG-01)
-- [ ] 65-04-PLAN.md -- FINISH_SEAL NOT_BOUND stop on both arms (RED first), the 35 crash-matrix nodes named and rows 46/47/101/102 edited per R65-01 (DDEBT-01, DREG-01)
-- [ ] 65-05-PLAN.md -- exact-type _applicability_bound (CR641-W1) and the clause-specific 64.1 load-bearing leg (CR641-W2) (DDEBT-02, DDEBT-03)
+- [x] 65-01-PLAN.md -- .planning/v6.6-DISPATCH-RULE.md + .planning/v6.6-DISPATCH-CHECK.py (self-test, base fdd84a4be9), committed first (DGOV-01)
+- [x] 65-02-PLAN.md -- pre-registration 65-WREG-EXPECTED.txt (15 F641 reds PRIOR, 8 NAMED) and classifier, committed alone before shard 1 (DREG-01)
+- [x] 65-03-PLAN.md -- full governed six-shard baseline, Kernel-Power reads, node-level record, per-test divergence rulings -- orchestrator-run (DREG-01)
+- [x] 65-04-PLAN.md -- FINISH_SEAL NOT_BOUND stop on both arms (RED first), the 35 crash-matrix nodes named and rows 46/47/101/102 edited per R65-01 (DDEBT-01, DREG-01)
+- [x] 65-05-PLAN.md -- exact-type _applicability_bound (CR641-W1) and the clause-specific 64.1 load-bearing leg (CR641-W2) (DDEBT-02, DDEBT-03)
+
+### Phase 65.1: Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED)
+**Goal**: Close the three Phase 65 gaps the developer routed here (65-RULINGS-EXECUTE.md R65-E1..R65-E3;
+65-VERIFICATION.md G1-G3): `tests/test_ems_v2_output_regen.py::test_every_admitted_output_equals_a_fresh_regeneration`
+admits the R65-01 crash-matrix bytes (G1); `_applicability_bound` refuses instead of raising on a key or a
+citation whose comparison raises, so the FINISH_SEAL stop returns exit 34 (CR65-W1, G2); and each exact-type
+clause that is the only guard against a plant gets its own load-bearing leg with a driven plant (CR65-W2, G3).
+**Depends on**: Phase 65
+**Requirements**: DDEBT-01, DDEBT-02 (Phase 65 gaps G1-G3); DREG-01 (holds at the phase end)
+**Success Criteria** (checkable by fixture test, code inspection, or written record; drafted from the ruled
+option text, to be confirmed at discuss-phase):
+  1. The regen node passes at the phase end, with a load-bearing leg showing the R65-01 admission matters; no
+     Phase 64 record is edited.
+  2. A named test drives a key and a citation whose comparison raises through `run()` at FINISH_SEAL and
+     asserts exit 34 with nothing written.
+  3. Each exact-type clause that is the only guard against a plant has a leg that loosens it alone and a test
+     that drives that plant.
+  4. `## Seam -- Phase 65.1` in `.planning/v6.6-DISPATCH-RULE.md` names exactly the three existing files of
+     R65-E2/R65-E3, appended in the same commit as the narrowing of check self-test case `rule Phase 65 seam
+     parses as pinned` to the Phase 65 entry, with a negative control (R65-E5), and the self-test passes; any
+     existing test whose outcome changes against the Phase 65 baseline is named by a 65.1 plan or put to the
+     developer per test.
+**Plans**: TBD
 
 ### Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test
 **Goal**: Each of the 15 tests red at both F (Phase 64) and F641 (Phase 64.1), as confirmed against the Phase
 65 baseline, is diagnosed and then either fixed or re-baselined (Q4). Every re-baseline is the developer's
 ruling for that one test, recorded verbatim; recorded environmental causes, such as the DEMO-0 provenance
 tests that read live `../ems` HEAD, are named as such. No agent decides that a red is expected.
-**Depends on**: Phase 65
+**Depends on**: Phase 65.1
 **Requirements**: DRED-01
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
   1. A written diagnosis record lists all 15 test node ids, each with its observed failure at F, F641 and the
@@ -3210,7 +3238,8 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 63. Binding Switch -- Run Service Bound to 2.0.3, Profile Split & Not-Wired Gate | v6.5 | 10/10 | Complete | 2026-11-24 |
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
-| 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 0/5 | Planned | - |
+| 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 5/5 | Complete (gaps G1-G3 to 65.1) | 2026-11-26 |
+| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 0/TBD | Not started | - |
 | 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 0/TBD | Not started | - |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |

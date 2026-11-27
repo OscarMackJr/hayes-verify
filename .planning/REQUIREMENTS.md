@@ -27,7 +27,7 @@ used anywhere in the tree.
 
 ### DGOV — Governance
 
-- [ ] **DGOV-01**: `.planning/v6.6-DISPATCH-RULE.md` records the v6.6 seam: which existing files each requirement may
+- [x] **DGOV-01**: `.planning/v6.6-DISPATCH-RULE.md` records the v6.6 seam: which existing files each requirement may
   edit, and the rule that an existing file is edited only when the plan that edits it lists it. A committed check
   asserts that every v6.6 plan carries a permitted-paths section and that every existing-file path it lists is
   inside the seam. These are never edited: the `demo1a_*`/`demo1b_*` modules, the DEMO-1A/1B chain, `.gitignore`,
@@ -38,9 +38,9 @@ used anywhere in the tree.
 - [ ] **DDEBT-01**: FINISH_SEAL refuses an applicability set that does not bind to the 2.0.3 triple, as VERIFY and
   RESUME already do. A named test shows the refusal, and an in-memory load-bearing leg shows the clause matters.
   Neither an existing refusal code nor an existing outcome changes beyond what this test names. [Q4; v6.5 R2-3]
-- [ ] **DDEBT-02**: CR641-W1 is closed. A dict subclass whose `.get` is overridden cannot pass the binding check
+- [x] **DDEBT-02**: CR641-W1 is closed. A dict subclass whose `.get` is overridden cannot pass the binding check
   through `run()`. A named test uses such a subclass. [Q4; 64.1-REVIEW.md CR641-W1]
-- [ ] **DDEBT-03**: CR641-W2 is closed. The load-bearing leg for the 64.1 binding clause is clause-specific: it
+- [x] **DDEBT-03**: CR641-W2 is closed. The load-bearing leg for the 64.1 binding clause is clause-specific: it
   disarms only that clause, asserts the call count, and adds the assertions the review found missing. [Q4;
   64.1-REVIEW.md CR641-W2]
 
@@ -124,10 +124,10 @@ used anywhere in the tree.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| DGOV-01 | Phase 65 | Pending |
-| DDEBT-01 | Phase 65 | Pending |
-| DDEBT-02 | Phase 65 | Pending |
-| DDEBT-03 | Phase 65 | Pending |
+| DGOV-01 | Phase 65 | Complete (SC1 under the OQ4 reading, R65-E4) |
+| DDEBT-01 | Phase 65, gaps G1/G2 in Phase 65.1 | Pending |
+| DDEBT-02 | Phase 65 (CR65-W2 leg in Phase 65.1) | Complete |
+| DDEBT-03 | Phase 65 | Complete |
 | DRED-01 | Phase 66 | Pending |
 | DPIN-01 | Phase 67 | Pending |
 | DPIN-02 | Phase 67 | Pending |

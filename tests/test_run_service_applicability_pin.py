@@ -359,16 +359,46 @@ def _miscited_records() -> dict:
     return records
 
 
-def _verify_over_miscited(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> tuple:
-    """VERIFY_PACKAGE_THEN_SEAL over a fresh residue with the miscited records."""
+def _verify_over_miscited(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, records: object = None
+) -> tuple:
+    """VERIFY_PACKAGE_THEN_SEAL over a fresh residue with `records` when given, else the
+    miscited records."""
     from test_run_service_entry import _sealed_state
     from test_run_service_resume import _count, _next, _verify_residue
 
+    if records is None:
+        records = _miscited_records()
     store_root, repository_root, run_id = _verify_residue(tmp_path)
     rebuilt = _count(monkeypatch, "_rebuild_document")
-    envelope = _next(store_root, repository_root, applicability_records=_miscited_records())
+    envelope = _next(store_root, repository_root, applicability_records=records)
     monkeypatch.undo()
     return envelope, _sealed_state(store_root, repository_root, run_id), rebuilt
+
+
+def _verified_rebuild_with_clause_stood_in(stand_in: object) -> object:
+    """DDEBT-03 (CR641-W2): a delegate that runs an exec'd copy of the entry's own
+    `_verified_rebuild` source with only `_applicability_bound` rebound to `stand_in`. The
+    namespace is copied from the entry module INSIDE the delegate, at call time, so any rebinding
+    made since (`_count`'s `_rebuild_document` wrapper) is seen (65-RESEARCH.md Pitfall 2). Every
+    other call site keeps the real predicate, because the module global is never touched."""
+    text = Path(entry.__file__).read_bytes().decode("utf-8")
+    [node] = [
+        node
+        for node in ast.parse(text).body
+        if isinstance(node, ast.FunctionDef) and node.name == "_verified_rebuild"
+    ]
+    source = ast.get_source_segment(text, node)
+    assert source is not None
+    code = compile(source, "<65-05 copy of _verified_rebuild>", "exec")
+
+    def delegate(**keywords: object) -> object:
+        namespace = dict(vars(entry))
+        namespace["_applicability_bound"] = stand_in
+        exec(code, namespace)  # noqa: S102 -- R44-113 copy
+        return namespace["_verified_rebuild"](**keywords)
+
+    return delegate
 
 
 def test_verify_over_miscited_applicability_records_seals_failed_interrupted(
@@ -390,18 +420,51 @@ def test_verify_over_miscited_applicability_records_seals_failed_interrupted(
 def test_the_verify_applicability_binding_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """D64.1-02: with `_applicability_bound` disarmed in memory the same plant seals SEALED (the
-    A1 defect); restored, it seals FAILED interrupted again. Each leg on a fresh residue."""
-    from test_run_service_resume import _assert_interrupted
+    """D64.1-02, DDEBT-03 (CR641-W2): only the 64.1 clause inside `_verified_rebuild` is
+    disarmed, by an exec'd copy of `_verified_rebuild` whose `_applicability_bound` is a counting
+    stand-in returning True; the module-wide predicate is untouched. Disarmed, the plant seals
+    SEALED (the A1 defect) with the stand-in called exactly once, positionally, with the records
+    object, the stored manifest and the fixture directory, one rebuild and the golden package;
+    while the copy is installed a RESUME over the miscited set still seals BLOCKED NOT_BOUND, so
+    the disarm does not leak. Armed before and restored after, it seals FAILED interrupted. Each
+    leg on a fresh residue."""
+    from test_run_service_entry import CLEAN_DIRECTORY, PACKAGE_GOLDEN_PATH, _sealed_state
+    from test_run_service_resume import (
+        _assert_interrupted,
+        _assert_resume_blocked,
+        _next,
+        _unconsumed,
+    )
 
     envelope, state, _rebuilt = _verify_over_miscited(monkeypatch, tmp_path)
     _assert_interrupted(envelope, state, "EVALUATING")
+    records = _miscited_records()
+    calls: list[tuple[tuple, dict]] = []
+
+    def counting(*args, _calls=calls, **kwargs):
+        _calls.append((args, kwargs))
+        return True
+
     disarm = pytest.MonkeyPatch()
     try:
-        disarm.setattr(entry, "_applicability_bound", lambda *_a, **_k: True)
-        envelope, state, _rebuilt = _verify_over_miscited(monkeypatch, tmp_path)
+        disarm.setattr(
+            entry, "_verified_rebuild", _verified_rebuild_with_clause_stood_in(counting)
+        )
+        envelope, state, rebuilt = _verify_over_miscited(monkeypatch, tmp_path, records=records)
+        store_root, repository_root, run_id = _unconsumed(tmp_path, ())
+        resumed = _next(store_root, repository_root, applicability_records=_miscited_records())
+        resumed_state = _sealed_state(store_root, repository_root, run_id)
+        _assert_resume_blocked(resumed, resumed_state, "SVC_APPLICABILITY_NOT_BOUND", None)
+        assert len(calls) == 1, calls
     finally:
         disarm.undo()
+    assert len(calls) == 1, calls
+    assert calls[0][1] == {}
+    assert calls[0][0][0] is records
+    assert calls[0][0][1] == chain.manifest_document(state["manifest_bytes"])
+    assert calls[0][0][2] == CLEAN_DIRECTORY
+    assert rebuilt == [1]
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
     assert envelope["terminal_state"] == "SEALED", envelope
     assert envelope["reason_code"] is None, envelope
     assert entry.exit_code_of(envelope) == 0
@@ -655,3 +718,209 @@ def test_the_finish_seal_stop_precedes_both_arms() -> None:
         arm_lines = [node.lineno for node in ast.walk(branch) if _globals_key(node) == name]
         assert arm_lines, name
         assert all(stop_line < line for line in arm_lines), (name, stop_line, arm_lines)
+
+
+# Phase 65 (DDEBT-02, DDEBT-03, D65-03): exact-type binding and the clause-specific 64.1 leg.
+
+
+def _entry_function(tree: ast.Module, name: str) -> ast.FunctionDef:
+    [function] = [
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name
+    ]
+    return function
+
+
+def _entry_tree() -> ast.Module:
+    return ast.parse(Path(entry.__file__).read_bytes().decode("utf-8"))
+
+
+def test_the_verify_binding_clause_sits_only_in_verified_rebuild() -> None:
+    """DDEBT-03 (CR641-W2) by AST: exactly one `globals()["_applicability_bound"]` call sits in
+    `_verified_rebuild`, inside the test of its `if not (...)`, after its one
+    `globals()["_rebuild_document"]` call; `_verify_inputs_refusal` calls none (R48-01)."""
+    tree = _entry_tree()
+    rebuild = _entry_function(tree, "_verified_rebuild")
+    bound = [node for node in ast.walk(rebuild) if _globals_key(node) == "_applicability_bound"]
+    assert len(bound) == 1, len(bound)
+    guards = [
+        node
+        for node in ast.walk(rebuild)
+        if isinstance(node, ast.If)
+        and isinstance(node.test, ast.UnaryOp)
+        and isinstance(node.test.op, ast.Not)
+        and any(inner is bound[0] for inner in ast.walk(node.test))
+    ]
+    assert len(guards) == 1, "the clause is not inside an `if not (...)` test"
+    rebuilds = [node for node in ast.walk(rebuild) if _globals_key(node) == "_rebuild_document"]
+    assert len(rebuilds) == 1, len(rebuilds)
+    assert rebuilds[0].lineno < bound[0].lineno, (rebuilds[0].lineno, bound[0].lineno)
+    refusal = _entry_function(tree, "_verify_inputs_refusal")
+    named = [
+        node
+        for node in ast.walk(refusal)
+        if _globals_key(node) == "_applicability_bound"
+        or (isinstance(node, ast.Name) and node.id == "_applicability_bound")
+    ]
+    assert named == [], [node.lineno for node in named]
+
+
+class _LyingRecord(dict):
+    """CR641-W1's plant: a record whose `.get("applicability_rule_citations")` returns the
+    2.0.3 citation while its stored content stays miscited."""
+
+    def get(self, key, default=None):
+        if key == "applicability_rule_citations":
+            return _wanted()
+        return dict.get(self, key, default)
+
+
+def _lying_records() -> dict:
+    records = _miscited_records()
+    first = min(records)
+    records[first] = _LyingRecord(records[first])
+    return records
+
+
+def test_a_dict_subclass_with_an_overridden_get_is_refused_through_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D65-03 (DDEBT-02, CR641-W1, SC4): a dict subclass whose `.get` returns the 2.0.3
+    citation over a miscited stored record is refused by the binding check through `run()`:
+    a fresh run is SVC_APPLICABILITY_NOT_BOUND (exit 34) with nothing written; a VERIFY seals
+    FAILED interrupted (exit 31, `0007-FAILED.json`) with one rebuild and the package unchanged."""
+    from test_run_service_entry import PACKAGE_GOLDEN_PATH, _case, _files_under, _run
+    from test_run_service_resume import _assert_interrupted
+
+    records = _lying_records()
+    first = min(records)
+    assert type(records[first]) is _LyingRecord
+    assert records[first].get("applicability_rule_citations") == _wanted()
+    assert dict.get(records[first], "applicability_rule_citations") != _wanted()
+    store_root, repository_root = _case(tmp_path / "fresh")
+    envelope = _run(store_root, repository_root, applicability_records=records)
+    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope
+    assert entry.exit_code_of(envelope) == 34, envelope
+    assert _files_under(store_root) == []
+    envelope, state, rebuilt = _verify_over_miscited(
+        monkeypatch, tmp_path / "verify", records=records
+    )
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert state["names"][-1] == "0007-FAILED.json"
+    assert rebuilt == [1]
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+
+
+EXACT_TYPE_LOOSENINGS: Final[tuple[tuple[str, str], ...]] = (
+    ("type(applicability_records) is not dict", "not isinstance(applicability_records, dict)"),
+    ("type(record) is not dict", "not isinstance(record, dict)"),
+    (
+        'dict.get(record, "applicability_rule_citations")',
+        'record.get("applicability_rule_citations")',
+    ),
+    ("type(citations) is not list", "not isinstance(citations, list)"),
+    ("type(citations[0]) is not dict or ", ""),
+)
+
+
+def _loosened_applicability_bound() -> object:
+    """An exec'd copy of the entry's `_applicability_bound` with its five exact-type clauses put
+    back to the isinstance/attribute forms, each asserted to occur exactly once (the R44-113
+    `_entry_function_without` mechanism, a text replace instead of a removal)."""
+    text = Path(entry.__file__).read_bytes().decode("utf-8")
+    source = ast.get_source_segment(text, _entry_function(ast.parse(text), "_applicability_bound"))
+    assert source is not None
+    for old, new in EXACT_TYPE_LOOSENINGS:
+        assert source.count(old) == 1, (old, source.count(old))
+        source = source.replace(old, new)
+    namespace = dict(vars(entry))
+    copied = compile(source, "<65-05 loosened copy of _applicability_bound>", "exec")
+    exec(copied, namespace)  # noqa: S102 -- R44-113 copy
+    return namespace["_applicability_bound"]
+
+
+def test_the_exact_type_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D65-03: with `_applicability_bound` replaced in memory by its own source with the five
+    exact-type clauses loosened back, the lying subclass reaches SEALED on VERIFY (the CR641-W1
+    defect); restored, it seals FAILED interrupted. Each leg on a fresh residue."""
+    from test_run_service_resume import _assert_interrupted
+
+    loosened = _loosened_applicability_bound()
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(entry, "_applicability_bound", loosened)
+        envelope, state, _rebuilt = _verify_over_miscited(
+            monkeypatch, tmp_path / "disarmed", records=_lying_records()
+        )
+    finally:
+        disarm.undo()
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert envelope["reason_code"] is None, envelope
+    assert entry.exit_code_of(envelope) == 0
+    assert state["names"][-1] == "0007-SEALED.json"
+    envelope, state, _rebuilt = _verify_over_miscited(
+        monkeypatch, tmp_path / "restored", records=_lying_records()
+    )
+    _assert_interrupted(envelope, state, "EVALUATING")
+
+
+EXACT_TYPE_SUBJECTS: Final[frozenset[str]] = frozenset(
+    {"applicability_records", "record", "citations", "citations[0]"}
+)
+
+
+def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
+    """D65-03 by AST: `_applicability_bound` has no `isinstance` call on the records, a record or
+    the citations and no `record.get` call; it has a `type(...) is not` comparison for each of
+    the records, the record, the citations and `citations[0]`, one `dict.get(record, ...)` call,
+    and its loop precedes the `document_kind_of` call (65-RESEARCH.md Pitfall 3)."""
+    function = _entry_function(_entry_tree(), "_applicability_bound")
+    loose: list[str] = []
+    exact: set[str] = set()
+    dict_gets: list[int] = []
+    for node in ast.walk(function):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "isinstance"
+            and node.args
+            and ast.unparse(node.args[0]) in EXACT_TYPE_SUBJECTS
+        ):
+            loose.append(f"isinstance({ast.unparse(node.args[0])}, ...) at line {node.lineno}")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            owner = node.func.value
+            if isinstance(owner, ast.Name) and node.func.attr == "get":
+                if owner.id == "record":
+                    loose.append(f"record.get at line {node.lineno}")
+                if (
+                    owner.id == "dict"
+                    and node.args
+                    and isinstance(node.args[0], ast.Name)
+                    and node.args[0].id == "record"
+                ):
+                    dict_gets.append(node.lineno)
+        if (
+            isinstance(node, ast.Compare)
+            and isinstance(node.left, ast.Call)
+            and isinstance(node.left.func, ast.Name)
+            and node.left.func.id == "type"
+            and len(node.left.args) == 1
+            and [type(op) for op in node.ops] == [ast.IsNot]
+            and isinstance(node.comparators[0], ast.Name)
+            and node.comparators[0].id in ("dict", "list")
+        ):
+            exact.add(ast.unparse(node.left.args[0]))
+    assert loose == [], loose
+    assert EXACT_TYPE_SUBJECTS <= exact, sorted(EXACT_TYPE_SUBJECTS - exact)
+    assert len(dict_gets) == 1, dict_gets
+    loops = [node for node in ast.walk(function) if isinstance(node, ast.For)]
+    kinds = [
+        node
+        for node in ast.walk(function)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "document_kind_of"
+    ]
+    assert len(loops) == 1 and len(kinds) == 1, (len(loops), len(kinds))
+    assert loops[0].lineno < kinds[0].lineno, (loops[0].lineno, kinds[0].lineno)

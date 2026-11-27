@@ -59,3 +59,19 @@ Effect: Phase 65 closes with the one R65-E1 red disclosed. Gap Phase 65.1 is ins
 **Free-text notes (verbatim):** none
 
 Effect: the Phase 65.1 seam appended to `.planning/v6.6-DISPATCH-RULE.md` (R65-E2) reads, as its existing line, `tests/test_ems_v2_output_regen.py`, `src/hayes_verify/run_service_entry.py` and `tests/test_run_service_applicability_pin.py`, with `- new: none`. Phase 65.1 fixes CR65-W1 and CR65-W2 beside the R65-E1 regen-pin fix. CR65-IN-01..05 are carried, recorded only.
+
+## R65-E4 -- the SC1 "all 14 requirements" reading (OQ4)
+
+**Asked:** 2026-11-26, after 65-VERIFICATION.md (f850340c14) marked SC1 and DGOV-01 NEEDS HUMAN (header "SC1 reading").
+
+**Question as asked (verbatim):** "Phase 65 verification (65-VERIFICATION.md, f850340c14) needs your confirmation on SC1. ROADMAP 65 SC1 says the v6.6 dispatch rule covers \"all 14 requirements\". The rule gives explicit seams only for Phase 65's requirements plus the fixed never-edited set; for the other nine requirements it says their seams will be appended by ruling before each phase's first plan (D65-07). That reading was an agent pick (OQ4), not a ruling. Do you accept that SC1 and DGOV-01 are met under this reading?"
+
+**Options offered, in order:**
+- `Accept the OQ4 reading (Recommended)` -- "SC1 and DGOV-01 are met: Phase 65 seam + never-edited set now, Phases 66-69 seams appended by ruling before their first plan."
+- `Not met: needs per-req seams` -- "SC1 requires seams for all 14 requirements now; add that as a Phase 65.1 gap (seam text would need your ruling)."
+- `Defer the judgement` -- "Leave SC1 / DGOV-01 as NEEDS HUMAN in the record and decide at the milestone audit."
+
+**Option selected (verbatim):** "Accept the OQ4 reading (Recommended)"
+**Free-text notes (verbatim):** none
+
+Effect: OQ4 is now ruled, no longer only an agent pick. SC1 and DGOV-01 are met under that reading. 65-VERIFICATION.md (f850340c14) is not edited; this record is the confirmation it asked for.

@@ -574,9 +574,10 @@ def _applicability_bound(
 
     The citation loop is a copy of `fixture_package_launcher._citations_bound`, never imported;
     the wanted citation is the 2.0.3 applicability triple from the request module (D63-01); the
-    manifest supplies only the control ids. Never raises.
+    manifest supplies only the control ids. Never raises. D65-03 (CR641-W1): exact types, as
+    `_pinned_records_bound`; a subclass is refused.
     """
-    if not isinstance(applicability_records, dict) or not applicability_records:
+    if type(applicability_records) is not dict or not applicability_records:
         return False
     if not isinstance(manifest, dict):
         return False
@@ -586,10 +587,14 @@ def _applicability_bound(
         "blob": request_contract.APPLICABILITY_AUTHORITY_BLOB,
     }
     for record in applicability_records.values():
-        if not isinstance(record, dict):
+        if type(record) is not dict:
             return False
-        citations = record.get("applicability_rule_citations")
-        if not isinstance(citations, list) or len(citations) != 1 or citations[0] != wanted:
+        citations = dict.get(record, "applicability_rule_citations")
+        if (
+            type(citations) is not list
+            or len(citations) != 1
+            or type(citations[0]) is not dict or citations[0] != wanted
+        ):
             return False
     try:
         control_ids = sorted(applicability_records)

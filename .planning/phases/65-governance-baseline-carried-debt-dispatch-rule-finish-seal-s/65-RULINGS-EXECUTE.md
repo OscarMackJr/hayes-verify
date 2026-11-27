@@ -25,3 +25,20 @@ and `COMPARE_DIFFERS`; the failure text is `tests/test_run_service_crash_matrix.
 Effect: C65-M stays. 65-04 is closed with this node disclosed as CHANGED and ruled here; 65-05 runs as written; a
 gap-closure plan then edits `tests/test_ems_v2_output_regen.py` only, so the pin admits the R65-01 crash-matrix bytes,
 with a load-bearing leg. No Phase 64 record is edited.
+
+## R65-E2 -- the seam for the R65-E1 gap plan
+
+**Asked:** 2026-11-26, after 65-05 (379812a7cc), when the orchestrator found that `tests/test_ems_v2_output_regen.py` is outside the byte-pinned `## Seam -- Phase 65` section and CHECK66 refuses a second Phase 65 seam heading (header "Gap seam").
+
+**Question as asked (verbatim):** "R65-E1 needs a gap plan that edits tests/test_ems_v2_output_regen.py, so the pin accepts the R65-01 crash-matrix bytes. That file is not in the Phase 65 seam. The rule's `## Seam -- Phase 65` section is byte-pinned, and CHECK66 refuses a second Phase 65 seam heading. So a 65-06 plan listing the file would fail the dispatch gate. Seams change only by your ruling (D65-07). Options are agent-prepared; I recommend the first. How should the seam be widened?"
+
+**Options offered, in order:**
+- `Phase 65.1 + new seam (Recommended)` -- "Close Phase 65 with the one R65-E1 red disclosed, then insert gap Phase 65.1 (like 64.1). Before its plan, append to .planning/v6.6-DISPATCH-RULE.md exactly: `## Seam -- Phase 65.1` / `- existing: `tests/test_ems_v2_output_regen.py`` / `- new: none`. The check is unchanged (its regex already accepts 65.1)."
+- `Amend the check, plan 65-06` -- "Edit .planning/v6.6-DISPATCH-CHECK.py.txt and its self-test to read an appended Phase 65 seam amendment, append that amendment for tests/test_ems_v2_output_regen.py, then run a 65-06 gap plan inside Phase 65. This changes the check of record."
+- `Carry red to Phase 66` -- "Supersede the gap-plan part of R65-E1. Close Phase 65 with the red disclosed, and add the node to Phase 66's diagnosis list, where Phase 66's own seam ruling can cover the test file."
+- `Stop the phase` -- "Pause here with 65-01..65-05 committed and wait for further instruction."
+
+**Option selected (verbatim):** "Phase 65.1 + new seam (Recommended)"
+**Free-text notes (verbatim):** none
+
+Effect: Phase 65 closes with the one R65-E1 red disclosed. Gap Phase 65.1 is inserted. Before its first plan, the three seam lines named in the selected option are appended to `.planning/v6.6-DISPATCH-RULE.md`; CHECK66 is not changed. The R65-E1 gap plan runs in Phase 65.1, not as 65-06.

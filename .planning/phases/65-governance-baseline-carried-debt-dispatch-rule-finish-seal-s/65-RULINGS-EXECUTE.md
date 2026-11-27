@@ -75,3 +75,5 @@ Effect: the Phase 65.1 seam appended to `.planning/v6.6-DISPATCH-RULE.md` (R65-E
 **Free-text notes (verbatim):** none
 
 Effect: OQ4 is now ruled, no longer only an agent pick. SC1 and DGOV-01 are met under that reading. 65-VERIFICATION.md (f850340c14) is not edited; this record is the confirmation it asked for.
+
+**Transcription note (R65-E4, orchestrator, appended):** in the `**Question as asked (verbatim):**` line of R65-E4 above, each `\"` is a writing-script escape slip and stands for a plain `"`; the question as asked read `covers "all 14 requirements". The rule`. Nothing else in R65-E4 differs from what was asked.

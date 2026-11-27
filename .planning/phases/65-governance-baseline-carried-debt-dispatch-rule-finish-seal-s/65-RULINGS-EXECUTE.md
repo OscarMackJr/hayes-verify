@@ -42,3 +42,20 @@ with a load-bearing leg. No Phase 64 record is edited.
 **Free-text notes (verbatim):** none
 
 Effect: Phase 65 closes with the one R65-E1 red disclosed. Gap Phase 65.1 is inserted. Before its first plan, the three seam lines named in the selected option are appended to `.planning/v6.6-DISPATCH-RULE.md`; CHECK66 is not changed. The R65-E1 gap plan runs in Phase 65.1, not as 65-06.
+
+## R65-E3 -- the CR65 code-review warnings
+
+**Asked:** 2026-11-26, after 65-REVIEW.md (66c27471ef) reported 0 critical, 2 warnings (CR65-W1, CR65-W2) and 5 info items (CR65-IN-01..05) (header "CR65 warns").
+
+**Question as asked (verbatim):** "Phase 65 code review (65-REVIEW.md, 66c27471ef): 0 critical, 2 warnings, 5 info. CR65-W1: `_applicability_bound` claims it never raises, but a key whose `__lt__` raises, or a citation whose `__eq__` raises, makes the new FINISH_SEAL stop propagate an exception instead of returning exit 34. Nothing is written, so it fails closed, and it is reachable only through in-process run(). CR65-W2: the exact-type load-bearing leg loosens all five clauses at once, while three clauses are each the only guard against a plant no test drives. The info items include the OQ6 str-subclass residual (now measured reachable), and are recorded only. Options are agent-prepared; I recommend the first. How should W1 and W2 be handled?"
+
+**Options offered, in order:**
+- `Fold into Phase 65.1 (Recommended)` -- "Widen the Phase 65.1 seam you ruled (R65-E2) so its existing line also names src/hayes_verify/run_service_entry.py and tests/test_run_service_applicability_pin.py. Then fix W1 (refusal, not exception) and W2 (per-clause legs with driven plants) in 65.1 beside the regen-pin plan. Info items carried."
+- `Carry as debt, verify now` -- "Record W1, W2 and the info items as carried debt, change no code for them, and run the verifier on Phase 65 as it stands. Phase 65.1 keeps only the regen-pin fix."
+- `Carry to Phase 66` -- "Carry W1/W2 into Phase 66's diagnosis list and seam ruling; Phase 65.1 keeps only the regen-pin fix."
+- `Stop here` -- "Change nothing more and leave Phase 65 unverified for you to look at."
+
+**Option selected (verbatim):** "Fold into Phase 65.1 (Recommended)"
+**Free-text notes (verbatim):** none
+
+Effect: the Phase 65.1 seam appended to `.planning/v6.6-DISPATCH-RULE.md` (R65-E2) reads, as its existing line, `tests/test_ems_v2_output_regen.py`, `src/hayes_verify/run_service_entry.py` and `tests/test_run_service_applicability_pin.py`, with `- new: none`. Phase 65.1 fixes CR65-W1 and CR65-W2 beside the R65-E1 regen-pin fix. CR65-IN-01..05 are carried, recorded only.

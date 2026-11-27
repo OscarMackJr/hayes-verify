@@ -77,3 +77,20 @@ Effect: the Phase 65.1 seam appended to `.planning/v6.6-DISPATCH-RULE.md` (R65-E
 Effect: OQ4 is now ruled, no longer only an agent pick. SC1 and DGOV-01 are met under that reading. 65-VERIFICATION.md (f850340c14) is not edited; this record is the confirmation it asked for.
 
 **Transcription note (R65-E4, orchestrator, appended):** in the `**Question as asked (verbatim):**` line of R65-E4 above, each `\"` is a writing-script escape slip and stands for a plain `"`; the question as asked read `covers "all 14 requirements". The rule`. Nothing else in R65-E4 differs from what was asked.
+
+## R65-E5 -- the dispatch-check self-test case that refuses any appended seam
+
+**Asked:** 2026-11-26, at the Phase 65 close, after the orchestrator appended the R65-E2/R65-E3 seam to `.planning/v6.6-DISPATCH-RULE.md` (uncommitted) and the check's `--self-test` fell from 56/56 to 55/56; the rule's committed bytes were written back (sha256 cf37c177..., self-test 56/56) before asking (header "Check case").
+
+**Question as asked (verbatim):** "When I put R65-E2 to you I said "the check is unchanged". That was wrong. I appended the ruled `## Seam -- Phase 65.1` section and ran the check: its normal run stayed clean (PLANS 5, PROBLEMS 0), but its self-test fell to 55/56. The failing case, `rule Phase 65 seam parses as pinned` (.planning/v6.6-DISPATCH-CHECK.py.txt:416), requires the real rule file to contain only the Phase 65 seam. So any appended seam turns it red, Phase 66's included. I wrote back the rule's committed bytes (self-test 56/56 again); nothing was committed. Options are agent-prepared; I recommend the first. How should this be handled?"
+
+**Options offered, in order:**
+- `Narrow case 416 in 65.1 (Recommended)` -- "Phase 65.1's first plan narrows that one self-test case to compare only the Phase 65 entry of parse_seams (other seams allowed), adds a negative control, and appends the 65.1 seam in the same commit as the check edit. Seam text as ruled in R65-E2/R65-E3."
+- `Fix the check now in Phase 65` -- "Before closing Phase 65, make the same one-case narrowing of the check and append the 65.1 seam now, as an orchestrator commit with the self-test re-run."
+- `Keep the check, re-plan 65.1` -- "Leave the check and the rule untouched; Phase 65.1 must find another way to carry its seam. Re-ask once a design exists."
+- `Stop the phase` -- "Pause here; leave Phase 65 tracking unwritten and wait for further instruction."
+
+**Option selected (verbatim):** "Narrow case 416 in 65.1 (Recommended)"
+**Free-text notes (verbatim):** none
+
+Effect: the R65-E2 option text's "The check is unchanged" is superseded for this one self-test case only. Phase 65 closes with the rule and the check unchanged (rule sha256 cf37c177..., self-test 56/56). Phase 65.1's first plan narrows case `rule Phase 65 seam parses as pinned` to the Phase 65 entry of `parse_seams`, adds a negative control, and appends the `## Seam -- Phase 65.1` section as ruled in R65-E2/R65-E3 in the same commit as the check edit.

@@ -96,6 +96,8 @@ ENTRY_SOURCES: Final[str] = "tests/test_run_service_entry_sources.py"
 # (path, full commit hash, ruling id); its parent's bytes must be the bytes before it.
 ADMISSION_CHAIN: Final[tuple[tuple[str, str, str], ...]] = (
     (CRASH, "edc3132a4cf3f72e786fcfb09cc9fa42fb83ed9e", "R65-01"),
+    # R65.1-E4 (D65.1-02, R65.1-01): the ledger's whole-file handler-count pin, 4 -> 5.
+    (LEDGER, "7b4c3b05abb24539656150b2b04368e49e11abd2", "R65.1-E4"),
 )
 
 # The 22 question ids in the 64-01 § Common order, their kinds, closed label sets, admitting label.
@@ -1500,7 +1502,8 @@ def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
     assert admission_chain(expected, ()) == (expected, [])
     chained, problems = admission_chain(expected, ADMISSION_CHAIN)
     assert problems == []
-    assert {path for path in expected if chained[path] != expected[path]} == {CRASH}
+    # R65.1-04: the R65.1-E4 ledger row is the chain's second admitted path.
+    assert {path for path in expected if chained[path] != expected[path]} == {CRASH, LEDGER}
     assert expected[CRASH] == _blob(named, CRASH) == _blob(f"{edc}~1", CRASH)
     assert chained[CRASH] == _tree_bytes(CRASH) == _blob(edc, CRASH)
     duplicate = ADMISSION_CHAIN + ADMISSION_CHAIN
@@ -1508,7 +1511,11 @@ def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
         (
             f"{CRASH}: row R65-01 parent 419580 B sha256 78cc8cd01e1a7c9b"
             " is not 420671 B sha256 3b472071a99952a5"
-        )
+        ),
+        (
+            f"{LEDGER}: row R65.1-E4 parent 26368 B sha256 e5772604eff339eb"
+            " is not 26466 B sha256 1da9edb5f23e3664"
+        ),
     ]
     gates = "tests/test_run_service_entry_gates.py"
     assert admission_chain(expected, ((gates, edc, "R65-01"),))[1] == [

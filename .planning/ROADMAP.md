@@ -3076,12 +3076,12 @@ blockers, 4 warnings); 40 threat rows audited every-row; plans P0 c2bcc1a075; ga
 65.1-06 plan-checker round 1 0 blockers, 1 warning (this SC4/Plans text), 13 threat rows audited every-row
 
 Plans:
-- [ ] 65.1-01-PLAN.md -- check self-test case 416 narrowed + negative control, four-file Phase 65.1 seam appended, one commit first (R65-E5, R65.1-01) (DREG-01)
-- [ ] 65.1-02-PLAN.md -- regen ruled-commit chain ADMISSION_CHAIN (crash matrix, edc3132a4c, R65-01) + CHAINLEG (DDEBT-01, DREG-01)
-- [ ] 65.1-03-PLAN.md -- HOSTILE/STRSUB/EXACTAST RED, then the total exact-str _applicability_bound + handler pin 4 -> 5 (DDEBT-01, DDEBT-02)
-- [ ] 65.1-04-PLAN.md -- per-clause EXACTLEG (8 ids) and PLANTTEST (8 plants) (DDEBT-02)
-- [ ] 65.1-05-PLAN.md -- background TARGETED vs BASE65, COMPARE_OK with NEW 27 (DREG-01)
-- [ ] 65.1-06-PLAN.md -- gap R65.1-E4: 65.1 seam line + ledger (R65.1-02), ledger pin 4 -> 5, ADMISSION_CHAIN row + 2 CHAINLEG assertions (R65.1-04); gate reads PLANS 11 (R65.1-03) (DREG-01, DDEBT-02)
+- [x] 65.1-01-PLAN.md -- check self-test case 416 narrowed + negative control, four-file Phase 65.1 seam appended, one commit first (R65-E5, R65.1-01) (DREG-01)
+- [x] 65.1-02-PLAN.md -- regen ruled-commit chain ADMISSION_CHAIN (crash matrix, edc3132a4c, R65-01) + CHAINLEG (DDEBT-01, DREG-01)
+- [x] 65.1-03-PLAN.md -- HOSTILE/STRSUB/EXACTAST RED, then the total exact-str _applicability_bound + handler pin 4 -> 5 (DDEBT-01, DDEBT-02)
+- [x] 65.1-04-PLAN.md -- per-clause EXACTLEG (8 ids) and PLANTTEST (8 plants) (DDEBT-02)
+- [x] 65.1-05-PLAN.md -- background TARGETED vs BASE65, COMPARE_OK with NEW 27 (DREG-01)
+- [x] 65.1-06-PLAN.md -- gap R65.1-E4: 65.1 seam line + ledger (R65.1-02), ledger pin 4 -> 5, ADMISSION_CHAIN row + 2 CHAINLEG assertions (R65.1-04); gate reads PLANS 11 (R65.1-03) (DREG-01, DDEBT-02)
 
 ### Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test
 **Goal**: Each of the 15 tests red at both F (Phase 64) and F641 (Phase 64.1), as confirmed against the Phase
@@ -3253,7 +3253,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
 | 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 5/5 | Complete (gaps G1-G3 to 65.1) | 2026-11-26 |
-| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 0/5 | Planned | - |
+| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 6/6 | Executed (verification pending) | - |
 | 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 0/TBD | Not started | - |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |

@@ -91,6 +91,12 @@ DUPLICATE: Final[str] = "tests/test_run_service_duplicate.py"
 LEDGER: Final[str] = "tests/test_run_service_ledger.py"
 GAPS_TWO: Final[str] = "tests/test_run_service_retained_gaps_two.py"
 ENTRY_SOURCES: Final[str] = "tests/test_run_service_entry_sources.py"
+# D65.1-01 / R65-E1: later ruled admissions to candidate paths, one row per ruled commit, oldest
+# first; each future ruled edit of a candidate path adds one row and cites its ruling. A row is
+# (path, full commit hash, ruling id); its parent's bytes must be the bytes before it.
+ADMISSION_CHAIN: Final[tuple[tuple[str, str, str], ...]] = (
+    (CRASH, "edc3132a4cf3f72e786fcfb09cc9fa42fb83ed9e", "R65-01"),
+)
 
 # The 22 question ids in the 64-01 § Common order, their kinds, closed label sets, admitting label.
 QUESTION_KINDS: Final[dict[str, str]] = {
@@ -952,6 +958,41 @@ def expected_tree(admitted: set, fresh: dict, table: dict) -> dict[str, bytes | 
     return {path: _path_bytes(path, admitted, edits, fresh) for path in candidate_paths(table)}
 
 
+def admission_chain(expected: dict, rows: tuple) -> tuple[dict, list[str]]:
+    """D65.1-01: `expected` with each ruled row's bytes carried in, oldest row first, and one
+    problem per row that has no full commit hash or ruling id, names a path that is not a
+    candidate, or whose parent bytes are not the bytes before it (the previous row's, else the
+    expected tree's). A path without a row keeps its expected bytes."""
+    chained = dict(expected)
+    previous: dict[str, bytes | None] = {}
+    problems: list[str] = []
+    for path, commit, ruling in rows:
+        hashed = re.fullmatch(r"[0-9a-f]{40}", commit) is not None
+        if not hashed or re.fullmatch(r"R[0-9]+(?:\.[0-9]+)?-E?[0-9]+", ruling) is None:
+            problems.append(f"{path}: row {ruling} has no full commit hash or no ruling id")
+            continue
+        if path not in expected:
+            problems.append(f"{path}: row {ruling} names a path that is not a candidate")
+            continue
+        have = previous[path] if path in previous else expected[path]
+        parent = _blob(f"{commit}~1", path)
+        if parent != have:
+            problems.append(
+                f"{path}: row {ruling} parent {_describe(parent)} is not {_describe(have)}"
+            )
+        chained[path] = previous[path] = _blob(commit, path)
+    return chained, problems
+
+
+def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
+    """D65.1-01: the chain's row problems, then every candidate path whose tree bytes are not the
+    E63 bytes plus the admitted ids' edits, carried through the ruled `rows`."""
+    admitted, table = committed_admission()
+    expected = expected_tree(admitted, fresh, table)
+    chained, problems = admission_chain(expected, rows)
+    return problems + output_problems({path: _tree_bytes(path) for path in chained}, chained)
+
+
 # ---------------------------------------------------------------------------------------------
 # Record readers (64-01 § Common forms)
 # ---------------------------------------------------------------------------------------------
@@ -1429,13 +1470,53 @@ def test_two_regenerations_are_byte_identical(regenerations: tuple[dict, dict]) 
 
 
 def test_every_admitted_output_equals_a_fresh_regeneration(fresh: dict) -> None:
+    assert admitted_tree_problems(fresh, ADMISSION_CHAIN) == []
     admitted, table = committed_admission()
     expected = expected_tree(admitted, fresh, table)
-    actual = {path: _tree_bytes(path) for path in expected}
-    assert output_problems(actual, expected) == []
     if not admitted:
         assert expected == {path: start_bytes(path) for path in expected}
         assert expected[NEWGOLD] is None
+
+
+def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
+    """D65.1-01 CHAINLEG: dropping the R65-01 row in memory reproduces the G1 byte-pin failure;
+    a duplicated, a non-candidate and a short-hash row each give their named problem."""
+    edc = "edc3132a4cf3f72e786fcfb09cc9fa42fb83ed9e"
+    named = "5d681a0817860c82775469376aec2196f809d400"
+    g1 = (
+        f"{CRASH}: 420671 B sha256 3b472071a99952a5 is not 419580 B sha256 78cc8cd01e1a7c9b"
+    )
+    disarm = pytest.MonkeyPatch()
+    disarm.setattr(sys.modules[__name__], "ADMISSION_CHAIN", ())
+    try:
+        with pytest.raises(AssertionError) as caught:
+            test_every_admitted_output_equals_a_fresh_regeneration(fresh)
+    finally:
+        disarm.undo()
+    assert g1 in str(caught.value)
+    test_every_admitted_output_equals_a_fresh_regeneration(fresh)
+    admitted, table = committed_admission()
+    expected = expected_tree(admitted, fresh, table)
+    assert admission_chain(expected, ()) == (expected, [])
+    chained, problems = admission_chain(expected, ADMISSION_CHAIN)
+    assert problems == []
+    assert {path for path in expected if chained[path] != expected[path]} == {CRASH}
+    assert expected[CRASH] == _blob(named, CRASH) == _blob(f"{edc}~1", CRASH)
+    assert chained[CRASH] == _tree_bytes(CRASH) == _blob(edc, CRASH)
+    duplicate = ADMISSION_CHAIN + ADMISSION_CHAIN
+    assert admission_chain(expected, duplicate)[1] == [
+        (
+            f"{CRASH}: row R65-01 parent 419580 B sha256 78cc8cd01e1a7c9b"
+            " is not 420671 B sha256 3b472071a99952a5"
+        )
+    ]
+    gates = "tests/test_run_service_entry_gates.py"
+    assert admission_chain(expected, ((gates, edc, "R65-01"),))[1] == [
+        f"{gates}: row R65-01 names a path that is not a candidate"
+    ]
+    assert admission_chain(expected, ((CRASH, "edc3132a4c", "R65-01"),))[1] == [
+        f"{CRASH}: row R65-01 has no full commit hash or no ruling id"
+    ]
 
 
 def test_the_fresh_regeneration_check_is_load_bearing(fresh: dict) -> None:

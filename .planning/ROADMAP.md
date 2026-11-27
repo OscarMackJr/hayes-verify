@@ -3063,14 +3063,17 @@ option text, to be confirmed at discuss-phase):
   3. Each exact-type clause that is the only guard against a plant has a leg that loosens it alone and a test
      that drives that plant.
   4. `## Seam -- Phase 65.1` in `.planning/v6.6-DISPATCH-RULE.md` names exactly the four existing files of
-     R65-E2/R65-E3/R65.1-01, appended in the same commit as the narrowing of check self-test case `rule Phase 65 seam
+     R65-E2/R65-E3/R65.1-01 (five since R65.1-E4/R65.1-02: `tests/test_run_service_ledger.py` added to that
+     line in place by 65.1-06), appended in the same commit as the narrowing of check self-test case `rule Phase 65 seam
      parses as pinned` to the Phase 65 entry, with a negative control (R65-E5), and the self-test passes; any
      existing test whose outcome changes against the Phase 65 baseline is named by a 65.1 plan or put to the
      developer per test.
-**Plans**: 5 plans (65.1-01..65.1-05), 5 strictly sequential waves; the R65-E5/R65.1-01 check-and-seam commit
+**Plans**: 6 plans (65.1-01..65.1-06; 65.1-06 gap closure for R65.1-E4, runs before 65.1-05 re-runs as written),
+5 strictly sequential waves plus the gap plan; the R65-E5/R65.1-01 check-and-seam commit
 is first and alone; decisions D65.1-01..04 in 65.1-CONTEXT.md; plan-time ruling R65.1-01 in
 65.1-PLAN-RULINGS.md (handler pin 4 -> 5, seam widened to four files); plan-checker passed round 1 (0
-blockers, 4 warnings); 40 threat rows audited every-row; plans P0 c2bcc1a075
+blockers, 4 warnings); 40 threat rows audited every-row; plans P0 c2bcc1a075; gap rulings R65.1-02..04 (84eeccb891, efa1e15eff),
+65.1-06 plan-checker round 1 0 blockers, 1 warning (this SC4/Plans text), 13 threat rows audited every-row
 
 Plans:
 - [ ] 65.1-01-PLAN.md -- check self-test case 416 narrowed + negative control, four-file Phase 65.1 seam appended, one commit first (R65-E5, R65.1-01) (DREG-01)
@@ -3078,6 +3081,7 @@ Plans:
 - [ ] 65.1-03-PLAN.md -- HOSTILE/STRSUB/EXACTAST RED, then the total exact-str _applicability_bound + handler pin 4 -> 5 (DDEBT-01, DDEBT-02)
 - [ ] 65.1-04-PLAN.md -- per-clause EXACTLEG (8 ids) and PLANTTEST (8 plants) (DDEBT-02)
 - [ ] 65.1-05-PLAN.md -- background TARGETED vs BASE65, COMPARE_OK with NEW 27 (DREG-01)
+- [ ] 65.1-06-PLAN.md -- gap R65.1-E4: 65.1 seam line + ledger (R65.1-02), ledger pin 4 -> 5, ADMISSION_CHAIN row + 2 CHAINLEG assertions (R65.1-04); gate reads PLANS 11 (R65.1-03) (DREG-01, DDEBT-02)
 
 ### Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test
 **Goal**: Each of the 15 tests red at both F (Phase 64) and F641 (Phase 64.1), as confirmed against the Phase

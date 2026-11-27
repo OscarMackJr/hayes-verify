@@ -7,12 +7,12 @@ stopped_at: Phase 65.1 EXECUTING -- STOPPED at 65.1-05 2026-11-27 (/gsd-execute-
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-11-27
-last_activity_desc: Phase 65.1 executing -- 01..04 done, 65.1-05 STOPPED (ledger handler pin, R65.1-E4 gap plan); next /gsd-plan-phase 65.1 --gaps.
+last_activity_desc: Phase 65.1 gap plan 65.1-06 planned (R65.1-E4; rulings R65.1-02..04); next /gsd-execute-phase 65.1 -- 65.1-06 first, then 65.1-05 as written (gate PLANS 11).
 state_head: 3adfb1548385b8cb6d29f23ac8e0e44d9653d890
 progress:
   total_phases: 6
   completed_phases: 1
-  total_plans: 10
+  total_plans: 11
   completed_plans: 5
   percent: 17
 # v6.6 opened 2026-11-26: progress derived by hand -- phase count not ruled, roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
@@ -20,6 +20,7 @@ progress:
 # 2026-11-26: Phase 65 planned, 5 plans (65-01..05) -> plans 0/5; percent unchanged (phases).
 # 2026-11-26: 65-01..05 executed; Phase 65 Complete (5/5, ROADMAP Progress row; 65-VERIFICATION.md gaps_found 3/5, f850340c14, gaps routed by R65-E1..E3); Phase 65.1 inserted by hand (R65-E2), plans TBD -> total_phases 6, completed_phases 1, plans 5/5, percent 1/6 = 17.
 # 2026-11-27: Phase 65.1 planned, 5 plans (65.1-01..05) -> plans 5/10; percent unchanged (phases).
+# 2026-11-27: gap plan 65.1-06 added (R65.1-E4) -> total_plans 11; completed_plans left as recorded at de0074ee6c; percent unchanged (phases).
 # The v6.5 derivation below is history (shipped 4/4, 37/37).
 # v6.5 opened 2026-11-22: progress derived by hand -- phases 62-64 ruled at Q8 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-22: v6.5 roadmap approved (Q13), phases 62-64 (3), plans TBD -> total_phases 3, plans 0/0, percent 0.

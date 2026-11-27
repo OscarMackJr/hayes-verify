@@ -413,8 +413,16 @@ def self_test() -> int:
     case("rule malformed seam -> R.seam", lambda: "R.seam" in sids(neg["R.seam"]()))
     case("rule seam naming a never-edited path -> R.seam", lambda: "R.seam" in sids(check_rule(
         real_rule + b"\n## Seam -- Phase 66\n- existing: `.gitignore`\n- new: none\n")))
-    case("rule Phase 65 seam parses as pinned", lambda: parse_seams(
-        real_rule.decode("utf-8")) == SEAMS65)
+    def seam65_pinned(text):
+        return parse_seams(text).get("65") == SEAMS65["65"]
+
+    real_text = real_rule.decode("utf-8")
+    seam65_tail = "`tests/test_run_service_crash_matrix.py`\n- new: none"
+    changed_tail = "`tests/test_run_service_crash_matrix.py`\n- new: `x.py`"
+    changed_text = real_text.replace(seam65_tail, changed_tail, 1)
+    case("rule Phase 65 seam parses as pinned", lambda: seam65_pinned(real_text))
+    case("rule Phase 65 seam entry changed -> not pinned", lambda: changed_text != real_text
+         and not seam65_pinned(changed_text))
     for sid in SUBRULES:
         if sid in neg:
             case(f"strict {sid}", lambda sid=sid: sid in sids(neg[sid]())

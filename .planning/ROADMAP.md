@@ -3082,7 +3082,7 @@ Plans:
 - [x] 65.1-04-PLAN.md -- per-clause EXACTLEG (8 ids) and PLANTTEST (8 plants) (DDEBT-02)
 - [x] 65.1-05-PLAN.md -- background TARGETED vs BASE65, COMPARE_OK with NEW 27 (DREG-01)
 - [x] 65.1-06-PLAN.md -- gap R65.1-E4: 65.1 seam line + ledger (R65.1-02), ledger pin 4 -> 5, ADMISSION_CHAIN row + 2 CHAINLEG assertions (R65.1-04); gate reads PLANS 11 (R65.1-03) (DREG-01, DDEBT-02)
-- [ ] 65.1-07-PLAN.md -- gap CR651-C1 (R65.1-E5): exact-type applicability_source stamp check in _applicability_bound, liar_stamp plant + stamp_str leg, AST pin 1 -> 2; R65.1-05 docstring + two-clause broad_except row; TARGETED NEW 29 (DDEBT-01, DDEBT-02, DREG-01)
+- [x] 65.1-07-PLAN.md -- gap CR651-C1 (R65.1-E5): exact-type applicability_source stamp check in _applicability_bound, liar_stamp plant + stamp_str leg, AST pin 1 -> 2; R65.1-05 docstring + two-clause broad_except row; TARGETED NEW 29 (DDEBT-01, DDEBT-02, DREG-01)
 
 ### Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test
 **Goal**: Each of the 15 tests red at both F (Phase 64) and F641 (Phase 64.1), as confirmed against the Phase
@@ -3254,7 +3254,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
 | 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 5/5 | Complete (gaps G1-G3 to 65.1) | 2026-11-26 |
-| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 6/7 | Executing (gap 65.1-07) | - |
+| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 7/7 | Executed (review R2 + verification pending) | - |
 | 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 0/TBD | Not started | - |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |

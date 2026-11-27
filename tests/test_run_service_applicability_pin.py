@@ -1119,6 +1119,18 @@ def _liar_field_records() -> dict:
     return records
 
 
+def _liar_stamp_records() -> dict:
+    """liar_stamp (R65.1-E5, CR651-C1): the bound pinned set with every `applicability_source`
+    stamp a str subclass that claims equality with anything. Each keeps the real stamp's text, so
+    a VERIFY rebuild is byte-equal and only the stamp's exact-type check refuses the set."""
+    from test_run_service_entry import PINNED_RECORDS
+
+    records = copy.deepcopy(PINNED_RECORDS)
+    for record in records.values():
+        record["applicability_source"] = _LiarEqStr(evaluators.EMS_AUTHORITY)
+    return records
+
+
 EXACT_PLANTS: Final[dict[str, Callable[[], dict]]] = {
     "values_override": _values_override_records,
     "lying_get": _lying_records,
@@ -1128,6 +1140,7 @@ EXACT_PLANTS: Final[dict[str, Callable[[], dict]]] = {
     "liar_field": _liar_field_records,
     "liar_value": _liar_commit_records,
     "raising_eq_stamp": lambda: _hostile_records("raising_eq_stamp"),
+    "liar_stamp": _liar_stamp_records,
 }
 EXACT_PLANT_IDS: Final[tuple[str, ...]] = (
     "values_override",
@@ -1138,6 +1151,7 @@ EXACT_PLANT_IDS: Final[tuple[str, ...]] = (
     "liar_field",
     "liar_value",
     "raising_eq_stamp",
+    "liar_stamp",
 )
 EXACT_CLAUSE_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]] = (
     (
@@ -1172,6 +1186,8 @@ EXACT_CLAUSE_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], str], ...
     ("key_str", (("type(key) is not str", "False"),), "liar_key"),
     ("field_str", (("type(field) is not str", "False"),), "liar_field"),
     ("value_str", (("type(value) is not str", "False"),), "liar_value"),
+    # R65.1-E5 (CR651-C1): the stamp's exact-type check, before the kind check compares it.
+    ("stamp_str", (("type(stamp) is not str", "False"),), "liar_stamp"),
     ("broad_except", (("except Exception:", "except ZeroDivisionError:"),), "raising_eq_stamp"),
 )
 

@@ -819,7 +819,7 @@ EXACT_TYPE_LOOSENINGS: Final[tuple[tuple[str, str], ...]] = (
         'record.get("applicability_rule_citations")',
     ),
     ("type(citations) is not list", "not isinstance(citations, list)"),
-    ("type(citations[0]) is not dict or ", ""),
+    ("type(citations[0]) is not dict", "False"),
 )
 
 

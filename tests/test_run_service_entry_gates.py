@@ -689,7 +689,8 @@ def test_the_entry_exit_codes_are_disjoint_from_every_other_module(tmp_path: Pat
 
 
 def test_the_entry_catches_exception_once_and_never_base_exception(tmp_path: Path) -> None:
-    assert handler_profile(ENTRY) == {"exception": 4, "base": 0, "bare": 0}
+    # D65.1-02, R65.1-01: the fifth handler is the never-raises except of _applicability_bound.
+    assert handler_profile(ENTRY) == {"exception": 5, "base": 0, "bare": 0}
     planted = _write(
         tmp_path,
         "handler_plant.py",

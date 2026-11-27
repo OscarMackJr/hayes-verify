@@ -574,8 +574,11 @@ def _applicability_bound(
 
     The citation loop is a copy of `fixture_package_launcher._citations_bound`, never imported;
     the wanted citation is the 2.0.3 applicability triple from the request module (D63-01); the
-    manifest supplies only the control ids. Never raises. D65-03 (CR641-W1): exact types, as
-    `_pinned_records_bound`; a subclass is refused.
+    manifest supplies only the control ids. D65-03 (CR641-W1): exact types, as
+    `_pinned_records_bound`; a subclass is refused. D65.1-02 (CR65-W1, CR65-IN-01): every records
+    key, citation field name and citation value must be exactly `str`, and every check after the
+    first two runs inside one `except Exception` that returns False. Never raises: an input whose
+    comparison, ordering or kind check raises is not bound.
     """
     if type(applicability_records) is not dict or not applicability_records:
         return False
@@ -586,23 +589,28 @@ def _applicability_bound(
         "path": request_contract.APPLICABILITY_AUTHORITY_PATH,
         "blob": request_contract.APPLICABILITY_AUTHORITY_BLOB,
     }
-    for record in applicability_records.values():
-        if type(record) is not dict:
-            return False
-        citations = dict.get(record, "applicability_rule_citations")
-        if (
-            type(citations) is not list
-            or len(citations) != 1
-            or type(citations[0]) is not dict or citations[0] != wanted
-        ):
-            return False
     try:
+        if any(type(key) is not str for key in applicability_records):
+            return False
+        for record in applicability_records.values():
+            if type(record) is not dict:
+                return False
+            citations = dict.get(record, "applicability_rule_citations")
+            if (
+                type(citations) is not list
+                or len(citations) != 1
+                or type(citations[0]) is not dict
+                or any(type(field) is not str for field in citations[0])
+                or any(type(value) is not str for value in citations[0].values())
+                or citations[0] != wanted
+            ):
+                return False
         control_ids = sorted(applicability_records)
-    except TypeError:
+        if control_ids != manifest.get("control_ids"):
+            return False
+        return fixture_run.document_kind_of(applicability_records) == fixture_run.PACKAGE_KIND
+    except Exception:  # noqa: BLE001 -- D65.1-02, R65.1-01: never raises; an error is not bound
         return False
-    if control_ids != manifest.get("control_ids"):
-        return False
-    return fixture_run.document_kind_of(applicability_records) == fixture_run.PACKAGE_KIND
 
 
 def _fixture_readable(

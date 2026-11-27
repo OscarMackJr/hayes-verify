@@ -27,7 +27,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from pathlib import Path
-from typing import Final
+from typing import Final, Self
 
 import pytest
 
@@ -811,61 +811,6 @@ def test_a_dict_subclass_with_an_overridden_get_is_refused_through_run(
     assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
 
 
-EXACT_TYPE_LOOSENINGS: Final[tuple[tuple[str, str], ...]] = (
-    ("type(applicability_records) is not dict", "not isinstance(applicability_records, dict)"),
-    ("type(record) is not dict", "not isinstance(record, dict)"),
-    (
-        'dict.get(record, "applicability_rule_citations")',
-        'record.get("applicability_rule_citations")',
-    ),
-    ("type(citations) is not list", "not isinstance(citations, list)"),
-    ("type(citations[0]) is not dict", "False"),
-)
-
-
-def _loosened_applicability_bound() -> object:
-    """An exec'd copy of the entry's `_applicability_bound` with its five exact-type clauses put
-    back to the isinstance/attribute forms, each asserted to occur exactly once (the R44-113
-    `_entry_function_without` mechanism, a text replace instead of a removal)."""
-    text = Path(entry.__file__).read_bytes().decode("utf-8")
-    source = ast.get_source_segment(text, _entry_function(ast.parse(text), "_applicability_bound"))
-    assert source is not None
-    for old, new in EXACT_TYPE_LOOSENINGS:
-        assert source.count(old) == 1, (old, source.count(old))
-        source = source.replace(old, new)
-    namespace = dict(vars(entry))
-    copied = compile(source, "<65-05 loosened copy of _applicability_bound>", "exec")
-    exec(copied, namespace)  # noqa: S102 -- R44-113 copy
-    return namespace["_applicability_bound"]
-
-
-def test_the_exact_type_check_is_load_bearing(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    """D65-03: with `_applicability_bound` replaced in memory by its own source with the five
-    exact-type clauses loosened back, the lying subclass reaches SEALED on VERIFY (the CR641-W1
-    defect); restored, it seals FAILED interrupted. Each leg on a fresh residue."""
-    from test_run_service_resume import _assert_interrupted
-
-    loosened = _loosened_applicability_bound()
-    disarm = pytest.MonkeyPatch()
-    try:
-        disarm.setattr(entry, "_applicability_bound", loosened)
-        envelope, state, _rebuilt = _verify_over_miscited(
-            monkeypatch, tmp_path / "disarmed", records=_lying_records()
-        )
-    finally:
-        disarm.undo()
-    assert envelope["terminal_state"] == "SEALED", envelope
-    assert envelope["reason_code"] is None, envelope
-    assert entry.exit_code_of(envelope) == 0
-    assert state["names"][-1] == "0007-SEALED.json"
-    envelope, state, _rebuilt = _verify_over_miscited(
-        monkeypatch, tmp_path / "restored", records=_lying_records()
-    )
-    _assert_interrupted(envelope, state, "EVALUATING")
-
-
 EXACT_TYPE_SUBJECTS: Final[frozenset[str]] = frozenset(
     {"applicability_records", "record", "citations", "citations[0]"}
 )
@@ -1071,6 +1016,267 @@ def test_a_str_subclass_citation_is_refused_through_run(
     assert _files_under(store_root) == []
     envelope, state, rebuilt = _verify_over_miscited(
         monkeypatch, tmp_path / "verify", records=records
+    )
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert state["names"][-1] == "0007-FAILED.json"
+    assert rebuilt == [1]
+    assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+
+
+# Phase 65.1 (DDEBT-02, D65.1-03, CR65-W2): one load-bearing leg per
+# exact-type clause, each with the plant only that clause stops.
+
+
+class _ValuesOverrideRecords(dict):
+    """values_override: miscited storage whose `values()` returns the bound pinned records."""
+
+    def values(self):  # type: ignore[override]
+        from test_run_service_entry import PINNED_RECORDS
+
+        return copy.deepcopy(PINNED_RECORDS).values()
+
+
+class _LyingCitations(list):
+    """lying_list: a citations list whose length, items and iteration all claim the 2.0.3
+    citation over a stored `{"x": "y"}` (`__iter__` too: 65.1-RESEARCH.md Pitfall 2)."""
+
+    def __len__(self) -> int:
+        return 1
+
+    def __getitem__(self, index):  # type: ignore[override]
+        return dict(_wanted()[0])
+
+    def __iter__(self):  # type: ignore[override]
+        return iter([dict(_wanted()[0])])
+
+
+class _NeverUnequalCitation(dict):
+    """ne_dict: a citation dict that is never unequal to anything."""
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+
+class _HashAsStr(str):
+    """A str subclass that hashes as `hash_as` and claims equality with anything."""
+
+    def __new__(cls, text: str, hash_as: str) -> Self:
+        made = super().__new__(cls, text)
+        made._hash_as = hash_as
+        return made
+
+    def __hash__(self) -> int:
+        return hash(self._hash_as)
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+
+def _values_override_records() -> dict:
+    return _ValuesOverrideRecords(_miscited_records())
+
+
+def _lying_list_records() -> dict:
+    records = _miscited_records()
+    records[min(records)]["applicability_rule_citations"] = _LyingCitations([{"x": "y"}])
+    return records
+
+
+def _ne_dict_records() -> dict:
+    records = _miscited_records()
+    first = min(records)
+    [citation] = records[first]["applicability_rule_citations"]
+    records[first]["applicability_rule_citations"] = [_NeverUnequalCitation(citation)]
+    return records
+
+
+def _liar_key_records() -> dict:
+    from test_run_service_entry import PINNED_RECORDS
+
+    records = copy.deepcopy(PINNED_RECORDS)
+    first = min(records)
+    return {
+        (_HashAsStr(first + "~", first) if key == first else key): value
+        for key, value in records.items()
+    }
+
+
+def _liar_field_records() -> dict:
+    from test_run_service_entry import PINNED_RECORDS
+
+    records = copy.deepcopy(PINNED_RECORDS)
+    first = min(records)
+    [citation] = records[first]["applicability_rule_citations"]
+    records[first]["applicability_rule_citations"] = [
+        {
+            (_HashAsStr("zzz", "ems_commit") if field == "ems_commit" else field): value
+            for field, value in citation.items()
+        }
+    ]
+    return records
+
+
+EXACT_PLANTS: Final[dict[str, Callable[[], dict]]] = {
+    "values_override": _values_override_records,
+    "lying_get": _lying_records,
+    "lying_list": _lying_list_records,
+    "ne_dict": _ne_dict_records,
+    "liar_key": _liar_key_records,
+    "liar_field": _liar_field_records,
+    "liar_value": _liar_commit_records,
+    "raising_eq_stamp": lambda: _hostile_records("raising_eq_stamp"),
+}
+EXACT_PLANT_IDS: Final[tuple[str, ...]] = (
+    "values_override",
+    "lying_get",
+    "lying_list",
+    "ne_dict",
+    "liar_key",
+    "liar_field",
+    "liar_value",
+    "raising_eq_stamp",
+)
+EXACT_CLAUSE_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]] = (
+    (
+        "records_type",
+        (
+            (
+                "type(applicability_records) is not dict",
+                "not isinstance(applicability_records, dict)",
+            ),
+        ),
+        "values_override",
+    ),
+    # The record pair is loosened together on purpose, as defence in depth: neither
+    # `type(record)` nor `dict.get(record, ...)` is shown to matter alone (D65.1-03).
+    (
+        "record_pair",
+        (
+            ("type(record) is not dict", "not isinstance(record, dict)"),
+            (
+                'dict.get(record, "applicability_rule_citations")',
+                'record.get("applicability_rule_citations")',
+            ),
+        ),
+        "lying_get",
+    ),
+    (
+        "citations_type",
+        (("type(citations) is not list", "not isinstance(citations, list)"),),
+        "lying_list",
+    ),
+    ("citation0_type", (("type(citations[0]) is not dict", "False"),), "ne_dict"),
+    ("key_str", (("type(key) is not str", "False"),), "liar_key"),
+    ("field_str", (("type(field) is not str", "False"),), "liar_field"),
+    ("value_str", (("type(value) is not str", "False"),), "liar_value"),
+    ("broad_except", (("except Exception:", "except ZeroDivisionError:"),), "raising_eq_stamp"),
+)
+
+
+def _applicability_bound_loosened(
+    clause_id: str, replacements: tuple[tuple[str, str], ...]
+) -> object:
+    """An exec'd copy of the entry's `_applicability_bound` with only `clause_id`'s clause
+    loosened: each `(old, new)` must occur exactly once in the committed function source (the
+    R44-113 `_entry_function_without` mechanism, a text replace instead of a removal)."""
+    text = Path(entry.__file__).read_bytes().decode("utf-8")
+    original = ast.get_source_segment(
+        text, _entry_function(ast.parse(text), "_applicability_bound")
+    )
+    assert original is not None
+    source = original
+    for old, new in replacements:
+        assert source.count(old) == 1, (clause_id, old, source.count(old))
+        source = source.replace(old, new)
+    assert source != original, clause_id
+    namespace = dict(vars(entry))
+    copied = compile(source, f"<65.1-04 loosened copy: {clause_id}>", "exec")
+    exec(copied, namespace)  # noqa: S102 -- R44-113 copy
+    return namespace["_applicability_bound"]
+
+
+@pytest.mark.parametrize("clause_id", [row[0] for row in EXACT_CLAUSE_LEGS])
+def test_the_exact_type_check_is_load_bearing(
+    clause_id: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D65.1-03 (CR65-W2): one leg per exact-type clause of `_applicability_bound`. The entry's
+    own function is replaced in memory by a copy with only this clause loosened; the plant only
+    this clause stops then reaches SEALED exit 0 on VERIFY (for `broad_except`, a fresh run
+    raises the plant's RuntimeError, because VERIFY's own handler masks it). Restored, the plant
+    seals FAILED interrupted on VERIFY (and `broad_except`'s plant is SVC_APPLICABILITY_NOT_BOUND,
+    exit 34, nothing written, on a fresh run). Each leg on a fresh sub-directory."""
+    from test_run_service_entry import _case, _files_under, _run
+    from test_run_service_resume import _assert_interrupted
+
+    [(replacements, plant)] = [
+        (row[1], row[2]) for row in EXACT_CLAUSE_LEGS if row[0] == clause_id
+    ]
+    loosened = _applicability_bound_loosened(clause_id, replacements)
+    if clause_id == "broad_except":
+        disarm = pytest.MonkeyPatch()
+        try:
+            disarm.setattr(entry, "_applicability_bound", loosened)
+            store_root, repository_root = _case(tmp_path / "loosened")
+            with pytest.raises(RuntimeError, match="planted __eq__"):
+                _run(store_root, repository_root, applicability_records=EXACT_PLANTS[plant]())
+        finally:
+            disarm.undo()
+        store_root, repository_root = _case(tmp_path / "restored")
+        envelope = _run(store_root, repository_root, applicability_records=EXACT_PLANTS[plant]())
+        assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope
+        assert entry.exit_code_of(envelope) == 34, envelope
+        assert _files_under(store_root) == []
+        envelope, state, _rebuilt = _verify_over_miscited(
+            monkeypatch, tmp_path / "restored-verify", records=EXACT_PLANTS[plant]()
+        )
+        _assert_interrupted(envelope, state, "EVALUATING")
+        assert state["names"][-1] == "0007-FAILED.json"
+        return
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(entry, "_applicability_bound", loosened)
+        envelope, state, _rebuilt = _verify_over_miscited(
+            monkeypatch, tmp_path / "loosened", records=EXACT_PLANTS[plant]()
+        )
+    finally:
+        disarm.undo()
+    assert envelope["terminal_state"] == "SEALED", (clause_id, envelope)
+    assert envelope["reason_code"] is None, (clause_id, envelope)
+    assert entry.exit_code_of(envelope) == 0, clause_id
+    assert state["names"][-1] == "0007-SEALED.json", clause_id
+    envelope, state, _rebuilt = _verify_over_miscited(
+        monkeypatch, tmp_path / "restored", records=EXACT_PLANTS[plant]()
+    )
+    _assert_interrupted(envelope, state, "EVALUATING")
+    assert state["names"][-1] == "0007-FAILED.json", clause_id
+
+
+@pytest.mark.parametrize("plant", EXACT_PLANT_IDS)
+def test_each_exact_type_plant_is_refused_through_run(
+    plant: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D65.1-03 (CR65-W2, a parametrised sibling of D65-03's lying-get test): each exact-type
+    plant, with the real predicate, is refused through `run()`: a fresh run is
+    SVC_APPLICABILITY_NOT_BOUND (exit 34) with nothing written; a VERIFY seals FAILED interrupted
+    (exit 31, `0007-FAILED.json`) with one rebuild and the package unchanged."""
+    from test_run_service_entry import PACKAGE_GOLDEN_PATH, _case, _files_under, _run
+    from test_run_service_resume import _assert_interrupted
+
+    assert (
+        sorted(EXACT_PLANT_IDS)
+        == sorted(row[2] for row in EXACT_CLAUSE_LEGS)
+        == sorted(EXACT_PLANTS)
+    )
+    store_root, repository_root = _case(tmp_path / "fresh")
+    envelope = _run(store_root, repository_root, applicability_records=EXACT_PLANTS[plant]())
+    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope
+    assert entry.exit_code_of(envelope) == 34, envelope
+    assert _files_under(store_root) == []
+    envelope, state, rebuilt = _verify_over_miscited(
+        monkeypatch, tmp_path / "verify", records=EXACT_PLANTS[plant]()
     )
     _assert_interrupted(envelope, state, "EVALUATING")
     assert state["names"][-1] == "0007-FAILED.json"

@@ -544,6 +544,10 @@ def _outside_glob_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]
 # test_every_emitted_outcome_is_a_chain_stop_or_the_verdict_mapping proves every outcome it emits
 # is the chain's single stop outcome under a declared code or the verdict mapping's answer for the
 # verdict the pure comparison returned. The comparison and collector modules take no exemption.
+#
+# Phase 66 (66-DIAGNOSIS.md F8a): ems_v2_decision_reader.py (61-01) carries NOT_APPLICABLE in
+# EXPECTED_RESOLUTION, a 2.0.3 applicability result that shares its name with a control outcome;
+# the module builds no control result from it. It is admitted by name, 10 -> 11.
 _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
     {
         "aa4_github_app_launcher.py",
@@ -555,6 +559,7 @@ _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
         "demo0_report.py",
         "demo1b_evidence_acquisition.py",
         "demo3_control_evaluators.py",
+        "ems_v2_decision_reader.py",
         "evaluators.py",
     }
 )
@@ -1050,7 +1055,7 @@ def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
     assigner is red."""
     outside = _outside_glob_module_names()
     assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
-    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 10
+    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 11
 
 
 def test_the_module_scope_figures_are_the_measured_set() -> None:
@@ -1123,10 +1128,29 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     Phase 45 (D45-09, developer selection 2026-10-31, 'One new module,
     run_service_retained.py'): the retained-replay module run_service_retained.py lands in the
     same commit as its bump. The count goes from 59 to 60 (plan 45-02); the count outside
-    new_since_phase_23 stays 35."""
-    all_source = set(_all_source_module_names())
-    globbed = set(_all_module_names())
-    outside = set(_outside_glob_module_names())
+    new_since_phase_23 stays 35.
+
+    Phase 66 (66-DIAGNOSIS.md F7a): the three sets count only the modules tracked at HEAD (read
+    from HEAD's tree through the read-only git reader), so an untracked working-tree module no
+    longer moves them. The Phase 45 pin of 60 had counted one untracked module; the tracked count
+    is 61 after ems_v2_decision_reader.py (61-01) and ems_v2_run_records.py (62-03), and
+    ems_v2_run_records.py joins new_since_phase_23, so the count outside it stays 35."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    tree = reader.read_commit(head, repository_root=REPO_ROOT)["tree"]
+    for part in ("src", "hayes_verify"):
+        tree = next(
+            entry.object_id
+            for entry in reader.read_tree(tree, repository_root=REPO_ROOT)
+            if entry.name == part and entry.mode == reader.TREE_MODE
+        )
+    tracked = {
+        entry.name
+        for entry in reader.read_tree(tree, repository_root=REPO_ROOT)
+        if entry.mode != reader.TREE_MODE
+    }
+    all_source = set(_all_source_module_names()) & tracked
+    globbed = set(_all_module_names()) & tracked
+    outside = set(_outside_glob_module_names()) & tracked
     new_since_phase_23 = frozenset(
         {
             "demo1b_contracts.py",
@@ -1154,10 +1178,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "run_service_entry.py",
             "run_service_recovery.py",
             "run_service_retained.py",
+            "ems_v2_run_records.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 60
+    assert len(outside) == 61
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

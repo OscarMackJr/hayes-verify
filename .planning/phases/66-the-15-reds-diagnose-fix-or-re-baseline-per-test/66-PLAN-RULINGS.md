@@ -86,3 +86,31 @@ a715254b52c2361a7fbfe975d45d2d323c21757d1d219265e6fd66bf69787d91). The question 
 - 66-02 may read the working-tree bytes of the 16 paths and copy them into its scratch clone outside the repository.
 - The 16 paths in the worktree are never staged, edited or removed.
 - Both the faithful figures and the clean-clone figures go into the diagnosis.
+
+### R66-06 -- 66-06 pre-commit deselect of the R66-E4 node (planner-raised, post-checkpoint plans)
+
+**Source.** The orchestrator's own `AskUserQuestion` during `/gsd-plan-phase 66` (post-checkpoint plans 66-04..07), 2026-11-28. Options were agent-prepared; "(Recommended)" marks the orchestrator's recommendation. No free-text notes were given.
+
+**Question (verbatim):** "Planning question 1 of 2, about the deselect in plan 66-06. Before its commit C66-G, 66-06's pre-commit run skips tests/test_demo3_debt_suite_measurement.py::test_the_manifest_untracked_files_are_pinned. That test fails by design while tests/test_v66_ruled_reds.py is still uncommitted (R66-E4), and it must PASS in the post-commit run. R66-E4's wording only covered the 66-02 clone runs, so this deselect was the planner's own choice. How should it be treated?"
+
+**Options offered, in order:** `Permit the deselect (Recommended)`; `Refuse, replan 66-06`.
+
+**Selected (verbatim):** "Permit the deselect (Recommended)"
+
+**Effect:**
+- 66-06's pre-commit run may deselect exactly that one node, and nothing else.
+- The post-commit run must show it PASSED, or 66-06 STOPs.
+
+### R66-07 -- existing tests that read the sibling ems clone in 66-04..07 (planner-raised, post-checkpoint plans)
+
+**Source.** The same `AskUserQuestion` call as R66-06. No free-text notes were given.
+
+**Question (verbatim):** "Planning question 2 of 2, about which tests may read the sibling ems clone. 66-07's TARGETED66 run includes #1–#3, which read the sibling ems clone themselves (66-02 deliberately never ran #1). The 66-04 to 66-06 test sets also include tests that read it, for example test_demo3_fixture_run_launcher.py. No command names the clone, and the snapshot checks REFS_SAME and NO_EMS_TOKEN guard it. The planner read D66-06 ('one targeted run covers the 15 nodes') as permitting these runs. Is that reading right?"
+
+**Options offered, in order:** `Permit, as read (Recommended)`; `Narrow it, replan`.
+
+**Selected (verbatim):** "Permit, as read (Recommended)"
+
+**Effect:**
+- The 66-04..07 runs, including #1-#3 in TARGETED66, may include existing tests that read the sibling clone read-only.
+- No agent command names or touches the clone (D66-03 stands). REFS_SAME and NO_EMS_TOKEN still apply.

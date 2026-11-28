@@ -259,6 +259,7 @@ def test_the_not_wired_walk_is_load_bearing(tmp_path: Path) -> None:
 
 # WGATE-01, D63-05: the tests half of the not-wired gate is an exact path list (measured).
 READER_NAMERS_TESTS: Final[tuple[str, ...]] = (
+    "tests/test_demo1a_profile_boundaries.py",
     "tests/test_ems_v2_decision_reader.py",
     "tests/test_ems_v2_decision_reader_purity.py",
     "tests/test_ems_v2_decision_view.py",
@@ -293,16 +294,16 @@ def test_the_test_side_not_wired_walk_is_load_bearing(tmp_path: Path) -> None:
     planted.write_bytes(b"from hayes_verify import ems_v2_decision_reader\n")
     hits, scanned = files_naming_the_reader(tests_root)
     assert not_wired_problems(hits, READER_NAMERS_TESTS) == ["extra: tests/test_planted.py"]
-    assert scanned == 6, scanned
+    assert scanned == 7, scanned
     planted.unlink()
     hits, scanned = files_naming_the_reader(tests_root)
     assert not_wired_problems(hits, READER_NAMERS_TESTS) == [], hits
-    assert scanned == 5, scanned
+    assert scanned == 6, scanned
     dropped = READER_NAMERS_TESTS[2]
     (tmp_path / dropped).write_bytes(b"# no reader name here\n")
     hits, scanned = files_naming_the_reader(tests_root)
     assert not_wired_problems(hits, READER_NAMERS_TESTS) == [f"missing: {dropped}"], hits
-    assert scanned == 5, scanned
+    assert scanned == 6, scanned
 
 
 def reader_closure_problems(closure_names: set[str]) -> list[str]:

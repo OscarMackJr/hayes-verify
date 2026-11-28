@@ -3107,7 +3107,7 @@ tests that read live `../ems` HEAD, are named as such. No agent decides that a r
 Plans:
 - [x] 66-01-PLAN.md -- Phase 66 seam (R66-01) + CHECK66 computed-free-id self-test (R66-02), one commit first (DRED-01)
 - [x] 66-02-PLAN.md -- 15-row diagnosis record 66-DIAGNOSIS.md, whole-file rehearsals of F4a/F7a/F8a/F13a/F14a, answered-record rehearsal (DRED-01)
-- [ ] 66-03-PLAN.md -- blocking per-test checkpoint:human-verify (R66-C01..C15, R66-P01..P05, R66-D13), verbatim record (DRED-01)
+- [x] 66-03-PLAN.md -- blocking per-test checkpoint:human-verify (R66-C01..C15, R66-P01..P05, R66-D13), verbatim record (DRED-01)
 
 ### Phase 67: Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs
 **Goal**: One EMS pin, 2.0.3, governs the whole run (Q7). The run request's `ems_authority_pin` cites
@@ -3260,7 +3260,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
 | 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 5/5 | Complete (gaps G1-G3 to 65.1) | 2026-11-26 |
 | 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 8/8 | Complete | 2026-11-27 |
-| 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 2/3 | Executing (66-03 checkpoint next) | - |
+| 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 3/3 | Checkpoint ruled (fix/registry/compare plans next) | - |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |
 | 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 0/TBD | Not started | - |

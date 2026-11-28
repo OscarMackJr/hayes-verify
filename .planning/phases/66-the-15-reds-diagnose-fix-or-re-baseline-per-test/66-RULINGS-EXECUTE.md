@@ -212,3 +212,52 @@ So far: f4a, f4a-neg, f7a, f8a and f78 were DELTA_OK; f13a was accepted under R6
   - A difference is disclosed in that red's diagnosis row. It is not a STOP.
 - **Plan file.** It stays byte-unchanged.
 - **Scope.** This ruling authorizes no other change.
+
+### R66-E6 -- 66-07 STOP: TARGETED66 flips one node beyond the five fixes (the reader-namer gate)
+
+**Measured by the 66-07 executor at PLAN_BASE `1864dd692cfd533d0a1e1549198de4eb97a831a7`, with no commit and no repository write:**
+- The run printed `RUN_SUMMARY 11 failed, 2334 passed in 4903.96s (1:21:43)`, `BASE_NODES 2300 RUN_NODES 2345`,
+  `COUNTS CHANGED 6 NEW 45 GONE 0`, `REGISTRY FIXED 5 REBASELINED 10 RUN_REDS 11`, then `COMPARE_DIFFERS` (CMP_EXIT=1).
+  66-07-expect.py exited 1, with no `EXPECT_OK`.
+- The 5 FIXED nodes went FAILED -> PASSED as ruled. The 10 REBASELINED nodes were FAILED as ruled. The 45 NEW nodes
+  were all PASSED. GONE was 0.
+- The one extra CHANGED node was
+  `tests/test_ems_v2_decision_reader_purity.py::test_no_other_test_module_names_the_decision_reader`, PASSED in BASE65
+  and FAILED in the run, with `Left contains one more item: 'extra: tests/test_demo1a_profile_boundaries.py'` at
+  `tests\test_ems_v2_decision_reader_purity.py:281`.
+
+**Checked by the orchestrator, read-only:**
+- The gate `files_naming_the_reader` is a raw byte search for `ems_v2_decision_reader` over `tests/**/*.py`. It is
+  compared as an exact set with `READER_NAMERS_TESTS`, which has 5 paths (WGATE-01 / D63-05).
+- `tests/test_demo1a_profile_boundaries.py` had 0 hits at P1 `1902c6b3f0`. At C66-F `3d28ed1a43` it has 3:
+  - line 548 is the F8a comment;
+  - line 562 is the F8a exemption entry `"ems_v2_decision_reader.py",`, which names the module as data, not as an import;
+  - line 1136 is a docstring.
+- Neither the purity file nor the boundaries file is named in 64-WOUT-EDITS.json.
+- 66-04's set-p judge did not include the purity file. The widened TARGETED66 set did.
+
+**Source.** The orchestrator's own `AskUserQuestion` during `/gsd-execute-phase 66`, on 2026-11-28. Options were
+agent-prepared, and "(Recommended)" marks the orchestrator's recommendation. No free-text notes were given.
+
+**Question (verbatim):** "66-07 STOP, one divergent test: tests/test_ems_v2_decision_reader_purity.py::test_no_other_test_module_names_the_decision_reader went PASSED in BASE65 to FAILED in TARGETED66 ('extra: tests/test_demo1a_profile_boundaries.py'). Everything else matched: the 5 fixes PASSED, 10 re-baselined reds, NEW 45, GONE 0. Cause, which I checked myself: the gate is a raw byte search for 'ems_v2_decision_reader' over tests/*.py against an exact 5-file allow-list (READER_NAMERS_TESTS, WGATE-01/D63-05). The ruled F7a/F8a text in C66-F added 3 hits to the boundaries file: line 562 is the F8a exemption entry \"ems_v2_decision_reader.py\" (data, not an import), and lines 548 and 1136 are a comment and a docstring. Neither file is byte-pinned in 64-WOUT-EDITS.json. Options are agent-prepared. How should this test be handled?"
+
+**Options offered, in order:** `Gap plan: admit the file (Recommended)`; `Gap plan: reword the 3 lines`;
+`Re-baseline as a ruled red`.
+
+**Selected (verbatim):** "Gap plan: admit the file (Recommended)"
+
+**Effect:**
+- **Gap plan 66-08.** It adds `tests/test_demo1a_profile_boundaries.py` to `READER_NAMERS_TESTS` in
+  `tests/test_ems_v2_decision_reader_purity.py`, in sorted position. This is a ruled gate edit under WGATE-01 / D63-05.
+  Nothing else in the gate changes.
+- **C66-F stays.** Its ruled F7a/F8a bytes and FIXDIGESTs are unchanged.
+- **The node must pass.** The gap plan shows the node PASSED in the real tree, together with the whole purity file and
+  every other reader of `READER_NAMERS_TESTS`.
+  - Before planning, any other test that pins the purity file's bytes or the admitted list's length must be found by
+    grep. Each one found is either named in the plan or asked about again.
+- **66-07 is re-run afterwards.** It is re-planned only where needed, with the pre-registered `COUNTS CHANGED 5 NEW 45
+  GONE 0`, `RUN_SUMMARY 10 failed, 2335 passed` and `COMPARE_OK` / `EXPECT_OK`.
+  - Any precondition that pins the commit chain since PLANS2 must admit the 66-08 commit.
+  - No other change to the pre-registration is authorized.
+- **The ruled-reds record is not edited.** The node is not a ruled red.
+- **Scope.** This ruling authorizes no other change.

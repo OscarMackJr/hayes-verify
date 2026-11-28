@@ -596,6 +596,8 @@ def _applicability_bound(
         for record in applicability_records.values():
             if type(record) is not dict:
                 return False
+            if any(type(name) is not str for name in record):
+                return False
             stamp = dict.get(record, "applicability_source")
             if type(stamp) is not str:
                 return False

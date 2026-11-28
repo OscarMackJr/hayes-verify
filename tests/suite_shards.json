@@ -1,14 +1,14 @@
 {
   "manifest_version": 1,
   "measured": true,
-  "unsharded_collected": 9387,
+  "unsharded_collected": 9440,
   "shards": [
     {
       "name": "shard-1",
       "files": [
         "tests/test_demo0_summary_mutation_kills.py"
       ],
-      "collected": 46,
+      "collected": 57,
       "seconds": 2992.53
     },
     {
@@ -62,7 +62,7 @@
         "tests/test_test_quality_ctrl026_ctrl032_ctrl060.py",
         "tests/test_test_quality_family.py"
       ],
-      "collected": 1493,
+      "collected": 1534,
       "seconds": 3296.49
     },
     {
@@ -130,7 +130,7 @@
         "tests/test_v62_closing_gate.py",
         "tests/test_v62_closing_packet.py"
       ],
-      "collected": 1151,
+      "collected": 1628,
       "seconds": 3074.73
     },
     {
@@ -186,7 +186,7 @@
         "tests/test_governance_gate_mutation_kills.py",
         "tests/test_stream_mutation_proof.py"
       ],
-      "collected": 1497,
+      "collected": 1498,
       "seconds": 3586.83
     },
     {
@@ -341,10 +341,11 @@
         "tests/test_suite_shard_phase45_measurement.py",
         "tests/test_suite_shard_six_measurement.py",
         "tests/test_v61_closing_gate.py",
+        "tests/test_v66_ruled_reds.py",
         "tests/test_v6_closing_gate.py",
         "tests/test_v6_closing_packet.py"
       ],
-      "collected": 3371,
+      "collected": 3418,
       "seconds": 2923.06
     }
   ]

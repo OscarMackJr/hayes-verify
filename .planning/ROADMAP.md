@@ -439,7 +439,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [x] **Phase 65: Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2** - The
   v6.6 seam is recorded and checked, the full-suite baseline is taken before the first source edit, and
   FINISH_SEAL and the binding check refuse what VERIFY and RESUME already refuse
-- [ ] **Phase 65.1: Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED)** - The regen pin
+- [x] **Phase 65.1: Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED)** - The regen pin
   admits the R65-01 crash-matrix bytes, the binding check refuses instead of raising, and each exact-type
   clause gets its own load-bearing leg (rulings R65-E1..R65-E3)
 - [ ] **Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test** - Each test red at both F and F641 is
@@ -3255,7 +3255,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 64. Outcomes -- Per-File Rulings on Changed Outputs & Full Governed Suite | v6.5 | 15/15 | Complete | 2026-11-25 |
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
 | 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 5/5 | Complete (gaps G1-G3 to 65.1) | 2026-11-26 |
-| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 8/8 | Executed (review R3 + verification pending) | - |
+| 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 8/8 | Complete | 2026-11-27 |
 | 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 0/TBD | Not started | - |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |

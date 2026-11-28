@@ -306,6 +306,10 @@ def run_plan(text, rel=P65, base=None, off=frozenset()):
 def self_test() -> int:
     real_base = base_paths()
     real_rule = (ROOT / RULE).read_bytes()
+    seam_heads = {ln for ln in real_rule.decode("utf-8", "replace").split("\n")
+                  if ln.startswith(SEAM_HEAD)}
+    free = next(f"69.{n}" for n in range(9, 1000)
+                if SEAM_HEAD + f"69.{n}" not in seam_heads).encode("utf-8")
     results: list[tuple[str, bool]] = []
 
     def case(name, fn):
@@ -352,7 +356,7 @@ def self_test() -> int:
         "R.prefix": lambda off=frozenset(): check_rule(
             real_rule[:100] + bytes([real_rule[100] ^ 1]) + real_rule[101:], off),
         "R.seam": lambda off=frozenset(): check_rule(
-            real_rule + b"\n## Seam -- Phase 66\n- existing: none\n", off),
+            real_rule + b"\n## Seam -- Phase " + free + b"\n- existing: none\n", off),
     }
     for sid in ("D.seam", "D.new"):
         case(f"out-of-seam {sid}", lambda sid=sid: sid in sids(neg[sid]()))
@@ -409,10 +413,14 @@ def self_test() -> int:
     case("rule real passes", lambda: check_rule(real_rule) == [])
     case("rule changed prefix byte -> R.prefix", lambda: "R.prefix" in sids(neg["R.prefix"]()))
     case("rule appended Phase 66 seam -> no problem", lambda: check_rule(
-        real_rule + b"\n## Seam -- Phase 66\n- existing: none\n- new: none\n") == [])
+        real_rule + b"\n## Seam -- Phase " + free + b"\n- existing: none\n- new: none\n") == [])
+    case("rule duplicated Phase 65 seam heading -> R.seam", lambda: (
+        "R.seam", "phase 65: seam heading appears twice") in check_rule(
+        real_rule + b"\n## Seam -- Phase 65\n- existing: none\n- new: none\n"))
     case("rule malformed seam -> R.seam", lambda: "R.seam" in sids(neg["R.seam"]()))
     case("rule seam naming a never-edited path -> R.seam", lambda: "R.seam" in sids(check_rule(
-        real_rule + b"\n## Seam -- Phase 66\n- existing: `.gitignore`\n- new: none\n")))
+        real_rule + b"\n## Seam -- Phase " + free
+        + b"\n- existing: `.gitignore`\n- new: none\n")))
     def seam65_pinned(text):
         return parse_seams(text).get("65") == SEAMS65["65"]
 

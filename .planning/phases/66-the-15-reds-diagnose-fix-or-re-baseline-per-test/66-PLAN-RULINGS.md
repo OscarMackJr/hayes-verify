@@ -57,3 +57,32 @@ Options are agent-prepared. How should the seam be set?"
 - `tests/suite_estimates.json` is not edited.
 - If the developer also rules F13a (re-recording the counts) at the checkpoint, the row and the counts are made in
   one manifest edit.
+
+### R66-04 -- self-test case label under R66-02 (planner-raised, optional)
+
+**Source.** The same session, after the planner wrote 66-01..03 (uncommitted at the time; 66-01-PLAN.md sha256
+a715254b52c2361a7fbfe975d45d2d323c21757d1d219265e6fd66bf69787d91). The question was put in the orchestrator's own
+`AskUserQuestion`, in one call with R66-05. No free-text notes were given.
+
+**Question (verbatim):** "R66-04 (optional, raised by the planner): the R66-02 change keeps the self-test case label 'rule appended Phase 66 seam -> no problem' byte-identical, although the case now appends a computed free id such as 69.9. The planner read R66-02's "nothing else in the check changes" as forbidding a rename. Options are agent-prepared. Keep or rename?"
+
+**Options offered, in order:** `Keep the label (Recommended)`; `Rename the label`.
+
+**Selected (verbatim):** "Keep the label (Recommended)"
+
+**Effect:** 66-01 keeps the case label byte-identical. The plan is unchanged.
+
+### R66-05 -- overlay copy of the 16 developer/Wave 2D paths in 66-02's rehearsal (planner-raised, optional)
+
+**Source.** The same `AskUserQuestion` call as R66-04. No free-text notes were given.
+
+**Question (verbatim):** "R66-05 (optional, raised by the planner): 66-02's whole-file rehearsal builds a scratch clone of the repo. To make it match the real tree, it copies in the working-tree bytes of the 16 untracked or modified developer/Wave 2D src/tests paths. The copy is read-only from the worktree, the paths are never staged or edited, and the copy goes only into scratch outside the repo. Without it, the rehearsal is not faithful for #7 (module count) or #13 (shard counts), which depend on those files; a clean-clone figure is measured alongside either way. Options are agent-prepared. Permit the copy?"
+
+**Options offered, in order:** `Permit the overlay copy (Recommended)`; `Clean clone only`.
+
+**Selected (verbatim):** "Permit the overlay copy (Recommended)"
+
+**Effect:**
+- 66-02 may read the working-tree bytes of the 16 paths and copy them into its scratch clone outside the repository.
+- The 16 paths in the worktree are never staged, edited or removed.
+- Both the faithful figures and the clean-clone figures go into the diagnosis.

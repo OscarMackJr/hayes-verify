@@ -137,3 +137,40 @@ Everything before this held: real-tree collect 9426 read-only, clean 9360, overl
   - The substitution of the `FAITHFUL` gate is disclosed in the SUMMARY.
 - **What is still a STOP.** A 49th artifact, or any change to the 48 in a later run, is still a STOP.
 - **Scope.** This ruling authorizes no other change.
+
+### R66-E4 -- 66-02 STOP 4: fix run f13a flips one node beyond its target (uncommitted stand-in)
+
+**Measured by the 66-02 executor under R66-E3, with no commit and no real-tree write:**
+- Five fix runs were judged `DELTA_OK`: f4a, f4a-neg, f7a, f8a and f78. Each reproduced the 48 pinned artifacts
+  (`ARTIFACTS_SAME`), and F7a's APPLIED sha256 equals the plan's pinned `69141d4f...96f1`.
+- The f13a run printed `6 failed, 229 passed in 358.28s` and `NODES BASE 221 RUN 235 NEW 14 FLIPS 1`, then
+  `DELTA_DIFFERS`. The judge sha256 is `f26cf3e76d99e1cf45aeafb4a4bbe9c435f0bc66188b30ef68380f84bb0e712f` and the run
+  output sha256 is `9776ac0108e7e754caa3e31ebf19a17c03748e99dbd1c20994148d533ee76701`.
+  - #13 flipped and the 14 stand-in nodes PASSED.
+  - The extra flip was `tests/test_demo3_debt_suite_measurement.py::test_the_manifest_untracked_files_are_pinned`,
+    which went PASSED -> FAILED with `AssertionError: ['untracked manifest file gained: tests/test_v66_ruled_reds.py']:
+    update PINNED_UNTRACKED_MANIFEST_FILES deliberately, in a ruled change; never commit a Wave 2D file to make this
+    pass`.
+- **Diagnosed cause.** The stand-in registry file is on disk in the clone but not committed. F13a's R66-03 shard-6 row
+  therefore lists a file that is not tracked.
+
+**Question (verbatim):** "66-02 STOPPED a fourth time (STOP 4), at fix run f13a. F13a flipped #13 and its 14 stand-in nodes passed, and all 48 pinned artifacts were unchanged. But one extra node flipped: `test_demo3_debt_suite_measurement.py::test_the_manifest_untracked_files_are_pinned` went PASSED -> FAILED ('untracked manifest file gained: tests/test_v66_ruled_reds.py ... update PINNED_UNTRACKED_MANIFEST_FILES deliberately, in a ruled change').
+Cause: in the clone the stand-in registry file exists on disk but is not committed, so F13a's shard-6 row lists a file that is not tracked. In the real registry plan the file and the row land in one commit (R66-03), so the node should stay green, but that is unproven. The `all` run would hit the same node.
+So far: f4a, f4a-neg, f7a, f8a and f78 were DELTA_OK; no commits; the real tree is untouched. Options are agent-prepared. How should 66-02 proceed?"
+
+**Options offered, in order:** `Pin as stand-in artifact (Recommended)`; `Commit the stand-in in the clone`; `Stop rehearsing F13a in the clone`.
+
+**Selected (verbatim):** "Pin as stand-in artifact (Recommended)"
+
+**Effect:**
+- **The pinned consequence.** This node's FAILED, with exactly the E line above, is the pinned consequence of an
+  uncommitted stand-in. It is allowed only in the f13a run and the `all` run.
+  - In those two runs the judgement is `DELTA_OK`-equivalent only if this node is the single extra flip and its E line
+    matches.
+  - In any other run, any change to this node is a STOP.
+- **Disclosure.** #13's diagnosis row and its checkpoint question disclose this node.
+- **Registry plan.** The registry plan must show this node PASSED in the real tree, with `tests/test_v66_ruled_reds.py`
+  and its R66-03 row committed in one commit. Otherwise it is a STOP.
+- **What does not change.** No pin is edited (`PINNED_UNTRACKED_MANIFEST_FILES` stays as it is). The plan file stays
+  byte-unchanged.
+- **Scope.** This ruling authorizes no other change.

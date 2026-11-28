@@ -149,3 +149,50 @@ a715254b52c2361a7fbfe975d45d2d323c21757d1d219265e6fd66bf69787d91). The question 
 - The compare pre-registration is byte-unchanged.
 - 66-07 depends on 66-08 and runs after it.
 - The plan-checker re-checks the amended 66-07.
+
+### R66-10 -- the purity file enters the Phase 66 seam (gap plan 66-08, planner PLANNING BLOCKED 1)
+
+**Measured by the planner, read-only, with no write:**
+- `tests/test_ems_v2_decision_reader_purity.py` is in BASE `fdd84a4be9`. It is not in the `## Seam -- Phase 66` line of `.planning/v6.6-DISPATCH-RULE.md` (line 240).
+- The real `check_plan`, run in memory on a stand-in 66-08 plan, returned `D.seam`: `existing tests/test_ems_v2_decision_reader_purity.py is not in the Phase 66 seam`.
+- The orchestrator re-read lines 239-241 and found the same.
+
+**Source.** The orchestrator's own `AskUserQuestion` during `/gsd-plan-phase 66 --gaps`, 2026-11-28. Options were agent-prepared, and "(Recommended)" marks the orchestrator's recommendation. No free-text notes were given.
+
+**Question (verbatim):** "Gap plan 66-08 is blocked, question 1 of 2. The file it must edit under R66-E6/R66-08, tests/test_ems_v2_decision_reader_purity.py, is outside the Phase 66 seam. I checked: .planning/v6.6-DISPATCH-RULE.md:240 lists only suite_shards.json, test_demo1a_profile_boundaries.py, test_v62_closing_packet.py, v62_closing_packet.py and test_demo1a_certification_gate_record.py. CHECK66 then flags 66-08 as D.seam (PROBLEMS 1), and both 66-08's gate and the re-run 66-07 gate fail. None of R66-E6/08/09 authorizes a seam change. Precedent: for Phase 65.1 the ledger test was added by an in-place edit of the seam line plus an amendment paragraph (rule lines 212-220, R65.1-02). Options are agent-prepared. How should the purity file enter the Phase 66 seam?"
+
+**Options offered, in order:** `In-place line + amendment (Recommended)`; `Amendment paragraph only`; `Stop, revisit R66-E6`.
+
+**Selected (verbatim):** "In-place line + amendment (Recommended)"
+
+**Effect:**
+- **Task 0 of 66-08.** It does two things to `.planning/v6.6-DISPATCH-RULE.md`, following the R65.1-02 precedent:
+  - appends `` `tests/test_ems_v2_decision_reader_purity.py` `` to the Phase 66 `- existing:` line in place;
+  - adds a dated amendment paragraph that cites R66-E6 and R66-10.
+- Task 0 commits that alone, before the purity-file edit.
+- **Rehearse in memory first.** The planner rehearses three things in memory before writing the plan:
+  - the CHECK66 `--self-test` digest `7d023d67...c091` and its pass count are unchanged, or any change is reported;
+  - the pinned prefix and the "Phase 65 seam parses as pinned" case still hold;
+  - CHECK66 gives `PROBLEMS 0` with 66-08 present.
+- If any of these fails, the planner STOPs and the matter is asked again.
+- **Scope.** No other byte of the rule file changes, and no other path enters the seam.
+
+### R66-11 -- 66-07 gate-output block gains the 66-08 line (amends R66-09, planner PLANNING BLOCKED 2)
+
+**Source.** The same `AskUserQuestion` call as R66-10. No free-text notes were given.
+
+**Question (verbatim):** "Question 2 of 2, about amending 66-07 under R66-09 ('line-neutral, two places'). 66-07 compares CHECK66's whole stdout with its EXACT gate-output block (lines 572-595). CHECK66 prints one 'PLAN <path> OK' line per plan, so once 66-08 exists the block also gains 'PLAN .../66-08-PLAN.md OK' before 'PLANS 21'. That is a third change, and it adds a line. The commit chain is pinned in two places (lines 639-640 and 673), and the wave prose at line 618 says 'the last Phase 66 plan'. No digest covers these lines; the compare pre-registration stays byte-unchanged. Options are agent-prepared. How should this be handled?"
+
+**Options offered, in order:** `Add line, drop blank 596 (Recommended)`; `Let the plan grow a line`.
+
+**Selected (verbatim):** "Add line, drop blank 596 (Recommended)"
+
+**Effect.** This widens R66-09. 66-07-PLAN.md is edited as follows:
+- In the gate-output block:
+  - `PLAN .planning/phases/66-the-15-reds-diagnose-fix-or-re-baseline-per-test/66-08-PLAN.md OK` is added in sorted position;
+  - `PLANS 20` becomes `PLANS 21`;
+  - if the rehearsed CHECK66 output differs in any other line, that is asked again.
+- The blank line 596 after the block's closing fence is removed, so every line from 597 on keeps its number.
+- Both commit-chain pins (lines 639-640 and 673) admit the 66-08 commit.
+- The line-618 wave prose and the frontmatter wave/depends_on reflect that 66-07 runs after 66-08.
+- Nothing else changes. The compare pre-registration is byte-unchanged.

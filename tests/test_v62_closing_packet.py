@@ -1346,7 +1346,7 @@ def test_the_committed_packet_is_the_render_of_the_committed_inputs(
 def test_the_committed_packet_passes_every_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     text = p.committed_packet_text()
     inputs = p.head_inputs_without_carry()
-    assert p.packet_problems(text, inputs=inputs) == []
+    assert p.packet_problems(text, inputs=inputs, commit=p.packet_commit()) == []
     assert text.startswith(p.PACKET_TITLE + "\n")
     # The suite-dependent item sections and the three state-keyed sections follow the committed
     # suite state: pending before REC, rendered from the records after it (55-POSTREC-RULING.md).

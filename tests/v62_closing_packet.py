@@ -1733,7 +1733,7 @@ def render_packet(inputs: dict[str, Any], root: Path = REPO_ROOT) -> str:
     sections = [
         f"{PACKET_TITLE}\n\n{PACKET_OPENING}",
         render_scope_section(root),
-        render_code_section(),
+        render_code_section(packet_commit(root)),
         render_carried_section(inputs["carry_texts"], root),
         render_disclosures_section(root),
         render_item_sections(inputs),

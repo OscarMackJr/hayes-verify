@@ -88,3 +88,52 @@ Held so far: vv2 passed (MID23 = 'ems_latest_tag'); clean-part ran (#7 clean is 
   - 66-03's pinned digests are re-pinned wherever they moved.
 - R66-E1's measurement stands, and its substitution is folded into the revised plan text.
 - This ruling authorizes no other change. Any further change to scope or assertions is a separate question.
+
+### R66-E3 -- 66-02 STOP 3: the overlay clone's base run is not FAITHFUL (48 clone-environment artifacts)
+
+**Measured by the 66-02 executor** on the revised plan (8caf9e4bf3, sha256 760e64e8...1130), with no commit and no
+real-tree write. Every pre-registered value held up to the base run:
+- the real-tree collect gave 9426, read-only (`RC_WROTE_NOTHING`);
+- clean-collect gave 9360, and overlay-collect gave 9406;
+- the clone check line was `CHECK 66-02-clone HEAD e483914eb896b50476f0d31289e36396a99b4a3f OVERLAY 25`.
+
+The base run (`40 failed, 906 passed, 12 errors in 651.61s`) judged `NODES BASE65 958 RUN 958` then `ARTIFACTS 48`,
+where `FAITHFUL` was pre-registered. The output sha256 is `d860e5b52af2265e5ae687551378ff3c6b958aae3d57a57aee4afb9351cc9809`,
+and the judge sha256 is `20b515a75872acb42bebc3627cf15806c69540ce6e952993508ad37d4a4fd702`. All 6 expected reds
+reproduced.
+
+The 48 nodes all PASSED in BASE65, and none of them is among the 15:
+- 29 in `tests/test_v6_closing_packet.py`, with `FileNotFoundError: [WinError 2]`. The clone has no `.venv`.
+- 12 setup ERRORs and 1 FAILED in `tests/test_demo3_fixture_run_launcher.py`, and 1 in
+  `tests/test_demo1a_phase28_governance.py`. In both files the sibling ems root is not a confirmed git repository,
+  because the clone sits beside no `ems` by design.
+- 3 in `tests/test_v62_closing_packet.py`, the F14a fix file. The causes are `git show exited 128`, because the clone
+  lacks objects, and WinError 2.
+- 2 renamed ids in `tests/test_demo1b_contracts.py`, where the parametrize id embeds the clone's absolute path.
+
+**Question (verbatim):** "66-02 STOPPED a third time (STOP 3). The overlay clone's base run gave `NODES BASE65 958 RUN 958` but `ARTIFACTS 48` instead of FAITHFUL. All 6 expected reds reproduced. The 48 other nodes, all PASSED in BASE65, fail only in the clone, from the clone environment:
+- 29 in test_v6_closing_packet: the clone has no `.venv`, so WinError 2.
+- 13 in test_demo3_fixture_run_launcher and 1 in phase28_governance: no sibling ems (by design).
+- 3 in test_v62_closing_packet, F14a's own file: git show exit 128 (objects missing in the clone) plus WinError 2.
+- 2 renamed ids in test_demo1b_contracts (the id embeds the clone path).
+Everything before this held: real-tree collect 9426 read-only, clean 9360, overlay 9406, clone HEAD asserted. No commits, no real-tree writes. This is the third stop on the clone design. Options are agent-prepared. How should 66-02 proceed?"
+
+**Options offered, in order:** `Pin the 48 as clone artifacts (Recommended)`; `Drop the clone rehearsal`; `Revise the clone to be faithful`.
+
+**Selected (verbatim):** "Pin the 48 as clone artifacts (Recommended)"
+
+**Effect:**
+- **The pinned clone baseline.** This base run's 48 artifact nodes become the pinned clone baseline: their node ids,
+  their outcomes and the output digest above.
+- **Every later fix run in the clone:**
+  - must reproduce exactly those 48, unchanged;
+  - must flip only its own target nodes.
+  - The delta judgement is made against this base run.
+- **F14a.** F14a's 3 artifact nodes in its own file are disclosed in its diagnosis row and checkpoint question. F14a's
+  fix plan must run that whole file in the real tree.
+- **Recording.**
+  - The plan file stays byte-unchanged.
+  - The executor writes the 48-node artifact list to a scratch file and pins its sha256 in the SUMMARY.
+  - The substitution of the `FAITHFUL` gate is disclosed in the SUMMARY.
+- **What is still a STOP.** A 49th artifact, or any change to the 48 in a later run, is still a STOP.
+- **Scope.** This ruling authorizes no other change.

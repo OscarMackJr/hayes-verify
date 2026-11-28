@@ -114,3 +114,38 @@ a715254b52c2361a7fbfe975d45d2d323c21757d1d219265e6fd66bf69787d91). The question 
 **Effect:**
 - The 66-04..07 runs, including #1-#3 in TARGETED66, may include existing tests that read the sibling clone read-only.
 - No agent command names or touches the clone (D66-03 stands). REFS_SAME and NO_EMS_TOKEN still apply.
+
+### R66-08 -- 66-08 length pins in the gate's load-bearing test (gap plan, R66-E6)
+
+**Source.** The orchestrator's own `AskUserQuestion` during `/gsd-plan-phase 66 --gaps`, on 2026-11-28. Options were agent-prepared, and "(Recommended)" marks the orchestrator's recommendation. No free-text notes were given.
+
+**Question (verbatim):** "Planning 66-08 (R66-E6), question 1 of 2. Adding tests/test_demo1a_profile_boundaries.py to READER_NAMERS_TESTS (5 -> 6 paths) breaks a second test in the same file: test_the_test_side_not_wired_walk_is_load_bearing plants one file per admitted path in tmp_path and pins the scanned counts as literals (`scanned == 6` at line 296, `scanned == 5` at lines 300 and 305). With 6 admitted paths those become 7, 6 and 6. R66-E6 said 'nothing else in the gate changes' and that any length pin must be asked again. I found no other reader: test_ems_v2_run_records_purity.py imports the module but does not use READER_NAMERS_TESTS, and neither file is in 64-WOUT-EDITS.json. Options are agent-prepared. How should those three pins move?"
+
+**Options offered, in order:** `Bump literals 7/6/6 (Recommended)`; `Derive from len()`; `Stop, rethink admission`.
+
+**Selected (verbatim):** "Bump literals 7/6/6 (Recommended)"
+
+**Effect:**
+- 66-08 changes exactly three literals in `tests/test_ems_v2_decision_reader_purity.py`:
+  - line 296 `assert scanned == 6, scanned` becomes `== 7`;
+  - lines 300 and 305 `assert scanned == 5, scanned` become `== 6`.
+- Apart from these and the one `READER_NAMERS_TESTS` entry of R66-E6, the file is byte-unchanged.
+- The `dropped = READER_NAMERS_TESTS[2]` line stays as it is.
+
+### R66-09 -- 66-07 amended in place for the re-run (gap plan, R66-E6)
+
+**Source.** The same `AskUserQuestion` call as R66-08. No free-text notes were given.
+
+**Question (verbatim):** "Planning 66-08, question 2 of 2, about re-running 66-07 afterwards. R66-E6 lets 66-07 be re-planned only where needed: its commit-chain precondition admits the 66-08 commit, and its pre-registered compare result (CHANGED 5, NEW 45, GONE 0, 10 failed / 2335 passed, COMPARE_OK/EXPECT_OK) stays fixed. The plan also pins the CHECK66 gate output 'PLANS 20' (66-07-PLAN.md line 593), which 66-08 makes 'PLANS 21', and the plan's own sha256 changes with any edit. The purity file's nodes are already in the TARGETED66 set and keep their ids, so the node counts do not move. Options are agent-prepared. How should 66-07 be amended?"
+
+**Options offered, in order:** `Amend in place (Recommended)`; `New plan 66-09`.
+
+**Selected (verbatim):** "Amend in place (Recommended)"
+
+**Effect:**
+- 66-07-PLAN.md is edited line-neutrally, and only in two places:
+  - the gate's `PLANS 20` becomes `PLANS 21`;
+  - the commit-chain precondition admits the 66-08 commit.
+- The compare pre-registration is byte-unchanged.
+- 66-07 depends on 66-08 and runs after it.
+- The plan-checker re-checks the amended 66-07.

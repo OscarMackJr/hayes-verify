@@ -1132,6 +1132,50 @@ def _liar_stamp_records() -> dict:
     return records
 
 
+def _lookup_caller() -> str:
+    """The name of the function whose dict lookup or insertion is comparing a `_CallerKey`
+    (two frames up: this helper, then the key's `__eq__` or `__ne__`)."""
+    import sys
+
+    return sys._getframe(2).f_code.co_name
+
+
+class _CallerKey(str):
+    """CR651R2-W1's record-key plant: a str subclass with the text `applicability_source` that
+    claims equality with that probe for every lookup except those made from
+    `_applicability_bound` and from the plant builder below."""
+
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        return _lookup_caller() not in _CALLER_KEY_DENIERS
+
+    def __ne__(self, other: object) -> bool:
+        return _lookup_caller() in _CALLER_KEY_DENIERS
+
+
+def _liar_record_key_records() -> dict:
+    """liar_record_key (R65.1-E8, CR651R2-W1): the pinned set with each record's exact-str stamp
+    the stand-in `TEST_ONLY_SEAM`, behind a first-inserted `_CallerKey` holding `EMS_AUTHORITY`.
+    `_applicability_bound` reads the stand-in stamp and every other reader the real one, so only
+    the record-key exact-type check refuses the set."""
+    from test_run_service_entry import PINNED_RECORDS
+
+    records = {}
+    for control_id, stored in copy.deepcopy(PINNED_RECORDS).items():
+        record = {_CallerKey("applicability_source"): evaluators.EMS_AUTHORITY}
+        for name, value in stored.items():
+            record[name] = value
+        record["applicability_source"] = evaluators.TEST_ONLY_SEAM
+        records[control_id] = record
+    return records
+
+
+_CALLER_KEY_DENIERS: Final[frozenset[str]] = frozenset(
+    {"_applicability_bound", _liar_record_key_records.__name__}
+)
+
+
 EXACT_PLANTS: Final[dict[str, Callable[[], dict]]] = {
     "values_override": _values_override_records,
     "lying_get": _lying_records,
@@ -1142,6 +1186,7 @@ EXACT_PLANTS: Final[dict[str, Callable[[], dict]]] = {
     "liar_value": _liar_commit_records,
     "raising_eq_stamp": lambda: _hostile_records("raising_eq_stamp"),
     "liar_stamp": _liar_stamp_records,
+    "liar_record_key": _liar_record_key_records,
 }
 EXACT_PLANT_IDS: Final[tuple[str, ...]] = (
     "values_override",
@@ -1153,6 +1198,7 @@ EXACT_PLANT_IDS: Final[tuple[str, ...]] = (
     "liar_value",
     "raising_eq_stamp",
     "liar_stamp",
+    "liar_record_key",
 )
 EXACT_CLAUSE_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], str], ...]] = (
     (
@@ -1189,6 +1235,8 @@ EXACT_CLAUSE_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...], str], ...
     ("value_str", (("type(value) is not str", "False"),), "liar_value"),
     # R65.1-E5 (CR651-C1): the stamp's exact-type check, before the kind check compares it.
     ("stamp_str", (("type(stamp) is not str", "False"),), "liar_stamp"),
+    # R65.1-E8 (CR651R2-W1): the record-key exact-type check, before either `dict.get` read.
+    ("record_key_str", (("type(name) is not str", "False"),), "liar_record_key"),
     # R65.1-05: the stamp's exact-type check now refuses the raising stamp before any comparison,
     # so this leg loosens that check too (two clauses together, as `record_pair` does).
     (

@@ -174,3 +174,41 @@ So far: f4a, f4a-neg, f7a, f8a and f78 were DELTA_OK; no commits; the real tree 
 - **What does not change.** No pin is edited (`PINNED_UNTRACKED_MANIFEST_FILES` stays as it is). The plan file stays
   byte-unchanged.
 - **Scope.** This ruling authorizes no other change.
+
+### R66-E5 -- 66-02 STOP 5: F14a cannot show #14 flipping in the clone
+
+**Measured by the 66-02 executor under R66-E4, with no commit and no real-tree write:**
+- The f14a run printed `33 failed, 82 passed in 404.29s` and `NODES BASE 115 RUN 115 NEW 0 FLIPS 2`, then
+  `DELTA_DIFFERS`.
+  - The judge sha256 is `7819c67faf3c99a18bb937a978a7205ee352a1fdfb5b77ae1efa4cf1a327ea55`.
+  - The output sha256 is `4ba8567fce1708220d6477c1d6b63a4fa85c5a992c22039e56c58047d7699199`.
+- #15 flipped to PASSED.
+- #14 (`test_the_committed_packet_is_the_render_of_the_committed_inputs`) stayed FAILED, with
+  `v62_closing_gate.CarryScanError: git show exited 128` at `tests\v62_closing_gate.py:424`, inside `head_inputs()`.
+  That point comes before the comparison F14a changes.
+- The clone's base run had already failed #14 for that clone reason. BASE65 fails it with `At index 2006 diff: b'2' !=
+  b'e'`. The outcome-only faithful judge hid the difference.
+- The research's in-memory real-tree rehearsal found F14a's render equal to the committed packet.
+- The R66-E3 artifacts were `ARTIFACTS_SAME`. f13a was accepted under R66-E4 (`E4_OK`).
+
+**Question (verbatim):** "66-02 STOPPED a fifth time (STOP 5), at fix run f14a. F14a flipped #15 to PASSED, but #14 stayed FAILED. In the clone, #14 dies at `head_inputs()` with `CarryScanError: git show exited 128` (an object the clone lacks), before the comparison F14a changes, so the clone cannot show #14's fix either way. The clone's base run had already failed #14 for that clone reason, not its BASE65 reason ('At index 2006 diff'), and the outcome-only faithful judge hid that. Research's in-memory real-tree rehearsal found F14a's render equal to the committed packet.
+So far: f4a, f4a-neg, f7a, f8a and f78 were DELTA_OK; f13a was accepted under R66-E4; no commits; the real tree is untouched. Options are agent-prepared. How should 66-02 proceed?"
+
+**Options offered, in order:** `Pin #14 + E-line audit (Recommended)`; `Pin #14 only`; `Stop the clone rehearsal now`.
+
+**Selected (verbatim):** "Pin #14 + E-line audit (Recommended)"
+
+**Effect:**
+- **#14 becomes a clone artifact.** #14 is pinned as a clone artifact for the f14a run and the `all` run only, with
+  its clone E line `v62_closing_gate.CarryScanError: git show exited 128`.
+  - In those two runs, #14 staying FAILED with that E line counts as expected.
+  - Any other change to #14 in any run is a STOP.
+- **Disclosure.** #14's diagnosis row and checkpoint question disclose that the clone cannot prove its fix, and that
+  the fix is proven only by research's in-memory real-tree rehearsal.
+- **F14a's fix plan.** It must show #14 PASSED in the real tree, or STOP.
+- **E-line audit, before continuing.** No new run is needed.
+  - The executor compares the clone base run's E lines for all 6 reproduced reds against their BASE65 E lines.
+  - It records each red whose clone failure cause differs.
+  - A difference is disclosed in that red's diagnosis row. It is not a STOP.
+- **Plan file.** It stays byte-unchanged.
+- **Scope.** This ruling authorizes no other change.

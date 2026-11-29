@@ -186,7 +186,7 @@ def test_the_three_schemas_are_closed_and_every_string_is_constrained(stem: str)
     if stem == "run_service_journal_entry":
         reason = schema["properties"]["reason_code"]
         assert reason["enum"] == list(chain.JOURNAL_REASON_CODES)
-        assert len(reason["enum"]) == 20
+        assert len(reason["enum"]) == 21
 
 
 def test_the_manifest_binds_every_ruled_input() -> None:

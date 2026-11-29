@@ -34,7 +34,7 @@
           "type": "string"
         },
         "authority_path": {
-          "const": "registry/archive_assessment_applicability_authority.json",
+          "const": "registry/archive_assessment_applicability_authority_v2.json",
           "type": "string"
         },
         "ems_commit": {

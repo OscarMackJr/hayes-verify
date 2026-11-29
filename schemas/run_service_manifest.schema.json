@@ -61,7 +61,7 @@
       "description": "ems_commit renames applicability_basis.ems_pin; resolver dropped (D41-03).",
       "properties": {
         "authority_blob": {
-          "const": "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b",
+          "const": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
           "description": "The confirmed blob, pinned as the builder pins it (WR42-04, R2-WR42-04).",
           "maxLength": 40,
           "minLength": 40,
@@ -69,11 +69,11 @@
           "type": "string"
         },
         "authority_path": {
-          "const": "registry/archive_assessment_applicability_authority.json",
+          "const": "registry/archive_assessment_applicability_authority_v2.json",
           "type": "string"
         },
         "ems_commit": {
-          "const": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "const": "1544dc19ba235d732c832d1651895550ed5a265d",
           "description": "The confirmed EMS commit, pinned as the builder pins it (WR42-04).",
           "maxLength": 40,
           "minLength": 40,
@@ -103,7 +103,7 @@
       "type": "string"
     },
     "profile_document_sha256": {
-      "const": "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74",
+      "const": "7f1d625ff536af50a376e72013c3907198ceb7179fdebe1b7ac2d1f9152baa9c",
       "description": "The approved profile digest.",
       "maxLength": 64,
       "minLength": 64,

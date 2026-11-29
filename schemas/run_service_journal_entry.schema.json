@@ -40,6 +40,7 @@
             "enum": [
               "SVC_PROFILE_DIGEST_MISMATCH",
               "SVC_CONTROL_SET_MISMATCH",
+              "SVC_EMS_PIN_SUPERSEDED",
               "SVC_EMS_PIN_MISMATCH"
             ]
           }
@@ -118,6 +119,7 @@
         "SVC_RUN_AUTHORIZATION_ID_INVALID",
         "SVC_PROFILE_DIGEST_MISMATCH",
         "SVC_CONTROL_SET_MISMATCH",
+        "SVC_EMS_PIN_SUPERSEDED",
         "SVC_EMS_PIN_MISMATCH",
         "SVC_AUTHORIZATION_ABSENT",
         "SVC_AUTHORIZATION_MALFORMED",

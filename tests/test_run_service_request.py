@@ -43,14 +43,21 @@ from hayes_verify.demo1a_contracts import CONTROL_OUTCOMES, document_sha256
 from hayes_verify.demo3_control_collectors import CONTROL_BINDINGS
 from hayes_verify.fixture_package_launcher import BOUND_AUTHORITY_BLOB
 from hayes_verify.run_service_request import (
+    APPLICABILITY_AUTHORITY_BLOB,
+    APPLICABILITY_AUTHORITY_PATH,
+    APPLICABILITY_EMS_COMMIT,
     APPROVED_CONTROL_IDS,
     APPROVED_PROFILE_DIGEST,
     AUTHORITY_PATH,
     CONFIRMED_AUTHORITY_BLOB,
     CONFIRMED_EMS_COMMIT,
+    EMS_PIN_2_0_3,
     PROFILE_REFUSAL_CODES,
     REQUEST_FIELDS,
     REQUEST_REFUSAL_CODES,
+    SUPERSEDED_AUTHORITY_BLOB,
+    SUPERSEDED_AUTHORITY_PATH,
+    SUPERSEDED_EMS_COMMIT,
     SVC_COMMIT_SHA_INVALID,
     SVC_CONTROL_IDS_INVALID,
     SVC_CONTROL_SET_MISMATCH,
@@ -59,6 +66,7 @@ from hayes_verify.run_service_request import (
     SVC_EMS_COMMIT_INVALID,
     SVC_EMS_PIN_INVALID,
     SVC_EMS_PIN_MISMATCH,
+    SVC_EMS_PIN_SUPERSEDED,
     SVC_EMS_PIN_UNKNOWN_FIELD,
     SVC_PROFILE_DIGEST_INVALID,
     SVC_PROFILE_DIGEST_MISMATCH,
@@ -83,6 +91,8 @@ PIN_SCHEMA: Final[dict] = SCHEMA["properties"]["ems_authority_pin"]
 SCHEMA_ID: Final[str] = "https://hayes-verify.local/schemas/run_service_request.schema.json"
 PROFILE_PATH = REPO_ROOT / "docs" / "demo1a" / "DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json"
 COUNTS_PATH = REPO_ROOT / "docs" / "demo3" / "EXPECTED_COUNTS_POST_CRITERIA.json"
+NEW_PROFILE_PATH = REPO_ROOT / "docs" / "run_service" / "RUN_SERVICE_APPROVED_PROFILE_2_0_3.json"
+PINNED_RECORDS_PATH = REPO_ROOT / "docs" / "run_service" / "PINNED_APPLICABILITY_RECORDS.json"
 
 TARGET: Final[str] = "https://github.com/oscarmackjr-twg/RiskMVP"
 TARGET_COMMIT: Final[str] = "42aa362c76980a934fbaa470e603b48c7ef4b0b7"
@@ -305,6 +315,11 @@ def _stage_two_cases() -> list[tuple[str, dict, str]]:
             _with(("ems_authority_pin", "authority_blob"), OTHER_COMMIT),
             SVC_EMS_PIN_MISMATCH,
         ),
+        (
+            "superseded_commit",
+            _with(("ems_authority_pin", "ems_commit"), SUPERSEDED_EMS_COMMIT),
+            SVC_EMS_PIN_SUPERSEDED,
+        ),
     ]
 
 
@@ -468,6 +483,13 @@ def _drive_svc_control_set_mismatch() -> str | None:
     return check_profile_and_control_set(_with(("control_ids",), []))
 
 
+def _drive_svc_ems_pin_superseded() -> str | None:
+    # D67-05: the superseded commit with the v2 path (R67-04), refused before the generic compare.
+    return check_profile_and_control_set(
+        _with(("ems_authority_pin", "ems_commit"), SUPERSEDED_EMS_COMMIT)
+    )
+
+
 def _drive_svc_ems_pin_mismatch() -> str | None:
     return check_profile_and_control_set(_with(("ems_authority_pin", "ems_commit"), OTHER_COMMIT))
 
@@ -537,6 +559,12 @@ LEGS: Final[tuple] = (
         "_control_set_matches",
         _drive_svc_control_set_mismatch,
     ),
+    (
+        "profile",
+        SVC_EMS_PIN_SUPERSEDED,
+        "_ems_pin_not_superseded",
+        _drive_svc_ems_pin_superseded,
+    ),
     ("profile", SVC_EMS_PIN_MISMATCH, "_ems_pin_matches", _drive_svc_ems_pin_mismatch),
 )
 
@@ -594,8 +622,8 @@ def test_each_request_check_is_load_bearing(
 def test_every_request_code_has_exactly_one_load_bearing_leg() -> None:
     problems = _leg_problems(LEGS)
     assert _clean_of_problems(problems), problems
-    assert len(LEGS) == 15
-    assert len(_declared()) == 15
+    assert len(LEGS) == 16
+    assert len(_declared()) == 16
     duplicated = _leg_problems(LEGS + (LEGS[0],))
     assert duplicated["duplicated"] == [(LEGS[0][1], LEGS[0][2])], duplicated
     missing = _leg_problems(LEGS[1:])
@@ -607,7 +635,7 @@ def test_every_request_code_has_exactly_one_load_bearing_leg() -> None:
 def test_each_declared_request_code_is_individually_reachable() -> None:
     reached = [driver() for _stage, _code, _predicate, driver in LEGS]
     assert reached == [code for _stage, code, _predicate, _driver in LEGS]
-    assert len(set(reached)) == 15
+    assert len(set(reached)) == 16
     assert tuple(reached) == REQUEST_REFUSAL_CODES + PROFILE_REFUSAL_CODES
 
 
@@ -631,7 +659,7 @@ def test_stages_one_and_two_run_in_the_ruled_order(monkeypatch: pytest.MonkeyPat
     check_request(both)
     assert calls == []
     assert check_profile_and_control_set(copy.deepcopy(VALID)) is None
-    assert len(calls) == 3
+    assert len(calls) == 4
     monkeypatch.undo()
 
     stage_one_clean = _with(("profile_digest",), OTHER_DIGEST)
@@ -647,8 +675,8 @@ def test_stages_one_and_two_run_in_the_ruled_order(monkeypatch: pytest.MonkeyPat
 
 def test_codes_equal_their_names_and_carry_no_outcome_token() -> None:
     codes = REQUEST_REFUSAL_CODES + PROFILE_REFUSAL_CODES
-    assert len(codes) == 15
-    assert len(set(codes)) == 15
+    assert len(codes) == 16
+    assert len(set(codes)) == 16
     for code in codes:
         assert getattr(request_module, code) == code, code
         assert code.startswith("SVC_"), code
@@ -659,19 +687,42 @@ def test_codes_equal_their_names_and_carry_no_outcome_token() -> None:
 
 
 def test_injected_constants_equal_their_sources() -> None:
-    profile = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    # D67-04 (Phase 67): one 2.0.3 source feeds the request check and applicability; the
+    # superseded set equals the DEMO-1A history constants, which stay 62a8955.
+    profile = json.loads(NEW_PROFILE_PATH.read_text(encoding="utf-8"))
     assert APPROVED_PROFILE_DIGEST == document_sha256(profile)
+    assert profile["ems_pin"]["ems_commit"] == CONFIRMED_EMS_COMMIT
     assert list(APPROVED_CONTROL_IDS) == [binding[0] for binding in CONTROL_BINDINGS]
     profile_ids = [control["control_id"] for control in profile["controls"]]
     assert len(profile_ids) == 21
     assert set(profile_ids) == set(APPROVED_CONTROL_IDS)
     assert len(set(APPROVED_CONTROL_IDS)) == 21
-    assert CONFIRMED_EMS_COMMIT == CONFIRMED_EMS_PIN
-    assert CONFIRMED_AUTHORITY_BLOB == BOUND_AUTHORITY_BLOB
+    demo1a = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
+    assert [control["control_id"] for control in demo1a["controls"]] == profile_ids
+
+    assert (CONFIRMED_EMS_COMMIT, AUTHORITY_PATH, CONFIRMED_AUTHORITY_BLOB) == EMS_PIN_2_0_3
+    applicability = (
+        APPLICABILITY_EMS_COMMIT,
+        APPLICABILITY_AUTHORITY_PATH,
+        APPLICABILITY_AUTHORITY_BLOB,
+    )
+    assert applicability == EMS_PIN_2_0_3
+    records = json.loads(PINNED_RECORDS_PATH.read_text(encoding="utf-8"))
+    assert sorted(records) == sorted(APPROVED_CONTROL_IDS)
+    cited = {
+        (citation["ems_commit"], citation["path"], citation["blob"])
+        for record in records.values()
+        for citation in record["applicability_rule_citations"]
+    }
+    assert cited == {EMS_PIN_2_0_3}
+
+    superseded = (SUPERSEDED_EMS_COMMIT, SUPERSEDED_AUTHORITY_PATH, SUPERSEDED_AUTHORITY_BLOB)
+    assert SUPERSEDED_EMS_COMMIT == CONFIRMED_EMS_PIN
+    assert SUPERSEDED_AUTHORITY_BLOB == BOUND_AUTHORITY_BLOB
+    assert demo1a["ems_pin"]["ems_commit"] == SUPERSEDED_EMS_COMMIT
     basis = json.loads(COUNTS_PATH.read_text(encoding="utf-8"))["applicability_basis"]
-    assert AUTHORITY_PATH == basis["authority_path"]
-    assert CONFIRMED_EMS_COMMIT == basis["ems_pin"]
-    assert CONFIRMED_AUTHORITY_BLOB == basis["authority_blob"]
+    assert superseded == (basis["ems_pin"], basis["authority_path"], basis["authority_blob"])
+    assert set(superseded).isdisjoint(EMS_PIN_2_0_3)
     assert PIN_SCHEMA["properties"]["authority_path"]["const"] == AUTHORITY_PATH
 
 
@@ -683,8 +734,13 @@ def test_profile_and_control_set_mismatches_have_their_own_codes() -> None:
     reversed_ids = _with(("control_ids",), list(reversed(APPROVED_CONTROL_IDS)))
     assert check_request(reversed_ids) is None
     assert check_profile_and_control_set(reversed_ids) is None
-    codes = {SVC_PROFILE_DIGEST_MISMATCH, SVC_CONTROL_SET_MISMATCH, SVC_EMS_PIN_MISMATCH}
-    assert len(codes) == 3
+    codes = {
+        SVC_PROFILE_DIGEST_MISMATCH,
+        SVC_CONTROL_SET_MISMATCH,
+        SVC_EMS_PIN_SUPERSEDED,
+        SVC_EMS_PIN_MISMATCH,
+    }
+    assert len(codes) == 4
     assert {code for _label, _case, code in _stage_two_cases()} == codes
 
 
@@ -717,7 +773,7 @@ def test_no_refusal_path_creates_a_file(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert all(result == code for result, code in stage_one_results)
     assert all(result == code for result, code in stage_two_results)
     assert len(stage_one_results) > 100
-    assert len(stage_two_results) == 8
+    assert len(stage_two_results) == 9
     assert sorted(str(path) for path in tmp_path.rglob("*")) == before
     assert {name: (REPO_ROOT / name).exists() for name in protected} == present
     assert {name: _entries(REPO_ROOT / name) for name in protected} == protected
@@ -886,8 +942,9 @@ def test_a_case_variant_target_gets_its_own_identity() -> None:
     assert len(run_ids) == len(KEPT_TARGETS)
 
 
-# Plan 63-05 (WSPLIT-01, Q4, D63-01): the profile stays 347364b8 and its ruling record is
-# byte-unchanged; the 2.0.3 applicability authority is bound separately.
+# Plan 63-05 (WSPLIT-01, Q4, D63-01) kept the DEMO-1A profile at 347364b8 and its ruling record
+# byte-unchanged. Phase 67 retires the split (D67-04): the run service's digest is the 2.0.3
+# profile's, and these two pins are facts about the DEMO-1A file only.
 RULING_RECORD_PATH: Final[Path] = (
     REPO_ROOT
     / ".planning"
@@ -903,7 +960,6 @@ RULING_RECORD_SHA256: Final[str] = (
 def test_the_approved_profile_is_byte_unchanged() -> None:
     assert (
         hashlib.sha256(PROFILE_PATH.read_bytes()).hexdigest()
-        == APPROVED_PROFILE_DIGEST
         == "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74"
     )
     assert hashlib.sha256(RULING_RECORD_PATH.read_bytes()).hexdigest() == RULING_RECORD_SHA256

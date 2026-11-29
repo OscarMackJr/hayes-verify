@@ -61,11 +61,19 @@ COMMIT_SHA_PATTERN: Final[str] = "[0-9a-f]{40}"
 DIGEST_PATTERN: Final[str] = "[0-9a-f]{64}"
 CONTROL_ID_PATTERN: Final[str] = "EMS-CTRL-[0-9]{3}"
 AUTHORIZATION_ID_PATTERN: Final[str] = "RSA-[A-Z0-9][A-Z0-9-]{2,62}"
-AUTHORITY_PATH: Final[str] = "registry/archive_assessment_applicability_authority.json"
+# R67-03 / D67-04 (Phase 67): the one 2.0.3 source, as (commit, path, blob). The request
+# check and the applicability check both read it, under their existing names.
+EMS_PIN_2_0_3: Final[tuple[str, str, str]] = (
+    "1544dc19ba235d732c832d1651895550ed5a265d",
+    "registry/archive_assessment_applicability_authority_v2.json",
+    "e8637ed0aa94f616be1edcb96edb65a4d5a6843e",
+)
+AUTHORITY_PATH: Final[str] = EMS_PIN_2_0_3[1]
 UTC_INSTANT_PATTERN: Final[str] = "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"
 
+# DPIN-02: docs/run_service/RUN_SERVICE_APPROVED_PROFILE_2_0_3.json, approved at checkpoint 2.
 APPROVED_PROFILE_DIGEST: Final[str] = (
-    "347364b827a0f602e21da5c73691f7904d27c5ff82416c8fcc8e655f7a679d74"
+    "7f1d625ff536af50a376e72013c3907198ceb7179fdebe1b7ac2d1f9152baa9c"
 )
 APPROVED_CONTROL_IDS: Final[tuple[str, ...]] = (
     "EMS-CTRL-009",
@@ -90,13 +98,18 @@ APPROVED_CONTROL_IDS: Final[tuple[str, ...]] = (
     "EMS-CTRL-075",
     "EMS-CTRL-079",
 )
-CONFIRMED_EMS_COMMIT: Final[str] = "62a8955dc28d9458cd1167fad314926e057c31fc"
-CONFIRMED_AUTHORITY_BLOB: Final[str] = "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b"
-APPLICABILITY_EMS_COMMIT: Final[str] = "1544dc19ba235d732c832d1651895550ed5a265d"
-APPLICABILITY_AUTHORITY_PATH: Final[str] = (
-    "registry/archive_assessment_applicability_authority_v2.json"
+CONFIRMED_EMS_COMMIT: Final[str] = EMS_PIN_2_0_3[0]
+CONFIRMED_AUTHORITY_BLOB: Final[str] = EMS_PIN_2_0_3[2]
+APPLICABILITY_EMS_COMMIT: Final[str] = EMS_PIN_2_0_3[0]
+APPLICABILITY_AUTHORITY_PATH: Final[str] = EMS_PIN_2_0_3[1]
+APPLICABILITY_AUTHORITY_BLOB: Final[str] = EMS_PIN_2_0_3[2]
+# D67-04: the superseded set (the WSPLIT-01 request pin). SVC_EMS_PIN_SUPERSEDED refuses a
+# request citing its commit or blob; the DEMO-1A constants keep these values as history.
+SUPERSEDED_EMS_COMMIT: Final[str] = "62a8955dc28d9458cd1167fad314926e057c31fc"
+SUPERSEDED_AUTHORITY_PATH: Final[str] = (
+    "registry/archive_assessment_applicability_authority.json"
 )
-APPLICABILITY_AUTHORITY_BLOB: Final[str] = "e8637ed0aa94f616be1edcb96edb65a4d5a6843e"
+SUPERSEDED_AUTHORITY_BLOB: Final[str] = "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b"
 RUN_ID_PREFIX: Final[str] = "SVC-"
 
 SVC_REQUEST_NOT_AN_OBJECT: Final[str] = "SVC_REQUEST_NOT_AN_OBJECT"
@@ -114,6 +127,7 @@ SVC_RUN_AUTHORIZATION_ID_INVALID: Final[str] = "SVC_RUN_AUTHORIZATION_ID_INVALID
 
 SVC_PROFILE_DIGEST_MISMATCH: Final[str] = "SVC_PROFILE_DIGEST_MISMATCH"
 SVC_CONTROL_SET_MISMATCH: Final[str] = "SVC_CONTROL_SET_MISMATCH"
+SVC_EMS_PIN_SUPERSEDED: Final[str] = "SVC_EMS_PIN_SUPERSEDED"
 SVC_EMS_PIN_MISMATCH: Final[str] = "SVC_EMS_PIN_MISMATCH"
 
 _ABSENT: Final[object] = object()
@@ -208,6 +222,17 @@ def _control_set_matches(request: object) -> bool:
     return len(set(value)) == len(value) and sorted(value) == sorted(APPROVED_CONTROL_IDS)
 
 
+def _ems_pin_not_superseded(request: object) -> bool:
+    """False only when the pin cites the superseded commit or blob exactly (D67-05); any
+    other input is True and falls through to `_ems_pin_matches`."""
+    commit = _pin_field(request, "ems_commit")
+    blob = _pin_field(request, "authority_blob")
+    return not (
+        (type(commit) is str and commit == SUPERSEDED_EMS_COMMIT)
+        or (type(blob) is str and blob == SUPERSEDED_AUTHORITY_BLOB)
+    )
+
+
 def _ems_pin_matches(request: object) -> bool:
     # WR41-01 (developer ruling, 41-RULINGS-WR.md): the path is compared here as well as in stage 1,
     # so stage 2 fails closed when it is called on its own.
@@ -243,6 +268,7 @@ REQUEST_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _R
 _PROFILE_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (SVC_PROFILE_DIGEST_MISMATCH, "_profile_digest_matches"),
     (SVC_CONTROL_SET_MISMATCH, "_control_set_matches"),
+    (SVC_EMS_PIN_SUPERSEDED, "_ems_pin_not_superseded"),
     (SVC_EMS_PIN_MISMATCH, "_ems_pin_matches"),
 )
 PROFILE_REFUSAL_CODES: Final[tuple[str, ...]] = tuple(code for code, _name in _PROFILE_CHECKS)

@@ -7,8 +7,8 @@
 * D42-20 / R42-03: an entry holds the reason code, the stage, the sha256 of the submitted value's
   canonical text, the request's authorization id when it is well formed, and the instant; never
   the request body.
-* R42-02: the journal reason codes are exactly the twenty refusal codes; the clock code is a caller
-  error and is never journaled.
+* R42-02: the journal reason codes are exactly the refusal codes (21 since Phase 67, R67-10); the
+  clock code is a caller error and is never journaled.
 * R42-04 ("Accept now, anchor in 43"): the journal's backward chain cannot see its own tail; that
   limit is pinned here so a later fix is visible.
 * Each journal check is load-bearing, disarmed in memory through the `monkeypatch` fixture
@@ -192,13 +192,16 @@ def _journal_outcome(call) -> str:
 
 
 def test_the_journal_stage_map_is_exactly_the_twenty_refusal_codes() -> None:
+    """The journal reason codes are exactly the 21 refusal codes: 12 at stage 1, 4 at stage 2
+    (SVC_EMS_PIN_SUPERSEDED joined in Phase 67, D67-05) and 5 at stage 3. The node id keeps its
+    Phase 42 name by ruling (R67-10)."""
     codes = REQUEST_REFUSAL_CODES + PROFILE_REFUSAL_CODES + AUTHORIZATION_DEFECT_CODES
     assert chain.JOURNAL_REASON_CODES == codes
-    assert len(codes) == len(set(codes)) == 20
-    assert (len(REQUEST_REFUSAL_CODES), len(PROFILE_REFUSAL_CODES)) == (12, 3)
+    assert len(codes) == len(set(codes)) == 21
+    assert (len(REQUEST_REFUSAL_CODES), len(PROFILE_REFUSAL_CODES)) == (12, 4)
     assert len(AUTHORIZATION_DEFECT_CODES) == 5
     assert set(chain.STAGE_OF_CODE) == set(codes)
-    assert collections.Counter(chain.STAGE_OF_CODE.values()) == {1: 12, 2: 3, 3: 5}
+    assert collections.Counter(chain.STAGE_OF_CODE.values()) == {1: 12, 2: 4, 3: 5}
     for code in REQUEST_REFUSAL_CODES:
         assert chain.STAGE_OF_CODE[code] == 1, code
     for code in PROFILE_REFUSAL_CODES:
@@ -321,7 +324,7 @@ def test_the_journal_builder_agrees_with_its_schema() -> None:
     validator = Draft202012Validator(JOURNAL_SCHEMA)
     cases = _agreement_cases()
     labels = [label for label, _inputs in cases]
-    assert len(labels) == len(set(labels)) == 21 + 1 + 5 + 3 + 4 + 6
+    assert len(labels) == len(set(labels)) == 22 + 1 + 5 + 3 + 4 + 6
     for required in (
         "reason_code:trailing_newline",
         "reason_code:SVC_CLOCK_INSTANT_INVALID",
@@ -389,7 +392,7 @@ def test_the_journal_schema_ties_the_stage_to_the_reason_code() -> None:
     accepted = sorted(key for key, pair in verdicts.items() if pair == (True, True))
     ruled = sorted((code, chain.STAGE_OF_CODE[code]) for code in chain.JOURNAL_REASON_CODES)
     assert accepted == ruled
-    assert len(verdicts) == 60 and len(accepted) == 20
+    assert len(verdicts) == 63 and len(accepted) == 21
 
 
 # ---------------------------------------------------------------------------------------------

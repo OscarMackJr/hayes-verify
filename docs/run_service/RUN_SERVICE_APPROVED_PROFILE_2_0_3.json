@@ -1,0 +1,258 @@
+{
+  "approval": {
+    "approval_kind": "DEVELOPER_RULING_RECORD",
+    "approved_on": "2026-09-19",
+    "ruling_record": {
+      "commit": "3c8e899f0cc489028e50396e6c0dd38f7355289a",
+      "path": ".planning/phases/23-supported-control-profile-its-approval-gate/23-CHECKPOINT-PROFILE-REVIEW.md"
+    }
+  },
+  "controls": [
+    {
+      "collector_id": "hayes.collector.ems_ctrl_009",
+      "control_id": "EMS-CTRL-009",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_009",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_010",
+      "control_id": "EMS-CTRL-010",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_010",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_011",
+      "control_id": "EMS-CTRL-011",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_011",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_012",
+      "control_id": "EMS-CTRL-012",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_012",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_013",
+      "control_id": "EMS-CTRL-013",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_013",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_014",
+      "control_id": "EMS-CTRL-014",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_014",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_015",
+      "control_id": "EMS-CTRL-015",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_015",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_017",
+      "control_id": "EMS-CTRL-017",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_017",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_018",
+      "control_id": "EMS-CTRL-018",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_018",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_019",
+      "control_id": "EMS-CTRL-019",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_019",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_020",
+      "control_id": "EMS-CTRL-020",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_020",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_021",
+      "control_id": "EMS-CTRL-021",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_021",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_022",
+      "control_id": "EMS-CTRL-022",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_022",
+      "evidence_source_classes": [
+        "EMS_PLATFORM_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_030",
+      "control_id": "EMS-CTRL-030",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_030",
+      "evidence_source_classes": [
+        "EMS_SERVICE_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_033",
+      "control_id": "EMS-CTRL-033",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_033",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_039",
+      "control_id": "EMS-CTRL-039",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_039",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_042",
+      "control_id": "EMS-CTRL-042",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_042",
+      "evidence_source_classes": [
+        "EMS_PLATFORM_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_052",
+      "control_id": "EMS-CTRL-052",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_052",
+      "evidence_source_classes": [
+        "EMS_ORGANIZATIONAL_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_062",
+      "control_id": "EMS-CTRL-062",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_062",
+      "evidence_source_classes": [
+        "EMS_APPLICATION_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_075",
+      "control_id": "EMS-CTRL-075",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_075",
+      "evidence_source_classes": [
+        "EMS_EMS_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "hayes.collector.ems_ctrl_079",
+      "control_id": "EMS-CTRL-079",
+      "control_version": "1.0.0",
+      "evaluator_id": "hayes.evaluator.ems_ctrl_079",
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    }
+  ],
+  "ems_pin": {
+    "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d"
+  },
+  "evidence_source_classes": [
+    "EMS_APPLICATION_EVIDENCE",
+    "EMS_EMS_EVIDENCE",
+    "EMS_ORGANIZATIONAL_EVIDENCE",
+    "EMS_PLATFORM_EVIDENCE",
+    "EMS_REPOSITORY_EVIDENCE",
+    "EMS_SERVICE_EVIDENCE"
+  ],
+  "profile_id": "PROFILE-demo1a-supported-controls",
+  "profile_kind": "DEMO1A_SUPPORTED_CONTROL_PROFILE",
+  "profile_version": "1.0.0",
+  "schema_version": "1.0.0"
+}

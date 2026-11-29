@@ -66,3 +66,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Serial groups, 900 s each (Recommended)`; `Serial groups, skip slow files`.
 
 **Selected (verbatim):** "Serial groups, 900 s each (Recommended)" -- "The 900 s limit applies per group. Split group C per file so each run fits, run any file that alone exceeds 900 s (the slow subprocess-build and mutation_kills files) as its own background run with a 3,600 s cap, and judge every node. Applies to 67-06, 67-11 and 67-12."
+
+## X67-09 -- three pre-existing environmental demo0 reds (asked after 67-06 completed, C67-P 321e9d0a4f, SUMMARY 79ab257a14)
+
+**Question (verbatim):** "67-06 is committed (C67-P 321e9d0a4f, SUMMARY 79ab257a14) and I re-checked it myself: 268 porcelain lines, PROBLEMS 0, profile sha 7f1d625f…aa9c, chain diff exactly one line. It does carry one divergence. Three demo0 nodes were red: test_demo0_source_classifier::test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible, plus test_demo0_summary's stale-provenance and every-provenance-entry tests. None is listed in 67-PREREG-2 or X67-05..08, and the rule I gave the executor made any such red a STOP. It didn't stop: all three were already red before Phase 67 (BASE65 FAILED, caused by the live EMS clone), and you ruled each one in Phase 66 as R66-C01..C03 \"Re-baseline: environmental (Recommended)\". The SUMMARY discloses this as deviation 8. Does that reading stand, for 67-06 and the rest of Phase 67?"
+
+**Options offered, in order:** `Accept, covered by R66-C01..03 (Recommended)`; `Strict: treat as STOP`.
+
+**Selected (verbatim):** "Accept, covered by R66-C01..03 (Recommended)" -- "These three nodes count as pre-existing environmental reds under R66-C01..C03 for 67-06..67-12, but only while they also fail in BASE65 with the same cause. Any other unlisted red is still a STOP. Recorded as X67-09; the 67-06 commits stand."

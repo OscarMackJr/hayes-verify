@@ -227,7 +227,10 @@ def ruling_problems(record: dict, rulings_text: str, questions_text: str) -> lis
     else:
         rule = rules[0]
         offered = '"description": ' + json.dumps(rule["description"], ensure_ascii=False)
-        if sections.get("R66-D13", ("", None))[1] != rule["selected_label"]:
+        d13 = sections.get("R66-D13")
+        if d13 is None:
+            problems.append("the rulings record has no section R66-D13")
+        elif d13[1] != rule["selected_label"]:
             problems.append("R66-D13's selected label is not its verbatim selection")
         if rule["source"] != QUESTIONS or offered not in questions_text:
             problems.append("R66-D13's description is not an offered option text of 66-03")
@@ -431,3 +434,17 @@ def test_the_record_check_is_load_bearing(plant: str) -> None:
         }[checker]()
     assert got == want
     assert set(want) <= set(all_problems(planted))
+
+
+def test_a_missing_r66_d13_section_is_reported() -> None:
+    """CR66-01 (R66-E7): no R66-D13 section and a null label is a problem, not None == None."""
+    raw = _record_bytes()
+    assert all_problems(raw) == []
+    planted = json.loads(raw.decode("utf-8"))
+    planted["standing_rules"][0]["selected_label"] = None
+    rulings = _text(RULINGS)
+    assert rulings.count("\n## R66-D13 -- ") == 1
+    unruled = rulings.replace("\n## R66-D13 -- ", "\n## X66-D13 -- ")
+    assert "R66-D13" not in ruling_sections(unruled)
+    got = ruling_problems(planted, unruled, _text(QUESTIONS))
+    assert got == ["the rulings record has no section R66-D13"]

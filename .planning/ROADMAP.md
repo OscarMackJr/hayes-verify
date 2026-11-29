@@ -3139,7 +3139,20 @@ later in v6.6 (Phases 68-69).
      pass at the phase end.
   5. Any existing test whose outcome changes against the Phase 65 baseline is named by a Phase 67 plan,
      covered by a DOUT-01 ruling, or put to the developer per test.
-**Plans**: TBD
+**Plans**: 12 plans, 12 strictly sequential waves; 67-03, 67-05 and 67-10 are blocking orchestrator-run checkpoints (file choice, digest approval, per-file outputs), not autonomous; research bdb230a6fc; plan-time rulings R67-01..R67-10 (67-PLAN-RULINGS.md, e59a6ca457); plan-checker PASS iteration 2; 78 threat rows audited every-row; plans P0 89b2ffca2d
+Plans:
+- [ ] 67-01-PLAN.md -- Phase 67 seam (R67-01) appended verbatim, committed first and alone; 67 § Common
+- [ ] 67-02-PLAN.md -- pre-registration of moved sites, derived literals and red nodes (scratch-only measurement)
+- [ ] 67-03-PLAN.md -- checkpoint 1: profile file choice (blocking; "edit existing" is a STOP, R67-02)
+- [ ] 67-04-PLAN.md -- 2.0.3 profile candidate built, digest measured, CP2 packet (R67-05)
+- [ ] 67-05-PLAN.md -- checkpoint 2: digest approval with diff (blocking); PREREG-2; unchanged record (R67-08)
+- [ ] 67-06-PLAN.md -- core re-pin: one 2.0.3 source, SVC_EMS_PIN_SUPERSEDED stage-2 stop, schemas, profile file (DPIN-01/02)
+- [ ] 67-07-PLAN.md -- SC3 one-pin test, WSPLIT-01 retirement record, restructured old-pin tests
+- [ ] 67-08-PLAN.md -- regen harness generation 2 framework (R67-06)
+- [ ] 67-09-PLAN.md -- generation 2 producers for the derived-literal families
+- [ ] 67-10-PLAN.md -- output checkpoint: one ruling per file (blocking; keep-old restates D67-03, R67-07)
+- [ ] 67-11-PLAN.md -- --apply67 of admitted ids only; harness, targeted set and crash matrix judged vs PREREG
+- [ ] 67-12-PLAN.md -- phase-end compare vs BASE65 (D66-06 shape)
 
 ### Phase 68: Fetch Command & Offline End to End
 **Goal**: A new fetch command, whose prefix is not `run_service_*`, fetches RiskMVP at `42aa362c` over

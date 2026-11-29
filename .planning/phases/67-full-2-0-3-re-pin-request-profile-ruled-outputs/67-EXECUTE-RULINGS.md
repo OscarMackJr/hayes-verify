@@ -18,3 +18,19 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Exempt this path, all plans (Recommended)`; `Exempt for 67-01 only`; `Stop the phase`.
 
 **Selected (verbatim):** "Exempt this path, all plans (Recommended)" -- "For 67-01..67-12, the check passes if its only output is the pre-existing ` M tests/demo3_run_request_draft.py`, and only while that file's porcelain line is unchanged (PORC_SAME). Any other path is still a STOP. Each SUMMARY records this as a disclosed deviation. 67-01's SUMMARY gets committed and the phase continues."
+
+## X67-03 -- the 900 s run limit in 67-02 (asked after the 67-02 STOP: G4 moved run 971 s, on battery)
+
+**Question (verbatim):** "67-02 stopped. The crash-matrix run with the constants moved (G4) took 971 s, and the plan's STOP limit is 900 s. Its control run took 896 s. The suite estimate for that file is 264 s, so both runs were about 3.4x slower. The laptop is on battery right now (PowerOnline False). Nothing is committed yet. G1-G3 and both G4 runs are already measured in scratch. Still to run: G4's third run (run-id plugin), G5, and the harness. How should 67-02 continue?"
+
+**Options offered, in order:** `Plug in, resume (Recommended)`; `Raise limit for G4 only`; `Re-run G4 from scratch`; `Stop the phase`.
+
+**Selected (verbatim):** "Plug in, resume (Recommended)" -- "Keep the 900 s limit. You connect mains power. The same executor resumes and keeps the measurements it has (the 971 s run is disclosed, and its outcomes stand as measured). It finishes G4-runid, G5 and the harness, each still held to 900 s."
+
+## X67-04 -- classification of 12 resume red nodes outside the RESEARCH § 6.3 named families (67-02)
+
+**Question (verbatim):** "This is a classification call in 67-02. In `tests/test_run_service_resume.py`, 12 red nodes with the constants moved fall outside the five function families that RESEARCH § 6.3 names for that file. One is `test_a_blocked_resume_is_final_and_its_duplicate_returns_30`. Overall, 39 nodes in the file were measured red against research's 36. § 6.3's resume entry describes the file as a whole ("red mainly from the RUN_ID literal at :79"). The executor classed these 12 as DERIVED on that file-level reading. A strict reading makes them UNLISTED, and any UNLISTED node is a STOP before 67-03. Which reading applies?"
+
+**Options offered, in order:** `DERIVED, file-level (Recommended)`; `UNLISTED, stop`.
+
+**Selected (verbatim):** "DERIVED, file-level (Recommended)" -- "Accept the executor's reading. The 12 nodes are recorded with `basis=6.3-resume-file-level-outside-the-named-families`. The count gap is recorded as `DIVERGES_FROM_RESEARCH resume research 36 measured 39`. No STOP."

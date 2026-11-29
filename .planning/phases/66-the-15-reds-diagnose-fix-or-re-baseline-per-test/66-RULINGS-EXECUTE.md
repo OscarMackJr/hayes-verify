@@ -261,3 +261,47 @@ agent-prepared, and "(Recommended)" marks the orchestrator's recommendation. No 
   - No other change to the pre-registration is authorized.
 - **The ruled-reds record is not edited.** The node is not a ruled red.
 - **Scope.** This ruling authorizes no other change.
+
+### R66-E7 -- code review Critical CR66-01: the R66-D13 check fails open
+
+**Context, checked by the orchestrator, read-only:**
+- The code review of the Phase 66 surface (`66-REVIEW.md`, committed `343994850e`) reports one Critical, CR66-01.
+- At `tests/test_v66_ruled_reds.py:230` the check reads
+  `sections.get("R66-D13", ("", None))[1] != rule["selected_label"]`. If the rulings record has no `R66-D13`
+  section and the JSON record's label is `null`, it compares `None != None` and passes.
+- Today the invariant holds: the record's label is `"Standing re-record rule (Recommended)"`. No planted control
+  covers the branch.
+- The test file is not byte-pinned anywhere. `tests/suite_shards.json` pins its 14 nodes.
+
+**Question (verbatim):** "Phase 66 code review, Critical CR66-01 (confirmed by me): tests/test_v66_ruled_reds.py:230 checks R66-D13 with sections.get(\"R66-D13\", (\"\", None))[1] != rule[\"selected_label\"]. If the rulings record ever lacks the D13 section AND the JSON record's label is null, that reads None != None and passes, so a standing rule would count as ruled with no ruling. It holds today (the label is \"Standing re-record rule (Recommended)\"); no plant covers the branch. The test file is not byte-pinned anywhere, but suite_shards.json pins its 14 nodes, so adding a plant changes the manifest. Options are agent-prepared. How should CR66-01 be handled before Phase 66 closes?"
+
+**Options offered, in order:**
+- `Gap plan: fix + plant (Recommended)`: "Plan 66-09: report a missing R66-D13 section as its own problem (no default tuple), add one planted negative control for it, bump test_v66_ruled_reds.py's count in suite_shards.json; RED first, then re-run the affected targeted set. Seam entry ruled verbatim."
+- `Gap plan: fix only`: "Same one-line fix with no new test node, so suite_shards.json is unchanged; the branch stays without a plant."
+- `Carry to Phase 69`: "Record CR66-01 as open debt and close Phase 66 without editing the test."
+
+**Selected (verbatim):** "Gap plan: fix + plant (Recommended)"
+
+**Effect:** gap plan 66-09 does the following, and nothing else:
+- It makes a missing `R66-D13` section a problem of its own, with no default tuple.
+- It adds one planted negative control for that branch.
+- It updates the count for `tests/test_v66_ruled_reds.py` in `tests/suite_shards.json`.
+- The new control is shown RED first, then the affected targeted set is re-run.
+
+Both files are already in the Phase 66 seam: `tests/suite_shards.json` under `- existing:` and
+`tests/test_v66_ruled_reds.py` under `- new:`. The ruled-reds record is not edited. This ruling authorizes no other
+change.
+
+### R66-E8 -- code review Warnings and Info: carried to Phase 69
+
+**Question (verbatim):** "The same review lists 11 Warnings (WR66-01..11: fail-open diagnosis/BASE65 cross-checks, duplicated sections overriding, missing plants for most checks, ruled_red_nodes not validating, F7a/F8a working-tree vs HEAD, the F8a whole-module exemption, the reader-namer gate's bytes-only match) and 3 Info. Every fix would edit a test. Options are agent-prepared. What should happen to them?"
+
+**Options offered, in order:**
+- `Carry to Phase 69 (Recommended)`: "Record WR66-01..11 and IN66-01..03 as disclosed debt in the Phase 66 verification and STATE; no edits now."
+- `Fold the fail-opens into 66-09`: "Also fix WR66-01, 02, 04, 06, 07 (the fail-open and validation ones) in the CR66-01 gap plan; carry the rest."
+- `Rule them one at a time`: "I'll ask you about each warning separately."
+
+**Selected (verbatim):** "Carry to Phase 69 (Recommended)"
+
+**Effect:** WR66-01..11 and IN66-01..03 are recorded as disclosed debt in the Phase 66 verification and in
+STATE.md. Phase 66 makes no edits for them. Gap plan 66-09 does not touch them.

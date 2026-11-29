@@ -34,3 +34,35 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `DERIVED, file-level (Recommended)`; `UNLISTED, stop`.
 
 **Selected (verbatim):** "DERIVED, file-level (Recommended)" -- "Accept the executor's reading. The 12 nodes are recorded with `basis=6.3-resume-file-level-outside-the-named-families`. The count gap is recorded as `DIVERGES_FROM_RESEARCH resume research 36 measured 39`. No STOP."
+
+## X67-05 -- chain reason-code count assert (asked after the 67-06 STOP, nothing committed, HEAD bcda987045)
+
+**Question (verbatim):** "67-06 STOP 1 of 4: the new stop raises the journal reason-code count from 20 to 21. tests/test_run_service_chain.py:189 asserts `len(reason[\"enum\"]) == 20` and now fails. Under 67-06 and the seam, that file may not be edited, and 67-PREREG-2 does not list that node. Nothing is committed yet. How should this go?"
+
+**Options offered, in order:** `Amend seam, edit to 21 (Recommended)`; `Reject, stop the phase`.
+
+**Selected (verbatim):** "Amend seam, edit to 21 (Recommended)" -- "Record an execute ruling that adds tests/test_run_service_chain.py to the 67-06 seam for this one assert only (20 -> 21, R67-10 class: kept name, count moved by the new stop). No other line of the file changes."
+
+## X67-06 -- store-journal count asserts (67-06 STOP)
+
+**Question (verbatim):** "67-06 STOP 2 of 4: two count asserts in tests/test_run_service_store_journal.py fail because of the same new stop. At :327 labels is now 41, not 21+1+5+3+4+6. At :395 verdicts/accepted is now 63/21, not 60/20. That file is already in 67-06's edit set, but Task 3 named only the R67-10 node there. Update them?"
+
+**Options offered, in order:** `Update both counts (Recommended)`; `Reject, stop the phase`.
+
+**Selected (verbatim):** "Update both counts (Recommended)" -- "Edit :327 to add the one new code to the sum, and :395 to 63/21, same R67-10 class. Disclosed in the SUMMARY."
+
+## X67-07 -- retained_gaps run-id node (67-06 STOP)
+
+**Question (verbatim):** "67-06 STOP 3 of 4: tests/test_run_service_retained_gaps.py::test_the_null_binding_set_refusal_is_load_bearing fails because the run id changed (SVC-5777b22f… vs SVC-fce1b7ea…). It imports _assert_interrupted from test_run_service_resume.py, whose RUN_ID was ruled DERIVED (X67-04), but retained_gaps.py was in none of the pre-registered groups, so it was never measured. How should it be classed?"
+
+**Options offered, in order:** `DERIVED by import (Recommended)`; `Re-measure first`.
+
+**Selected (verbatim):** "DERIVED by import (Recommended)" -- "Class it DERIVED, the resume-import family under X67-04. Record that the pre-registration missed it, and have 67-08's regeneration heal it like the other resume nodes."
+
+## X67-08 -- the 900 s limit for the fileset run (67-06 STOP; applies to 67-06, 67-11, 67-12)
+
+**Question (verbatim):** "67-06 STOP 4 of 4: the fileset can't run as one process within the 900 s limit (X67-03). It needs ~931 s even without demo0, and test_demo0_summary_mutation_kills.py alone takes ~2,990 s. The agent split the run into serial groups and left out the 6 *_mutation_kills.py files. Group C (25 demo0 files) passed 900 s because of ~10-minute subprocess builds; the agent killed it at 2,286 s, with 3 failures seen but not identified. 67-11 and 67-12 plan the same single run. What rule applies?"
+
+**Options offered, in order:** `Serial groups, 900 s each (Recommended)`; `Serial groups, skip slow files`.
+
+**Selected (verbatim):** "Serial groups, 900 s each (Recommended)" -- "The 900 s limit applies per group. Split group C per file so each run fits, run any file that alone exceeds 900 s (the slow subprocess-build and mutation_kills files) as its own background run with a 3,600 s cap, and judge every node. Applies to 67-06, 67-11 and 67-12."

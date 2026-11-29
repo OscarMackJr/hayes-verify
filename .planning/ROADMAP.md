@@ -3108,6 +3108,12 @@ Plans:
 - [x] 66-01-PLAN.md -- Phase 66 seam (R66-01) + CHECK66 computed-free-id self-test (R66-02), one commit first (DRED-01)
 - [x] 66-02-PLAN.md -- 15-row diagnosis record 66-DIAGNOSIS.md, whole-file rehearsals of F4a/F7a/F8a/F13a/F14a, answered-record rehearsal (DRED-01)
 - [x] 66-03-PLAN.md -- blocking per-test checkpoint:human-verify (R66-C01..C15, R66-P01..P05, R66-D13), verbatim record (DRED-01)
+- [x] 66-04-PLAN.md -- fix F7a + F8a in test_demo1a_profile_boundaries (C66-F 3d28ed1a43; DRED-01)
+- [x] 66-05-PLAN.md -- fix F14a: the v6.2 packet's code section bound to packet_commit() (e34cb82cac; DRED-01)
+- [x] 66-06-PLAN.md -- ruled-reds record v6.6-RULED-REDS.json, its test, F13a manifest edit (182943cef5; DRED-01)
+- [x] 66-07-PLAN.md -- phase-end TARGETED66 vs BASE65: CHANGED 5 NEW 45 GONE 0, COMPARE_OK/EXPECT_OK (81b1b99af7; DRED-01)
+- [x] 66-08-PLAN.md -- gap (R66-E6): reader-namer gate admits the boundaries file, pins 7/6/6 (09c5232e91; DRED-01)
+- [x] 66-09-PLAN.md -- gap (R66-E7, CR66-01): missing R66-D13 section reported, one planted control, 9441 (bc3079a9a2; DRED-01)
 
 ### Phase 67: Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs
 **Goal**: One EMS pin, 2.0.3, governs the whole run (Q7). The run request's `ems_authority_pin` cites

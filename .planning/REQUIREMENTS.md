@@ -46,7 +46,7 @@ used anywhere in the tree.
 
 ### DRED — The 15 reds
 
-- [ ] **DRED-01**: Each of the 15 tests that were red at both F (Phase 64) and F641 (Phase 64.1) is diagnosed, then
+- [x] **DRED-01**: Each of the 15 tests that were red at both F (Phase 64) and F641 (Phase 64.1) is diagnosed, then
   either fixed or re-baselined. Every re-baseline is ruled by the developer, one test at a time. Recorded
   environmental causes, such as the DEMO-0 provenance tests that read live `../ems` HEAD, are named as such. No
   agent decides that a red is expected. [Q4]
@@ -128,7 +128,7 @@ used anywhere in the tree.
 | DDEBT-01 | Phase 65, gaps G1/G2 in Phase 65.1 | Complete |
 | DDEBT-02 | Phase 65 (CR65-W2 leg in Phase 65.1) | Complete |
 | DDEBT-03 | Phase 65 | Complete |
-| DRED-01 | Phase 66 | Pending |
+| DRED-01 | Phase 66 | Complete |
 | DPIN-01 | Phase 67 | Pending |
 | DPIN-02 | Phase 67 | Pending |
 | DOUT-01 | Phase 67 | Pending |

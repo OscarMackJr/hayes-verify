@@ -442,7 +442,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [x] **Phase 65.1: Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED)** - The regen pin
   admits the R65-01 crash-matrix bytes, the binding check refuses instead of raising, and each exact-type
   clause gets its own load-bearing leg (rulings R65-E1..R65-E3)
-- [ ] **Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test** - Each test red at both F and F641 is
+- [x] **Phase 66: The 15 Reds -- Diagnose, Fix or Re-baseline Per Test** - Each test red at both F and F641 is
   diagnosed and either fixed or re-baselined, every re-baseline ruled by the developer one test at a time
 - [ ] **Phase 67: Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs** - The request and the approved profile
   pin only EMS 2.0.3, the developer approves the new profile digest, and every changed output is ruled per file
@@ -3266,7 +3266,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 64.1. Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED) | v6.5 | 4/4 | Complete | 2026-11-25 |
 | 65. Governance, Baseline & Carried Debt -- Dispatch Rule, FINISH_SEAL Stop, CR641-W1/W2 | v6.6 | 5/5 | Complete (gaps G1-G3 to 65.1) | 2026-11-26 |
 | 65.1. Close Gap -- Regen Pin and CR65-W1/W2 (INSERTED) | v6.6 | 8/8 | Complete | 2026-11-27 |
-| 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 3/3 | Checkpoint ruled (fix/registry/compare plans next) | - |
+| 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 9/9 | Complete | 2026-11-28 |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 0/TBD | Not started | - |
 | 68. Fetch Command & Offline End to End | v6.6 | 0/TBD | Not started | - |
 | 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 0/TBD | Not started | - |

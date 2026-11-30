@@ -98,3 +98,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Stands: per-option count 13 (Recommended)`; `Hold, fix the packet`.
 
 **Selected (verbatim):** "Stands: per-option count 13 (Recommended)" -- "The item is read as one Keep old option per section carrying both phrases (13 = 13). Recorded as X67-12 and disclosed in 67-10-SUMMARY; the packet is not changed."
+
+## X67-13 -- stale disarm-leg strings in test_the_admission_chain_is_load_bearing after --apply67 (67-11 STOP; nothing committed; the apply was hand-reverted by bytes at the developer's pause)
+
+**Question (verbatim):** "67-11 STOP. After `--apply67` wrote the 13 admitted files (after-hashes equal the CP3 packet's), the harness gave 1 failed / 24 passed. With ADMISSION_CHAIN armed, the applied tree has 0 problems, so the outputs equal the expected tree. The failure is the disarm leg of test_the_admission_chain_is_load_bearing (tests/test_ems_v2_output_regen.py:2420). Its problem strings were copied in by 67-08 from the pre-apply tree. One names crash_matrix `3b472071 is not 419580 B 78cc8cd0`; after the apply the file is d4f7bdc7, and new `before X07/X13 it is not its START_COMMIT_67 bytes` lines come first. The leg also matches against pytest's truncated assertion repr. The harness is not in 67-11's permitted paths, and nothing is committed. How should this go?"
+
+**Options offered, in order:** `Amend 67-11, re-measure in C67-A (Recommended)`; `Fix in the harness first`; `Stop the phase`.
+
+**Selected (verbatim):** "Amend 67-11, re-measure in C67-A (Recommended)" -- "Add tests/test_ems_v2_output_regen.py to 67-11 for this one test only. Its disarm leg compares the problem list itself, not the truncated repr, with the expected strings re-measured by script on the applied tree (no typed value). It lands in the same C67-A commit as the 13 applied files, so the tree is green at that commit. The leg must still fail when disarmed. Then 67-11 re-runs in full."

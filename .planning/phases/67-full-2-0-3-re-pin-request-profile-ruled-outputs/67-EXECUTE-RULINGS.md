@@ -90,3 +90,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Add a site before 67-10 (Recommended)`; `Leave it, raise at checkpoint 3`; `Stop the phase`.
 
 **Selected (verbatim):** "Add a site before 67-10 (Recommended)" -- "A follow-up harness-only commit adds one STORE_SEALED CLEAN_MANIFEST_LENGTH site, with _p67_manifest_sha_1 also returning the manifest length it measures. Same permitted paths, same rules, re-run harness, judge and delta checks. Disclosed as a pre-registration miss (RESEARCH § 5.4). Then 67-10 emits with it included."
+
+## X67-12 -- 67-10 Task 1 acceptance count of `tree stays red` lines (asked with CP3 batch 4, after C67-E 31b95fe8cb)
+
+**Question (verbatim):** "Separate from the output rulings: 67-10 Task 1's acceptance item says the count of `tree stays red` lines must equal the number of question sections (13). It reads 26. The plan's own mandated question wording contains \"the tree stays red\", and so does every Keep old option, so each section has two. Every one of the 13 Keep old options carries both \"tree stays red\" and \"gap plan\" (count 13 = sections), which is what the item checks for. Does C67-E (31b95fe8cb) stand?"
+
+**Options offered, in order:** `Stands: per-option count 13 (Recommended)`; `Hold, fix the packet`.
+
+**Selected (verbatim):** "Stands: per-option count 13 (Recommended)" -- "The item is read as one Keep old option per section carrying both phrases (13 = 13). Recorded as X67-12 and disclosed in 67-10-SUMMARY; the packet is not changed."

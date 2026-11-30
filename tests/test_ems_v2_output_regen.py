@@ -26,6 +26,14 @@ edits `67-WOUT-EDITS.json` records against START_COMMIT_67 and a fresh regenerat
 reproduce. `--emit67` writes that table (the only path it writes in the repository) and
 `--apply67` writes only admitted Phase 67 ids. `64-WOUT-EDITS.json` is read only.
 
+Generation 2, producer half (67-09, R67-06 "No value is typed by hand"). Every derived literal of
+67-PREREG.md § Derived literals that the re-pin moves (the run ids, the clean manifest sha, the
+terminal unit test's sealed-record digest and the crash matrix's other terminal-record digests)
+is a `DERIVED_67` site in OUTPUTS_67, identified by its value at START_COMMIT_67 plus its 1-based
+position among equal lines. Each takes its new value from a `_p67_*` producer that rebuilds the
+asserting test's scenario through that module's own builders; none reads a site constant
+(AST-checked). The four modules that gain sites only here are candidate paths from START_COMMIT_67.
+
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_ems_v2_output_regen.py
@@ -62,10 +70,13 @@ import pytest
 import run_service_retained_stage1 as stage1
 import test_run_service_command as command_tests
 import test_run_service_crash_matrix as crash_tests
+import test_run_service_identity as identity_tests
 import test_run_service_resume as resume_tests
 import test_run_service_retained_entry as retained_entry_tests
 import test_run_service_retained_gaps_two as gaps_two_tests
 import test_run_service_retained_recovery as recovery_tests
+import test_run_service_store_sealed as store_sealed_tests
+import test_run_service_terminal as terminal_tests
 from demo3_fixture_run_corpus import CLEAN_DIRECTORY
 from test_run_service_authorization import NOW, VALID_AUTHORIZATION, VALID_REQUEST
 from test_run_service_entry import HAYES_COMMIT, _case, _records, _run
@@ -74,6 +85,7 @@ import hayes_verify.demo3_fixture_run as fixture_run
 import hayes_verify.run_service_entry as entry
 import hayes_verify.run_service_store as store
 from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_request as request_contract
 from hayes_verify import run_service_retained as retained
 from hayes_verify import run_service_terminal as terminal
 
@@ -107,6 +119,11 @@ DUPLICATE: Final[str] = "tests/test_run_service_duplicate.py"
 LEDGER: Final[str] = "tests/test_run_service_ledger.py"
 GAPS_TWO: Final[str] = "tests/test_run_service_retained_gaps_two.py"
 ENTRY_SOURCES: Final[str] = "tests/test_run_service_entry_sources.py"
+# 67-09: the four modules whose only sites are generation-2 derived literals.
+IDENTITY: Final[str] = "tests/test_run_service_identity.py"
+SINGLE_USE: Final[str] = "tests/test_run_service_single_use.py"
+STORE_SEALED: Final[str] = "tests/test_run_service_store_sealed.py"
+TERMINAL_TESTS: Final[str] = "tests/test_run_service_terminal.py"
 # D65.1-01 / R65-E1: later ruled admissions to candidate paths, one row per ruled commit, oldest
 # first; each future ruled edit of a candidate path adds one row and cites its ruling. A row is
 # (path, full commit hash, ruling id); its parent's bytes must be the bytes before it.
@@ -299,7 +316,8 @@ WHOLE_OUTPUTS: Final[tuple[tuple[str, str, str, str], ...]] = (
     ("W02", TERMINAL_GOLDEN, "clean_run", "terminal"),
 )
 _WHOLE_OWNER: Final[dict[str, str]] = {path: qid for qid, path, _p, _k in WHOLE_OUTPUTS}
-# Same literal, different meaning (64-RESEARCH.md): never a site.
+# Same literal, different meaning (64-RESEARCH.md): never a generation-1 site. 67-09 admits one
+# line of test_run_service_terminal.py, its SEALED_RECORD_SHA256 (a DERIVED_67 site).
 SAME_LITERAL_EXCLUDED: Final[tuple[str, ...]] = (
     "tests/test_run_service_retained.py",
     "tests/test_run_service_terminal.py",
@@ -819,6 +837,265 @@ def _p_retained_variant_disarmed(work: Path, patch: pytest.MonkeyPatch, values: 
     return _digests(envelope, "retained_variant_disarmed")
 
 
+# ---------------------------------------------------------------------------------------------
+# Generation 2 producers (67-09, R67-06, D64-02): one `_p67_<family>_<n>` per distinct derived
+# value. Each rebuilds the scenario of every asserting site of its value through that module's
+# own builders and returns each scenario's value under that site's key; none reads a site
+# constant. `_g2_*` are their scenario helpers.
+# ---------------------------------------------------------------------------------------------
+
+# The second fixture request's authorization id: the input of
+# test_run_service_identity.py::test_fixture_run_ids_do_not_move_under_the_target_rule.
+_SECOND_AUTHORIZATION_ID: Final[str] = "RSA-PHASE44-TEST-02"
+
+
+def _run_id_of(value: object, what: str) -> str:
+    if type(value) is not str or re.fullmatch(r"SVC-[0-9a-f]{64}", value) is None:
+        raise ProducerError(f"{what}: the scenario yielded no run id: {value!r}")
+    return value
+
+
+def _digest_of(value: object, what: str) -> str:
+    if type(value) is not str or re.fullmatch(r"[0-9a-f]{64}", value) is None:
+        raise ProducerError(f"{what}: the scenario yielded no digest: {value!r}")
+    return value
+
+
+def _p67_run_id_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """The baseline run id (crash matrix, identity, ledger, replay, resume, single_use): the clean
+    run's envelope, which must equal `run_id_for` of the valid request (the identity tests)."""
+    store_root, repository_root = _case(work)
+    run_id = _run_id_of(_run(store_root, repository_root).get("run_id"), "run_id_1")
+    if request_contract.run_id_for(copy.deepcopy(VALID_REQUEST)) != run_id:
+        raise ProducerError("run_id_1: the clean run's id is not run_id_for's")
+    return {"run_id": run_id}
+
+
+def _p67_run_id_2(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_identity.py::test_fixture_run_ids_do_not_move_under_the_target_rule: the
+    second fixture request (the module's `_changed` of run_authorization_id), driven through run
+    with an authorization of that id; its id must equal `run_id_for` of that request."""
+    second = identity_tests._changed(("run_authorization_id",), _SECOND_AUTHORIZATION_ID)
+    authorization = copy.deepcopy(VALID_AUTHORIZATION)
+    authorization["authorization_id"] = _SECOND_AUTHORIZATION_ID
+    store_root, repository_root = _case(work)
+    envelope = _run(
+        store_root, repository_root, request=copy.deepcopy(second), authorization=authorization
+    )
+    run_id = _run_id_of(envelope.get("run_id"), "run_id_2")
+    if request_contract.run_id_for(copy.deepcopy(second)) != run_id:
+        raise ProducerError("run_id_2: the second run's id is not run_id_for's")
+    return {"run_id": run_id}
+
+
+def _p67_manifest_sha_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """The clean manifest sha (identity, ledger, replay, store_sealed): the clean run's
+    `manifest.json`, which must be the canonical bytes of store_sealed's own `_manifest`."""
+    store_root, repository_root = _case(work)
+    run_id = _run_id_of(_run(store_root, repository_root).get("run_id"), "manifest_sha_1")
+    data = (store_root / "runs" / run_id / "manifest.json").read_bytes()
+    if chain.record_bytes(store_sealed_tests._manifest()) != data:
+        raise ProducerError("manifest_sha_1: the run's manifest is not store_sealed's _manifest")
+    return {"manifest_sha256": _sha(data)}
+
+
+def _p67_sealed_record_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    """test_run_service_terminal.py::test_the_rows_follow_the_profile_and_number_exactly_21: the
+    module's own `_sealed` record over its own manifest builder (a unit record, not a run's)."""
+    return {"terminal_sha256": chain.sha256_hex(chain.record_bytes(terminal_tests._sealed()))}
+
+
+def _g2_row(rows: tuple, number: int) -> tuple:
+    [row] = [row for row in rows if row[0] == number]
+    return row
+
+
+def _g2_resealing_row(rows: tuple, path: str) -> tuple:
+    """The path's `terminal.json` before row, whose next invocation seals afresh."""
+    [row] = [row for row in rows if (row[1], row[2], row[3]) == (path, "terminal.json", "before")]
+    return row
+
+
+def _g2_seal(table: dict, path: str) -> Callable[[Path, pytest.MonkeyPatch], dict]:
+    """crash matrix: the path's sealing invocation over its start, with the real publish."""
+
+    def scenario(work: Path, patch: pytest.MonkeyPatch) -> dict:
+        return _seal_once(table, path, work, patch)
+
+    return scenario
+
+
+def _g2_seal_next(table: dict, row: tuple) -> Callable[[Path, pytest.MonkeyPatch], dict]:
+    """crash matrix `drive_seal_row` without its observers: the row's path's sealing invocation
+    crashed at the row's boundary, then the next invocation at the path's second instant."""
+
+    def scenario(work: Path, patch: pytest.MonkeyPatch) -> dict:
+        path, side = row[1], row[3]
+        index = crash_tests._seal_key(table, row)[1]
+        roots, overrides = crash_tests._seal_case(table, path, work, patch)
+        seam = crash_tests.crashing_seam(table["prefix"][path] + index, side, [])
+        _expect_crash(
+            lambda: crash_tests._run_sealing(table, path, roots, overrides, seam, patch)
+        )
+        arguments = crash_tests._seal_arguments(table, path, roots, overrides, sealing=False)
+        return _run(roots["store_root"], roots["repository_root"], **arguments)
+
+    return scenario
+
+
+def _g2_crosstalk(work: Path, patch: pytest.MonkeyPatch) -> dict:
+    """crash matrix HR44-01 crosstalk input: the clean run crashed after publish 4, then run with
+    its authorization already consumed at CROSSTALK_NOW."""
+    roots = crash_tests._crashed_case(4, "after", work, patch)
+    return _run(
+        roots["store_root"],
+        roots["repository_root"],
+        consumed_ids=frozenset({crash_tests.AUTHORIZATION_ID}),
+        now=crash_tests.CROSSTALK_NOW,
+    )
+
+
+def _g2_scenario(key: str) -> Callable[[Path, pytest.MonkeyPatch], dict]:
+    """The crash-matrix scenario a site key names: `crosstalk`, `<table>:<path>` (the sealing
+    invocation), `<table>_next:<row>` (that row's next invocation) or `<table>_next:<path>` (the
+    path's `terminal.json` before row's next invocation)."""
+    if key == "crosstalk":
+        return _g2_crosstalk
+    kind, _colon, name = key.partition(":")
+    table, rows = {
+        "seal": (crash_tests.SEAL_TABLE, crash_tests.SEAL_ROWS),
+        "fresh": (crash_tests.FRESH_FAILED_TABLE, crash_tests.FRESH_FAILED_ROWS),
+        "extra": (crash_tests.EXTRA_SEAL_TABLE, crash_tests.EXTRA_SEAL_ROWS),
+    }[kind.removesuffix("_next")]
+    if not kind.endswith("_next"):
+        return _g2_seal(table, name)
+    row = _g2_row(rows, int(name)) if name.isdigit() else _g2_resealing_row(rows, name)
+    return _g2_seal_next(table, row)
+
+
+def _g2_digests(work: Path, patch: pytest.MonkeyPatch, keys: tuple[str, ...]) -> dict:
+    """Each keyed scenario's envelope terminal record sha256, each scenario in its own directory
+    with its rebindings undone after it."""
+    found = {}
+    for number, key in enumerate(keys):
+        directory = work / f"scenario-{number}"
+        directory.mkdir()
+        try:
+            envelope = _g2_scenario(key)(directory, patch)
+        finally:
+            patch.undo()
+        found[key] = _digest_of(envelope.get("terminal_record_sha256"), key)
+    return found
+
+
+def _p67_crash_digest_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    keys = ("seal:input", "extra:finish_blocked", "extra_next:101", "extra_next:102")
+    return _g2_digests(work, patch, keys)
+
+
+def _p67_crash_digest_2(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("seal:resume_auth",))
+
+
+def _p67_crash_digest_3(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("seal:spent", "seal_next:race", "crosstalk"))
+
+
+def _p67_crash_digest_4(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("seal:race",))
+
+
+def _p67_crash_digest_5(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("seal_next:input",))
+
+
+def _p67_crash_digest_6(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("seal_next:resume_auth",))
+
+
+def _p67_crash_digest_7(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("seal_next:spent",))
+
+
+def _p67_crash_digest_8(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("fresh:assembly_changed", "fresh:bound_changed"))
+
+
+def _p67_crash_digest_9(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("fresh:assembly_refused",))
+
+
+def _p67_crash_digest_10(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("fresh:package_refused",))
+
+
+def _p67_crash_digest_11(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    keys = ("fresh:raised", "extra:finish_failed", "extra_next:103", "extra_next:104")
+    return _g2_digests(work, patch, keys)
+
+
+def _p67_crash_digest_12(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    keys = (
+        "fresh_next:assembly_changed",
+        "fresh_next:bound_changed",
+        "fresh_next:package_refused",
+        "fresh_next:raised",
+        "extra:verify_failed",
+        "extra_next:84",
+        "extra_next:85",
+    )
+    return _g2_digests(work, patch, keys)
+
+
+def _p67_crash_digest_13(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("fresh_next:assembly_refused",))
+
+
+def _p67_crash_digest_14(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    keys = ("extra_next:88", "extra_next:89", "extra_next:90", "extra_next:91")
+    return _g2_digests(work, patch, keys)
+
+
+def _p67_crash_digest_15(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("extra_next:92", "extra_next:93"))
+
+
+def _p67_crash_digest_16(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
+    return _g2_digests(work, patch, ("extra_next:94", "extra_next:95"))
+
+
+PRODUCERS_67: Final[dict[str, Callable[[Path, pytest.MonkeyPatch, dict], dict]]] = {
+    "p67_run_id_1": _p67_run_id_1,
+    "p67_run_id_2": _p67_run_id_2,
+    "p67_manifest_sha_1": _p67_manifest_sha_1,
+    "p67_sealed_record_1": _p67_sealed_record_1,
+    **{
+        f"p67_crash_digest_{number}": produce
+        for number, produce in enumerate(
+            (
+                _p67_crash_digest_1,
+                _p67_crash_digest_2,
+                _p67_crash_digest_3,
+                _p67_crash_digest_4,
+                _p67_crash_digest_5,
+                _p67_crash_digest_6,
+                _p67_crash_digest_7,
+                _p67_crash_digest_8,
+                _p67_crash_digest_9,
+                _p67_crash_digest_10,
+                _p67_crash_digest_11,
+                _p67_crash_digest_12,
+                _p67_crash_digest_13,
+                _p67_crash_digest_14,
+                _p67_crash_digest_15,
+                _p67_crash_digest_16,
+            ),
+            1,
+        )
+    },
+}
+
+
 PRODUCERS: Final[dict[str, Callable[[Path, pytest.MonkeyPatch, dict], dict]]] = {
     "clean_run": _p_clean_run,
     "clean_document": _p_clean_document,
@@ -843,6 +1120,7 @@ PRODUCERS: Final[dict[str, Callable[[Path, pytest.MonkeyPatch, dict], dict]]] = 
     "retained_alias_disarmed": _p_retained_alias_disarmed,
     "retained_resumed": _p_retained_resumed,
     "retained_variant_disarmed": _p_retained_variant_disarmed,
+    **PRODUCERS_67,
 }
 
 
@@ -869,11 +1147,15 @@ def module_paths() -> list[str]:
     return sorted({site.path for site in OUTPUTS})
 
 
-def regenerate(work: Path, patch: pytest.MonkeyPatch) -> dict:
+def regenerate(work: Path, patch: pytest.MonkeyPatch, *, derived: bool = True) -> dict:
     """Run every producer once (each in its own directory, its rebindings undone after it) and
-    return the candidate bytes of every output, the per-site list and the whole-file facts."""
+    return the candidate bytes of every output, the per-site list, the whole-file facts and the
+    DERIVED_67 sites' values. With `derived=False` (the W-A child, a generation-1 check) the 67-09
+    producers do not run and no derived site is regenerated."""
     values: dict[str, dict] = {}
     for name, produce in PRODUCERS.items():
+        if not derived and name in PRODUCERS_67:
+            continue
         directory = work / name
         directory.mkdir(parents=True)
         try:
@@ -914,7 +1196,20 @@ def regenerate(work: Path, patch: pytest.MonkeyPatch) -> dict:
         }
     for path in module_paths():
         files[path] = apply_edits(start_bytes(path), [s for s in sites if s["path"] == path])
-    return {"files": files, "sites": sites, "whole": whole}
+    derived_values = [
+        {**site, "new": site["prefix"] + _derived_value(values, site) + site["suffix"]}
+        for site in (derived_sites_67() if derived else ())
+    ]
+    return {"files": files, "sites": sites, "whole": whole, "derived": derived_values}
+
+
+def _derived_value(values: dict, site: dict) -> str:
+    """67-09: a DERIVED_67 site's value from its producer's scenario key (a STOP otherwise)."""
+    value = values[site["producer"]].get(site["key"])
+    pattern = r"SVC-[0-9a-f]{64}" if site["key"] == "run_id" else r"[0-9a-f]{64}"
+    if type(value) is not str or re.fullmatch(pattern, value) is None:
+        raise ProducerError(f"{site['path']}:{site['line']}: no value from {site['producer']}")
+    return value
 
 
 def _describe(data: bytes | None) -> str:
@@ -943,6 +1238,8 @@ def regeneration_problems(first: dict, second: dict) -> list[str]:
         problems.append("the per-site values differ")
     if first["whole"] != second["whole"]:
         problems.append("the whole-file facts differ")
+    if first["derived"] != second["derived"]:
+        problems.append("the derived-literal values differ")
     return problems
 
 
@@ -982,6 +1279,9 @@ def frozen_whole(path: str, new_sha256: str, new_length: int) -> bytes:
 def _path_bytes(
     path: str, ids: set, edits: dict, fresh: dict, wholes: dict | None = None
 ) -> bytes | None:
+    if path in GEN2_CANDIDATES:
+        # 67-09: a candidate only from START_COMMIT_67 on, with no Phase 64 or chain edit.
+        return start_bytes_67(path)
     owner = _WHOLE_OWNER.get(path)
     if owner is not None:
         if owner not in ids:
@@ -995,7 +1295,7 @@ def _path_bytes(
 
 
 def candidate_paths(table: dict) -> list[str]:
-    paths = set(_WHOLE_OWNER) | set(module_paths()) | {ENTRY_SOURCES}
+    paths = set(_WHOLE_OWNER) | set(module_paths()) | {ENTRY_SOURCES} | set(GEN2_CANDIDATES)
     for entry_ in table.values():
         paths |= {edit["path"] for edit in entry_["edits"]}
     return sorted(paths)
@@ -1257,10 +1557,148 @@ def apply_plan(
 # Generation 2 (R67-06, D67-07): Phase 67 sites, the edits table, the record, --apply67
 # ---------------------------------------------------------------------------------------------
 
+class Derived67(NamedTuple):
+    """67-09: a derived-literal site, the `position`-th line of `path` at START_COMMIT_67 equal to
+    `prefix + literal + suffix`; its new line holds the value its producer returns under `key`."""
+
+    path: str
+    constant: str
+    prefix: str
+    literal: str
+    suffix: str
+    position: int
+    producer: str
+    key: str
+
+    @property
+    def old(self) -> str:
+        return self.prefix + self.literal + self.suffix
+
+    @property
+    def family(self) -> str:
+        return self.producer.removeprefix("p67_").rsplit("_", 1)[0]
+
+
+# 67-PREREG.md § Derived literals, the values at START_COMMIT_67 (old values only; every new
+# value comes from a producer). `_L991` is also test_run_service_terminal.py's old record digest.
+_DFCE: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+_DC46: Final[str] = "SVC-c4605e79ae3e44c7541e31f9aa053af6d7d39da5d08fc8cf758c122c6bf29fdb"
+_D33D: Final[str] = "33d553febbae39c149530c9580597dcd61dc4e0ee24a86d2e8a81711efe1de57"
+_D30A: Final[str] = "30a51e6d8aed18ab66ce138bc035d94976fbb382eb15e714ca34488723dffe5d"
+_DA0A: Final[str] = "a0a8c3eb5e712e5c83781f2bffcd8d58de1e3cbe238e726af8ae72b52beae806"
+_DF25: Final[str] = "f25407756bbe87b8d863927bfa51582b80ea180b02a87c4690ecdd4150b7ac26"
+_DDF2: Final[str] = "df220a9b2612c93f453b67a667886f5f7aa13e736e577b42ded97c79aa854d9b"
+_D58E: Final[str] = "58e289fa9478f84a2463457a8a5d2f6c5aef91ba711f6265d02cc21947f06b97"
+_D364: Final[str] = "3648a05a30c75e34b92812bf2f75b3c847abd86440831b81ba6ba6fd17991633"
+_D127: Final[str] = "127afc8e989436a321b221656ab4c06fb86d3a96238a357d55c8591715da2973"
+_D564: Final[str] = "564eac20e4eb66cef66cf9415d283971b45cc0cba7780abe310f0ff4d2096d2c"
+_D7D1: Final[str] = "7d19b6e82a2a92190aaed61d238e99aa6e73f1494098081b6133a47a895c4540"
+_D415: Final[str] = "415c3394bc5e4bb547e0b50cff2c77c611df325488a6a0120443a7827dd3c475"
+_DCD9: Final[str] = "cd9b44b868696c6b14021aaba3f3d87e3efbba58237229b44d3b0e0de9e505df"
+_D8C1: Final[str] = "8c190d5676455b3c74bee704fdf24585257b4f11cefef9d6cf22c39eb55b9e12"
+_D1F6: Final[str] = "1f660d6a705c0b3ed69b4fba38b5e5b2270057fae7be01d216688d9e990c40d2"
+_DFD5: Final[str] = "fd5ab53881487f30589d426c7e8affdfd1a0b371dcae608f0f605d30dcb79b1d"
+_DBD4: Final[str] = "bd423dc1aa760acd00fdd3f0bb9da5b80fc603b1c91a9493b6e1795214c2d26e"
+_D383: Final[str] = "383bf22fed659d90899b01622657af22f0402900c40eaf18688ee8333e109567"
+_BR: Final[str] = 'BASELINE_RUN_ID: Final[str] = "'
+_RI: Final[str] = 'RUN_ID: Final[str] = "'
+_MS: Final[str] = 'MANIFEST_SHA256: Final[str] = "'
+_BOUND_TEST: Final[str] = "test_each_bound_field_changes_the_identity_end_to_end"
+_RULE_TEST: Final[str] = "test_fixture_run_ids_do_not_move_under_the_target_rule"
+_R1: Final[str] = "p67_run_id_1"
+_M1: Final[str] = "p67_manifest_sha_1"
+_C: Final[str] = "p67_crash_digest_"
+_SN: Final[str] = "SEAL_RESEALED_SHA256"
+_FF: Final[str] = "FRESH_FAILED_ENVELOPES"
+_FN: Final[str] = "FRESH_FAILED_RESEALED_SHA256"
+_XE: Final[str] = "EXTRA_SEAL_ENVELOPES"
+_XN: Final[str] = "EXTRA_SEAL_NEXT"
+# One site per moving line of 67-PREREG.md § Derived literals (`67-09-sites.py` checks the list):
+# run ids, the clean manifest sha, the terminal unit record and the crash matrix's other
+# terminal-record digests. The crash-matrix key names the asserting scenario (`_g2_scenario`).
+DERIVED_67: Final[tuple[Derived67, ...]] = (
+    Derived67(CRASH, "BASELINE_RUN_ID", _BR, _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(CRASH, "SEAL_ENVELOPES", _Q8, _D30A, _EC, 1, _C + "1", "seal:input"),
+    Derived67(CRASH, "SEAL_ENVELOPES", _Q8, _DA0A, _EC, 1, _C + "2", "seal:resume_auth"),
+    Derived67(CRASH, "SEAL_ENVELOPES", _Q8, _DF25, _EC, 1, _C + "3", "seal:spent"),
+    Derived67(CRASH, "SEAL_ENVELOPES", _Q8, _DDF2, _EC, 1, _C + "4", "seal:race"),
+    Derived67(CRASH, _SN, '    "input": "', _D58E, _EC, 1, _C + "5", "seal_next:input"),
+    Derived67(
+        CRASH, _SN, '    "resume_auth": "', _D364, _EC, 1, _C + "6", "seal_next:resume_auth"
+    ),
+    Derived67(CRASH, _SN, '    "spent": "', _D127, _EC, 1, _C + "7", "seal_next:spent"),
+    Derived67(CRASH, _SN, '    "race": "', _DF25, _EC, 1, _C + "3", "seal_next:race"),
+    Derived67(CRASH, _FF, _Q8, _D564, _EC, 1, _C + "8", "fresh:assembly_changed"),
+    Derived67(CRASH, _FF, _Q8, _D7D1, _EC, 1, _C + "9", "fresh:assembly_refused"),
+    Derived67(CRASH, _FF, _Q8, _D564, _EC, 2, _C + "8", "fresh:bound_changed"),
+    Derived67(CRASH, _FF, _Q8, _D415, _EC, 1, _C + "10", "fresh:package_refused"),
+    Derived67(CRASH, _FF, _Q8, _DCD9, _EC, 1, _C + "11", "fresh:raised"),
+    Derived67(
+        CRASH, _FN, '    "assembly_changed": "', _D8C1, _EC, 1, _C + "12",
+        "fresh_next:assembly_changed",
+    ),
+    Derived67(
+        CRASH, _FN, '    "assembly_refused": "', _D1F6, _EC, 1, _C + "13",
+        "fresh_next:assembly_refused",
+    ),
+    Derived67(
+        CRASH, _FN, '    "bound_changed": "', _D8C1, _EC, 1, _C + "12",
+        "fresh_next:bound_changed",
+    ),
+    Derived67(
+        CRASH, _FN, '    "package_refused": "', _D8C1, _EC, 1, _C + "12",
+        "fresh_next:package_refused",
+    ),
+    Derived67(CRASH, _FN, '    "raised": "', _D8C1, _EC, 1, _C + "12", "fresh_next:raised"),
+    Derived67(CRASH, "CROSSTALK_TERMINAL_SHA256", _Q4, _DF25, _E, 1, _C + "3", "crosstalk"),
+    Derived67(CRASH, _XE, _Q8, _D8C1, _EC, 1, _C + "12", "extra:verify_failed"),
+    Derived67(CRASH, _XE, _Q8, _D30A, _EC, 2, _C + "1", "extra:finish_blocked"),
+    Derived67(CRASH, _XE, _Q8, _DCD9, _EC, 2, _C + "11", "extra:finish_failed"),
+    Derived67(CRASH, _XN, _Q8, _D8C1, _EC, 2, _C + "12", "extra_next:84"),
+    Derived67(CRASH, _XN, _Q8, _D8C1, _EC, 3, _C + "12", "extra_next:85"),
+    Derived67(CRASH, _XN, _Q8, _DFD5, _EC, 1, _C + "14", "extra_next:88"),
+    Derived67(CRASH, _XN, _Q8, _DFD5, _EC, 2, _C + "14", "extra_next:89"),
+    Derived67(CRASH, _XN, _Q8, _DFD5, _EC, 3, _C + "14", "extra_next:90"),
+    Derived67(CRASH, _XN, _Q8, _DFD5, _EC, 4, _C + "14", "extra_next:91"),
+    Derived67(CRASH, _XN, _Q8, _DBD4, _EC, 1, _C + "15", "extra_next:92"),
+    Derived67(CRASH, _XN, _Q8, _DBD4, _EC, 2, _C + "15", "extra_next:93"),
+    Derived67(CRASH, _XN, _Q8, _D383, _EC, 1, _C + "16", "extra_next:94"),
+    Derived67(CRASH, _XN, _Q8, _D383, _EC, 2, _C + "16", "extra_next:95"),
+    Derived67(CRASH, _XN, _Q8, _D30A, _EC, 3, _C + "1", "extra_next:101"),
+    Derived67(CRASH, _XN, _Q8, _D30A, _EC, 4, _C + "1", "extra_next:102"),
+    Derived67(CRASH, _XN, _Q8, _DCD9, _EC, 3, _C + "11", "extra_next:103"),
+    Derived67(CRASH, _XN, _Q8, _DCD9, _EC, 4, _C + "11", "extra_next:104"),
+    Derived67(IDENTITY, "BASELINE_RUN_ID", _BR, _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(IDENTITY, "MANIFEST_SHA256", _MS, _D33D, _E, 1, _M1, "manifest_sha256"),
+    Derived67(IDENTITY, _BOUND_TEST, '    assert baseline == "', _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(IDENTITY, _RULE_TEST, _Q8, _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(IDENTITY, _RULE_TEST, _Q8, _DC46, _E, 1, "p67_run_id_2", "run_id"),
+    Derived67(LEDGER, "RUN_ID", _RI, _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(LEDGER, "MANIFEST_SHA256", _MS, _D33D, _E, 1, _M1, "manifest_sha256"),
+    Derived67(REPLAY, "MANIFEST_SHA256", _MS, _D33D, _E, 1, _M1, "manifest_sha256"),
+    Derived67(REPLAY, "RUN_ID", _RI, _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(RESUME, "RUN_ID", _RI, _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(SINGLE_USE, "BASELINE_RUN_ID", _BR, _DFCE, _E, 1, _R1, "run_id"),
+    Derived67(STORE_SEALED, "CLEAN_MANIFEST_SHA256", _Q4, _D33D, _E, 1, _M1, "manifest_sha256"),
+    Derived67(
+        TERMINAL_TESTS, "SEALED_RECORD_SHA256", _Q4, _L991, _E, 1, "p67_sealed_record_1",
+        "terminal_sha256",
+    ),
+)
+# 67-09: the candidate paths that hold only DERIVED_67 sites (candidates from START_COMMIT_67).
+GEN2_CANDIDATES: Final[tuple[str, ...]] = tuple(
+    sorted({site.path for site in DERIVED_67} - {site.path for site in OUTPUTS})
+)
+
 # X<nn> is the Phase 67 id of the file Phase 64 asked about as W<nn> (D67-07: one ruling per
-# changed file); a file with no changed site gets no question in the emitted table.
+# changed file); X15..X18 are the GEN2_CANDIDATES in DERIVED_67 order. A file with no changed
+# site gets no question in the emitted table.
 PATHS_67: Final[tuple[str, ...]] = tuple(
-    dict.fromkeys([path for _q, path, _p, _k in WHOLE_OUTPUTS] + [s.path for s in OUTPUTS])
+    dict.fromkeys(
+        [path for _q, path, _p, _k in WHOLE_OUTPUTS]
+        + [s.path for s in OUTPUTS]
+        + [s.path for s in DERIVED_67]
+    )
 )
 QUESTION_KINDS_67: Final[dict[str, str]] = {
     f"X{k:02d}": "file" for k in range(1, len(PATHS_67) + 1)
@@ -1274,15 +1712,20 @@ HALTING_67: Final[tuple[str, ...]] = ("Stop", "Keep old")
 class Site67(NamedTuple):
     """A generation-2 site. `origin` is the generation-1 site (E63 path and line, producer, key);
     its old line is that site's Phase 64-ruled line, found by value at START_COMMIT_67 plus its
-    1-based position among the sites of its path holding an equal line."""
+    1-based position among the sites of its path holding an equal line. A 67-09 site has no
+    origin; `derived` names its START_COMMIT_67 value, position and producer."""
 
     qid: str
-    origin: Site
+    origin: Site | None
+    derived: Derived67 | None = None
 
 
-# R67-06: the 49 Phase 64 sites re-keyed by value identity at START_COMMIT_67; W02 is the whole
-# output X02 and W01 (X01) a whole output expected unchanged (R67-08).
-OUTPUTS_67: Final[tuple[Site67, ...]] = tuple(Site67(ID_OF_67[s.path], s) for s in OUTPUTS)
+# R67-06: the 49 Phase 64 sites re-keyed by value identity at START_COMMIT_67, then the 50
+# DERIVED_67 sites (67-09); W02 is the whole output X02 and W01 (X01) a whole output expected
+# unchanged (R67-08).
+OUTPUTS_67: Final[tuple[Site67, ...]] = tuple(
+    Site67(ID_OF_67[s.path], s) for s in OUTPUTS
+) + tuple(Site67(ID_OF_67[d.path], None, d) for d in DERIVED_67)
 WHOLE_OUTPUTS_67: Final[tuple[tuple[str, str], ...]] = tuple(
     (ID_OF_67[path], path) for _q, path, _p, _k in WHOLE_OUTPUTS
 )
@@ -1307,7 +1750,7 @@ def rekey_sites(table: dict, base: Callable[[str], bytes | None]) -> list[dict]:
         for edit in entry_["edits"]
     }
     groups: dict[tuple[str, str], list[Site67]] = {}
-    for site in OUTPUTS_67:
+    for site in (s for s in OUTPUTS_67 if s.origin is not None):
         key = (site.origin.path, site.origin.line)
         if key not in ruled:
             raise SiteMismatch(f"{key[0]}:{key[1]} has no Phase 64-ruled line")
@@ -1337,11 +1780,59 @@ def rekey_sites(table: dict, base: Callable[[str], bytes | None]) -> list[dict]:
     return sorted(found, key=lambda site: (site["id"], site["line"]))
 
 
+def resolve_derived(base: Callable[[str], bytes | None]) -> list[dict]:
+    """67-09: each DERIVED_67 site of OUTPUTS_67 in `base`: `line` is the `position`-th line of
+    `base` equal to its old line. SiteMismatch unless the lines equal to each old line are
+    exactly as many as its sites and the sites' positions are 1..n."""
+    groups: dict[tuple[str, str], list[Site67]] = {}
+    for site in (s for s in OUTPUTS_67 if s.derived is not None):
+        groups.setdefault((site.derived.path, site.derived.old), []).append(site)
+    found = []
+    for (path, old), members in groups.items():
+        raw = base(path)
+        if raw is None:
+            raise SiteMismatch(f"{path}: no bytes at the generation-2 base")
+        at = [n for n, line in enumerate(raw.decode("utf-8").split("\n"), 1) if line == old]
+        positions = sorted(site.derived.position for site in members)
+        if len(at) != len(members) or positions != list(range(1, len(members) + 1)):
+            raise SiteMismatch(
+                f"{path}: {len(at)} lines equal a derived line of {len(members)} sites"
+                f" at positions {positions}"
+            )
+        for site in members:
+            derived = site.derived
+            found.append(
+                {
+                    "constant": derived.constant,
+                    "family": derived.family,
+                    "id": site.qid,
+                    "key": derived.key,
+                    "line": at[derived.position - 1],
+                    "old": old,
+                    "origin": None,
+                    "path": path,
+                    "position": derived.position,
+                    "prefix": derived.prefix,
+                    "producer": derived.producer,
+                    "suffix": derived.suffix,
+                }
+            )
+    return sorted(found, key=lambda site: (site["id"], site["line"]))
+
+
+@functools.cache
+def derived_sites_67() -> tuple[dict, ...]:
+    """67-09: the DERIVED_67 sites at START_COMMIT_67."""
+    return tuple(resolve_derived(start_bytes_67))
+
+
 @functools.cache
 def sites_67() -> tuple[dict, ...]:
-    """The OUTPUTS_67 sites at START_COMMIT_67, from the committed Phase 64 table (read only)."""
+    """The OUTPUTS_67 sites at START_COMMIT_67: the generation-1 sites from the committed Phase 64
+    table (read only) and the DERIVED_67 sites, by id then line."""
     _admitted, table = committed_admission()
-    return tuple(rekey_sites(table, start_bytes_67))
+    found = rekey_sites(table, start_bytes_67) + list(derived_sites_67())
+    return tuple(sorted(found, key=lambda site: (site["id"], site["line"])))
 
 
 def phase_67_table(fresh: dict, sites: tuple | None = None, base: Callable | None = None) -> dict:
@@ -1350,6 +1841,7 @@ def phase_67_table(fresh: dict, sites: tuple | None = None, base: Callable | Non
     sites = sites_67() if sites is None else sites
     base = start_bytes_67 if base is None else base
     new_at = {(site["path"], site["line"]): site["new"] for site in fresh["sites"]}
+    derived_at = {(site["path"], site["line"]): site["new"] for site in fresh["derived"]}
     questions = {}
     for qid, path in PATH_OF_67.items():
         edits: list[dict] = []
@@ -1364,7 +1856,10 @@ def phase_67_table(fresh: dict, sites: tuple | None = None, base: Callable | Non
                     "old_sha256": None if old is None else _sha(old),
                 }
         for site in (s for s in sites if s["path"] == path):
-            new = new_at[tuple(site["origin"])]
+            if site["origin"] is None:
+                new = derived_at[(site["path"], site["line"])]
+            else:
+                new = new_at[tuple(site["origin"])]
             if new != site["old"]:
                 edits.append({"line": site["line"], "new": new, "old": site["old"]})
         if edits or whole is not None:
@@ -1528,7 +2023,12 @@ def write_out(result: dict, out: Path) -> None:
             target = out / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-    report = {"start_commit": START_COMMIT, "sites": result["sites"], "whole": result["whole"]}
+    report = {
+        "derived": result["derived"],
+        "start_commit": START_COMMIT,
+        "sites": result["sites"],
+        "whole": result["whole"],
+    }
     text = json.dumps(report, indent=2, sort_keys=True) + "\n"
     (out / "regen.json").write_bytes(text.encode("utf-8"))
 
@@ -1577,7 +2077,7 @@ import pytest
 import test_ems_v2_output_regen as regen
 
 with pytest.MonkeyPatch.context() as patch:
-    result = regen.regenerate(work, patch)
+    result = regen.regenerate(work, patch, derived=False)
 regen.write_out(result, out)
 modules = {}
 for name, data in served.items():
@@ -1852,10 +2352,16 @@ def fresh(regenerations: tuple[dict, dict]) -> dict:
     return regenerations[0]
 
 
+# 67-09: the no-site-read scope, every OUTPUTS and every DERIVED_67 owning constant.
+SITE_CONSTANTS: Final[frozenset[str]] = frozenset(
+    {site.constant for site in OUTPUTS} | {site.constant for site in DERIVED_67}
+)
+
+
 def site_constant_reads(source: str) -> list[str]:
-    """Every Name, Attribute or imported alias in `source` that names an OUTPUTS owning
+    """Every Name, Attribute or imported alias in `source` that names a SITE_CONSTANTS owning
     constant (the names may appear only as string data)."""
-    names = {site.constant for site in OUTPUTS}
+    names = SITE_CONSTANTS
     found = []
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Name) and node.id in names:
@@ -1874,6 +2380,11 @@ def test_two_regenerations_are_byte_identical(regenerations: tuple[dict, dict]) 
     assert len(first["sites"]) == len(OUTPUTS) == 49
     assert len({(s["path"], s["line"]) for s in first["sites"]}) == 49
     assert sorted(first["files"]) == sorted(set(_WHOLE_OWNER) | set(module_paths()))
+    # 67-09: the derived-literal producers are deterministic too, one value per DERIVED_67 site.
+    assert first["derived"] == second["derived"]
+    assert len(first["derived"]) == len(DERIVED_67) == 50
+    assert len({(s["path"], s["line"]) for s in first["derived"]}) == 50
+    assert {s["producer"] for s in first["derived"]} == set(PRODUCERS_67)
 
 
 def test_every_admitted_output_equals_a_fresh_regeneration(fresh: dict) -> None:
@@ -1991,6 +2502,34 @@ def test_duplicate_site_lines_are_edited_by_position(fresh: dict) -> None:
     for literal, count in ((_L948, 10), (_LDF4, 5), (_L106, 5)):
         table_count = sum(1 for s in OUTPUTS if (s.path, s.literal) == (CRASH, literal))
         assert text.count(literal) == table_count == count, literal[:8]
+    # 67-09: a DERIVED_67 site is the position-th of its equal lines at START_COMMIT_67; its edit
+    # changes that line only, and a planted position or an extra equal line is a SiteMismatch.
+    base = start_bytes_67(CRASH)
+    lines = base.decode("utf-8").split("\n")
+    group = [s for s in derived_sites_67() if s["old"] == _Q8 + _DFD5 + _EC]
+    assert [s["position"] for s in group] == [1, 2, 3, 4]
+    assert [s["line"] for s in group] == [n for n, x in enumerate(lines, 1) if x == group[0]["old"]]
+    [third] = [s for s in fresh["derived"] if (s["path"], s["line"]) == (CRASH, group[2]["line"])]
+    edited = apply_edits(base, [third]).decode("utf-8").split("\n")
+    assert [n for n, (a, b) in enumerate(zip(lines, edited), 1) if a != b] == [third["line"]]
+    moved = tuple(
+        site._replace(derived=site.derived._replace(position=9))
+        if site.derived is not None and site.derived.key == "extra_next:90"
+        else site
+        for site in OUTPUTS_67
+    )
+    assert moved != OUTPUTS_67
+    disarm = pytest.MonkeyPatch()
+    disarm.setattr(sys.modules[__name__], "OUTPUTS_67", moved)
+    try:
+        with pytest.raises(SiteMismatch, match="at positions"):
+            resolve_derived(start_bytes_67)
+        extra = {CRASH: base + ("\n" + group[0]["old"]).encode("utf-8")}
+        disarm.setattr(sys.modules[__name__], "OUTPUTS_67", OUTPUTS_67)
+        with pytest.raises(SiteMismatch, match="5 lines equal a derived line of 4 sites"):
+            resolve_derived(lambda path: extra.get(path) or start_bytes_67(path))
+    finally:
+        disarm.undo()
 
 
 def _answered_record(labels: dict[str, str]) -> str:
@@ -2165,6 +2704,13 @@ def test_the_site_table_excludes_the_same_literal_sites() -> None:
     for site in OUTPUTS:
         lines = start_bytes(site.path).decode("utf-8").split("\n")
         assert lines[site.line - 1] == site.old, (site.path, site.line)
+    # 67-09: a DERIVED_67 site is never in an excluded module, except test_run_service_terminal.py's
+    # one SEALED_RECORD_SHA256 line; no derived site is a generation-1 site's line.
+    excluded = [(s.path, s.constant) for s in DERIVED_67 if s.path in SAME_LITERAL_EXCLUDED]
+    assert excluded == [(TERMINAL_TESTS, "SEALED_RECORD_SHA256")]
+    assert all(not site.path.startswith("docs/demo3/") for site in DERIVED_67)
+    generation_1 = {(site["path"], site["line"]) for site in sites_67() if site["origin"]}
+    assert not generation_1 & {(site["path"], site["line"]) for site in derived_sites_67()}
 
 
 def test_the_generator_reads_no_site_constant() -> None:
@@ -2172,6 +2718,48 @@ def test_the_generator_reads_no_site_constant() -> None:
     assert site_constant_reads(source) == []
     planted = source + "\n_planted = crash_tests.VERIFY_TERMINAL_SHA256\n"
     assert len(site_constant_reads(planted)) == 1
+
+
+def _phase_67_producer_sources() -> dict[str, str]:
+    """The source of every module-level `_p67_*` and `_g2_*` function of this file, by name."""
+    source = Path(__file__).read_bytes().decode("utf-8")
+    return {
+        node.name: ast.get_source_segment(source, node)
+        for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef) and node.name.startswith(("_p67_", "_g2_"))
+    }
+
+
+def test_the_no_site_read_check_covers_the_phase_67_producers() -> None:
+    """67-09 (D64-02): the no-site-read scope holds every DERIVED_67 owning constant; every
+    registered Phase 67 producer is a `_p67_*` function of this file whose source, like its
+    `_g2_*` helpers', reads none; a planted producer reading any of them is reported."""
+    sources = _phase_67_producer_sources()
+    assert {produce.__name__ for produce in PRODUCERS_67.values()} == {
+        name for name in sources if name.startswith("_p67_")
+    }
+    assert set(PRODUCERS_67) == {site.producer for site in DERIVED_67}
+    assert {name: site_constant_reads(text) for name, text in sources.items()} == {
+        name: [] for name in sources
+    }
+    added = sorted({site.constant for site in DERIVED_67} - {site.constant for site in OUTPUTS})
+    assert len(added) == 11
+    for name in added:
+        planted = (
+            "def _p67_planted(work, patch, values):\n"
+            f"    return {{'run_id': crash_tests.{name}}}\n"
+        )
+        assert site_constant_reads(planted) == [f"Attribute {name} at line 2"], name
+    # Load-bearing leg (in memory): the generation-1 scope does not see the planted reads.
+    disarm = pytest.MonkeyPatch()
+    disarm.setattr(
+        sys.modules[__name__], "SITE_CONSTANTS", frozenset(site.constant for site in OUTPUTS)
+    )
+    try:
+        unseen = [name for name in added if not site_constant_reads(f"crash_tests.{name}\n")]
+    finally:
+        disarm.undo()
+    assert unseen == added
 
 
 def test_main_refuses_a_directory_inside_the_repository(
@@ -2434,12 +3022,25 @@ def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(fresh: dic
         before = pre[question["path"]]
         assert question_bytes_67(question, before, fresh) != before, qid
     new_at = {(site["path"], site["line"]): site["new"] for site in fresh["sites"]}
+    derived_at = {(site["path"], site["line"]): site["new"] for site in fresh["derived"]}
     for qid in sorted(set(QUESTION_KINDS_67) - set(table)):
         path = PATH_OF_67[qid]
         if path in _WHOLE_OWNER:
             assert fresh["files"][path] == start_bytes_67(path), qid
         for site in (s for s in sites_67() if s["path"] == path):
-            assert new_at[site["origin"]] == site["old"], (qid, site["line"])
+            if site["origin"] is None:
+                assert derived_at[(path, site["line"])] == site["old"], (qid, site["line"])
+            else:
+                assert new_at[site["origin"]] == site["old"], (qid, site["line"])
+    # 67-09: the four GEN2_CANDIDATES are candidate paths whose expected bytes before the Phase 67
+    # step are their START_COMMIT_67 bytes; each derived site's question edits its own line.
+    assert GEN2_CANDIDATES == (IDENTITY, SINGLE_USE, STORE_SEALED, TERMINAL_TESTS)
+    assert [ID_OF_67[path] for path in GEN2_CANDIDATES] == ["X15", "X16", "X17", "X18"]
+    for path in GEN2_CANDIDATES:
+        assert pre[path] == start_bytes_67(path), path
+    edited = {(table[qid]["path"], edit["line"]) for qid in table for edit in table[qid]["edits"]}
+    changed = {(s["path"], s["line"]) for s in fresh["derived"] if s["new"] != s["old"]}
+    assert changed <= edited
 
 
 if __name__ == "__main__":

@@ -122,3 +122,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Exempt the 3, as X67-02 (Recommended)`; `Treat as a STOP`.
 
 **Selected (verbatim):** "Exempt the 3, as X67-02 (Recommended)" -- "PROTECTED_UNCHANGED passes if the only differences are those 3 pre-existing scripts/ paths with porcelain lines and sha256 unchanged from the 67-11 start; disclosed in the SUMMARY; applies to 67-11 and 67-12."
+
+## X67-16 -- unlisted moving literal at tests/test_run_service_ledger.py:489 (67-11 STOP 3; nothing committed)
+
+**Question (verbatim):** "67-11 STOP 3. With X67-13 and X67-14 the harness passes 25/25. Group A (38 run_service files) then gave 1 failed / 793 passed. The failure is test_run_service_ledger.py::test_a_run_publishes_its_ledger_record_before_consumed (pre-registered DERIVED). It fails at :489, which pins the consumed record's sha256 (f84d5f47… -> measured 37d28c23…). The record carries run_id and manifest_sha, which X13 moved. :489 is not a harness site and is not in 67-PREREG.md: a second pre-registration miss, like X67-11. --apply67 cannot heal it, and R67-06 forbids typing it. Adding a site changes X13's ruled after-bytes, so X13 would need a fresh per-file ruling (D67-02). The crash matrix and groups B, C, D and the mutation files are not yet measured on the applied tree. Nothing is committed; the 14 paths are in the tree with backups. How should this go?"
+
+**Options offered, in order:** `Measure all first, then decide (Recommended)`; `Add the :489 site now`; `Stop the phase`.
+
+**Selected (verbatim):** "Measure all first, then decide (Recommended)" -- "Without committing, run the crash matrix and every remaining X67-08 group on the applied tree, don't stop at the first red, and judge every node, so every unregistered moving value is found at once. Then a single question covers adding harness sites for all of them (X67-11 precedent) and re-asking each affected file's CP3 question."

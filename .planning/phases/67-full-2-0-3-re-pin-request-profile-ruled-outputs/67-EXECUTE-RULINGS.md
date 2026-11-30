@@ -82,3 +82,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Stands: 11 DERIVED, disclose (Recommended)`; `Hold 67-07, stop`.
 
 **Selected (verbatim):** "Stands: 11 DERIVED, disclose (Recommended)" -- "The acceptance line is read as 'no red here beyond 67-PREREG-2 DERIVED nodes'. The 11 DERIVED applicability_pin nodes are expected to heal in 67-08's regeneration. Recorded as X67-10; 67-08 dispatches."
+
+## X67-11 -- unlisted moving literal CLEAN_MANIFEST_LENGTH (asked after 67-09 completed, C67-G2 5eeb4bdc97, SUMMARY fca2dc3bfa)
+
+**Question (verbatim):** "67-09 is committed (C67-G2 5eeb4bdc97, SUMMARY fca2dc3bfa), and my re-check is clean: only the harness and shard counts changed, 268 porcelain lines, PROBLEMS 0. All 50 pre-registered derived literals now have sites and producers, and the two regenerations are byte-identical. It found one moving value nobody listed, though. tests/test_run_service_store_sealed.py:67 is `CLEAN_MANIFEST_LENGTH: Final[int] = 1513`, but since 67-06's manifest re-pin the clean manifest is 1516 bytes. RESEARCH § 5.4 said it \"stays\" (I confirmed that line at :275), and neither PREREG file lists it. test_an_opened_run_binds_the_corpus_digest_in_its_manifest fails `1516 == 1513` before reaching its digest. Without a site, the 67-11 apply can't heal that node, and R67-06 forbids typing the value by hand. Checkpoint 3 (67-10) would emit its per-file questions from the current site table. How should this go?"
+
+**Options offered, in order:** `Add a site before 67-10 (Recommended)`; `Leave it, raise at checkpoint 3`; `Stop the phase`.
+
+**Selected (verbatim):** "Add a site before 67-10 (Recommended)" -- "A follow-up harness-only commit adds one STORE_SEALED CLEAN_MANIFEST_LENGTH site, with _p67_manifest_sha_1 also returning the manifest length it measures. Same permitted paths, same rules, re-run harness, judge and delta checks. Disclosed as a pre-registration miss (RESEARCH § 5.4). Then 67-10 emits with it included."

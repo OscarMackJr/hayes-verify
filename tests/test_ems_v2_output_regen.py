@@ -18,11 +18,21 @@ ruling (64-06), and `--apply` writes only paths whose id the committed record ad
 attributes no value beyond naming its producer (D64-06 belongs to 64-04 and 64-05), and it does
 not run the carried red nodes.
 
+Generation 2 (Phase 67, R67-06, D67-07). The Phase 64 expected tree is frozen from its committed
+table: the E63 bytes plus each admitted Phase 64 id's recorded edit, each whole output the
+committed blob whose sha256 the table records, never the fresh run. That tree is carried through
+`ADMISSION_CHAIN`, then through the Phase 67 ids the committed `67-WOUT-RULINGS.md` admits, whose
+edits `67-WOUT-EDITS.json` records against START_COMMIT_67 and a fresh regeneration must
+reproduce. `--emit67` writes that table (the only path it writes in the repository) and
+`--apply67` writes only admitted Phase 67 ids. `64-WOUT-EDITS.json` is read only.
+
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_ems_v2_output_regen.py
     ./.venv/Scripts/python.exe tests/test_ems_v2_output_regen.py --work <dir> --out <dir>
     ./.venv/Scripts/python.exe tests/test_ems_v2_output_regen.py --work <dir> --apply <ID>...
+    ./.venv/Scripts/python.exe tests/test_ems_v2_output_regen.py --work <dir> --emit67
+    ./.venv/Scripts/python.exe tests/test_ems_v2_output_regen.py --work <dir> --apply67 <ID>...
 Both directories must lie outside the repository (`main` refuses either inside it, exit 2). Run
 as a script, the tests directory is the script's own directory, first on `sys.path`, the way the
 sibling modules expect.
@@ -74,6 +84,12 @@ PH64: Final[str] = (
 )
 RULINGS_RECORD: Final[str] = PH64 + "/64-WOUT-RULINGS.md"
 EDITS_TABLE: Final[str] = PH64 + "/64-WOUT-EDITS.json"
+# R67-06 (D67-07) generation 2: the Phase 67 start commit (the 67-08 plan base), its rulings
+# record and its edits table. 64-WOUT-EDITS.json is read only.
+START_COMMIT_67: Final[str] = "47de79251a061e1d98b2b797a1247b1843721f37"
+PH67: Final[str] = ".planning/phases/67-full-2-0-3-re-pin-request-profile-ruled-outputs"
+RULINGS_RECORD_67: Final[str] = PH67 + "/67-WOUT-RULINGS.md"
+EDITS_TABLE_67: Final[str] = PH67 + "/67-WOUT-EDITS.json"
 NEWGOLD: Final[str] = "docs/ems_v2/ems_v2_run_service_package_golden.json"
 TERMINAL_GOLDEN: Final[str] = "docs/run_service/TERMINAL_RECORD_GOLDEN.json"
 NETBLOCK_FLAG: Final[str] = "_hayes_verify_aa4_netblock_installed"
@@ -98,6 +114,8 @@ ADMISSION_CHAIN: Final[tuple[tuple[str, str, str], ...]] = (
     (CRASH, "edc3132a4cf3f72e786fcfb09cc9fa42fb83ed9e", "R65-01"),
     # R65.1-E4 (D65.1-02, R65.1-01): the ledger's whole-file handler-count pin, 4 -> 5.
     (LEDGER, "7b4c3b05abb24539656150b2b04368e49e11abd2", "R65.1-E4"),
+    # R67-03 (SC3, D67-04): 67-07's hand edit of the entry-sources seam module (C67-T).
+    (ENTRY_SOURCES, "2df4ee02fc04ecf97077fd3e32cb17fee1e8fe35", "R67-03"),
 )
 
 # The 22 question ids in the 64-01 § Common order, their kinds, closed label sets, admitting label.
@@ -929,20 +947,49 @@ def regeneration_problems(first: dict, second: dict) -> list[str]:
 
 
 def _edits_by_id(fresh: dict, table: dict) -> dict[str, list[dict]]:
-    """W constant edits from a fresh regeneration; N logic edits from the committed table."""
+    """W constant edits from a fresh regeneration, except that every id the committed table holds
+    takes its recorded edits (R67-06: the Phase 64 tree is frozen from its committed table); N
+    logic edits from the committed table."""
     edits: dict[str, list[dict]] = {}
     for site in fresh["sites"]:
         edits.setdefault(site["id"], []).append(site)
     for qid, entry_ in table.items():
-        if entry_["kind"] == "node":
+        if entry_["kind"] in ("file", "node"):
             edits[qid] = list(entry_["edits"])
     return edits
 
 
-def _path_bytes(path: str, ids: set, edits: dict, fresh: dict) -> bytes | None:
+@functools.cache
+def _path_commits(path: str) -> tuple[str, ...]:
+    """The commits that touch `path`, newest first, up to START_COMMIT_67."""
+    done = _git("rev-list", START_COMMIT_67, "--", path)
+    if done.returncode != 0:
+        raise ValueError(f"rev-list {START_COMMIT_67} -- {path} failed: {done.stderr!r}")
+    return tuple(done.stdout.decode("ascii").split())
+
+
+@functools.cache
+def frozen_whole(path: str, new_sha256: str, new_length: int) -> bytes:
+    """R67-06: the committed blob of `path` whose sha256 and length the table records, searched
+    from START_COMMIT_67 back; SiteMismatch when no commit holds it."""
+    for commit in _path_commits(path):
+        data = _blob(commit, path)
+        if data is not None and (_sha(data), len(data)) == (new_sha256, new_length):
+            return data
+    raise SiteMismatch(f"{path}: no committed blob has the recorded sha256 {new_sha256[:16]}")
+
+
+def _path_bytes(
+    path: str, ids: set, edits: dict, fresh: dict, wholes: dict | None = None
+) -> bytes | None:
     owner = _WHOLE_OWNER.get(path)
     if owner is not None:
-        return fresh["files"][path] if owner in ids else start_bytes(path)
+        if owner not in ids:
+            return start_bytes(path)
+        whole = (wholes or {}).get(owner)
+        if whole is not None:
+            return frozen_whole(path, whole["new_sha256"], whole["new_length"])
+        return fresh["files"][path]
     chosen = [edit for qid in sorted(ids) for edit in edits.get(qid, []) if edit["path"] == path]
     return apply_edits(start_bytes(path), chosen)
 
@@ -955,9 +1002,14 @@ def candidate_paths(table: dict) -> list[str]:
 
 
 def expected_tree(admitted: set, fresh: dict, table: dict) -> dict[str, bytes | None]:
-    """Every candidate path: the E63 bytes plus exactly the admitted ids' edits (None: absent)."""
+    """Every candidate path: the E63 bytes plus exactly the admitted ids' edits (None: absent).
+    An id the table holds takes its recorded edits and recorded whole bytes (R67-06: frozen);
+    only an id it does not hold takes the fresh regeneration's."""
     edits = _edits_by_id(fresh, table)
-    return {path: _path_bytes(path, admitted, edits, fresh) for path in candidate_paths(table)}
+    wholes = {qid: entry_["whole"] for qid, entry_ in table.items()}
+    return {
+        path: _path_bytes(path, admitted, edits, fresh, wholes) for path in candidate_paths(table)
+    }
 
 
 def admission_chain(expected: dict, rows: tuple) -> tuple[dict, list[str]]:
@@ -987,12 +1039,16 @@ def admission_chain(expected: dict, rows: tuple) -> tuple[dict, list[str]]:
 
 
 def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
-    """D65.1-01: the chain's row problems, then every candidate path whose tree bytes are not the
-    E63 bytes plus the admitted ids' edits, carried through the ruled `rows`."""
+    """D65.1-01: the chain's row problems, the Phase 67 step's problems (R67-06), then every
+    candidate path whose tree bytes are not the frozen Phase 64 tree carried through the ruled
+    `rows` and then through the admitted Phase 67 ids."""
     admitted, table = committed_admission()
     expected = expected_tree(admitted, fresh, table)
     chained, problems = admission_chain(expected, rows)
-    return problems + output_problems({path: _tree_bytes(path) for path in chained}, chained)
+    record, raw = committed_67()
+    final, step = phase_67_step(chained, fresh, record, raw)
+    problems = problems + step
+    return problems + output_problems({path: _tree_bytes(path) for path in final}, final)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1003,26 +1059,31 @@ def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
 SECTION_HEADING: Final[str] = r"^## (\S+) -- "
 
 
-def _malformed_headings(lines: list[str]) -> list[str]:
+def _malformed_headings(lines: list[str], heading: str = SECTION_HEADING) -> list[str]:
     """Every `## ` line that is not a section heading `## <ID> -- ` (CR64-01)."""
-    return [x for x in lines if x.startswith("## ") and re.match(SECTION_HEADING, x) is None]
+    return [x for x in lines if x.startswith("## ") and re.match(heading, x) is None]
 
 
-def halt_reasons(text: str) -> list[str]:
-    """WR64-03 / D64-05: one reason per line of the record that halts the phase -- a malformed
-    section heading, a selected `Not ruled.`, or a selected `Stop` (` (Recommended)` stripped)."""
+def _halt_reasons(text: str, heading: str, halting: tuple[str, ...]) -> list[str]:
     reasons = []
     for line in (x.rstrip("\r") for x in text.split("\n")):
-        if line.startswith("## ") and re.match(SECTION_HEADING, line) is None:
+        if line.startswith("## ") and re.match(heading, line) is None:
             reasons.append(f"malformed section heading {line!r}")
         elif line == SELECTED + NOT_RULED:
             reasons.append(NOT_RULED)
         elif line.startswith(SELECTED):
             rest = line[len(SELECTED) :]
             quoted = len(rest) >= 2 and rest[0] == '"' and rest[-1] == '"'
-            if quoted and rest[1:-1].removesuffix(RECOMMENDED) == "Stop":
-                reasons.append("Stop")
+            label = rest[1:-1].removesuffix(RECOMMENDED) if quoted else None
+            if label in halting:
+                reasons.append(label)
     return reasons
+
+
+def halt_reasons(text: str) -> list[str]:
+    """WR64-03 / D64-05: one reason per line of the record that halts the phase -- a malformed
+    section heading, a selected `Not ruled.`, or a selected `Stop` (` (Recommended)` stripped)."""
+    return _halt_reasons(text, SECTION_HEADING, ("Stop",))
 
 
 def admitted_ids(text: str) -> set[str]:
@@ -1030,18 +1091,26 @@ def admitted_ids(text: str) -> set[str]:
     label (`Accept` for W, `Rewrite` for N). An unknown id or label, a duplicated section, a
     section without exactly one selected line or a `## ` line that is not a section heading
     `## <ID> -- ` (CR64-01) raises RecordError; `Not ruled.` admits nothing."""
+    return _admitted_ids(text, SECTION_HEADING, QUESTION_KINDS, "Phase 64", None)
+
+
+def _admitted_ids(
+    text: str, heading: str, kinds: dict[str, str], phase: str, paths: dict[str, str] | None
+) -> set[str]:
     lines = [line.rstrip("\r") for line in text.split("\n")]
-    malformed = _malformed_headings(lines)
+    malformed = _malformed_headings(lines, heading)
     if malformed:
         raise RecordError(f"malformed section heading {malformed[0]!r} (CR64-01)")
     labels: dict[str, str | None] = {}
     for index, line in enumerate(lines):
-        match = re.match(SECTION_HEADING, line)
+        match = re.match(heading, line)
         if match is None:
             continue
         qid = match.group(1)
-        if qid not in QUESTION_KINDS:
-            raise RecordError(f"section id {qid!r} is not a Phase 64 question id")
+        if qid not in kinds:
+            raise RecordError(f"section id {qid!r} is not a {phase} question id")
+        if paths is not None and match.group(2) != paths[qid]:
+            raise RecordError(f"{qid}: the heading names {match.group(2)!r}, not {paths[qid]!r}")
         if qid in labels:
             raise RecordError(f"{qid} has a second section")
         body = list(itertools.takewhile(lambda x: not x.startswith("## "), lines[index + 1 :]))
@@ -1056,14 +1125,14 @@ def admitted_ids(text: str) -> set[str]:
             raise RecordError(f"{qid}: the selected label is not quoted")
         label = rest[1:-1]
         label = label.removesuffix(RECOMMENDED)
-        kind = QUESTION_KINDS[qid]
+        kind = kinds[qid]
         if label not in CLOSED_LABELS[kind]:
             raise RecordError(f"{qid}: {label!r} is not in the {kind} label set")
         labels[qid] = label
     return {
         qid
         for qid, label in labels.items()
-        if label is not None and label == ADMITTING[QUESTION_KINDS[qid]]
+        if label is not None and label == ADMITTING[kinds[qid]]
     }
 
 
@@ -1181,6 +1250,270 @@ def apply_plan(
         if len(matches) != 1:
             raise ApplyRefused(f"{path}: the tree matches {len(matches)} subsets of {others}")
         planned[path] = _path_bytes(path, set(matches[0]) | set(ids), edits, fresh)
+    return planned
+
+
+# ---------------------------------------------------------------------------------------------
+# Generation 2 (R67-06, D67-07): Phase 67 sites, the edits table, the record, --apply67
+# ---------------------------------------------------------------------------------------------
+
+# X<nn> is the Phase 67 id of the file Phase 64 asked about as W<nn> (D67-07: one ruling per
+# changed file); a file with no changed site gets no question in the emitted table.
+PATHS_67: Final[tuple[str, ...]] = tuple(
+    dict.fromkeys([path for _q, path, _p, _k in WHOLE_OUTPUTS] + [s.path for s in OUTPUTS])
+)
+QUESTION_KINDS_67: Final[dict[str, str]] = {
+    f"X{k:02d}": "file" for k in range(1, len(PATHS_67) + 1)
+}
+PATH_OF_67: Final[dict[str, str]] = dict(zip(QUESTION_KINDS_67, PATHS_67, strict=True))
+ID_OF_67: Final[dict[str, str]] = {path: qid for qid, path in PATH_OF_67.items()}
+SECTION_HEADING_67: Final[str] = r"^## (X[0-9]{2}) -- (\S+)$"
+HALTING_67: Final[tuple[str, ...]] = ("Stop", "Keep old")
+
+
+class Site67(NamedTuple):
+    """A generation-2 site. `origin` is the generation-1 site (E63 path and line, producer, key);
+    its old line is that site's Phase 64-ruled line, found by value at START_COMMIT_67 plus its
+    1-based position among the sites of its path holding an equal line."""
+
+    qid: str
+    origin: Site
+
+
+# R67-06: the 49 Phase 64 sites re-keyed by value identity at START_COMMIT_67; W02 is the whole
+# output X02 and W01 (X01) a whole output expected unchanged (R67-08).
+OUTPUTS_67: Final[tuple[Site67, ...]] = tuple(Site67(ID_OF_67[s.path], s) for s in OUTPUTS)
+WHOLE_OUTPUTS_67: Final[tuple[tuple[str, str], ...]] = tuple(
+    (ID_OF_67[path], path) for _q, path, _p, _k in WHOLE_OUTPUTS
+)
+
+
+@functools.cache
+def start_bytes_67(path: str) -> bytes | None:
+    """`path` at START_COMMIT_67, where every Phase 67 edit's line and old line are taken."""
+    return _blob(START_COMMIT_67, path)
+
+
+def rekey_sites(table: dict, base: Callable[[str], bytes | None]) -> list[dict]:
+    """Each OUTPUTS_67 site in `base`: `old` is its Phase 64-ruled line (the committed table's
+    `new` at its E63 path and line) and `line` the `position`-th line of `base` equal to it, where
+    `position` ranks the site by E63 line among the sites of its path with that old line.
+    SiteMismatch when a site has no ruled line, or the lines of `base` equal to a ruled line are
+    not exactly as many as the sites holding it."""
+    ruled = {
+        (edit["path"], edit["line"]): edit["new"]
+        for entry_ in table.values()
+        if entry_["kind"] == "file"
+        for edit in entry_["edits"]
+    }
+    groups: dict[tuple[str, str], list[Site67]] = {}
+    for site in OUTPUTS_67:
+        key = (site.origin.path, site.origin.line)
+        if key not in ruled:
+            raise SiteMismatch(f"{key[0]}:{key[1]} has no Phase 64-ruled line")
+        groups.setdefault((site.origin.path, ruled[key]), []).append(site)
+    found = []
+    for (path, old), members in groups.items():
+        raw = base(path)
+        if raw is None:
+            raise SiteMismatch(f"{path}: no bytes at the generation-2 base")
+        at = [n for n, line in enumerate(raw.decode("utf-8").split("\n"), 1) if line == old]
+        if len(at) != len(members):
+            raise SiteMismatch(
+                f"{path}: {len(at)} lines equal a ruled line of {len(members)} sites"
+            )
+        ordered = sorted(members, key=lambda member: member.origin.line)
+        for position, (site, line) in enumerate(zip(ordered, at, strict=True), 1):
+            found.append(
+                {
+                    "id": site.qid,
+                    "path": path,
+                    "line": line,
+                    "old": old,
+                    "position": position,
+                    "origin": (site.origin.path, site.origin.line),
+                }
+            )
+    return sorted(found, key=lambda site: (site["id"], site["line"]))
+
+
+@functools.cache
+def sites_67() -> tuple[dict, ...]:
+    """The OUTPUTS_67 sites at START_COMMIT_67, from the committed Phase 64 table (read only)."""
+    _admitted, table = committed_admission()
+    return tuple(rekey_sites(table, start_bytes_67))
+
+
+def phase_67_table(fresh: dict, sites: tuple | None = None, base: Callable | None = None) -> dict:
+    """The EDITS_TABLE_67 document of a fresh generation-2 regeneration against START_COMMIT_67:
+    one `file` question per OUTPUTS_67 path whose sites or whole bytes change, none otherwise."""
+    sites = sites_67() if sites is None else sites
+    base = start_bytes_67 if base is None else base
+    new_at = {(site["path"], site["line"]): site["new"] for site in fresh["sites"]}
+    questions = {}
+    for qid, path in PATH_OF_67.items():
+        edits: list[dict] = []
+        whole = None
+        if path in _WHOLE_OWNER:
+            old, new = base(path), fresh["files"][path]
+            if old != new:
+                whole = {
+                    "new_length": len(new),
+                    "new_sha256": _sha(new),
+                    "old_length": None if old is None else len(old),
+                    "old_sha256": None if old is None else _sha(old),
+                }
+        for site in (s for s in sites if s["path"] == path):
+            new = new_at[tuple(site["origin"])]
+            if new != site["old"]:
+                edits.append({"line": site["line"], "new": new, "old": site["old"]})
+        if edits or whole is not None:
+            questions[qid] = {"edits": edits, "kind": "file", "path": path, "whole": whole}
+    return {"questions": questions, "start_commit": START_COMMIT_67, "version": 1}
+
+
+def emit_67_bytes(fresh: dict) -> bytes:
+    """The bytes `--emit67` writes: the table document, sorted keys, indent 2, one final LF."""
+    return (json.dumps(phase_67_table(fresh), indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def edits_table_67(raw: bytes) -> dict:
+    """{X id: {"path", "edits", "whole"}} from EDITS_TABLE_67 bytes (each edit given its path);
+    TableError unless version 1 at START_COMMIT_67 with every question a `file` question of its
+    own id's path; NoOpEdit for an edit or whole entry that changes nothing."""
+    try:
+        document = json.loads(raw.decode("utf-8"))
+        questions = dict(document["questions"])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise TableError(f"the Phase 67 edits table does not parse: {exc!r}") from exc
+    if document.get("version") != 1 or document.get("start_commit") != START_COMMIT_67:
+        raise TableError("the Phase 67 edits table is not version 1 at START_COMMIT_67")
+    table: dict = {}
+    for qid, question in questions.items():
+        path = PATH_OF_67.get(qid)
+        if path is None or question.get("path") != path or question.get("kind") != "file":
+            raise TableError(f"question {qid!r} is not the Phase 67 file question of its path")
+        edits = [{**edit, "path": path} for edit in question.get("edits") or []]
+        for edit in edits:
+            if edit["new"] == edit["old"]:
+                raise NoOpEdit(f"{qid}: {path}:{edit['line']} has new == old")
+        whole = question.get("whole")
+        if whole is not None and whole["new_sha256"] == whole["old_sha256"]:
+            raise NoOpEdit(f"{qid}: whole entry {path} has new_sha256 == old_sha256")
+        table[qid] = {"edits": edits, "path": path, "whole": whole}
+    return table
+
+
+def halt_reasons_67(text: str) -> list[str]:
+    """D67-03 / R67-07: one reason per line of the Phase 67 record that halts the phase -- a
+    heading not of the form `## X<nn> -- <path>`, a selected `Not ruled.`, a selected `Stop` or a
+    selected `Keep old` (` (Recommended)` stripped)."""
+    return _halt_reasons(text, SECTION_HEADING_67, HALTING_67)
+
+
+def admitted_ids_67(text: str) -> set[str]:
+    """The Phase 67 ids whose one selected label is `Accept` (` (Recommended)` stripped); the
+    generation-1 parser over the Phase 67 id set, which also refuses a heading whose path is not
+    its id's path."""
+    return _admitted_ids(text, SECTION_HEADING_67, QUESTION_KINDS_67, "Phase 67", PATH_OF_67)
+
+
+def committed_67() -> tuple[str | None, bytes | None]:
+    """(Phase 67 rulings record text, edits table bytes) at HEAD; None for an absent one."""
+    record = _blob("HEAD", RULINGS_RECORD_67)
+    return (None if record is None else record.decode("utf-8")), _blob("HEAD", EDITS_TABLE_67)
+
+
+def presence_67_problems(record: str | None, raw: bytes | None) -> list[str]:
+    """R67-06: the record and the edits table are both committed or both absent."""
+    if (record is None) != (raw is None):
+        pair = (RULINGS_RECORD_67, EDITS_TABLE_67)
+        present, absent = pair if raw is None else pair[::-1]
+        return [f"{present} is committed but {absent} is not (both or neither)"]
+    return []
+
+
+def question_bytes_67(question: dict, before: bytes | None, fresh: dict) -> bytes:
+    """One Phase 67 question applied: the fresh whole bytes, or its edits over `before`."""
+    if question["whole"] is not None:
+        return fresh["files"][question["path"]]
+    return apply_edits(before, question["edits"])
+
+
+def table_drift_67(table: dict, fresh: dict) -> list[str]:
+    """Every question of `table` that is not the emit of `fresh`, and every question of the emit
+    that `table` lacks."""
+    emitted = edits_table_67(emit_67_bytes(fresh))
+    drift = [
+        f"{qid}: the recorded edits differ from a fresh regeneration"
+        for qid in sorted(table)
+        if table[qid] != emitted.get(qid)
+    ]
+    drift += [f"{qid}: a fresh regeneration changes it, the table has no question" for qid in
+              sorted(set(emitted) - set(table))]
+    return drift
+
+
+def phase_67_step(
+    pre: dict, fresh: dict, record: str | None, raw: bytes | None
+) -> tuple[dict, list[str]]:
+    """R67-06: `pre` (the frozen Phase 64 tree carried through the chain) with the admitted
+    Phase 67 ids applied, and one problem per way the step is unfounded: exactly one of the record
+    and the table committed, a record or table that does not parse, an admitted id the table does
+    not hold or whose recorded question is not the emit of `fresh` (drift), or a touched path whose
+    `pre` bytes are not its START_COMMIT_67 bytes. Both absent: `pre` unchanged, no problem."""
+    problems = presence_67_problems(record, raw)
+    if problems or record is None or raw is None:
+        return dict(pre), problems
+    try:
+        admitted = admitted_ids_67(record)
+        table = edits_table_67(raw)
+        emitted = edits_table_67(emit_67_bytes(fresh))
+    except (RecordError, TableError, NoOpEdit, SiteMismatch) as exc:
+        return dict(pre), [f"Phase 67: {exc}"]
+    expected = dict(pre)
+    for qid in sorted(admitted):
+        if qid not in table:
+            problems.append(f"{qid}: admitted, but the Phase 67 edits table has no question")
+        elif table[qid] != emitted.get(qid):
+            problems.append(f"{qid}: the recorded edits differ from a fresh regeneration")
+        elif pre.get(table[qid]["path"]) != start_bytes_67(table[qid]["path"]):
+            path = table[qid]["path"]
+            problems.append(f"{path}: before {qid} it is not its START_COMMIT_67 bytes")
+        else:
+            path = table[qid]["path"]
+            try:
+                expected[path] = question_bytes_67(table[qid], pre[path], fresh)
+            except SiteMismatch as exc:
+                problems.append(f"{qid}: {exc}")
+    return expected, problems
+
+
+def apply_plan_67(
+    ids: list[str], admitted: set, table: dict, fresh: dict, tree: dict, pre: dict, *, halts: list
+) -> dict:
+    """{path: bytes} to write for the Phase 67 `ids`; ApplyRefused for a halting committed record
+    (`halts`, D67-03), an id not admitted or without a question, drift of any question from a
+    fresh regeneration, or a touched path whose tree bytes are neither its `pre` bytes nor its
+    bytes with the question applied."""
+    if halts:
+        raise ApplyRefused("the committed Phase 67 record halts (D67-03): " + "; ".join(halts))
+    for qid in ids:
+        if qid not in admitted:
+            raise ApplyRefused(f"{qid} is not admitted by the committed Phase 67 record")
+        if qid not in table:
+            raise ApplyRefused(f"{qid} has no entry in the committed Phase 67 edits table")
+    drift = table_drift_67(table, fresh)
+    if drift:
+        raise ApplyRefused("drift (a STOP): " + "; ".join(drift))
+    planned = {}
+    for qid in ids:
+        path = table[qid]["path"]
+        before = pre[path]
+        after = question_bytes_67(table[qid], before, fresh)
+        if tree.get(path) not in (before, after):
+            raise ApplyRefused(f"{path}: the tree holds neither its bytes before {qid} nor after")
+        planned[path] = after
     return planned
 
 
@@ -1360,14 +1693,34 @@ def _inside_repository(value: str) -> bool:
 
 
 USAGE: Final[str] = (
-    "usage: test_ems_v2_output_regen.py --work <dir> (--out <dir> | --apply <ID>...)"
+    "usage: test_ems_v2_output_regen.py --work <dir> "
+    "(--out <dir> | --apply <ID>... | --emit67 | --apply67 <ID>...)"
 )
+
+
+def _two_regenerations(work_dir: Path) -> tuple[list[dict], list[str]]:
+    results = []
+    for name in ("first", "second"):
+        with pytest.MonkeyPatch.context() as patch:
+            target = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=work_dir))
+            results.append(regenerate(target, patch))
+    return results, regeneration_problems(results[0], results[1])
+
+
+def _ids_after(argv: list[str], index: int) -> tuple[list[str], int]:
+    ids = []
+    while index < len(argv) and not argv[index].startswith("--"):
+        ids.append(argv[index])
+        index += 1
+    return ids, index
 
 
 def main(argv: list[str]) -> int:
     work: str | None = None
     out: str | None = None
     ids: list[str] | None = None
+    ids67: list[str] | None = None
+    emit67 = False
     index = 0
     while index < len(argv):
         flag = argv[index]
@@ -1378,15 +1731,17 @@ def main(argv: list[str]) -> int:
                 out = argv[index + 1]
             index += 2
         elif flag == "--apply" and ids is None:
-            ids = []
+            ids, index = _ids_after(argv, index + 1)
+        elif flag == "--apply67" and ids67 is None:
+            ids67, index = _ids_after(argv, index + 1)
+        elif flag == "--emit67" and not emit67:
+            emit67 = True
             index += 1
-            while index < len(argv) and not argv[index].startswith("--"):
-                ids.append(argv[index])
-                index += 1
         else:
             print(USAGE, file=sys.stderr)
             return 2
-    if work is None or (out is None) == (ids is None) or ids == []:
+    modes = (out is not None, ids is not None, emit67, ids67 is not None)
+    if work is None or sum(modes) != 1 or ids == [] or ids67 == []:
         print(USAGE, file=sys.stderr)
         return 2
     for value in (work, out):
@@ -1395,16 +1750,15 @@ def main(argv: list[str]) -> int:
             return 2
     work_dir = Path(work).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
-    if out is not None:
-        results = []
-        for name in ("first", "second"):
-            with pytest.MonkeyPatch.context() as patch:
-                target = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=work_dir))
-                results.append(regenerate(target, patch))
-        problems = regeneration_problems(results[0], results[1])
+    if ids67 is not None:
+        return _main_apply67(ids67, work_dir)
+    if out is not None or emit67:
+        results, problems = _two_regenerations(work_dir)
         if problems:
             print("refused: two regenerations differ: " + "; ".join(problems), file=sys.stderr)
             return 1
+        if emit67:
+            return _main_emit67(results)
         write_out(results[0], Path(out).resolve())
         print(f"sites {len(results[0]['sites'])}; whole {sorted(results[0]['whole'])}")
         return 0
@@ -1419,6 +1773,57 @@ def main(argv: list[str]) -> int:
     try:
         planned = apply_plan(ids, admitted, table, fresh, tree, halts=halts)
     except ApplyRefused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 3
+    for path, data in planned.items():
+        (REPO_ROOT / path).write_bytes(data)
+        print(f"wrote {path} ({_describe(data)})")
+    return 0
+
+
+def _main_emit67(results: list[dict]) -> int:
+    """`--emit67`: EDITS_TABLE_67 from two equal regenerations; the only path it writes."""
+    data = emit_67_bytes(results[0])
+    if data != emit_67_bytes(results[1]):
+        print("refused: two Phase 67 emits differ", file=sys.stderr)
+        return 1
+    (REPO_ROOT / EDITS_TABLE_67).write_bytes(data)
+    questions = sorted(json.loads(data)["questions"])
+    print(f"wrote {EDITS_TABLE_67} ({_describe(data)}); questions {questions}")
+    return 0
+
+
+def _main_apply67(ids: list[str], work_dir: Path) -> int:
+    """`--apply67`: write only the committed record's admitted Phase 67 ids (R67-06)."""
+    record, raw = committed_67()
+    absent = presence_67_problems(record, raw)
+    if record is None or raw is None or absent:
+        reason = "; ".join(absent) or "no committed Phase 67 record and edits table"
+        print(f"refused: {reason}", file=sys.stderr)
+        return 3
+    halts = halt_reasons_67(record)
+    if halts:
+        print(
+            "refused: the committed Phase 67 record halts (D67-03): " + "; ".join(halts),
+            file=sys.stderr,
+        )
+        return 3
+    try:
+        admitted = admitted_ids_67(record)
+        table = edits_table_67(raw)
+    except (RecordError, TableError, NoOpEdit) as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 3
+    with pytest.MonkeyPatch.context() as patch:
+        fresh = regenerate(Path(tempfile.mkdtemp(prefix="apply67-", dir=work_dir)), patch)
+    admitted_64, table_64 = committed_admission()
+    pre, problems = admission_chain(expected_tree(admitted_64, fresh, table_64), ADMISSION_CHAIN)
+    tree = {path: _tree_bytes(path) for path in pre}
+    try:
+        if problems:
+            raise ApplyRefused("the admission chain does not hold: " + "; ".join(problems))
+        planned = apply_plan_67(ids, admitted, table, fresh, tree, pre, halts=halts)
+    except (ApplyRefused, SiteMismatch) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return 3
     for path, data in planned.items():
@@ -1502,8 +1907,13 @@ def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
     assert admission_chain(expected, ()) == (expected, [])
     chained, problems = admission_chain(expected, ADMISSION_CHAIN)
     assert problems == []
-    # R65.1-04: the R65.1-E4 ledger row is the chain's second admitted path.
-    assert {path for path in expected if chained[path] != expected[path]} == {CRASH, LEDGER}
+    # R65.1-04: the R65.1-E4 ledger row is the chain's second admitted path; R67-03 the third.
+    assert {path for path in expected if chained[path] != expected[path]} == {
+        CRASH,
+        LEDGER,
+        ENTRY_SOURCES,
+    }
+    assert chained[ENTRY_SOURCES] == _blob(ADMISSION_CHAIN[2][1], ENTRY_SOURCES)
     assert expected[CRASH] == _blob(named, CRASH) == _blob(f"{edc}~1", CRASH)
     assert chained[CRASH] == _tree_bytes(CRASH) == _blob(edc, CRASH)
     duplicate = ADMISSION_CHAIN + ADMISSION_CHAIN
@@ -1515,6 +1925,10 @@ def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
         (
             f"{LEDGER}: row R65.1-E4 parent 26368 B sha256 e5772604eff339eb"
             " is not 26466 B sha256 1da9edb5f23e3664"
+        ),
+        (
+            f"{ENTRY_SOURCES}: row R67-03 parent 30924 B sha256 1c788bf285a877ee"
+            " is not 26902 B sha256 85cdad00d7361c2f"
         ),
     ]
     gates = "tests/test_run_service_entry_gates.py"
@@ -1798,6 +2212,234 @@ def test_the_regeneration_does_not_depend_on_the_helper_modules_edits(
     for label, served in sets.items():
         completed, out = run_child(served, tmp_path / label)
         assert child_problems(completed, out, served, fresh) == [], label
+
+
+# ---------------------------------------------------------------------------------------------
+# Generation 2 tests (R67-06, D67-07)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_phase_64_tree_is_frozen_from_its_committed_table(fresh: dict) -> None:
+    """R67-06: the Phase 64 expected tree is the E63 bytes plus each admitted Phase 64 id's
+    recorded edit, and each admitted whole output is the committed blob whose sha256 the table
+    records; a fresh regeneration does not move it, a planted table value does."""
+    admitted, table = committed_admission()
+    expected = expected_tree(admitted, fresh, table)
+    for qid, path in (("W01", NEWGOLD), ("W02", TERMINAL_GOLDEN)):
+        whole = table[qid]["whole"]
+        recorded = (whole["new_sha256"], whole["new_length"])
+        assert (_sha(expected[path]), len(expected[path])) == recorded, qid
+    planted = copy.deepcopy(fresh)
+    for site in planted["sites"]:
+        site["new"] = site["new"] + " # planted"
+    for path in _WHOLE_OWNER:
+        planted["files"][path] = b"planted\n"
+    assert expected_tree(admitted, planted, table) == expected
+    changed = copy.deepcopy(table)
+    [edit] = [e for e in changed["W04"]["edits"] if (e["path"], e["line"]) == (REPLAY, 62)]
+    at = len(_TS)
+    digit = "0" if edit["new"][at] != "0" else "1"
+    edit["new"] = edit["new"][:at] + digit + edit["new"][at + 1 :]
+    moved = expected_tree(admitted, fresh, changed)
+    assert [path for path in expected if moved[path] != expected[path]] == [REPLAY]
+
+
+def _answered_record_67(labels: dict[str, str]) -> str:
+    sections = []
+    for qid, label in labels.items():
+        selected = SELECTED + (NOT_RULED if label == NOT_RULED else f'"{label}"')
+        sections.append(
+            f"## {qid} -- {PATH_OF_67[qid]}\n\n"
+            f"**Asked:** 2026-11-29, by the orchestrator's own AskUserQuestion, batch 1.\n\n"
+            f'**Question as asked (verbatim):** "question {qid}"\n\n'
+            f"{selected}\n\n**Free-text notes (verbatim):** none\n"
+        )
+    return "# record\n\n" + "\n".join(sections)
+
+
+_IDS_67: Final[tuple[str, ...]] = ("X02", "X03", "X04", "X05", "X07", "X08", "X09", "X12", "X13")
+_ACCEPTED_67: Final[dict[str, str]] = {qid: "Accept (Recommended)" for qid in _IDS_67}
+_TABLE_67_STUB: Final[dict] = {
+    "questions": {
+        "X03": {
+            "edits": [{"line": 1, "new": "b", "old": "a"}],
+            "kind": "file",
+            "path": ENTRY,
+            "whole": None,
+        }
+    },
+    "start_commit": START_COMMIT_67,
+    "version": 1,
+}
+
+
+def _pre_67(fresh: dict) -> dict:
+    admitted, table = committed_admission()
+    pre, problems = admission_chain(expected_tree(admitted, fresh, table), ADMISSION_CHAIN)
+    assert problems == []
+    return pre
+
+
+def test_the_phase_67_admitted_set_is_read_from_an_answered_record() -> None:
+    accepted = _answered_record_67(_ACCEPTED_67)
+    assert admitted_ids_67(accepted) == set(_IDS_67)
+    assert halt_reasons_67(accepted) == []
+    assert halt_reasons_67(accepted.replace("\n", "\r\n")) == []
+    kept = _answered_record_67({**_ACCEPTED_67, "X07": "Keep old"})
+    assert admitted_ids_67(kept) == set(_IDS_67) - {"X07"}
+    assert halt_reasons_67(kept) == ["Keep old"]
+    stopped = _answered_record_67({**_ACCEPTED_67, "X04": "Stop", "X13": "Keep old (Recommended)"})
+    assert admitted_ids_67(stopped) == set(_IDS_67) - {"X04", "X13"}
+    assert halt_reasons_67(stopped) == ["Stop", "Keep old"]
+    unruled = _answered_record_67({**_ACCEPTED_67, "X05": NOT_RULED})
+    assert admitted_ids_67(unruled) == set(_IDS_67) - {"X05"}
+    assert halt_reasons_67(unruled) == [NOT_RULED]
+    heading = f"## X07 -- {CRASH}"
+    for malformed in (f"## X07 - {CRASH}", f"## W07 -- {CRASH}", f"## X07 -- {CRASH} extra"):
+        planted = accepted.replace(heading, malformed)
+        assert planted != accepted
+        assert halt_reasons_67(planted) == [f"malformed section heading {malformed!r}"]
+        with pytest.raises(RecordError, match="malformed section heading"):
+            admitted_ids_67(planted)
+    refusals = (
+        (accepted.replace(heading, f"## X99 -- {CRASH}"), "not a Phase 67 question id"),
+        (accepted.replace(heading, f"## X07 -- {LEDGER}"), "the heading names"),
+        (_answered_record_67({**_ACCEPTED_67, "X08": "Rewrite"}), "label set"),
+        (accepted + "\n" + accepted.split("\n\n", 1)[1], "second section"),
+    )
+    for text, reason in refusals:
+        with pytest.raises(RecordError, match=reason):
+            admitted_ids_67(text)
+    # The generation-1 parser does not read a Phase 67 record (the id sets are distinct).
+    with pytest.raises(RecordError, match="not a Phase 64 question id"):
+        admitted_ids(accepted)
+
+
+def test_apply67_refuses_a_halting_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    halting = r"the committed Phase 67 record halts \(D67-03\): Keep old"
+    with pytest.raises(ApplyRefused, match=halting):
+        apply_plan_67(["X03"], {"X03"}, {}, {}, {}, {}, halts=["Keep old"])
+    # Load-bearing leg (in memory): without the halt the same call refuses for another cause.
+    with pytest.raises(ApplyRefused, match="has no entry in the committed Phase 67 edits table"):
+        apply_plan_67(["X03"], {"X03"}, {}, {}, {}, {}, halts=[])
+
+    def refusing(*_arguments: object, **_keywords: object) -> dict:
+        raise AssertionError("regenerate ran")
+
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "regenerate", refusing)
+    monkeypatch.setattr(module, "_inside_repository", lambda _value: False)
+    stub = json.dumps(_TABLE_67_STUB).encode("utf-8")
+    kept = _answered_record_67({"X03": "Keep old"})
+    monkeypatch.setattr(module, "committed_67", lambda: (kept, stub))
+    work = tmp_path / "work"
+    assert main(["--work", str(work), "--apply67", "X03"]) == 3
+    assert "refused: the committed Phase 67 record halts (D67-03): Keep old" in (
+        capsys.readouterr().err
+    )
+    assert work.is_dir() and list(work.iterdir()) == []
+    monkeypatch.setattr(module, "committed_67", lambda: (None, None))
+    assert main(["--work", str(work), "--apply67", "X03"]) == 3
+    assert "no committed Phase 67 record and edits table" in capsys.readouterr().err
+    # Load-bearing leg (in memory): an accepting record reaches regenerate.
+    accepted = _answered_record_67({"X03": "Accept"})
+    monkeypatch.setattr(module, "committed_67", lambda: (accepted, stub))
+    with pytest.raises(AssertionError, match="regenerate ran"):
+        main(["--work", str(work), "--apply67", "X03"])
+
+
+def test_apply67_writes_only_admitted_ids(fresh: dict) -> None:
+    pre = _pre_67(fresh)
+    table = edits_table_67(emit_67_bytes(fresh))
+    ids = sorted(table)
+    assert len(ids) >= 2
+    tree = dict(pre)
+    for qid in ids:
+        path = table[qid]["path"]
+        planned = apply_plan_67([qid], set(ids), table, fresh, tree, pre, halts=[])
+        assert sorted(planned) == [path], qid
+        assert planned[path] != pre[path]
+        assert planned[path] == question_bytes_67(table[qid], pre[path], fresh)
+        # Already applied, the same id plans the same bytes again.
+        again = apply_plan_67([qid], set(ids), table, fresh, {**tree, **planned}, pre, halts=[])
+        assert again == planned
+    pair = ids[:2]
+    planned = apply_plan_67(pair, set(ids), table, fresh, tree, pre, halts=[])
+    assert sorted(planned) == sorted(table[qid]["path"] for qid in pair)
+    first = ids[0]
+    with pytest.raises(ApplyRefused, match="is not admitted"):
+        apply_plan_67([first], set(ids) - {first}, table, fresh, tree, pre, halts=[])
+    drifted = copy.deepcopy(table)
+    question = next(q for q in drifted.values() if q["edits"])
+    question["edits"][0]["new"] = question["edits"][0]["new"] + " "
+    with pytest.raises(ApplyRefused, match="drift"):
+        apply_plan_67([first], set(ids), drifted, fresh, tree, pre, halts=[])
+    planted = {**tree, table[first]["path"]: b"# planted\n"}
+    with pytest.raises(ApplyRefused, match="neither its bytes before"):
+        apply_plan_67([first], set(ids), table, fresh, planted, pre, halts=[])
+    # The expected tree's Phase 67 step applies exactly the admitted ids' questions.
+    edited = next(qid for qid in ids if table[qid]["edits"])
+    record = _answered_record_67({**{qid: "Keep old" for qid in ids}, edited: "Accept"})
+    raw = emit_67_bytes(fresh)
+    stepped, problems = phase_67_step(pre, fresh, record, raw)
+    assert problems == []
+    path = table[edited]["path"]
+    assert [p for p in pre if stepped[p] != pre[p]] == [path]
+    applied = apply_plan_67([edited], {edited}, table, fresh, tree, pre, halts=[])
+    assert stepped[path] == applied[path]
+    document = json.loads(raw)
+    document["questions"][edited]["edits"][0]["new"] += " "
+    drifted_raw = json.dumps(document).encode("utf-8")
+    assert phase_67_step(pre, fresh, record, drifted_raw) == (
+        pre,
+        [f"{edited}: the recorded edits differ from a fresh regeneration"],
+    )
+
+
+def test_the_phase_67_record_and_table_are_both_present_or_both_absent() -> None:
+    record, raw = committed_67()
+    assert presence_67_problems(record, raw) == []
+    assert (record is None) == (raw is None)
+    assert presence_67_problems(None, None) == []
+    assert presence_67_problems("# record\n", b"{}") == []
+    tail = "is not (both or neither)"
+    only_record = [f"{RULINGS_RECORD_67} is committed but {EDITS_TABLE_67} {tail}"]
+    only_table = [f"{EDITS_TABLE_67} is committed but {RULINGS_RECORD_67} {tail}"]
+    assert presence_67_problems("# record\n", None) == only_record
+    assert presence_67_problems(None, b"{}") == only_table
+    pre = {ENTRY: b"entry\n"}
+    assert phase_67_step(pre, {}, "# record\n", None) == (pre, only_record)
+    assert phase_67_step(pre, {}, None, b"{}") == (pre, only_table)
+    assert phase_67_step(pre, {}, None, None) == (pre, [])
+
+
+def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(fresh: dict) -> None:
+    record, raw = committed_67()
+    pre = _pre_67(fresh)
+    emitted = emit_67_bytes(fresh)
+    assert emitted == emit_67_bytes(fresh)
+    assert emitted.endswith(b"}\n") and b"\r" not in emitted
+    if raw is None:
+        assert record is None
+        assert phase_67_step(pre, fresh, record, raw) == (pre, [])
+        # With the Phase 67 step empty, the expected tree is the tree at START_COMMIT_67.
+        assert pre == {path: start_bytes_67(path) for path in pre}
+    else:
+        assert raw == emitted
+    table = edits_table_67(emitted)
+    assert set(table) <= set(QUESTION_KINDS_67)
+    for qid, question in table.items():
+        before = pre[question["path"]]
+        assert question_bytes_67(question, before, fresh) != before, qid
+    new_at = {(site["path"], site["line"]): site["new"] for site in fresh["sites"]}
+    for qid in sorted(set(QUESTION_KINDS_67) - set(table)):
+        path = PATH_OF_67[qid]
+        if path in _WHOLE_OWNER:
+            assert fresh["files"][path] == start_bytes_67(path), qid
+        for site in (s for s in sites_67() if s["path"] == path):
+            assert new_at[site["origin"]] == site["old"], (qid, site["line"])
 
 
 if __name__ == "__main__":

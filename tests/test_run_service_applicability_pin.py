@@ -42,9 +42,10 @@ from hayes_verify.run_service_request import (
     APPLICABILITY_AUTHORITY_PATH,
     APPLICABILITY_EMS_COMMIT,
     APPROVED_CONTROL_IDS,
-    AUTHORITY_PATH,
-    CONFIRMED_AUTHORITY_BLOB,
-    CONFIRMED_EMS_COMMIT,
+    EMS_PIN_2_0_3,
+    SUPERSEDED_AUTHORITY_BLOB,
+    SUPERSEDED_AUTHORITY_PATH,
+    SUPERSEDED_EMS_COMMIT,
 )
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -168,12 +169,13 @@ V1_NAMES: Final[tuple[str, ...]] = (
 
 
 def _v1_citation() -> list[dict[str, str]]:
-    """The one v1 citation, built from the request module's v1 constants (never typed hex)."""
+    """The one v1 citation, built from the request module's superseded set (D67-04; never
+    typed hex)."""
     return [
         {
-            "blob": CONFIRMED_AUTHORITY_BLOB,
-            "ems_commit": CONFIRMED_EMS_COMMIT,
-            "path": AUTHORITY_PATH,
+            "blob": SUPERSEDED_AUTHORITY_BLOB,
+            "ems_commit": SUPERSEDED_EMS_COMMIT,
+            "path": SUPERSEDED_AUTHORITY_PATH,
         }
     ]
 
@@ -228,9 +230,15 @@ def test_the_run_service_triple_equals_the_builder_triple() -> None:
     assert APPLICABILITY_EMS_COMMIT == rr.EMS_COMMIT
     assert APPLICABILITY_AUTHORITY_PATH == rr.AUTHORITY_PATH_IN_EMS
     assert APPLICABILITY_AUTHORITY_BLOB == rr.EXPECTED_BLOB
-    assert APPLICABILITY_EMS_COMMIT != CONFIRMED_EMS_COMMIT
-    assert APPLICABILITY_AUTHORITY_PATH != AUTHORITY_PATH
-    assert APPLICABILITY_AUTHORITY_BLOB != CONFIRMED_AUTHORITY_BLOB
+    # D67-04 / R67-03: the live family is the one 2.0.3 pin and differs from the superseded set.
+    assert (
+        APPLICABILITY_EMS_COMMIT,
+        APPLICABILITY_AUTHORITY_PATH,
+        APPLICABILITY_AUTHORITY_BLOB,
+    ) == EMS_PIN_2_0_3
+    assert APPLICABILITY_EMS_COMMIT != SUPERSEDED_EMS_COMMIT
+    assert APPLICABILITY_AUTHORITY_PATH != SUPERSEDED_AUTHORITY_PATH
+    assert APPLICABILITY_AUTHORITY_BLOB != SUPERSEDED_AUTHORITY_BLOB
 
 
 def test_the_v1_negative_control_is_the_real_v1_bytes() -> None:

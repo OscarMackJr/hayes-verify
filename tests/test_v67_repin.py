@@ -10,6 +10,9 @@
 * The request and manifest schemas pin the 2.0.3 authority (R67-04, D67-06).
 * The two Phase 67 checkpoint records are in the 67-03 record form, and the record check is
   load-bearing over in-memory variants of the committed records.
+* SC3 / R67-03 (plan 67-07): one 2.0.3 pin governs control selection and applicability. The six
+  live names derive from `EMS_PIN_2_0_3` by AST, a rebinding of the module source in memory moves
+  both families together, and the WSPLIT-01 retirement record (R67-09) states the retirement.
 
 The literals here are the ruled values of 67-CONTEXT.md, compared with the module's names; names
 the module may not yet define are read with `getattr` only after an assertion that they exist.
@@ -17,15 +20,20 @@ the module may not yet define are read with `getattr` only after an assertion th
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 from typing import Final
 
 import pytest
+from test_run_service_applicability_pin import _pinned_records, _wanted
 from test_run_service_authorization import VALID_REQUEST
 
+import hayes_verify.run_service_chain as chain
+import hayes_verify.run_service_entry as entry
 import hayes_verify.run_service_request as request_contract
 from hayes_verify.demo1a_contracts import document_sha256
 
@@ -316,3 +324,247 @@ def test_the_checkpoint_record_check_is_load_bearing() -> None:
         "CP2:second_section": 1,
         "CP2:digest_one_off": 1,
     }
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 67-07 (SC3, R67-03, R67-09; D67-04, D67-08): one 2.0.3 pin governs control selection and
+# applicability, and the committed record that retires WSPLIT-01.
+# ---------------------------------------------------------------------------------------------
+
+REQUEST_SOURCE_PATH: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "run_service_request.py"
+RETIRED_RECORD_PATH: Final[Path] = (
+    REPO_ROOT / "docs" / "ems_v2" / "ems_v2_pin_split_retired_record.md"
+)
+HISTORY_RECORD: Final[str] = "docs/ems_v2/ems_v2_pin_split_record.md"
+EVER01_RECORD: Final[str] = (
+    ".planning/phases/59-verify-and-vendor-ems-verify-record-byte-copy-pin-record/"
+    "59-EVER01-RECORD.md"
+)
+P0: Final[str] = "bed63b0bfd852f8ff650ecaa330dcc268aa5b18d"
+C67_R2: Final[str] = "e02f8faa8d1616d067b4b0473095ef56eed930fc"
+C67_P: Final[str] = "321e9d0a4f41c13f6c511d1816d547e8911dfdf1"
+PIN_SOURCE: Final[str] = "EMS_PIN_2_0_3"
+# The six live names (R67-03), each with the index of EMS_PIN_2_0_3 it must read.
+DERIVED_NAMES: Final[dict[str, int]] = {
+    "AUTHORITY_PATH": 1,
+    "CONFIRMED_EMS_COMMIT": 0,
+    "CONFIRMED_AUTHORITY_BLOB": 2,
+    "APPLICABILITY_EMS_COMMIT": 0,
+    "APPLICABILITY_AUTHORITY_PATH": 1,
+    "APPLICABILITY_AUTHORITY_BLOB": 2,
+}
+CONTROL_SELECTION_NAMES: Final[tuple[str, str, str]] = (
+    "CONFIRMED_EMS_COMMIT",
+    "AUTHORITY_PATH",
+    "CONFIRMED_AUTHORITY_BLOB",
+)
+APPLICABILITY_FAMILY: Final[tuple[str, str, str]] = (
+    "APPLICABILITY_EMS_COMMIT",
+    "APPLICABILITY_AUTHORITY_PATH",
+    "APPLICABILITY_AUTHORITY_BLOB",
+)
+PLANTED_TRIPLE: Final[tuple[str, str, str]] = (
+    "0123456789abcdef0123456789abcdef01234567",
+    "registry/planted_applicability_authority.json",
+    "fedcba9876543210fedcba9876543210fedcba98",
+)
+RETIRED_HEADING: Final[str] = "# WSPLIT-01 retirement record (Phase 67)"
+VERIFY_FIRST_HEADING: Final[str] = "## Verify-first condition"
+SUPERSEDED_PROSE_HEADING: Final[str] = "## Superseded prose"
+
+
+def _record_facts() -> tuple[str, ...]:
+    """The `## Facts` lines of the retirement record, in order, from literals and the digest."""
+    return (
+        "retired: WSPLIT-01",
+        "retired_by: v6.6 start ruling Q7; Phase 67",
+        f"pin_commit: {NEW_COMMIT}",
+        f"pin_path: {NEW_PATH}",
+        f"pin_blob: {NEW_BLOB}",
+        "pin_source: src/hayes_verify/run_service_request.py EMS_PIN_2_0_3",
+        "governs: control selection (CONFIRMED_*, stage 2) and applicability (APPLICABILITY_*)",
+        "profile: docs/run_service/RUN_SERVICE_APPROVED_PROFILE_2_0_3.json",
+        "profile_digest: " + request_contract.APPROVED_PROFILE_DIGEST,
+        f"superseded_commit: {OLD_COMMIT}",
+        f"superseded_path: {OLD_PATH}",
+        f"superseded_blob: {OLD_BLOB}",
+        "superseded_stop: SVC_EMS_PIN_SUPERSEDED",
+        "demo1a_constants: unchanged at 62a8955 (DEMO-1A history, D67-04)",
+        f"history_record: {HISTORY_RECORD} (unedited, D67-08)",
+    )
+
+
+def _assignments(tree: ast.Module) -> dict[str, list[ast.expr]]:
+    """Every value assigned to a plain name anywhere in `tree`, by name."""
+    found: dict[str, list[ast.expr]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            if node.value is not None:
+                found.setdefault(node.target.id, []).append(node.value)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    found.setdefault(target.id, []).append(node.value)
+    return found
+
+
+def _is_pin_index(value: ast.expr, index: int) -> bool:
+    return (
+        isinstance(value, ast.Subscript)
+        and isinstance(value.value, ast.Name)
+        and value.value.id == PIN_SOURCE
+        and isinstance(value.slice, ast.Constant)
+        and type(value.slice.value) is int
+        and value.slice.value == index
+    )
+
+
+def one_pin_problems(source: str) -> list[str]:
+    """R67-03: `EMS_PIN_2_0_3` is assigned once, as a tuple of three strings, and each of the six
+    live names is assigned once, as `EMS_PIN_2_0_3[i]`. One problem string per failed name."""
+    assigned = _assignments(ast.parse(source))
+    problems: list[str] = []
+    pin = assigned.get(PIN_SOURCE, [])
+    if not (
+        len(pin) == 1
+        and isinstance(pin[0], ast.Tuple)
+        and len(pin[0].elts) == 3
+        and all(
+            isinstance(item, ast.Constant) and type(item.value) is str for item in pin[0].elts
+        )
+    ):
+        problems.append(f"{PIN_SOURCE} is not assigned once as a tuple of three strings")
+    for name, index in DERIVED_NAMES.items():
+        values = assigned.get(name, [])
+        if not (len(values) == 1 and _is_pin_index(values[0], index)):
+            problems.append(f"{name} is not {PIN_SOURCE}[{index}]")
+    return problems
+
+
+def pin_string_counts(source: str) -> dict[str, int]:
+    """How many string constants of `source` equal each 2.0.3 value."""
+    nodes = [node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Constant)]
+    return {
+        value: sum(1 for node in nodes if node.value == value)
+        for value in (NEW_COMMIT, NEW_PATH, NEW_BLOB)
+    }
+
+
+def _planted_namespace() -> dict:
+    """The request module's source with the 2.0.3 triple replaced by `PLANTED_TRIPLE`, exec'd in
+    a fresh namespace in memory; the imported module and every file are left as they are."""
+    source = _text(REQUEST_SOURCE_PATH)
+    for old, new in zip((NEW_COMMIT, NEW_PATH, NEW_BLOB), PLANTED_TRIPLE, strict=True):
+        assert source.count(f'"{old}"') == 1, old
+        source = source.replace(f'"{old}"', f'"{new}"')
+    namespace: dict = {"__name__": "planted_run_service_request"}
+    code = compile(source, "<planted run_service_request>", "exec")
+    exec(code, namespace)  # noqa: S102 -- R67-03 rebinding leg, in memory only
+    return namespace
+
+
+def _superseded_citation() -> list[dict[str, str]]:
+    return [
+        {
+            "blob": request_contract.SUPERSEDED_AUTHORITY_BLOB,
+            "ems_commit": request_contract.SUPERSEDED_EMS_COMMIT,
+            "path": request_contract.SUPERSEDED_AUTHORITY_PATH,
+        }
+    ]
+
+
+def test_one_2_0_3_pin_governs_control_selection_and_applicability() -> None:
+    """SC3 / R67-03: one source, read by both families. Leg 1 (AST): the six live names derive
+    from `EMS_PIN_2_0_3` and each 2.0.3 string occurs once. Leg 2 (behaviour): a 2.0.3 request
+    passes stage 2 and the entry's citation check accepts the 2.0.3 records and refuses the
+    superseded set. Leg 3 (rebinding): a planted triple moves both families together."""
+    source = _text(REQUEST_SOURCE_PATH)
+    assert one_pin_problems(source) == []
+    assert pin_string_counts(source) == {NEW_COMMIT: 1, NEW_PATH: 1, NEW_BLOB: 1}
+    live = (NEW_COMMIT, NEW_PATH, NEW_BLOB)
+    assert getattr(request_contract, PIN_SOURCE) == live
+    assert tuple(getattr(request_contract, n) for n in CONTROL_SELECTION_NAMES) == live
+    assert tuple(getattr(request_contract, n) for n in APPLICABILITY_FAMILY) == live
+    # Leg 2: control selection (stage 2) and applicability (the entry's citation check).
+    new_request = _request(NEW_COMMIT, NEW_PATH, NEW_BLOB)
+    assert request_contract.check_profile_and_control_set(new_request) is None
+    old_request = _request(OLD_COMMIT, NEW_PATH, NEW_BLOB)
+    assert request_contract.check_profile_and_control_set(old_request) == SUPERSEDED
+    assert _wanted() == [{"blob": NEW_BLOB, "ems_commit": NEW_COMMIT, "path": NEW_PATH}]
+    records = _pinned_records()
+    assert entry._pinned_records_bound(chain.record_bytes(records)) is True
+    superseded = copy.deepcopy(records)
+    for record in superseded.values():
+        record["applicability_rule_citations"] = _superseded_citation()
+    assert superseded != records
+    assert entry._pinned_records_bound(chain.record_bytes(superseded)) is False
+    # Leg 3: the module source with a planted triple, exec'd in memory.
+    planted = _planted_namespace()
+    assert planted[PIN_SOURCE] == PLANTED_TRIPLE
+    assert tuple(planted[n] for n in CONTROL_SELECTION_NAMES) == PLANTED_TRIPLE
+    assert tuple(planted[n] for n in APPLICABILITY_FAMILY) == PLANTED_TRIPLE
+    planted_request = _request(*PLANTED_TRIPLE)
+    assert planted["check_request"](planted_request) is None
+    assert planted["check_profile_and_control_set"](planted_request) is None
+    assert request_contract.check_profile_and_control_set(planted_request) == (
+        "SVC_EMS_PIN_MISMATCH"
+    )
+    assert getattr(request_contract, PIN_SOURCE) == live
+
+
+def test_the_one_pin_derivation_is_load_bearing() -> None:
+    """One derived name re-literalised in an in-memory copy of the source gives exactly one AST
+    problem, and its 2.0.3 string then occurs twice; nothing is written."""
+    source = _text(REQUEST_SOURCE_PATH)
+    assert one_pin_problems(source) == []
+    derived = "CONFIRMED_EMS_COMMIT: Final[str] = EMS_PIN_2_0_3[0]"
+    assert source.count(derived) == 1
+    literal = source.replace(derived, f'CONFIRMED_EMS_COMMIT: Final[str] = "{NEW_COMMIT}"')
+    assert literal != source
+    assert one_pin_problems(literal) == ["CONFIRMED_EMS_COMMIT is not EMS_PIN_2_0_3[0]"]
+    assert pin_string_counts(literal)[NEW_COMMIT] == 2
+    assert one_pin_problems(source) == []
+
+
+def _facts(text: str) -> list[str]:
+    lines = text.split("\n")
+    assert lines.count("## Facts") == 1, lines.count("## Facts")
+    body: list[str] = []
+    for line in lines[lines.index("## Facts") + 1 :]:
+        if line.startswith(("## ", "# ")):
+            break
+        if line.strip():
+            body.append(line)
+    return body
+
+
+def _history_blob(rev: str) -> bytes:
+    return subprocess.run(
+        ["git", "show", f"{rev}:{HISTORY_RECORD}"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        check=True,
+    ).stdout
+
+
+def test_the_wsplit_retirement_record_states_the_retirement() -> None:
+    """SC3 / R67-09 / D67-08: the record's facts, in order; it cites checkpoint 2 and C67-P,
+    keeps the verify-first condition with the EVER-01 record, and the history record is
+    byte-unchanged since P0."""
+    assert RETIRED_RECORD_PATH.is_file(), RETIRED_RECORD_PATH
+    data = RETIRED_RECORD_PATH.read_bytes()
+    assert b"\r" not in data
+    text = data.decode("utf-8")
+    lines = text.split("\n")
+    assert lines[0] == RETIRED_HEADING
+    assert _facts(text) == list(_record_facts())
+    assert C67_R2 in text
+    assert C67_P in text
+    assert HISTORY_RECORD in text
+    assert lines.count(VERIFY_FIRST_HEADING) == 1
+    assert lines.count(SUPERSEDED_PROSE_HEADING) == 1
+    assert EVER01_RECORD in text
+    assert (REPO_ROOT / EVER01_RECORD).is_file()
+    head = hashlib.sha256(_history_blob("HEAD")).hexdigest()
+    assert head == hashlib.sha256(_history_blob(P0)).hexdigest()
+    assert head == hashlib.sha256((REPO_ROOT / HISTORY_RECORD).read_bytes()).hexdigest()

@@ -54,6 +54,7 @@ from hayes_verify.run_service_request import (
     REFUSAL_CODES,
     REQUEST_REFUSAL_CODES,
     SCOPE_FIELDS,
+    SUPERSEDED_EMS_COMMIT,
     SVC_AUTHORIZATION_ABSENT,
     SVC_AUTHORIZATION_ALREADY_CONSUMED,
     SVC_AUTHORIZATION_EXPIRED,
@@ -463,7 +464,8 @@ def test_ems_authority_supplied_as_the_authorization_is_refused() -> None:
         "authority_blob": CONFIRMED_AUTHORITY_BLOB,
     }
     basis = json.loads(COUNTS_PATH.read_text(encoding="utf-8"))["applicability_basis"]
-    assert basis["ems_pin"] == CONFIRMED_EMS_COMMIT
+    # D67-04: the demo3 counts basis is DEMO-1A history at the superseded commit.
+    assert basis["ems_pin"] == SUPERSEDED_EMS_COMMIT
     own_pin = copy.deepcopy(VALID_REQUEST["ems_authority_pin"])
     validator = Draft202012Validator(SCHEMA)
     for label, supplied in (("triple", triple), ("basis", basis), ("own_pin", own_pin)):
@@ -705,8 +707,9 @@ def test_a_fully_valid_request_is_accepted() -> None:
 
 
 def test_all_refusal_codes_are_pairwise_distinct_and_equal_their_names() -> None:
-    assert len(REFUSAL_CODES) == 21
-    assert len(set(REFUSAL_CODES)) == 21
+    # Phase 67 (D67-05): 22 with SVC_EMS_PIN_SUPERSEDED.
+    assert len(REFUSAL_CODES) == 22
+    assert len(set(REFUSAL_CODES)) == 22
     assert REFUSAL_CODES == (
         REQUEST_REFUSAL_CODES + PROFILE_REFUSAL_CODES + AUTHORIZATION_REFUSAL_CODES
     )

@@ -889,14 +889,15 @@ def _p67_run_id_2(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
 
 
 def _p67_manifest_sha_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
-    """The clean manifest sha (identity, ledger, replay, store_sealed): the clean run's
-    `manifest.json`, which must be the canonical bytes of store_sealed's own `_manifest`."""
+    """The clean manifest sha (identity, ledger, replay, store_sealed) and, X67-11, its length
+    (store_sealed): the clean run's `manifest.json`, which must be the canonical bytes of
+    store_sealed's own `_manifest`."""
     store_root, repository_root = _case(work)
     run_id = _run_id_of(_run(store_root, repository_root).get("run_id"), "manifest_sha_1")
     data = (store_root / "runs" / run_id / "manifest.json").read_bytes()
     if chain.record_bytes(store_sealed_tests._manifest()) != data:
         raise ProducerError("manifest_sha_1: the run's manifest is not store_sealed's _manifest")
-    return {"manifest_sha256": _sha(data)}
+    return {"manifest_sha256": _sha(data), "manifest_length": str(len(data))}
 
 
 def _p67_sealed_record_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
@@ -1206,7 +1207,8 @@ def regenerate(work: Path, patch: pytest.MonkeyPatch, *, derived: bool = True) -
 def _derived_value(values: dict, site: dict) -> str:
     """67-09: a DERIVED_67 site's value from its producer's scenario key (a STOP otherwise)."""
     value = values[site["producer"]].get(site["key"])
-    pattern = r"SVC-[0-9a-f]{64}" if site["key"] == "run_id" else r"[0-9a-f]{64}"
+    patterns = {"run_id": r"SVC-[0-9a-f]{64}", "manifest_length": r"[0-9]+"}
+    pattern = patterns.get(site["key"], r"[0-9a-f]{64}")
     if type(value) is not str or re.fullmatch(pattern, value) is None:
         raise ProducerError(f"{site['path']}:{site['line']}: no value from {site['producer']}")
     return value
@@ -1607,6 +1609,7 @@ _BOUND_TEST: Final[str] = "test_each_bound_field_changes_the_identity_end_to_end
 _RULE_TEST: Final[str] = "test_fixture_run_ids_do_not_move_under_the_target_rule"
 _R1: Final[str] = "p67_run_id_1"
 _M1: Final[str] = "p67_manifest_sha_1"
+_CML: Final[str] = "CLEAN_MANIFEST_LENGTH: Final[int] = "
 _C: Final[str] = "p67_crash_digest_"
 _SN: Final[str] = "SEAL_RESEALED_SHA256"
 _FF: Final[str] = "FRESH_FAILED_ENVELOPES"
@@ -1615,7 +1618,8 @@ _XE: Final[str] = "EXTRA_SEAL_ENVELOPES"
 _XN: Final[str] = "EXTRA_SEAL_NEXT"
 # One site per moving line of 67-PREREG.md § Derived literals (`67-09-sites.py` checks the list):
 # run ids, the clean manifest sha, the terminal unit record and the crash matrix's other
-# terminal-record digests. The crash-matrix key names the asserting scenario (`_g2_scenario`).
+# terminal-record digests, plus X67-11's CLEAN_MANIFEST_LENGTH (a pre-registration miss, RESEARCH
+# § 5.4). The crash-matrix key names the asserting scenario (`_g2_scenario`).
 DERIVED_67: Final[tuple[Derived67, ...]] = (
     Derived67(CRASH, "BASELINE_RUN_ID", _BR, _DFCE, _E, 1, _R1, "run_id"),
     Derived67(CRASH, "SEAL_ENVELOPES", _Q8, _D30A, _EC, 1, _C + "1", "seal:input"),
@@ -1680,6 +1684,8 @@ DERIVED_67: Final[tuple[Derived67, ...]] = (
     Derived67(RESUME, "RUN_ID", _RI, _DFCE, _E, 1, _R1, "run_id"),
     Derived67(SINGLE_USE, "BASELINE_RUN_ID", _BR, _DFCE, _E, 1, _R1, "run_id"),
     Derived67(STORE_SEALED, "CLEAN_MANIFEST_SHA256", _Q4, _D33D, _E, 1, _M1, "manifest_sha256"),
+    # X67-11: the clean manifest's length beside its digest (67-PREREG.md does not list it).
+    Derived67(STORE_SEALED, "CLEAN_MANIFEST_LENGTH", _CML, "1513", "", 1, _M1, "manifest_length"),
     Derived67(
         TERMINAL_TESTS, "SEALED_RECORD_SHA256", _Q4, _L991, _E, 1, "p67_sealed_record_1",
         "terminal_sha256",
@@ -1720,7 +1726,7 @@ class Site67(NamedTuple):
     derived: Derived67 | None = None
 
 
-# R67-06: the 49 Phase 64 sites re-keyed by value identity at START_COMMIT_67, then the 50
+# R67-06: the 49 Phase 64 sites re-keyed by value identity at START_COMMIT_67, then the 51
 # DERIVED_67 sites (67-09); W02 is the whole output X02 and W01 (X01) a whole output expected
 # unchanged (R67-08).
 OUTPUTS_67: Final[tuple[Site67, ...]] = tuple(
@@ -2382,8 +2388,8 @@ def test_two_regenerations_are_byte_identical(regenerations: tuple[dict, dict]) 
     assert sorted(first["files"]) == sorted(set(_WHOLE_OWNER) | set(module_paths()))
     # 67-09: the derived-literal producers are deterministic too, one value per DERIVED_67 site.
     assert first["derived"] == second["derived"]
-    assert len(first["derived"]) == len(DERIVED_67) == 50
-    assert len({(s["path"], s["line"]) for s in first["derived"]}) == 50
+    assert len(first["derived"]) == len(DERIVED_67) == 51
+    assert len({(s["path"], s["line"]) for s in first["derived"]}) == 51
     assert {s["producer"] for s in first["derived"]} == set(PRODUCERS_67)
 
 
@@ -2743,7 +2749,7 @@ def test_the_no_site_read_check_covers_the_phase_67_producers() -> None:
         name: [] for name in sources
     }
     added = sorted({site.constant for site in DERIVED_67} - {site.constant for site in OUTPUTS})
-    assert len(added) == 11
+    assert len(added) == 12
     for name in added:
         planted = (
             "def _p67_planted(work, patch, values):\n"

@@ -106,3 +106,19 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Amend 67-11, re-measure in C67-A (Recommended)`; `Fix in the harness first`; `Stop the phase`.
 
 **Selected (verbatim):** "Amend 67-11, re-measure in C67-A (Recommended)" -- "Add tests/test_ems_v2_output_regen.py to 67-11 for this one test only. Its disarm leg compares the problem list itself, not the truncated repr, with the expected strings re-measured by script on the applied tree (no typed value). It lands in the same C67-A commit as the 13 applied files, so the tree is green at that commit. The leg must still fail when disarmed. Then 67-11 re-runs in full."
+
+## X67-14 -- the stale tree term at :2443 of test_the_admission_chain_is_load_bearing (67-11 STOP 2; nothing committed)
+
+**Question (verbatim):** "67-11 STOP 2. The X67-13 edit works: the disarm leg now compares the problem list, and an armed-chain control fails at that assertion. But the same test, test_the_admission_chain_is_load_bearing, fails later at tests/test_ems_v2_output_regen.py:2443: `assert chained[CRASH] == _tree_bytes(CRASH) == _blob(edc, CRASH)`. After --apply67 the tree's crash matrix is the X07 bytes (d4f7bdc7), not edc's (3b472071), so the `_tree_bytes(CRASH)` term is stale in the same way. The executor evaluated every later statement of the test in memory: all hold except that term, and `_tree_bytes(CRASH)` equals the Phase 67 step's output. Tree equality is already enforced at :2429 by the call to test_every_admitted_output_equals_a_fresh_regeneration. Nothing is committed; the 13 outputs plus the harness edit are in the tree. How should :2443 go?"
+
+**Options offered, in order:** `Re-point to the Phase 67 step (Recommended)`; `Drop the tree term only`; `Stop the phase`.
+
+**Selected (verbatim):** "Re-point to the Phase 67 step (Recommended)" -- "Extend X67-13 to :2443 in the same test: keep `chained[CRASH] == _blob(edc, CRASH)`, and assert the tree's crash matrix equals the Phase 67 step's output for CRASH (and differs from chained), using existing harness functions; no value typed. Lands in C67-A; 67-11 re-runs in full."
+
+## X67-15 -- 67-11 PROTECTED_UNCHANGED and the 3 pre-existing scripts/ paths (asked with X67-14)
+
+**Question (verbatim):** "Also from 67-11: its Task 1 check `git diff --quiet -- docs/ems_v2 docs/demo1a docs/demo1b docs/demo3 scripts tests/fixtures` prints PROTECTED_DIFFERS, only because 3 tracked scripts/ files were already modified before Phase 67 (Build-Wave2DPriority2RemainingBacklog.ps1, Protect-HayesVerifyDefaultBranch.ps1, build_priority2_remaining_backlog.py; in the conversation-start git status, sha256 unchanged). Every other protected path, W01 and the R67-08 files are unchanged. How is the check read?"
+
+**Options offered, in order:** `Exempt the 3, as X67-02 (Recommended)`; `Treat as a STOP`.
+
+**Selected (verbatim):** "Exempt the 3, as X67-02 (Recommended)" -- "PROTECTED_UNCHANGED passes if the only differences are those 3 pre-existing scripts/ paths with porcelain lines and sha256 unchanged from the 67-11 start; disclosed in the SUMMARY; applies to 67-11 and 67-12."

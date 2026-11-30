@@ -408,3 +408,65 @@ None.
   `67-09-disarm-task1.txt`, `67-09-regen1.txt`, `67-09-regen.txt`, `67-09-regen-exit.txt`,
   `67-09-out/regen.json`, `67-09-prereg2.txt`, `67-09-cand.txt`, `67-09-judge.txt`,
   `67-09-readers.txt`, `67-09-collect.txt`, `67-09-shards.txt` and `67-09-lint.txt`.
+
+## Addendum (X67-11)
+
+**A pre-registration miss, closed by ruling.** 67-PREREG.md § Derived literals lists hex values and
+run ids only, so it missed `tests/test_run_service_store_sealed.py:67`
+`CLEAN_MANIFEST_LENGTH: Final[int] = 1513`. RESEARCH § 5.4 recorded that length as one that "stays".
+It moves: the clean manifest is now 1516 bytes (Findings above). The developer ruled X67-11 in the
+orchestrator's own AskUserQuestion (`67-EXECUTE-RULINGS.md`, committed alone at
+`fcae0893c0709acdd936f60de2f301fde7e62947`). The selection, verbatim: "Add a site before 67-10
+(Recommended)". Nothing here rules; this addendum carries out that selection.
+
+- **Commit.** C67-G2b `17984620d323b8627262bcfa9914049e59733714` `test(67-09): regen harness
+  CLEAN_MANIFEST_LENGTH derived site (X67-11, R67-06)`. Name-status: `M tests/test_ems_v2_output_regen.py`
+  only, no deletions. The harness sha256 is
+  `81c96e6c7421ee124b94316fe61408935d6195bf1391c0e8cae6c06a1067f032`: 3053 lines, LF, no CR, no line
+  over 100 columns. `tests/suite_shards.json` is unchanged, because the harness still collects 25
+  nodes.
+- **Change.**
+  - One `DERIVED_67` site: `STORE_SEALED`, `CLEAN_MANIFEST_LENGTH`, prefix
+    `CLEAN_MANIFEST_LENGTH: Final[int] = `, old literal `1513`, position 1, producer
+    `p67_manifest_sha_1`, key `manifest_length`.
+  - `_p67_manifest_sha_1` also returns `str(len(data))` of the `manifest.json` it produces. That is
+    the same bytes it already checks against store_sealed's own `_manifest`.
+  - `_derived_value` accepts `[0-9]+` for that key.
+  - The new constant name makes the added no-site-read names 12 (was 11), and the derived count 51
+    (was 50).
+  - No new value is typed. `1513` is the START_COMMIT_67 old value, which the resolver checks
+    against the bytes.
+  - The edit was made by `67-09b-edit.py` (sha256 `36137426...06fd4b`): count-checked exact
+    replacements, bytes I/O.
+- **Hand-revert.** Fresh HEAD bytes are in `$SCRATCH/67-09b-test_ems_v2_output_regen.py.before.bytes`
+  and `$SCRATCH/67-09b-suite_shards.json.before.bytes`, each `cmp`-equal to `git show HEAD:` at the
+  start. They were not used.
+- **Coverage.** `67-09b-sites.py --check` (sha256 `a9f6370f...dc614`) is `67-09-sites.py` with the one
+  X67-11 line added to the required list. It asserts that line's text at START_COMMIT_67.
+  - REQUIRED 51; `OUTPUTS_67` 100; DERIVED 51, RESOLVED 51; MISSING 0, EXTRA 0, DIFFER 0.
+  - FAMILIES: crash_digest 36, manifest_sha 5, run_id 9, sealed_record 1. Producers: 20, none
+    unregistered.
+  - Last line `SITES_COVERED`.
+- **Produced value.** `regen.json` from the harness script (`--work`/`--out` in SCRATCH, `EXIT=0`)
+  gives `X17 tests/test_run_service_store_sealed.py 67 p67_manifest_sha_1 manifest_length 1513 -> 1516`.
+  The other 50 derived values are identical to the 67-09 run. `67-09-prereg2.py` still prints
+  `PREREG2_VALUES_SAME`, with DERIVED 51 and DERIVED_MOVED 51.
+- **Harness.** `PYTEST_EXIT=0`, `25 passed in 79.94s`, 0 FAILED. Mains power was on and 0 venv
+  python processes were running. `test_two_regenerations_are_byte_identical` PASSED with 51 derived
+  values.
+- **Disarm.** `67-09-disarm.py` on the C67-G2b bytes: `control: PASSED`,
+  `disarmed: AssertionError 'BASELINE_RUN_ID'`, `DISARM_OK`, ImportError/NameError/collection count
+  0.
+- **Lint.** Ruff on the harness only: `All checks passed!`. `test_lint_line_length_regression.py`:
+  `8 passed`.
+- **Candidate run and judge.**
+  - The run used the same 19 files: 452 s, `669 failed, 375 passed`, 1044 nodes. Judge: `JUDGE_OK`,
+    with RED_DERIVED 668, RED_X67_07 1, PREREG-2 DERIVED passed 1 (the same schema node as before)
+    and unregistered 0.
+  - Every node outcome is identical to the 67-09 run.
+  - `test_an_opened_run_binds_the_corpus_digest_in_its_manifest` is still DERIVED red, on
+    `assert 1516 == 1513`. Both of its literals (`:65` and `:67`) now have sites, so 67-11 can heal
+    it.
+- **Delta checks after the addendum commit.** PORC_SAME (268), REFS_SAME, CHECK66 `PROBLEMS 0`.
+  `git diff --name-only HEAD -- src tests schemas docs` shows only the X67-02 path. 0 venv python
+  processes. The new scratch scripts have 0 `../ems` tokens.

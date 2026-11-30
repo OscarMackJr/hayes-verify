@@ -198,3 +198,19 @@ The harness's admitted_ids_67 / halt_reasons_67 read this record.
 **Option selected (verbatim):** "Accept (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## X18 -- tests/test_run_service_terminal.py
+
+**Asked:** 2026-11-30, by the orchestrator's own AskUserQuestion, batch 4.
+
+**Question as asked (verbatim):** "X18, tests/test_run_service_terminal.py (packet section X18; DOUT-01, D67-07): 1 site(s) change (sealed_record 1), 38482 B sha256 f695b6a6 -> 38482 B sha256 9f1eea91; it turns green 1 node(s) listed below, red since C67-P. Coupling: none (every node listed is in this file). Accept the regenerated file, Keep old (file unchanged; the tree stays red on these nodes and the phase stops and routes to a gap plan, D67-03), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "67-11 writes exactly the edits of question X18 in 67-WOUT-EDITS.json with --apply67."
+- `Keep old` -- "The file stays byte-unchanged. The tree stays red on the 1 nodes named in this section, and under D67-03 the phase then stops and routes to a gap plan (R67-07)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (D67-03)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none

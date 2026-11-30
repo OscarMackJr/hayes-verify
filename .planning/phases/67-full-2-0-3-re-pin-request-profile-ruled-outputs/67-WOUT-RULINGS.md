@@ -134,3 +134,67 @@ The harness's admitted_ids_67 / halt_reasons_67 read this record.
 **Option selected (verbatim):** "Accept (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## X13 -- tests/test_run_service_ledger.py
+
+**Asked:** 2026-11-30, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "X13, tests/test_run_service_ledger.py (packet section X13; DOUT-01, D67-07): 3 site(s) change (run_id 1, manifest_sha 1, terminal_sha256 1), 26466 B sha256 1da9edb5 -> 26466 B sha256 47a0841b; it turns green 1 node(s) listed below, red since C67-P. Coupling: none (every node listed is in this file). Accept the regenerated file, Keep old (file unchanged; the tree stays red on these nodes and the phase stops and routes to a gap plan, D67-03), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "67-11 writes exactly the edits of question X13 in 67-WOUT-EDITS.json with --apply67."
+- `Keep old` -- "The file stays byte-unchanged. The tree stays red on the 1 nodes named in this section, and under D67-03 the phase then stops and routes to a gap plan (R67-07)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (D67-03)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## X15 -- tests/test_run_service_identity.py
+
+**Asked:** 2026-11-30, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "X15, tests/test_run_service_identity.py (packet section X15; DOUT-01, D67-07): 5 site(s) change (run_id 4, manifest_sha 1), 10158 B sha256 b526077c -> 10158 B sha256 37af0f34; it turns green 5 node(s) listed below, red since C67-P. Coupling: none (every node listed is in this file). Accept the regenerated file, Keep old (file unchanged; the tree stays red on these nodes and the phase stops and routes to a gap plan, D67-03), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "67-11 writes exactly the edits of question X15 in 67-WOUT-EDITS.json with --apply67."
+- `Keep old` -- "The file stays byte-unchanged. The tree stays red on the 5 nodes named in this section, and under D67-03 the phase then stops and routes to a gap plan (R67-07)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (D67-03)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## X16 -- tests/test_run_service_single_use.py
+
+**Asked:** 2026-11-30, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "X16, tests/test_run_service_single_use.py (packet section X16; DOUT-01, D67-07): 1 site(s) change (run_id 1), 18206 B sha256 756881f6 -> 18206 B sha256 aca467b9; it turns green 2 node(s) listed below, red since C67-P. Coupling: none (every node listed is in this file). Accept the regenerated file, Keep old (file unchanged; the tree stays red on these nodes and the phase stops and routes to a gap plan, D67-03), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "67-11 writes exactly the edits of question X16 in 67-WOUT-EDITS.json with --apply67."
+- `Keep old` -- "The file stays byte-unchanged. The tree stays red on the 2 nodes named in this section, and under D67-03 the phase then stops and routes to a gap plan (R67-07)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (D67-03)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## X17 -- tests/test_run_service_store_sealed.py
+
+**Asked:** 2026-11-30, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "X17, tests/test_run_service_store_sealed.py (packet section X17; DOUT-01, D67-07): 2 site(s) change (manifest_sha 1, manifest_length 1 (the X67-11 site)), 21542 B sha256 f96cdceb -> 21542 B sha256 6d1ec950; it turns green 2 node(s) listed below, red since C67-P. Coupling: none (every node listed is in this file). Accept the regenerated file, Keep old (file unchanged; the tree stays red on these nodes and the phase stops and routes to a gap plan, D67-03), or Stop?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "67-11 writes exactly the edits of question X17 in 67-WOUT-EDITS.json with --apply67."
+- `Keep old` -- "The file stays byte-unchanged. The tree stays red on the 2 nodes named in this section, and under D67-03 the phase then stops and routes to a gap plan (R67-07)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (D67-03)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none

@@ -74,3 +74,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Accept, covered by R66-C01..03 (Recommended)`; `Strict: treat as STOP`.
 
 **Selected (verbatim):** "Accept, covered by R66-C01..03 (Recommended)" -- "These three nodes count as pre-existing environmental reds under R66-C01..C03 for 67-06..67-12, but only while they also fail in BASE65 with the same cause. Any other unlisted red is still a STOP. Recorded as X67-09; the 67-06 commits stand."
+
+## X67-10 -- 67-07 acceptance count of 11 DERIVED applicability_pin nodes (asked after 67-07 completed, C67-T 2df4ee02fc, SUMMARY 4363b4fe1c)
+
+**Question (verbatim):** "67-07 is committed (C67-T 2df4ee02fc, SUMMARY 4363b4fe1c) and my own re-check is clean: 268 porcelain lines, PROBLEMS 0, nothing changed in src/schemas/scripts or either history record, and no test process left. One acceptance line in the plan fails as written, though. 67-07-PLAN.md:190 says failures in authorization / applicability_pin `test_the_*` / entry_sources must count 0. The measured count is 11. All 11 are applicability_pin nodes that 67-PREREG-2 classes DERIVED (I counted 11 such lines myself): the 10 `test_the_exact_type_check_is_load_bearing[*]` cases and `test_the_verify_applicability_binding_check_is_load_bearing`, all red since 67-06. The pattern `::test_the_` sweeps them in. Every SEMANTIC node in the three files passes, and authorization and entry_sources have 0 failures. Does 67-07 stand?"
+
+**Options offered, in order:** `Stands: 11 DERIVED, disclose (Recommended)`; `Hold 67-07, stop`.
+
+**Selected (verbatim):** "Stands: 11 DERIVED, disclose (Recommended)" -- "The acceptance line is read as 'no red here beyond 67-PREREG-2 DERIVED nodes'. The 11 DERIVED applicability_pin nodes are expected to heal in 67-08's regeneration. Recorded as X67-10; 67-08 dispatches."

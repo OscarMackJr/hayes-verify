@@ -368,6 +368,11 @@
           "old": "MANIFEST_SHA256: Final[str] = \"33d553febbae39c149530c9580597dcd61dc4e0ee24a86d2e8a81711efe1de57\""
         },
         {
+          "line": 489,
+          "new": "    assert _sha256(data) == \"37d28c23af69c038451680ba509e42b34c14042993610831d0536c293c95d137\"",
+          "old": "    assert _sha256(data) == \"f84d5f476793257f39ba7a1f2dc75999136916d881f902a37f324cf345dc55c0\""
+        },
+        {
           "line": 496,
           "new": "        \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\"",
           "old": "        \"06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd\""

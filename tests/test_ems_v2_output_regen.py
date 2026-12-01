@@ -102,6 +102,13 @@ START_COMMIT_67: Final[str] = "47de79251a061e1d98b2b797a1247b1843721f37"
 PH67: Final[str] = ".planning/phases/67-full-2-0-3-re-pin-request-profile-ruled-outputs"
 RULINGS_RECORD_67: Final[str] = PH67 + "/67-WOUT-RULINGS.md"
 EDITS_TABLE_67: Final[str] = PH67 + "/67-WOUT-EDITS.json"
+# X67-17 / X67-18: the ids whose CP3 question is asked again. Their sections in RULINGS_RECORD_67
+# never admit; only the committed re-ask record RULINGS_REASK_67 rules them, and it must cite the
+# sha256 of the committed packet addendum PACKET_REASK_67 on its one REASK_PACKET_LINE.
+REASK_IDS_67: Final[frozenset[str]] = frozenset({"X13"})
+RULINGS_REASK_67: Final[str] = PH67 + "/67-WOUT-RULINGS-X13R.md"
+PACKET_REASK_67: Final[str] = PH67 + "/67-WOUT-PACKET-X13R.md"
+REASK_PACKET_LINE: Final[str] = "**Packet addendum sha256:** "
 NEWGOLD: Final[str] = "docs/ems_v2/ems_v2_run_service_package_golden.json"
 TERMINAL_GOLDEN: Final[str] = "docs/run_service/TERMINAL_RECORD_GOLDEN.json"
 NETBLOCK_FLAG: Final[str] = "_hayes_verify_aa4_netblock_installed"
@@ -891,13 +898,22 @@ def _p67_run_id_2(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
 def _p67_manifest_sha_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
     """The clean manifest sha (identity, ledger, replay, store_sealed) and, X67-11, its length
     (store_sealed): the clean run's `manifest.json`, which must be the canonical bytes of
-    store_sealed's own `_manifest`."""
+    store_sealed's own `_manifest`. X67-17: also the digest of the clean run's consumption record
+    (ledger), which must name that run's id and manifest digest."""
     store_root, repository_root = _case(work)
     run_id = _run_id_of(_run(store_root, repository_root).get("run_id"), "manifest_sha_1")
     data = (store_root / "runs" / run_id / "manifest.json").read_bytes()
     if chain.record_bytes(store_sealed_tests._manifest()) != data:
         raise ProducerError("manifest_sha_1: the run's manifest is not store_sealed's _manifest")
-    return {"manifest_sha256": _sha(data), "manifest_length": str(len(data))}
+    consumed = store_root / "consumed" / f"{VALID_AUTHORIZATION['authorization_id']}.json"
+    record = json.loads(consumed.read_bytes().decode("utf-8"))
+    if (record.get("run_id"), record.get("manifest_sha256")) != (run_id, _sha(data)):
+        raise ProducerError("manifest_sha_1: the consumption record is not the clean run's")
+    return {
+        "manifest_sha256": _sha(data),
+        "manifest_length": str(len(data)),
+        "consumed_sha256": _sha(consumed.read_bytes()),
+    }
 
 
 def _p67_sealed_record_1(work: Path, patch: pytest.MonkeyPatch, values: dict) -> dict:
@@ -1610,6 +1626,7 @@ _RULE_TEST: Final[str] = "test_fixture_run_ids_do_not_move_under_the_target_rule
 _R1: Final[str] = "p67_run_id_1"
 _M1: Final[str] = "p67_manifest_sha_1"
 _CML: Final[str] = "CLEAN_MANIFEST_LENGTH: Final[int] = "
+_CSD: Final[str] = '    assert _sha256(data) == "'
 _C: Final[str] = "p67_crash_digest_"
 _SN: Final[str] = "SEAL_RESEALED_SHA256"
 _FF: Final[str] = "FRESH_FAILED_ENVELOPES"
@@ -1686,6 +1703,12 @@ DERIVED_67: Final[tuple[Derived67, ...]] = (
     Derived67(STORE_SEALED, "CLEAN_MANIFEST_SHA256", _Q4, _D33D, _E, 1, _M1, "manifest_sha256"),
     # X67-11: the clean manifest's length beside its digest (67-PREREG.md does not list it).
     Derived67(STORE_SEALED, "CLEAN_MANIFEST_LENGTH", _CML, "1513", "", 1, _M1, "manifest_length"),
+    # X67-17: the ledger's consumed-record digest (67-PREREG.md does not list it).
+    Derived67(
+        LEDGER, _LEDGER_TEST, _CSD,
+        "f84d5f476793257f39ba7a1f2dc75999136916d881f902a37f324cf345dc55c0",
+        _E, 1, _M1, "consumed_sha256",
+    ),
     Derived67(
         TERMINAL_TESTS, "SEALED_RECORD_SHA256", _Q4, _L991, _E, 1, "p67_sealed_record_1",
         "terminal_sha256",
@@ -1726,7 +1749,7 @@ class Site67(NamedTuple):
     derived: Derived67 | None = None
 
 
-# R67-06: the 49 Phase 64 sites re-keyed by value identity at START_COMMIT_67, then the 51
+# R67-06: the 49 Phase 64 sites re-keyed by value identity at START_COMMIT_67, then the 52
 # DERIVED_67 sites (67-09); W02 is the whole output X02 and W01 (X01) a whole output expected
 # unchanged (R67-08).
 OUTPUTS_67: Final[tuple[Site67, ...]] = tuple(
@@ -1925,6 +1948,51 @@ def committed_67() -> tuple[str | None, bytes | None]:
     return (None if record is None else record.decode("utf-8")), _blob("HEAD", EDITS_TABLE_67)
 
 
+def committed_reask_67() -> tuple[str | None, bytes | None]:
+    """X67-18: (re-ask record text, packet addendum bytes) at HEAD; None for an absent one."""
+    reask = _blob("HEAD", RULINGS_REASK_67)
+    return (None if reask is None else reask.decode("utf-8")), _blob("HEAD", PACKET_REASK_67)
+
+
+def _without_sections_67(text: str, ids: frozenset[str]) -> str:
+    """`text` without the `## X<nn> -- <path>` sections of `ids` (heading up to the next `## `)."""
+    kept, dropping = [], False
+    for line in text.split("\n"):
+        if line.startswith("## "):
+            match = re.match(SECTION_HEADING_67, line.rstrip("\r"))
+            dropping = match is not None and match.group(1) in ids
+        if not dropping:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def reasked_67(
+    record: str, reask: str | None, packet: bytes | None
+) -> tuple[set[str], list[str]]:
+    """X67-18: (admitted ids, halt reasons) of the Phase 67 record with the REASK_IDS_67 sections
+    replaced by the re-ask record. The record's own sections of those ids never admit and never
+    halt; while the re-ask record is absent, or names no such id, that id is not admitted.
+    RecordError unless the re-ask record has exactly one REASK_PACKET_LINE citing the sha256 of
+    the committed addendum `packet`, and only sections of REASK_IDS_67, each at most once."""
+    ids = REASK_IDS_67
+    base = _without_sections_67(record, ids)
+    admitted, halts = admitted_ids_67(base), halt_reasons_67(base)
+    if reask is None:
+        return admitted, halts
+    cited = [
+        line.rstrip("\r")[len(REASK_PACKET_LINE) :]
+        for line in reask.split("\n")
+        if line.startswith(REASK_PACKET_LINE)
+    ]
+    if len(cited) != 1:
+        raise RecordError(f"the re-ask record has {len(cited)} packet addendum lines, not 1")
+    if packet is None or cited[0] != f"`{_sha(packet)}`":
+        raise RecordError("the re-ask record does not cite the committed packet addendum")
+    kinds = {qid: QUESTION_KINDS_67[qid] for qid in sorted(ids)}
+    admitted |= _admitted_ids(reask, SECTION_HEADING_67, kinds, "Phase 67 re-ask", PATH_OF_67)
+    return admitted, halts + halt_reasons_67(reask)
+
+
 def presence_67_problems(record: str | None, raw: bytes | None) -> list[str]:
     """R67-06: the record and the edits table are both committed or both absent."""
     if (record is None) != (raw is None):
@@ -1967,7 +2035,7 @@ def phase_67_step(
     if problems or record is None or raw is None:
         return dict(pre), problems
     try:
-        admitted = admitted_ids_67(record)
+        admitted, _halts = reasked_67(record, *committed_reask_67())  # X67-18
         table = edits_table_67(raw)
         emitted = edits_table_67(emit_67_bytes(fresh))
     except (RecordError, TableError, NoOpEdit, SiteMismatch) as exc:
@@ -2307,7 +2375,11 @@ def _main_apply67(ids: list[str], work_dir: Path) -> int:
         reason = "; ".join(absent) or "no committed Phase 67 record and edits table"
         print(f"refused: {reason}", file=sys.stderr)
         return 3
-    halts = halt_reasons_67(record)
+    try:
+        admitted, halts = reasked_67(record, *committed_reask_67())  # X67-18
+    except RecordError as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 3
     if halts:
         print(
             "refused: the committed Phase 67 record halts (D67-03): " + "; ".join(halts),
@@ -2315,7 +2387,6 @@ def _main_apply67(ids: list[str], work_dir: Path) -> int:
         )
         return 3
     try:
-        admitted = admitted_ids_67(record)
         table = edits_table_67(raw)
     except (RecordError, TableError, NoOpEdit) as exc:
         print(f"refused: {exc}", file=sys.stderr)
@@ -2388,8 +2459,8 @@ def test_two_regenerations_are_byte_identical(regenerations: tuple[dict, dict]) 
     assert sorted(first["files"]) == sorted(set(_WHOLE_OWNER) | set(module_paths()))
     # 67-09: the derived-literal producers are deterministic too, one value per DERIVED_67 site.
     assert first["derived"] == second["derived"]
-    assert len(first["derived"]) == len(DERIVED_67) == 51
-    assert len({(s["path"], s["line"]) for s in first["derived"]}) == 51
+    assert len(first["derived"]) == len(DERIVED_67) == 52
+    assert len({(s["path"], s["line"]) for s in first["derived"]}) == 52
     assert {s["producer"] for s in first["derived"]} == set(PRODUCERS_67)
 
 
@@ -3007,6 +3078,152 @@ def test_the_phase_67_record_and_table_are_both_present_or_both_absent() -> None
     assert phase_67_step(pre, {}, "# record\n", None) == (pre, only_record)
     assert phase_67_step(pre, {}, None, b"{}") == (pre, only_table)
     assert phase_67_step(pre, {}, None, None) == (pre, [])
+
+
+# X67-18: the re-ask record binding. A packet stand-in and a re-ask record built like the
+# answered Phase 67 records above, citing the stand-in's sha256 on its one packet line.
+_REASK_PACKET: Final[bytes] = b"# packet addendum stand-in\n"
+
+
+def _reask_record_67(labels: dict[str, str], cited: str) -> str:
+    sections = _answered_record_67(labels).split("\n\n", 1)[1]
+    return f"# re-ask\n\n{REASK_PACKET_LINE}`{cited}`\n\n{sections}"
+
+
+def _refusal_67(call: Callable[[], object]) -> str:
+    try:
+        call()
+    except RecordError as exc:
+        return str(exc)
+    return "no refusal"
+
+
+def test_the_reask_record_rules_the_reask_ids() -> None:
+    """X67-18: X13's record section never admits; the re-ask record alone rules it."""
+    record = _answered_record_67(_ACCEPTED_67)
+    others = set(_IDS_67) - {"X13"}
+    cited = _sha(_REASK_PACKET)
+    assert reasked_67(record, None, None) == (others, [])
+    assert reasked_67(record, None, _REASK_PACKET) == (others, [])
+    for label, admitted, halts in (
+        ("Accept (Recommended)", set(_IDS_67), []),
+        ("Keep old", others, ["Keep old"]),
+        ("Stop", others, ["Stop"]),
+        (NOT_RULED, others, [NOT_RULED]),
+    ):
+        reask = _reask_record_67({"X13": label}, cited)
+        assert reasked_67(record, reask, _REASK_PACKET) == (admitted, halts), label
+    unanswered = f"# re-ask\n\n{REASK_PACKET_LINE}`{cited}`\n"
+    assert reasked_67(record, unanswered, _REASK_PACKET) == (others, [])
+    # The record's own X13 section is replaced, whatever it selected.
+    kept = _answered_record_67({**_ACCEPTED_67, "X13": "Keep old"})
+    assert reasked_67(kept, None, None) == (others, [])
+    accept = _reask_record_67({"X13": "Accept"}, cited)
+    assert reasked_67(kept, accept, _REASK_PACKET) == (set(_IDS_67), [])
+    # The committed state: without a committed re-ask record X13 is not admitted, the rest is.
+    committed, _raw = committed_67()
+    reask, packet = committed_reask_67()
+    if committed is not None and reask is None:
+        assert reasked_67(committed, reask, packet)[0] == admitted_ids_67(committed) - {"X13"}
+    assert REASK_IDS_67 == frozenset({"X13"})
+
+
+def test_the_reask_record_is_refused_unless_well_formed() -> None:
+    record = _answered_record_67(_ACCEPTED_67)
+    cited = _sha(_REASK_PACKET)
+    accept = _reask_record_67({"X13": "Accept"}, cited)
+    section = accept.split("\n\n", 2)[2]
+    for reask, packet, reason in (
+        (accept + "\n" + section, _REASK_PACKET, "X13 has a second section"),
+        (_reask_record_67({"X07": "Accept"}, cited), _REASK_PACKET, "re-ask question id"),
+        (_reask_record_67({"X13": "Accept"}, "0" * 64), _REASK_PACKET, "does not cite"),
+        (accept, None, "does not cite"),
+        (accept, _REASK_PACKET + b" ", "does not cite"),
+        (accept.replace(REASK_PACKET_LINE, "**Packet:** "), _REASK_PACKET, "0 packet addendum"),
+        (f"{REASK_PACKET_LINE}`{cited}`\n" + accept, _REASK_PACKET, "2 packet addendum"),
+    ):
+        assert reason in _refusal_67(lambda r=reask, p=packet: reasked_67(record, r, p)), reason
+
+
+def test_apply67_plans_a_reask_id_only_under_its_reask_record(fresh: dict) -> None:
+    pre = _pre_67(fresh)
+    table = edits_table_67(emit_67_bytes(fresh))
+    assert "X13" in table and table["X13"]["path"] == LEDGER
+    record = _answered_record_67({qid: "Accept" for qid in table})
+    admitted, halts = reasked_67(record, None, None)
+    assert "X13" not in admitted and halts == []
+    stepped, problems = phase_67_step(pre, fresh, record, emit_67_bytes(fresh))
+    if committed_reask_67()[0] is None:
+        assert stepped[LEDGER] == pre[LEDGER] and problems == []
+    try:
+        apply_plan_67(["X13"], admitted, table, fresh, dict(pre), pre, halts=halts)
+        refused = "no refusal"
+    except ApplyRefused as exc:
+        refused = str(exc)
+    assert "is not admitted" in refused
+    reask = _reask_record_67({"X13": "Accept"}, _sha(_REASK_PACKET))
+    admitted, halts = reasked_67(record, reask, _REASK_PACKET)
+    planned = apply_plan_67(["X13"], admitted, table, fresh, dict(pre), pre, halts=halts)
+    assert sorted(planned) == [LEDGER]
+
+
+def test_apply67_refuses_a_halting_or_unbound_reask_record(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def refusing(*_args: object, **_kwargs: object) -> dict:
+        raise AssertionError("regenerate ran")
+
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "regenerate", refusing)
+    monkeypatch.setattr(module, "_inside_repository", lambda _value: False)
+    stub = json.dumps(_TABLE_67_STUB).encode("utf-8")
+    record = _answered_record_67({"X03": "Accept", "X13": "Accept"})
+    monkeypatch.setattr(module, "committed_67", lambda: (record, stub))
+    cited = _sha(_REASK_PACKET)
+    work = tmp_path / "work"
+    for reask, reason in (
+        (_reask_record_67({"X13": "Keep old"}, cited), "(D67-03): Keep old"),
+        (_reask_record_67({"X13": "Stop"}, cited), "(D67-03): Stop"),
+        (_reask_record_67({"X13": "Accept"}, "0" * 64), "does not cite"),
+    ):
+        monkeypatch.setattr(module, "committed_reask_67", lambda r=reask: (r, _REASK_PACKET))
+        assert main(["--work", str(work), "--apply67", "X03"]) == 3
+        assert reason in capsys.readouterr().err, reason
+    # In memory: an accepting re-ask record reaches regenerate.
+    accept = _reask_record_67({"X13": "Accept"}, cited)
+    monkeypatch.setattr(module, "committed_reask_67", lambda: (accept, _REASK_PACKET))
+    try:
+        main(["--work", str(work), "--apply67", "X03"])
+        reached = False
+    except AssertionError as exc:
+        reached = str(exc) == "regenerate ran"
+    assert reached
+
+
+def test_the_reask_binding_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """X67-18 disarm legs, in memory: with no re-ask ids the record's own X13 Accept admits X13
+    again, and with every digest read as the all-zero one a wrong citation is accepted; each
+    makes the rule test fail."""
+    module = sys.modules[__name__]
+    test_the_reask_record_rules_the_reask_ids()
+    test_the_reask_record_is_refused_unless_well_formed()
+    record = _answered_record_67(_ACCEPTED_67)
+    failed = []
+    for name, value, rule in (
+        ("REASK_IDS_67", frozenset(), test_the_reask_record_rules_the_reask_ids),
+        ("_sha", lambda _data: "0" * 64, test_the_reask_record_is_refused_unless_well_formed),
+    ):
+        with monkeypatch.context() as disarm:
+            disarm.setattr(module, name, value)
+            try:
+                rule()
+                failed.append(False)
+            except AssertionError:
+                failed.append(True)
+    assert failed == [True, True]
+    with monkeypatch.context() as disarm:
+        disarm.setattr(module, "REASK_IDS_67", frozenset())
+        assert "X13" in reasked_67(record, None, None)[0]
 
 
 def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(fresh: dict) -> None:

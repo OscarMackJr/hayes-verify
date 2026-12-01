@@ -139,3 +139,14 @@ Plus 3 small info fixes. How should these be handled?"
 **Options offered, in order:** `Line-neutral heading suffix (Recommended)`; `Leave it, disclose`.
 
 **Selected (verbatim):** "Line-neutral heading suffix (Recommended)" -- "I append ' (RESOLVED: R68-01..06)' to that one heading line with a byte-exact edit that adds no lines, committed with the STATE/ROADMAP update."
+
+## R68-13 -- Plan-checker round 3 warnings (0 blockers, 4 warnings)
+
+**Question (verbatim):** "Plan-checker round 3 on the Phase 68 plans: no blockers, all round-2 items closed as ruled, all 39 threat rows pass, and every digest and rehearsal reproduces. It raised 4 low warnings, all in 68-04:
+1-3. Three stale or garbled prose lines: a must_haves line still says 'two' 3,600 s runs, a facts line describes the old pooled check, and a TAB byte replaced '\t' in a path.
+4. The new failures script fails closed but can raise a FALSE STOP if a passing test's captured output contains a 'file.py:N: X' line, because it scans the -rA PASSES section too.
+How should these be handled?"
+
+**Options offered, in order:** `Fix all 4, targeted re-check (Recommended)`; `Fix 1-3, keep 4 as is`; `Accept all as disclosed`.
+
+**Selected (verbatim):** "Fix all 4, targeted re-check (Recommended)" -- "The planner fixes the 3 prose lines and limits the failures script to the FAILURES/ERRORS sections, then re-pins its sha. A short checker pass covers only those edits and the re-pinned script, and I report back before committing."

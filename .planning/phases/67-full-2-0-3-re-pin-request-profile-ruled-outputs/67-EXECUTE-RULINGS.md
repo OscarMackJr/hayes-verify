@@ -154,3 +154,27 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Pass the re-ask explicitly (Recommended)`; `Edit the failing test`; `Stop the phase`.
 
 **Selected (verbatim):** "Pass the re-ask explicitly (Recommended)" -- "Minimal additive fix landing in C67-A. phase_67_step gains a keyword `reask=(None, None)` and calls reasked_67(record, *reask). Callers using the committed record (admitted_tree_problems, the X67-14 line) pass reask=committed_reask_67(); synthetic-record callers keep the default. Test 3 gains a leg showing a synthetic record is never overridden by the committed re-ask. Prove it in memory, then run the harness and the full fileset. test_apply67_writes_only_admitted_ids stays unchanged."
+
+## X67-20 -- 67-12 STOP 1, the killed run and the terminal_determinism reds
+
+**Question (verbatim):** "67-12 STOP 1 (nothing committed). The X67-08 test runner was cut off while the machine was critically low on memory. tests/test_demo0_terminal_determinism.py then gave 5 failed, 9 passed. All 5 pass in BASE65, and they passed 14/14 in 67-11 on the same C67-A code. Their errors are a Windows child process failing to start (rc 3221225794 = 0xC0000142, DLL init failed) and COMMIT_RESOLUTION_FAILED. That looks environmental, not code. I also found the runner still running unsupervised after the executor stopped; I killed it partway through terminal_refusals. Done and green: A, B and D, 25 C files, and terminal_gate_no_ruling. Not done: terminal_refusals, the 6 mutation files and the crash matrix. About 7 GB is free now. How should the run proceed?"
+
+**Options offered, in order:** `Re-run from determinism on (Recommended)`; `Re-run the whole fileset`; `Stop the phase`.
+
+**Selected (verbatim):** "Re-run from determinism on (Recommended)" -- "Keep the finished green runs (A, B, D, the 25 C files and gate_no_ruling, all with PROCS 0 and power on). Re-run terminal_determinism alone (3,600 s cap), then terminal_refusals, the 6 M files and the crash matrix. Check free memory before each run. The 5 reds are judged only from the re-run; if any still fails, that is a STOP."
+
+## X67-21 -- 67-12 STOP 2, the judge options (asked with X67-20)
+
+**Question (verbatim):** "67-12 STOP 2: the plan's judge options are incomplete. The plan takes --new-node only from 67-PREREG's 'Expected GONE and NEW' section and the 67-08/67-09 summaries, and takes --flip only from 67-PREREG's controls. Rehearsed on 67-11's outputs, the judge prints REAL_DIFFERS with 34 lines. 31 are 'DIFF new': exactly the 31 NEW_SINCE_BASE65 CONTROL=PASSED nodes in 67-PREREG.md § Controls versus BASE65 (30 in applicability_pin, plus test_the_admission_chain_is_load_bearing). 3 are 'FAILED -> PASSED': R66-C13/C14/C15, fixed in Phase 66, with 66-09-SUMMARY using --flip on them. How should the options be built?"
+
+**Options offered, in order:** `Add both, from those records (Recommended)`; `Add only the 31 new nodes`; `Report the 34 DIFFs per test`.
+
+**Selected (verbatim):** "Add both, from those records (Recommended)" -- "Add the 31 as --new-node, sourced from 67-PREREG.md § Controls versus BASE65 (CONTROL=PASSED, NEW_SINCE_BASE65). Add the 3 as --flip, sourced from 66-RULINGS-CHECKPOINT.md and 66-09-SUMMARY.md (R66-C13..15 FIXED). Both are built by script from committed records, each source listed in 67-COMPARE.md. Any remaining DIFF is a STOP."
+
+## X67-22 -- 67-12, the source of the 5 X67-18 node names (asked with X67-20)
+
+**Question (verbatim):** "67-12: the source of the 5 X67-18 harness node names. My dispatch said to take them from the committed 67-11-SUMMARY.md, but they don't appear there (I checked). The executor took them instead from the def lines that the committed harness commit C67-G2c (9f90d65d7f) adds, asserted they equal the 5 names, and confirmed that commit removes no def. Is that source acceptable?"
+
+**Options offered, in order:** `Accept C67-G2c as source (Recommended)`; `Amend 67-11-SUMMARY first`.
+
+**Selected (verbatim):** "Accept C67-G2c as source (Recommended)" -- "Use the 5 names from C67-G2c's added def lines as --new-node, disclosed in 67-COMPARE.md and the 67-12 SUMMARY."

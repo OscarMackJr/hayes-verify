@@ -578,7 +578,7 @@ assert retained.retained_set_sha256(out) == printed_digest       # D68-11 line 2
 | DEMO-1B live run through `demo1b_run.py` (v4.1, expired unused) | Separate fetch to retained set, then offline run service (`--retained-set`) | v6.6 Q5 | The fetch is the only network-capable new code |
 | WSPLIT-01 profile/authority split, pin 62a8955 | One 2.0.3 pin `1544dc1`, profile `7f1d625f…` | Phase 67 | Request and manifest carry 2.0.3; the package's design-record `ems_pin` stays 62a8955 (R67-08) |
 
-## Open Questions (developer rulings needed before planning, each with a recommended option)
+## Open Questions (developer rulings needed before planning, each with a recommended option) (RESOLVED: R68-01..06)
 
 **OQ1 (S1, STOP): D68-01 conflicts with LIVE-04, SC3, the REQUIREMENTS Out-of-Scope row and start ruling Q5.**
 - **Measured:**

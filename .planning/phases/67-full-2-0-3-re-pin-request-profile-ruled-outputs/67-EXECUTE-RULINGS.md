@@ -138,3 +138,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Add site, re-ask X13 (Recommended)`; `Stop, route to a gap plan`; `Ask about X13 only`.
 
 **Selected (verbatim):** "Add site, re-ask X13 (Recommended)" -- "Following the X67-11 precedent: (1) a follow-up harness commit adds a derived :489 site and its producer. (2) The X67-13 disarm-leg strings are re-measured, because they embed the X13 tree hash. (3) The harness re-emits, and 67-WOUT-EDITS.json changes only X13's after-bytes. (4) The orchestrator re-asks X13's CP3 question alone and records it as a new section. (5) --apply67 runs again, then the fileset is re-run. The other 12 rulings stand."
+
+## X67-18 -- binding the X13 re-ask (X67-17 STOP at step 0; nothing written)
+
+**Question (verbatim):** "Phase 67, 67-11, X67-17 STOP (nothing written). X67-17 said X13's re-ask is 'recorded as a new section', but that can't be done as stated. The harness's record parser (_admitted_ids, shared with Phase 64) refuses a second `## X13` section at tests/test_ems_v2_output_regen.py:1417, and a pinned test (:2902) asserts that refusal. 67-WOUT-RULINGS.md also says 'A recorded section is never edited.' If the re-ask is recorded where the harness doesn't read it, the old X13 'Accept' would still admit the new 4-edit X13, and a 'Keep old' or 'Stop' answer would have no effect. How should the X13 re-ask be bound?"
+
+**Options offered, in order:** `Separate re-ask record (Recommended)`; `Later section wins`; `Stop, route to a gap plan`.
+
+**Selected (verbatim):** "Separate re-ask record (Recommended)" -- "New file 67-WOUT-RULINGS-X13R.md holds one `## X13` section in the same form, citing the X13-only packet addendum's sha256. An additive harness change makes the Phase 67 admitted/halt sets read the original record, then let that committed re-ask file replace only the ids it names, with no repeated id. New in-memory tests prove a Keep old or Stop override halts. The shared parser, its second-section refusal and pinned test, and 67-WOUT-RULINGS.md all stay unchanged. Lands with C67-G2c. It's new governance-test surface, so review rounds are likely."

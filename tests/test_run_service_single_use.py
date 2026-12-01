@@ -50,7 +50,7 @@ from hayes_verify import run_service_chain as chain
 from hayes_verify import run_service_lifecycle as lifecycle
 from hayes_verify import run_service_request as request_contract
 
-BASELINE_RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+BASELINE_RUN_ID: Final[str] = "SVC-5777b22fdd2902b1fad69181390d78cd6ff6973ed954b47358bc7fd7fdde1ab3"
 OTHER_RUN_ID: Final[str] = "SVC-" + "0" * 64
 EXPIRED_NOW: Final[str] = "2026-11-02T00:00:00Z"
 NINE_STATES: Final[tuple[str, ...]] = (

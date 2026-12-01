@@ -76,10 +76,10 @@ from hayes_verify import run_service_terminal as terminal
 
 LATER: Final[str] = "2026-10-17T12:00:07Z"
 LATER_STILL: Final[str] = "2026-10-17T12:00:09Z"
-RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+RUN_ID: Final[str] = "SVC-5777b22fdd2902b1fad69181390d78cd6ff6973ed954b47358bc7fd7fdde1ab3"
 OTHER_RUN_ID: Final[str] = "SVC-" + "0" * 64
 AUTHORIZATION_ID: Final[str] = VALID_REQUEST["run_authorization_id"]
-TERMINAL_SHA256: Final[str] = "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
+TERMINAL_SHA256: Final[str] = "6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755"
 PACKAGE_SHA256: Final[str] = "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
 OTHER_PACKAGE_BYTES: Final[bytes] = chain.record_bytes({"planted": "other canonical bytes"})
 THROUGH: Final[dict[str, tuple[str, ...]]] = {

@@ -63,7 +63,7 @@ BOUND_FILES: Final[tuple[str, ...]] = (
     "FIXTURE_RUN_PACKAGE.schema.json",
     "FIXTURE_RUN_TEST_ONLY_ARTIFACT.schema.json",
 )
-TERMINAL_SHA256: Final[str] = "06fbadbde2cb9113b476e619f4b202767b137114ee99c2f88fd91f696be5a3bd"
+TERMINAL_SHA256: Final[str] = "6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755"
 TERMINAL_LENGTH: Final[int] = 7374
 SEALED_EVENT_NAMES: Final[list[str]] = [
     "0001-RECEIVED.json",

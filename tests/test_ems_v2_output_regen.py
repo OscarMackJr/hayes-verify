@@ -1364,7 +1364,7 @@ def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
     expected = expected_tree(admitted, fresh, table)
     chained, problems = admission_chain(expected, rows)
     record, raw = committed_67()
-    final, step = phase_67_step(chained, fresh, record, raw)
+    final, step = phase_67_step(chained, fresh, record, raw, reask=committed_reask_67())
     problems = problems + step
     return problems + output_problems({path: _tree_bytes(path) for path in final}, final)
 
@@ -2024,18 +2024,25 @@ def table_drift_67(table: dict, fresh: dict) -> list[str]:
 
 
 def phase_67_step(
-    pre: dict, fresh: dict, record: str | None, raw: bytes | None
+    pre: dict,
+    fresh: dict,
+    record: str | None,
+    raw: bytes | None,
+    *,
+    reask: tuple[str | None, bytes | None] = (None, None),
 ) -> tuple[dict, list[str]]:
     """R67-06: `pre` (the frozen Phase 64 tree carried through the chain) with the admitted
     Phase 67 ids applied, and one problem per way the step is unfounded: exactly one of the record
     and the table committed, a record or table that does not parse, an admitted id the table does
     not hold or whose recorded question is not the emit of `fresh` (drift), or a touched path whose
-    `pre` bytes are not its START_COMMIT_67 bytes. Both absent: `pre` unchanged, no problem."""
+    `pre` bytes are not its START_COMMIT_67 bytes. Both absent: `pre` unchanged, no problem.
+    X67-19: `reask` is the (re-ask record, packet addendum) pair ruling REASK_IDS_67; callers that
+    pass the committed record pass committed_reask_67(), a synthetic record keeps (None, None)."""
     problems = presence_67_problems(record, raw)
     if problems or record is None or raw is None:
         return dict(pre), problems
     try:
-        admitted, _halts = reasked_67(record, *committed_reask_67())  # X67-18
+        admitted, _halts = reasked_67(record, *reask)  # X67-18, X67-19
         table = edits_table_67(raw)
         emitted = edits_table_67(emit_67_bytes(fresh))
     except (RecordError, TableError, NoOpEdit, SiteMismatch) as exc:
@@ -2478,17 +2485,25 @@ def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
     a duplicated, a non-candidate and a short-hash row each give their named problem."""
     edc = "edc3132a4cf3f72e786fcfb09cc9fa42fb83ed9e"
     named = "5d681a0817860c82775469376aec2196f809d400"
-    g1 = (
-        f"{CRASH}: 420671 B sha256 3b472071a99952a5 is not 419580 B sha256 78cc8cd01e1a7c9b"
-    )
     disarm = pytest.MonkeyPatch()
     disarm.setattr(sys.modules[__name__], "ADMISSION_CHAIN", ())
     try:
-        with pytest.raises(AssertionError) as caught:
+        # X67-13: the disarmed problem list itself, re-measured on the --apply67 tree.
+        disarmed = admitted_tree_problems(fresh, ADMISSION_CHAIN)
+        assert disarmed == [
+            f"{CRASH}: before X07 it is not its START_COMMIT_67 bytes",
+            f"{LEDGER}: before X13 it is not its START_COMMIT_67 bytes",
+            f"{CRASH}: 420671 B sha256 d4f7bdc7fd15236b is not 419580 B sha256 78cc8cd01e1a7c9b",
+            (
+                f"{ENTRY_SOURCES}: 26902 B sha256 85cdad00d7361c2f"
+                " is not 30924 B sha256 1c788bf285a877ee"
+            ),
+            f"{LEDGER}: 26466 B sha256 5799463e95b3a794 is not 26368 B sha256 e5772604eff339eb",
+        ]
+        with pytest.raises(AssertionError):
             test_every_admitted_output_equals_a_fresh_regeneration(fresh)
     finally:
         disarm.undo()
-    assert g1 in str(caught.value)
     test_every_admitted_output_equals_a_fresh_regeneration(fresh)
     admitted, table = committed_admission()
     expected = expected_tree(admitted, fresh, table)
@@ -2503,7 +2518,11 @@ def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
     }
     assert chained[ENTRY_SOURCES] == _blob(ADMISSION_CHAIN[2][1], ENTRY_SOURCES)
     assert expected[CRASH] == _blob(named, CRASH) == _blob(f"{edc}~1", CRASH)
-    assert chained[CRASH] == _tree_bytes(CRASH) == _blob(edc, CRASH)
+    assert chained[CRASH] == _blob(edc, CRASH)
+    # X67-14: after --apply67 the tree's crash matrix is the Phase 67 step's output, not chained.
+    stepped = phase_67_step(chained, fresh, *committed_67(), reask=committed_reask_67())[0]
+    assert _tree_bytes(CRASH) == stepped[CRASH]
+    assert _tree_bytes(CRASH) != chained[CRASH]
     duplicate = ADMISSION_CHAIN + ADMISSION_CHAIN
     assert admission_chain(expected, duplicate)[1] == [
         (
@@ -3153,8 +3172,12 @@ def test_apply67_plans_a_reask_id_only_under_its_reask_record(fresh: dict) -> No
     admitted, halts = reasked_67(record, None, None)
     assert "X13" not in admitted and halts == []
     stepped, problems = phase_67_step(pre, fresh, record, emit_67_bytes(fresh))
-    if committed_reask_67()[0] is None:
-        assert stepped[LEDGER] == pre[LEDGER] and problems == []
+    # X67-19: a synthetic record is never overridden by the committed re-ask record.
+    assert stepped[LEDGER] == pre[LEDGER] and problems == []
+    accept = _reask_record_67({"X13": "Accept"}, _sha(_REASK_PACKET))
+    reask = (accept, _REASK_PACKET)
+    stepped, problems = phase_67_step(pre, fresh, record, emit_67_bytes(fresh), reask=reask)
+    assert stepped[LEDGER] != pre[LEDGER] and problems == []
     try:
         apply_plan_67(["X13"], admitted, table, fresh, dict(pre), pre, halts=halts)
         refused = "no refusal"
@@ -3234,7 +3257,7 @@ def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(fresh: dic
     assert emitted.endswith(b"}\n") and b"\r" not in emitted
     if raw is None:
         assert record is None
-        assert phase_67_step(pre, fresh, record, raw) == (pre, [])
+        assert phase_67_step(pre, fresh, record, raw, reask=committed_reask_67()) == (pre, [])
         # With the Phase 67 step empty, the expected tree is the tree at START_COMMIT_67.
         assert pre == {path: start_bytes_67(path) for path in pre}
     else:

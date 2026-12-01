@@ -41,8 +41,8 @@ from test_run_service_request import _VOLATILE_WORDS, _key_words
 
 from hayes_verify import run_service_request as request_contract
 
-BASELINE_RUN_ID: Final[str] = "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
-MANIFEST_SHA256: Final[str] = "33d553febbae39c149530c9580597dcd61dc4e0ee24a86d2e8a81711efe1de57"
+BASELINE_RUN_ID: Final[str] = "SVC-5777b22fdd2902b1fad69181390d78cd6ff6973ed954b47358bc7fd7fdde1ab3"
+MANIFEST_SHA256: Final[str] = "fdbff461670f4410b603eeb705aa66cd326b9f4f8e0b3311bbc88bdcd765a48f"
 SECOND_INSTANT: Final[str] = "2026-10-17T12:00:07Z"
 OTHER_COMMIT: Final[str] = "0123456789abcdef0123456789abcdef01234567"
 OTHER_DIGEST: Final[str] = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
@@ -88,7 +88,7 @@ def _changed(path: tuple[str, ...], value: object) -> dict:
 
 def test_each_bound_field_changes_the_identity_end_to_end() -> None:
     baseline = request_contract.run_id_for(copy.deepcopy(VALID_REQUEST))
-    assert baseline == "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+    assert baseline == "SVC-5777b22fdd2902b1fad69181390d78cd6ff6973ed954b47358bc7fd7fdde1ab3"
     changes = {
         ("target_repository",): "https://github.com/oscarmackjr-twg/OtherRepository",
         ("commit_sha",): OTHER_COMMIT,
@@ -211,8 +211,8 @@ def test_fixture_run_ids_do_not_move_under_the_target_rule() -> None:
     """
     second = _changed(("run_authorization_id",), "RSA-PHASE44-TEST-02")
     assert request_contract.run_id_for(copy.deepcopy(VALID_REQUEST)) == (
-        "SVC-fce1b7ea877b8a0f9f90912472bd3577917fc22fd0aea9122f1e105307443a09"
+        "SVC-5777b22fdd2902b1fad69181390d78cd6ff6973ed954b47358bc7fd7fdde1ab3"
     )
     assert request_contract.run_id_for(second) == (
-        "SVC-c4605e79ae3e44c7541e31f9aa053af6d7d39da5d08fc8cf758c122c6bf29fdb"
+        "SVC-db07cf24b37c1be7276ea7ab70cdc3e0e2dc4a9cbabaf7dcd4d6f8a1b3da0280"
     )

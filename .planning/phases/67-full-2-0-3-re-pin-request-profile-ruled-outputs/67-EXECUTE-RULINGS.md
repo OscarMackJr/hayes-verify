@@ -186,3 +186,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Gap-close all 4 now (Recommended)`; `Close CR67-01 only now`; `Carry everything to Phase 69`.
 
 **Selected (verbatim):** "Gap-close all 4 now (Recommended)" -- "Plan and execute a Phase 67 gap plan (plan-phase --gaps) for CR67-01 and WR67-01..03 before closing. For CR67-01, each admitted id's after-bytes must equal the sha in its ruled question, with a load-bearing leg. Additive harness changes, re-verified afterwards, and the phase closes only once they land. The 5 Info items go to Phase 69 like WR66/IN66."
+
+## X67-24 -- WR67-03 route for gap plan 67-14 (asked before the plan-checker)
+
+**Question (verbatim):** "Phase 67 gap closure, WR67-03: tests/test_run_service_entry_sources.py:485 still requires the history record docs/ems_v2/ems_v2_pin_split_record.md to cite test_each_pin_is_checked_in_its_own_place, which Phase 67 deleted. Both obvious fixes touch protected bytes. The history record is protected (D67-08, R67-08, 67-12 PROTECTED). The entry_sources test file is byte-pinned by the regen harness's ADMISSION_CHAIN (row R67-03, 2df4ee02fc). Changing it needs a new chain row, and the X67-13 disarm leg would need re-measuring, because it embeds that file's hash. The draft plan 67-14 instead appends a disclosure to the retirement record (docs/ems_v2/ems_v2_pin_split_retired_record.md, not pinned) and adds a test with a load-bearing leg that fails unless the dangling line is disclosed. The old test still passes and still requires the line. Which fix should 67-14 make?"
+
+**Options offered, in order:** `Disclose in retirement record (Recommended)`; `Change the pinned test too`; `Carry WR67-03 to Phase 69`.
+
+**Selected (verbatim):** "Disclose in retirement record (Recommended)" -- "As drafted. Append a disclosure to the unpinned retirement record. A new test in tests/test_v67_repin.py fails unless that disclosure names the dangling enforced_by line, with a load-bearing leg. Nothing protected or byte-pinned changes. The old entry_sources assertion stays green and is explained by the disclosure."

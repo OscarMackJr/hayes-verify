@@ -182,3 +182,10 @@ None. The discussion stayed within the phase scope. These items stay where they 
 
 *Phase: 68-fetch-command-offline-end-to-end*
 *Context gathered: 2026-12-01*
+
+## Amendments (2026-12-01, plan time)
+
+- D68-01 is superseded by R68-01 ('New narrowed transport (Recommended)'): the fetch module carries its own narrowed GET-only transport and does not import demo1b_github_transport (68-PLAN-RULINGS.md).
+- D68-07 is superseded by R68-02 ('Assert the existing chain (Recommended)'): its premise was measured false by 68-RESEARCH.md.
+- D68-12 is amended by R68-03: the flags are --out and --fixture-dir.
+- R68-04 adds the workflow-blob rule (exactly one, else refuse). R68-05 rules the seam section, the module name riskmvp_fetch.py and the tripwire bump 61 -> 62.

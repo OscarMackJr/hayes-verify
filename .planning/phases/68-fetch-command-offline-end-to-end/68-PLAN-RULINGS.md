@@ -107,3 +107,35 @@ The orchestrator rehearsed it in a scratch copy of `.planning`, with GIT_DIR poi
 **Options offered, in order:** `Fix all warnings, re-check (Recommended)`; `Blockers only`.
 
 **Selected (verbatim):** "Fix all warnings, re-check (Recommended)" -- "gsd-planner applies your rulings and fixes W1-W9. W9 splits 68-02 Task 1 and backgrounds the probes. Unlabelled picks are labelled "Agent pick (not a ruling)": the shard-6 placement and the tripwire docstring paragraph. Then the plan-checker runs round 2, and I report back before committing."
+
+## Plan-checker round 2 (2026-12-01): 0 blockers, 8 warnings, 3 info. Asked together in one AskUserQuestion.
+
+## R68-10 -- Plan-checker round 2 warnings
+
+**Question (verbatim):** "Plan-checker round 2 on the Phase 68 plans: no blockers, all round-1 findings closed, all 39 threat rows pass, and every pinned script and dry run reproduces. It raised 8 new warnings, mostly planner-level:
+1. Check each of the three DEMO-0 failures separately, using only the 23 named group outputs.
+2. Cross-reference the five probe-backed 68-02 rows to the 68-03 tests that re-prove them, and have me read the probe in the 68-02 SUMMARY before dispatching 68-03.
+5. Prefix two test names that also exist in test_demo1b_run.py.
+6. Group G20-mk is pre-set to 3,600 s on a misquoted 2,990 s figure. The measured times were 505 s and 559 s, so set it to 900 s and let the one-time re-run handle any overrun.
+7. Add a positive control to test 2's request counter.
+Plus 3 small info fixes. How should these be handled?"
+
+**Options offered, in order:** `Fix all, re-check (Recommended)`; `Fix all, no re-check`; `Accept as disclosed`.
+
+**Selected (verbatim):** "Fix all, re-check (Recommended)" -- "gsd-planner fixes warnings 1, 2, 5, 6 and 7 plus the 3 info items. Then the plan-checker runs round 3, and I report back before committing."
+
+## R68-11 -- Adoption-manifest scan (round 2 warning 3)
+
+**Question (verbatim):** "Warning 3: test_demo1a_adoption_manifest.py scans src/hayes_verify/*.py and tests/test_*.py, so it will read the two new Phase 68 files. It only flags an adoption header or a byte-copied origin blob, so the risk is low, but the 68-04 compare doesn't run it. What should happen?"
+
+**Options offered, in order:** `Run it in 68-03's pre-commit sweep (Recommended)`; `Add it to the 68-04 compare set`; `Record as a Phase 69 item`.
+
+**Selected (verbatim):** "Run it in 68-03's pre-commit sweep (Recommended)" -- "Add that one file to 68-03 Task 2's pre-commit run. The 68-04 file set, digests and node counts stay as pre-registered."
+
+## R68-12 -- RESEARCH open-questions marker (round 2 warning 4)
+
+**Question (verbatim):** "Warning 4: the committed 68-RESEARCH.md section 'Open Questions' has no (RESOLVED) marker. Its questions are resolved by R68-01..06 and mapped in 68-01's § Common. What should be done?"
+
+**Options offered, in order:** `Line-neutral heading suffix (Recommended)`; `Leave it, disclose`.
+
+**Selected (verbatim):** "Line-neutral heading suffix (Recommended)" -- "I append ' (RESOLVED: R68-01..06)' to that one heading line with a byte-exact edit that adds no lines, committed with the STATE/ROADMAP update."

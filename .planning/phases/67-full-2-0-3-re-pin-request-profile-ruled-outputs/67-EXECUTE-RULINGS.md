@@ -178,3 +178,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Accept C67-G2c as source (Recommended)`; `Amend 67-11-SUMMARY first`.
 
 **Selected (verbatim):** "Accept C67-G2c as source (Recommended)" -- "Use the 5 names from C67-G2c's added def lines as --new-node, disclosed in 67-COMPARE.md and the 67-12 SUMMARY."
+
+## X67-23 -- code-review gaps CR67-01 and WR67-01..03 (after verification passed 5/5)
+
+**Question (verbatim):** "Phase 67 verification passed 5/5, but the code review (67-REVIEW.md, 5d3be74f6a) found 1 Critical and 3 Warnings, all of which I confirmed in the code. CR67-01 (Critical): the regen harness admits an output by its ruled label alone. phase_67_step (:2044-2065) and apply_plan_67 (:2068-2093) only check that the committed 67-WOUT-EDITS.json equals a fresh emit. Nothing compares the bytes to the after-sha shown in the ruled question. So if a later phase re-emits and commits a new table, --apply67 would write bytes no ruling ever saw, under the old Accept, with every gate green. WR67-01: no test checks that the committed rulings don't halt (the halt list is discarded at :2045). WR67-02: apply_plan_67 skips the START_COMMIT_67 pre-bytes check that phase_67_step enforces. WR67-03: test_run_service_entry_sources.py:485 still requires the history record to cite test_each_pin_is_checked_in_its_own_place, which Phase 67 deleted. How should these be handled before Phase 67 is closed?"
+
+**Options offered, in order:** `Gap-close all 4 now (Recommended)`; `Close CR67-01 only now`; `Carry everything to Phase 69`.
+
+**Selected (verbatim):** "Gap-close all 4 now (Recommended)" -- "Plan and execute a Phase 67 gap plan (plan-phase --gaps) for CR67-01 and WR67-01..03 before closing. For CR67-01, each admitted id's after-bytes must equal the sha in its ruled question, with a load-bearing leg. Additive harness changes, re-verified afterwards, and the phase closes only once they land. The 5 Info items go to Phase 69 like WR66/IN66."

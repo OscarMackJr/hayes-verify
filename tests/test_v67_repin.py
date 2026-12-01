@@ -24,6 +24,7 @@ import ast
 import copy
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Final
@@ -568,3 +569,131 @@ def test_the_wsplit_retirement_record_states_the_retirement() -> None:
     head = hashlib.sha256(_history_blob("HEAD")).hexdigest()
     assert head == hashlib.sha256(_history_blob(P0)).hexdigest()
     assert head == hashlib.sha256((REPO_ROOT / HISTORY_RECORD).read_bytes()).hexdigest()
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 67-14 (WR67-03; X67-23, X67-24, X67-25): the history record's enforced_by line names a
+# test that 67-07 deleted; the retirement record discloses it, and this check keeps both true.
+# ---------------------------------------------------------------------------------------------
+
+DELETED_TEST: Final[str] = "test_each_pin_is_checked_in_its_own_place"
+ENFORCED_BY_LINE: Final[str] = (
+    "enforced_by: tests/test_run_service_entry_sources.py::" + DELETED_TEST
+)
+SUPERSEDING_TEST: Final[str] = "test_one_2_0_3_pin_governs_control_selection_and_applicability"
+DISCLOSURE_TEST: Final[str] = "test_the_dangling_enforced_by_line_is_disclosed"
+DANGLING_MARK: Final[str] = "Dangling enforcer (WR67-03, gap-closed under X67-23)."
+REPIN_SOURCE_KEY: Final[str] = "tests/test_v67_repin.py"
+PLANTED_SOURCE_KEY: Final[str] = "tests/fixtures/planted/test_planted.py"
+
+
+def _defines(source: str, name: str) -> bool:
+    """Whether `source` has a line `def <name>(` (leading spaces/tabs and `async ` allowed)."""
+    pattern = r"^[ \t]*(?:async[ \t]+)?def[ \t]+" + re.escape(name) + r"[ \t]*\("
+    return re.search(pattern, source, re.MULTILINE) is not None
+
+
+def dangling_enforcer_problems(sources: dict[str, str], history: str, retired: str) -> list[str]:
+    """WR67-03: no test source defines the deleted test, the history record carries the
+    enforced_by line once, and the retirement record's superseded prose discloses it, naming the
+    superseding test and this check, both of which `tests/test_v67_repin.py` defines."""
+    problems: list[str] = []
+    for path in sorted(sources):
+        if _defines(sources[path], DELETED_TEST):
+            problems.append(f"{path} defines {DELETED_TEST}")
+    if history.split("\n").count(ENFORCED_BY_LINE) != 1:
+        problems.append("the history record does not carry the enforced_by line once")
+    lines = retired.split("\n")
+    if lines.count(SUPERSEDED_PROSE_HEADING) != 1:
+        problems.append("the retirement record has no single superseded-prose section")
+        return problems
+    prose = "\n".join(lines[lines.index(SUPERSEDED_PROSE_HEADING) + 1 :])
+    phrases = (
+        DANGLING_MARK,
+        f"`{ENFORCED_BY_LINE}`",
+        REPIN_SOURCE_KEY + "::" + SUPERSEDING_TEST,
+        REPIN_SOURCE_KEY + "::" + DISCLOSURE_TEST,
+    )
+    for phrase in phrases:
+        if phrase not in prose:
+            problems.append(f"the superseded prose does not name {phrase}")
+    repin = sources.get(REPIN_SOURCE_KEY, "")
+    for name in (SUPERSEDING_TEST, DISCLOSURE_TEST):
+        if not _defines(repin, name):
+            problems.append(f"{REPIN_SOURCE_KEY} does not define {name}")
+    return problems
+
+
+def _test_sources() -> dict[str, str]:
+    """Every top-level tests/*.py file (tracked or not) and every tracked tests/**/*.py file (a
+    git pathspec `*` also matches `/`), by repository path, read from the working tree. A tracked
+    path missing from the working tree raises (fail-closed)."""
+    top = {"tests/" + path.name for path in sorted((REPO_ROOT / "tests").glob("*.py"))}
+    listed = subprocess.run(
+        ["git", "ls-files", "-z", "--", "tests/*.py"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        check=True,
+    ).stdout
+    tracked = {item.decode("utf-8") for item in listed.split(b"\0") if item}
+    return {
+        path: (REPO_ROOT / path).read_bytes().decode("utf-8", "replace")
+        for path in sorted(top | tracked)
+    }
+
+
+def _dangling_inputs() -> tuple[dict[str, str], str, str]:
+    return _test_sources(), _text(REPO_ROOT / HISTORY_RECORD), _text(RETIRED_RECORD_PATH)
+
+
+def test_the_dangling_enforced_by_line_is_disclosed() -> None:
+    """WR67-03 (X67-24): the deleted test is absent everywhere under tests/, the history record
+    keeps its enforced_by line once, and the retirement record discloses that line as dangling.
+    The source set reaches nested tracked files below tests/fixtures/ (X67-25)."""
+    sources, history, retired = _dangling_inputs()
+    assert dangling_enforcer_problems(sources, history, retired) == []
+    nested = [key for key in sources if key.startswith("tests/fixtures/") and key.count("/") >= 3]
+    assert nested, sorted(sources)
+
+
+def test_the_dangling_enforced_by_check_is_load_bearing() -> None:
+    """Five planted in-memory variants of the real inputs each give exactly their one named
+    problem; nothing is written."""
+    sources, history, retired = _dangling_inputs()
+    assert dangling_enforcer_problems(sources, history, retired) == []
+    # 1: a nested planted source defines the deleted test (X67-25).
+    assert PLANTED_SOURCE_KEY not in sources
+    planted = dict(sources)
+    planted[PLANTED_SOURCE_KEY] = f"def {DELETED_TEST}() -> None:\n    pass\n"
+    assert dangling_enforcer_problems(planted, history, retired) == [
+        f"{PLANTED_SOURCE_KEY} defines {DELETED_TEST}"
+    ]
+    # 2: the disclosure mark removed from the retirement record.
+    assert retired.count(DANGLING_MARK) == 1
+    unmarked = retired.replace(DANGLING_MARK, "")
+    assert dangling_enforcer_problems(sources, history, unmarked) == [
+        f"the superseded prose does not name {DANGLING_MARK}"
+    ]
+    # 3: the enforced_by line removed from the history record.
+    assert history.split("\n").count(ENFORCED_BY_LINE) == 1
+    no_line = "\n".join(line for line in history.split("\n") if line != ENFORCED_BY_LINE)
+    assert dangling_enforcer_problems(sources, no_line, retired) == [
+        "the history record does not carry the enforced_by line once"
+    ]
+    # 4: the superseding test's def line renamed in the repin source.
+    superseding_def = f"def {SUPERSEDING_TEST}("
+    assert sources[REPIN_SOURCE_KEY].count(superseding_def) == 1
+    renamed = dict(sources)
+    renamed[REPIN_SOURCE_KEY] = sources[REPIN_SOURCE_KEY].replace(
+        superseding_def, f"def {SUPERSEDING_TEST}_renamed("
+    )
+    assert dangling_enforcer_problems(renamed, history, retired) == [
+        f"{REPIN_SOURCE_KEY} does not define {SUPERSEDING_TEST}"
+    ]
+    # 5: the backticked enforced_by phrase removed from the disclosure (X67-24, X67-25).
+    backticked = f"`{ENFORCED_BY_LINE}`"
+    assert backticked in retired
+    unnamed = retired.replace(backticked, "")
+    assert dangling_enforcer_problems(sources, history, unnamed) == [
+        f"the superseded prose does not name {backticked}"
+    ]

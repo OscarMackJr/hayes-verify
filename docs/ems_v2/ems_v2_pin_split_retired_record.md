@@ -65,3 +65,15 @@ docs/ems_v2/EMS_2_0_3_PIN_RECORD.md is not edited. Its sentence on the v1 chain 
 PINNED_APPLICABILITY_RECORDS.json resolves at 62a8955) is stale for the run service and is
 superseded by this record. docs/ems_v2/ems_v2_pin_split_record.md is dated history and is not
 edited either (D67-08); D67-08 is an agent pick, not a developer ruling.
+
+Dangling enforcer (WR67-03, gap-closed under X67-23). The history record keeps the line
+`enforced_by: tests/test_run_service_entry_sources.py::test_each_pin_is_checked_in_its_own_place`,
+but plan 67-07 deleted that test, so the line names no existing check: it is dated history only.
+tests/test_run_service_entry_sources.py::test_the_pin_split_record_states_the_ruled_split still
+requires the line as written, because the history record is not edited (D67-08); that requirement
+checks the record's text, not that the named test exists. That test file is a candidate path the
+regen harness byte-pins, so changing the requirement would need its own ruling. The split the line
+enforced is superseded by
+tests/test_v67_repin.py::test_one_2_0_3_pin_governs_control_selection_and_applicability. That the
+named test is absent everywhere under tests/ and that this disclosure stands is checked by
+tests/test_v67_repin.py::test_the_dangling_enforced_by_line_is_disclosed.

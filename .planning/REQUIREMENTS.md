@@ -53,11 +53,11 @@ used anywhere in the tree.
 
 ### DPIN / DOUT — Full re-pin to EMS 2.0.3
 
-- [ ] **DPIN-01**: The run request carries only the 2.0.3 authority: `ems_authority_pin` cites commit `1544dc19ba235d732c832d1651895550ed5a265d`,
+- [x] **DPIN-01**: The run request carries only the 2.0.3 authority: `ems_authority_pin` cites commit `1544dc19ba235d732c832d1651895550ed5a265d`,
   path `registry/archive_assessment_applicability_authority_v2.json` and blob `e8637ed0aa`, in
   `schemas/run_service_request.schema.json` and in `run_service_request.py`. A request citing 62a8955 or blob 26197f68
   is refused by a named stop with a committed negative control. [Q4, Q7]
-- [ ] **DPIN-02**: The run service's approved profile pins EMS 2.0.3, which gives a new profile digest. The developer
+- [x] **DPIN-02**: The run service's approved profile pins EMS 2.0.3, which gives a new profile digest. The developer
   approves it at a blocking checkpoint, and the approval is recorded verbatim. The phase puts one choice to the
   developer: whether this is a new profile file (leaving the DEMO-1A profile and its 45 byte pins untouched) or an
   edit to the existing one. A committed record states that the profile/authority split (v6.5 WSPLIT-01) is retired,
@@ -129,9 +129,9 @@ used anywhere in the tree.
 | DDEBT-02 | Phase 65 (CR65-W2 leg in Phase 65.1) | Complete |
 | DDEBT-03 | Phase 65 | Complete |
 | DRED-01 | Phase 66 | Complete |
-| DPIN-01 | Phase 67 | Pending |
-| DPIN-02 | Phase 67 | Pending |
-| DOUT-01 | Phase 67 | Pending |
+| DPIN-01 | Phase 67 | Complete (67-06 C67-P 321e9d0a4f: one 2.0.3 source, SVC_EMS_PIN_SUPERSEDED stage-2 stop with negative control; 67-COMPARE REAL_OK) |
+| DPIN-02 | Phase 67 | Complete (CP1 C67-R1 d3d1d04f9a new profile file; CP2 C67-R2 e02f8faa8d digest approved, both verbatim; WSPLIT-01 retirement record and one-pin test 67-07 C67-T 2df4ee02fc) |
+| DOUT-01 | Phase 67 (governs Phases 68-69 too) | In progress: Phase 67 part done (13 files ruled per file, 67-WOUT-RULINGS.md + X13 re-ask 67-WOUT-RULINGS-X13R.md; applied C67-A 3f6ced1ebf); stays open for later v6.6 goldens |
 | DFETCH-01 | Phase 68 | Pending |
 | DE2E-01 | Phase 68 | Pending |
 | DSYN-01 | Phase 69 | Pending |

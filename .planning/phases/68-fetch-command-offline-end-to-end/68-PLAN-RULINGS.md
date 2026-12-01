@@ -73,3 +73,37 @@ Tripwire (same commit as the module):
 The seam section is appended to `.planning/v6.6-DISPATCH-RULE.md` in the three-line CHECK66 form (heading, `- existing:`, `- new:` on one line each). It is preceded by an `## Amendment -- Phase 68 seam` paragraph citing R68-05, following the Phase 66/67 precedent.
 
 The orchestrator rehearsed it in a scratch copy of `.planning`, with GIT_DIR pointing at the repo. CHECK66 printed `PLANS 36`, `PROBLEMS 0` and `SELF-TEST 58/58`, the same as the repo baseline.
+
+## Plan-checker round 1 (2026-12-01): ISSUES 2 blockers, 9 warnings. Asked together in one AskUserQuestion.
+
+## R68-06 -- Transitive import of demo3_fixture_run (plan-checker B1, research A3)
+
+**Question (verbatim):** "Plan 68-02's fetch module imports hayes_verify.demo3_fixture_run (for load_fixture, fixture_corpus_sha256, MANIFEST_NAME), which transitively reaches demo1a_assessment_package_writer and aa4_run_record_sink. REQUIREMENTS.md:114 (Q5) puts "reusing ... any demo1a_*/demo1b_* module" out of scope. Is the transitive import allowed?"
+
+**Options offered, in order:** `Allow the transitive import (Recommended)`; `Reimplement in the module`.
+
+**Selected (verbatim):** "Allow the transitive import (Recommended)" -- "The run-service entry already imports demo3_fixture_run, and the fetch calls no demo1a/demo1b code directly. Recorded as R68-06; 68-02 runs as written."
+
+## R68-07 -- Phase-end compare cap (plan-checker B2)
+
+**Question (verbatim):** "Plan 68-04 splits the slow DEMO-0 files to keep every group under 900 s. The checker estimates the test_demo0_terminal_determinism.py chunk holding two full subprocess builds at roughly 760-1,020 s, which is likely over the cap (Phase 67 measured 1,524 s for the whole file). X67-08's 3,600 s exception was for Phase 67 only. What should the cap be?"
+
+**Options offered, in order:** `3,600 s for that file (Recommended)`; `One node per group, 900 s`.
+
+**Selected (verbatim):** "3,600 s for that file (Recommended)" -- "Adopt the X67-08 shape for Phase 68: test_demo0_terminal_determinism.py (and any single file that alone exceeds 900 s) gets its own background run capped at 3,600 s. Every other group stays at 900 s."
+
+## R68-08 -- The three DEMO-0 reds in the 68-04 compare (plan-checker W1)
+
+**Question (verbatim):** "In the 68-04 phase-end compare, the three DEMO-0 nodes R66-C01..C03 are red in BASE65 too, so the judge sees them as unchanged. The plan currently relies on an orchestrator 'statement' that they are expected (X67-09 covered Phase 67 only). How should they be handled?"
+
+**Options offered, in order:** `Rely on BASE65 equality (Recommended)`; `Rule them expected for 68`.
+
+**Selected (verbatim):** "Rely on BASE65 equality (Recommended)" -- "Drop the 'statement'. They pass the judge as unchanged against BASE65 under R66-C01..C03 (re-baseline: environmental). Count each location separately and check the pre-registered error lines. Any other change is a STOP."
+
+## R68-09 -- Plan revision scope after plan-checker round 1
+
+**Question (verbatim):** "After these rulings, how should the plans be revised?"
+
+**Options offered, in order:** `Fix all warnings, re-check (Recommended)`; `Blockers only`.
+
+**Selected (verbatim):** "Fix all warnings, re-check (Recommended)" -- "gsd-planner applies your rulings and fixes W1-W9. W9 splits 68-02 Task 1 and backgrounds the probes. Unlabelled picks are labelled "Agent pick (not a ruling)": the shard-6 placement and the tripwire docstring paragraph. Then the plan-checker runs round 2, and I report back before committing."

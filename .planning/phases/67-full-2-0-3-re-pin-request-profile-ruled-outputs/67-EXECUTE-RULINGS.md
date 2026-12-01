@@ -130,3 +130,11 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Measure all first, then decide (Recommended)`; `Add the :489 site now`; `Stop the phase`.
 
 **Selected (verbatim):** "Measure all first, then decide (Recommended)" -- "Without committing, run the crash matrix and every remaining X67-08 group on the applied tree, don't stop at the first red, and judge every node, so every unregistered moving value is found at once. Then a single question covers adding harness sites for all of them (X67-11 precedent) and re-asking each affected file's CP3 question."
+
+## X67-17 -- ledger :489 after the full-fileset measurement (X67-16; nothing committed)
+
+**Question (verbatim):** "Phase 67, plan 67-11, under X67-16. The full fileset was measured on the applied tree: 3,093 nodes, 3,089 passed. Three of the 4 reds are the X67-09 demo0 reds, with their causes unchanged. The fourth is the only unregistered red: tests/test_run_service_ledger.py:489. That line pins the sha256 of the 342 B consumed record at f84d5f47…c0. On the applied tree it measures 37d28c23…37, and it moves only because the record carries X13's new RUN_ID (:63) and MANIFEST_SHA256 (:65). It is not a harness site and is not in 67-PREREG. Only X13 (the ledger file) is affected; the other 12 admitted files are all green, including the crash matrix at 696/696. How should 67-11 proceed?"
+
+**Options offered, in order:** `Add site, re-ask X13 (Recommended)`; `Stop, route to a gap plan`; `Ask about X13 only`.
+
+**Selected (verbatim):** "Add site, re-ask X13 (Recommended)" -- "Following the X67-11 precedent: (1) a follow-up harness commit adds a derived :489 site and its producer. (2) The X67-13 disarm-leg strings are re-measured, because they embed the X13 tree hash. (3) The harness re-emits, and 67-WOUT-EDITS.json changes only X13's after-bytes. (4) The orchestrator re-asks X13's CP3 question alone and records it as a new section. (5) --apply67 runs again, then the fileset is re-run. The other 12 rulings stand."

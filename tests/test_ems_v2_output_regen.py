@@ -109,6 +109,11 @@ REASK_IDS_67: Final[frozenset[str]] = frozenset({"X13"})
 RULINGS_REASK_67: Final[str] = PH67 + "/67-WOUT-RULINGS-X13R.md"
 PACKET_REASK_67: Final[str] = PH67 + "/67-WOUT-PACKET-X13R.md"
 REASK_PACKET_LINE: Final[str] = "**Packet addendum sha256:** "
+# CR67-01 (X67-23): the packet whose per-section `- After:` line each ruled question was shown.
+PACKET_67: Final[str] = PH67 + "/67-WOUT-PACKET.md"
+AFTER_LINE_67: Final[str] = r"^- After: ([0-9]+) B, sha256 `([0-9a-f]{64})`\.$"
+QUESTION_LINE_67: Final[str] = "**Question as asked (verbatim):** "
+HEX64_67: Final[str] = r"(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])"
 NEWGOLD: Final[str] = "docs/ems_v2/ems_v2_run_service_package_golden.json"
 TERMINAL_GOLDEN: Final[str] = "docs/run_service/TERMINAL_RECORD_GOLDEN.json"
 NETBLOCK_FLAG: Final[str] = "_hayes_verify_aa4_netblock_installed"
@@ -1366,6 +1371,9 @@ def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
     record, raw = committed_67()
     final, step = phase_67_step(chained, fresh, record, raw, reask=committed_reask_67())
     problems = problems + step
+    # WR67-01: a halting committed Phase 67 record fails the tree gate.
+    halts = [f"the committed Phase 67 record halts (D67-03): {h}" for h in committed_halts_67()]
+    problems = problems + halts
     return problems + output_problems({path: _tree_bytes(path) for path in final}, final)
 
 
@@ -1954,6 +1962,18 @@ def committed_reask_67() -> tuple[str | None, bytes | None]:
     return (None if reask is None else reask.decode("utf-8")), _blob("HEAD", PACKET_REASK_67)
 
 
+def committed_halts_67() -> list[str]:
+    """WR67-01: the halt reasons of the committed Phase 67 record with its committed re-ask
+    record; [] while the record is absent; a RecordError is itself one `Phase 67: ` reason."""
+    record, _raw = committed_67()
+    if record is None:
+        return []
+    try:
+        return reasked_67(record, *committed_reask_67())[1]
+    except RecordError as exc:
+        return [f"Phase 67: {exc}"]
+
+
 def _without_sections_67(text: str, ids: frozenset[str]) -> str:
     """`text` without the `## X<nn> -- <path>` sections of `ids` (heading up to the next `## `)."""
     kept, dropping = [], False
@@ -2023,6 +2043,129 @@ def table_drift_67(table: dict, fresh: dict) -> list[str]:
     return drift
 
 
+def _section_lines_67(text: str) -> dict[str, tuple[str, list[str]]]:
+    """CR67-01: {id: (heading path, body lines up to the next `## `)} for each
+    SECTION_HEADING_67 heading of `text` (trailing CR stripped); RecordError on a repeated id."""
+    lines = [line.rstrip("\r") for line in text.split("\n")]
+    sections: dict[str, tuple[str, list[str]]] = {}
+    for index, line in enumerate(lines):
+        match = re.match(SECTION_HEADING_67, line)
+        if match is None:
+            continue
+        qid = match.group(1)
+        if qid in sections:
+            raise RecordError(f"{qid}: 2 sections")
+        body = list(itertools.takewhile(lambda x: not x.startswith("## "), lines[index + 1 :]))
+        sections[qid] = (match.group(2), body)
+    return sections
+
+
+def _citation_problem_67(text: str, packet: bytes, what: str) -> str | None:
+    """CR67-01: None when the lines of `text` before its first `## ` line cite exactly one
+    64-hex value and it is the sha256 of `packet`; else the problem."""
+    preamble = itertools.takewhile(lambda x: not x.startswith("## "), text.split("\n"))
+    cited = [value for line in preamble for value in re.findall(HEX64_67, line)]
+    if len(cited) != 1:
+        return f"the {what} preamble cites {len(cited)} sha256 values, not 1"
+    if cited[0] != _sha(packet):
+        return f"the {what} does not cite the sha256 of its packet"
+    return None
+
+
+def _question_shows_67(line: str, length: int, sha: str) -> bool:
+    """CR67-01: whether a ruled question line shows the after-bytes `length` and `sha`."""
+    return f"-> {length} B sha256 {sha[:8]};" in line
+
+
+def packet_after_67(packet: bytes, ids: set | frozenset) -> dict[str, tuple[int, str]]:
+    """CR67-01: {id: (after length, after sha256)} from the one `- After:` line of each id's
+    `## X<nn> -- <path>` section of `packet`; RecordError for a missing section, a section naming
+    another path, a section without exactly one after line, or a malformed after line."""
+    sections = _section_lines_67(packet.decode("utf-8"))
+    found = {}
+    for qid in sorted(ids):
+        if qid not in sections:
+            raise RecordError(f"{qid}: the packet has no section for {PATH_OF_67.get(qid)}")
+        path, body = sections[qid]
+        if path != PATH_OF_67.get(qid):
+            raise RecordError(f"{qid}: the packet section names {path!r}")
+        after = [line for line in body if line.startswith("- After:")]
+        if len(after) != 1:
+            raise RecordError(f"{qid}: {len(after)} after lines in the packet section")
+        match = re.match(AFTER_LINE_67, after[0])
+        if match is None:
+            raise RecordError(f"{qid}: the packet's after line is malformed")
+        found[qid] = (int(match.group(1)), match.group(2))
+    return found
+
+
+def ruled_after_67(
+    record: str, packet: bytes | None, reask: str | None, reask_packet: bytes | None
+) -> dict[str, tuple[int, str]]:
+    """CR67-01 (X67-23): {id: (length, sha256)} of the after-bytes each ruled question was shown.
+    Every section of `record` but REASK_IDS_67 is read from `packet`, every section of `reask`
+    from `reask_packet`; each record cites its packet's sha256 once before its first `## ` line,
+    and the one question line of the section that rules an id shows its value. RecordError
+    otherwise (fail-closed)."""
+    if packet is None:
+        raise RecordError("the Phase 67 packet is not committed")
+    problem = _citation_problem_67(record, packet, "rulings record")
+    if problem is not None:
+        raise RecordError(problem)
+    rulers = {
+        qid: body
+        for qid, (_path, body) in _section_lines_67(record).items()
+        if qid not in REASK_IDS_67
+    }
+    ruled = packet_after_67(packet, set(rulers))
+    if reask is not None:
+        if reask_packet is None:
+            raise RecordError("the re-ask packet is not committed")
+        problem = _citation_problem_67(reask, reask_packet, "re-ask record")
+        if problem is not None:
+            raise RecordError(problem)
+        reask_rulers = {qid: body for qid, (_path, body) in _section_lines_67(reask).items()}
+        ruled.update(packet_after_67(reask_packet, set(reask_rulers)))
+        rulers.update(reask_rulers)
+    for qid in sorted(ruled):
+        questions = [line for line in rulers[qid] if line.startswith(QUESTION_LINE_67)]
+        if len(questions) != 1:
+            raise RecordError(f"{qid}: {len(questions)} question lines in the record section")
+        if not _question_shows_67(questions[0], *ruled[qid]):
+            raise RecordError(f"{qid}: the ruled question does not show the packet's after-bytes")
+    return ruled
+
+
+def committed_ruled_67() -> dict[str, tuple[int, str]]:
+    """CR67-01: ruled_after_67 over the committed record, re-ask record and both packets at HEAD;
+    RecordError while the record is absent."""
+    record, _raw = committed_67()
+    if record is None:
+        raise RecordError("the Phase 67 rulings record is not committed")
+    reask, reask_packet = committed_reask_67()
+    return ruled_after_67(record, _blob("HEAD", PACKET_67), reask, reask_packet)
+
+
+def ruled_after_problem_67(qid: str, after: bytes, ruled: dict) -> str | None:
+    """CR67-01: None when `after` is the (length, sha256) the ruling of `qid` was shown."""
+    if qid not in ruled:
+        return f"{qid}: no ruled question shows its after-bytes"
+    length, sha = ruled[qid]
+    if (len(after), _sha(after)) != (length, sha):
+        return (
+            f"{qid}: the after-bytes {_describe(after)} are not the {length} B sha256"
+            f" {sha[:16]} its ruling was shown"
+        )
+    return None
+
+
+def _start_problem_67(path: str, qid: str, pre: dict) -> str | None:
+    """WR67-02: phase_67_step's START_COMMIT_67 problem for `path` before `qid`, or None."""
+    if pre.get(path) != start_bytes_67(path):
+        return f"{path}: before {qid} it is not its START_COMMIT_67 bytes"
+    return None
+
+
 def phase_67_step(
     pre: dict,
     fresh: dict,
@@ -2030,6 +2173,7 @@ def phase_67_step(
     raw: bytes | None,
     *,
     reask: tuple[str | None, bytes | None] = (None, None),
+    ruled: dict | None = None,
 ) -> tuple[dict, list[str]]:
     """R67-06: `pre` (the frozen Phase 64 tree carried through the chain) with the admitted
     Phase 67 ids applied, and one problem per way the step is unfounded: exactly one of the record
@@ -2037,7 +2181,9 @@ def phase_67_step(
     not hold or whose recorded question is not the emit of `fresh` (drift), or a touched path whose
     `pre` bytes are not its START_COMMIT_67 bytes. Both absent: `pre` unchanged, no problem.
     X67-19: `reask` is the (re-ask record, packet addendum) pair ruling REASK_IDS_67; callers that
-    pass the committed record pass committed_reask_67(), a synthetic record keeps (None, None)."""
+    pass the committed record pass committed_reask_67(), a synthetic record keeps (None, None).
+    CR67-01 (X67-23): an id whose after-bytes are not the `ruled` (default committed_ruled_67())
+    bytes its ruled question was shown is a problem and its path keeps its `pre` bytes."""
     problems = presence_67_problems(record, raw)
     if problems or record is None or raw is None:
         return dict(pre), problems
@@ -2045,6 +2191,7 @@ def phase_67_step(
         admitted, _halts = reasked_67(record, *reask)  # X67-18, X67-19
         table = edits_table_67(raw)
         emitted = edits_table_67(emit_67_bytes(fresh))
+        ruled = committed_ruled_67() if ruled is None else ruled  # CR67-01
     except (RecordError, TableError, NoOpEdit, SiteMismatch) as exc:
         return dict(pre), [f"Phase 67: {exc}"]
     expected = dict(pre)
@@ -2059,19 +2206,35 @@ def phase_67_step(
         else:
             path = table[qid]["path"]
             try:
-                expected[path] = question_bytes_67(table[qid], pre[path], fresh)
+                after = question_bytes_67(table[qid], pre[path], fresh)
             except SiteMismatch as exc:
                 problems.append(f"{qid}: {exc}")
+            else:
+                problem = ruled_after_problem_67(qid, after, ruled)  # CR67-01
+                if problem is None:
+                    expected[path] = after
+                else:
+                    problems.append(problem)
     return expected, problems
 
 
 def apply_plan_67(
-    ids: list[str], admitted: set, table: dict, fresh: dict, tree: dict, pre: dict, *, halts: list
+    ids: list[str],
+    admitted: set,
+    table: dict,
+    fresh: dict,
+    tree: dict,
+    pre: dict,
+    *,
+    halts: list,
+    ruled: dict | None = None,
 ) -> dict:
     """{path: bytes} to write for the Phase 67 `ids`; ApplyRefused for a halting committed record
     (`halts`, D67-03), an id not admitted or without a question, drift of any question from a
     fresh regeneration, or a touched path whose tree bytes are neither its `pre` bytes nor its
-    bytes with the question applied."""
+    bytes with the question applied. WR67-02: a path whose `pre` bytes are not its
+    START_COMMIT_67 bytes; CR67-01 (X67-23): ruled after-bytes that cannot be read, or an id
+    whose after-bytes are not the `ruled` (default committed_ruled_67()) bytes it was shown."""
     if halts:
         raise ApplyRefused("the committed Phase 67 record halts (D67-03): " + "; ".join(halts))
     for qid in ids:
@@ -2082,11 +2245,22 @@ def apply_plan_67(
     drift = table_drift_67(table, fresh)
     if drift:
         raise ApplyRefused("drift (a STOP): " + "; ".join(drift))
+    if ruled is None:
+        try:
+            ruled = committed_ruled_67()  # CR67-01
+        except RecordError as exc:
+            raise ApplyRefused(f"the ruled after-bytes cannot be read: {exc}") from exc
     planned = {}
     for qid in ids:
         path = table[qid]["path"]
         before = pre[path]
+        start = _start_problem_67(path, qid, pre)  # WR67-02
+        if start is not None:
+            raise ApplyRefused(start)
         after = question_bytes_67(table[qid], before, fresh)
+        problem = ruled_after_problem_67(qid, after, ruled)  # CR67-01
+        if problem is not None:
+            raise ApplyRefused(problem)
         if tree.get(path) not in (before, after):
             raise ApplyRefused(f"{path}: the tree holds neither its bytes before {qid} nor after")
         planned[path] = after
@@ -3287,6 +3461,271 @@ def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(fresh: dic
     edited = {(table[qid]["path"], edit["line"]) for qid in table for edit in table[qid]["edits"]}
     changed = {(s["path"], s["line"]) for s in fresh["derived"] if s["new"] != s["old"]}
     assert changed <= edited
+
+
+# CR67-01, WR67-01, WR67-02 (X67-23): the ruled after-bytes binding, the committed-halt gate and
+# the --apply67 START_COMMIT_67 check. No length or digest is typed below; each is read.
+_RULED_IDS_67: Final[frozenset[str]] = frozenset(
+    {"X02", "X03", "X04", "X05", "X07", "X08", "X09", "X12", "X13", "X15", "X16", "X17", "X18"}
+)
+
+
+def _ruled_refusal_67(
+    record: str, packet: bytes | None, reask: str | None, reask_packet: bytes | None
+) -> str:
+    try:
+        ruled_after_67(record, packet, reask, reask_packet)
+    except RecordError as exc:
+        return str(exc)
+    return "no refusal"
+
+
+def _apply_refusal_67(call: Callable[[], object]) -> str:
+    try:
+        call()
+    except ApplyRefused as exc:
+        return str(exc)
+    return "no refusal"
+
+
+def test_the_ruled_after_bytes_are_read_from_the_committed_packets() -> None:
+    """CR67-01: the committed records bind each ruled id to the after-bytes its question showed,
+    read from the sha-bound packets; every way the binding is unfounded is a RecordError."""
+    record, _raw = committed_67()
+    reask, reask_packet = committed_reask_67()
+    packet = _blob("HEAD", PACKET_67)
+    assert record is not None and reask is not None
+    assert packet is not None and reask_packet is not None
+    ruled = committed_ruled_67()
+    assert ruled == ruled_after_67(record, packet, reask, reask_packet)
+    assert set(ruled) == _RULED_IDS_67
+    for qid in sorted(ruled):
+        data = _tree_bytes(PATH_OF_67[qid])
+        assert data is not None, qid
+        assert ruled[qid] == (len(data), _sha(data)), qid
+    # The re-ask replaced X13's after-bytes; the main packet's X13 section is never read for it.
+    assert ruled["X13"] != packet_after_67(packet, {"X13"})["X13"]
+    text = packet.decode("utf-8")
+    length, sha = packet_after_67(packet, {"X03"})["X03"]
+    line = f"- After: {length} B, sha256 `{sha}`."
+    assert text.count(line) == 1
+    digit = "0" if sha[0] != "0" else "1"
+    heading = f"## X03 -- {ENTRY}\n"
+    assert text.count(heading) == 1
+    second = record.replace("\n\n## ", f"\n{_sha(b'second')}\n\n## ", 1)
+    assert second != record
+    cases = (
+        (record, None, "the Phase 67 packet is not committed"),
+        (record, packet + b" ", "the rulings record does not cite the sha256 of its packet"),
+        (second, packet, "the rulings record preamble cites 2 sha256 values, not 1"),
+    )
+    for text_record, data, reason in cases:
+        refusal = _ruled_refusal_67(text_record, data, reask, reask_packet)
+        assert reason in refusal, (reason, refusal)
+    recited = (
+        (text.replace(line + "\n", "", 1), "X03: 0 after lines in the packet section"),
+        (text.replace(line + "\n", line + "\n" + line + "\n", 1), "X03: 2 after lines"),
+        (text.replace(line, line[:-1], 1), "X03: the packet's after line is malformed"),
+        (
+            text.replace(line, line.replace(sha, digit + sha[1:]), 1),
+            "X03: the ruled question does not show the packet's after-bytes",
+        ),
+        (
+            text.replace(heading, f"## Y03 -- {ENTRY}\n", 1),
+            f"X03: the packet has no section for {ENTRY}",
+        ),
+    )
+    for modified_text, reason in recited:
+        modified = modified_text.encode("utf-8")
+        assert modified != packet, reason
+        cited = record.replace(_sha(packet), _sha(modified))
+        assert cited != record, reason
+        refusal = _ruled_refusal_67(cited, modified, reask, reask_packet)
+        assert reason in refusal, (reason, refusal)
+    reask_cases = (
+        (None, "the re-ask packet is not committed"),
+        (reask_packet + b" ", "the re-ask record does not cite the sha256 of its packet"),
+    )
+    for data, reason in reask_cases:
+        refusal = _ruled_refusal_67(record, packet, reask, data)
+        assert reason in refusal, (reason, refusal)
+
+
+def test_admission_is_bound_to_the_ruled_after_bytes(
+    fresh: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR67-01: a table re-emitted from a regeneration that moves one value has no drift, yet the
+    step and --apply67's plan refuse the id until a ruling shows those bytes; with the packet
+    absent the step, the plan and the tree gate fail closed."""
+    module = sys.modules[__name__]
+    pre = _pre_67(fresh)
+    record, raw = committed_67()
+    reask = committed_reask_67()
+    assert record is not None and raw is not None
+    admitted = reasked_67(record, *reask)[0]
+    # Leg X02: the whole file, one byte flipped.
+    flipped = copy.deepcopy(fresh)
+    data = bytearray(flipped["files"][TERMINAL_GOLDEN])
+    data[len(data) // 2] ^= 0x01
+    flipped["files"][TERMINAL_GOLDEN] = bytes(data)
+    raw2 = emit_67_bytes(flipped)
+    assert table_drift_67(edits_table_67(raw2), flipped) == []
+    ruled_bytes = _tree_bytes(TERMINAL_GOLDEN)
+    assert ruled_bytes is not None
+    expected = (
+        f"X02: the after-bytes {_describe(bytes(data))} are not the {len(ruled_bytes)} B sha256"
+        f" {_sha(ruled_bytes)[:16]} its ruling was shown"
+    )
+    stepped, problems = phase_67_step(pre, flipped, record, raw2, reask=reask)
+    assert problems == [expected]
+    assert problems[0].startswith("X02: the after-bytes")
+    assert problems[0].endswith("its ruling was shown")
+    assert stepped[TERMINAL_GOLDEN] == pre[TERMINAL_GOLDEN]
+    table2 = edits_table_67(raw2)
+    refusal = _apply_refusal_67(
+        lambda: apply_plan_67(["X02"], admitted, table2, flipped, dict(pre), pre, halts=[])
+    )
+    assert refusal == expected
+    # Leg X13: the lowest-line derived site of the ledger, its first hex digit changed.
+    changed = copy.deepcopy(fresh)
+    site = min((s for s in changed["derived"] if s["path"] == LEDGER), key=lambda s: s["line"])
+    value = site["new"][len(site["prefix"]) :]
+    at = len(site["prefix"]) + next(i for i, c in enumerate(value) if c in "0123456789abcdef")
+    digit = "0" if site["new"][at] != "0" else "1"
+    site["new"] = site["new"][:at] + digit + site["new"][at + 1 :]
+    raw3 = emit_67_bytes(changed)
+    table3 = edits_table_67(raw3)
+    assert table_drift_67(table3, changed) == []
+    after = question_bytes_67(table3["X13"], pre[LEDGER], changed)
+    ledger = _tree_bytes(LEDGER)
+    assert ledger is not None and after != ledger
+    expected = (
+        f"X13: the after-bytes {_describe(after)} are not the {len(ledger)} B sha256"
+        f" {_sha(ledger)[:16]} its ruling was shown"
+    )
+    stepped, problems = phase_67_step(pre, changed, record, raw3, reask=reask)
+    assert problems == [expected]
+    assert problems[0].startswith("X13: the after-bytes")
+    assert problems[0].endswith("its ruling was shown")
+    assert stepped[LEDGER] == pre[LEDGER]
+    refusal = _apply_refusal_67(
+        lambda: apply_plan_67(["X13"], admitted, table3, changed, dict(pre), pre, halts=[])
+    )
+    assert refusal == expected
+    # Leg fail-closed: the packet absent at HEAD.
+    table = edits_table_67(raw)
+    with monkeypatch.context() as absent:
+        absent.setattr(module, "PACKET_67", PH67 + "/67-WOUT-PACKET-ABSENT.md")
+        assert phase_67_step(pre, fresh, record, raw, reask=reask) == (
+            pre,
+            ["Phase 67: the Phase 67 packet is not committed"],
+        )
+        refusal = _apply_refusal_67(
+            lambda: apply_plan_67(["X02"], admitted, table, fresh, dict(pre), pre, halts=[])
+        )
+        assert "the ruled after-bytes cannot be read" in refusal
+        tree_problems = admitted_tree_problems(fresh, ADMISSION_CHAIN)
+        assert "Phase 67: the Phase 67 packet is not committed" in tree_problems
+
+
+def test_the_ruled_bytes_binding_is_load_bearing(
+    fresh: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR67-01 disarm legs, in memory: with the ruled-bytes problem, the packet citation or the
+    question-shows check disarmed, its rule test fails with AssertionError."""
+    module = sys.modules[__name__]
+    test_the_ruled_after_bytes_are_read_from_the_committed_packets()
+    test_admission_is_bound_to_the_ruled_after_bytes(fresh, monkeypatch)
+
+    def bound_rule() -> None:
+        test_admission_is_bound_to_the_ruled_after_bytes(fresh, monkeypatch)
+
+    failed = []
+    for name, value, rule in (
+        ("ruled_after_problem_67", lambda *_a: None, bound_rule),
+        (
+            "_citation_problem_67",
+            lambda *_a: None,
+            test_the_ruled_after_bytes_are_read_from_the_committed_packets,
+        ),
+        (
+            "_question_shows_67",
+            lambda *_a: True,
+            test_the_ruled_after_bytes_are_read_from_the_committed_packets,
+        ),
+    ):
+        with monkeypatch.context() as disarm:
+            disarm.setattr(module, name, value)
+            try:
+                rule()
+                failed.append(False)
+            except AssertionError:
+                failed.append(True)
+    assert failed == [True, True, True]
+
+
+def _admits_the_ruled_ids_67(record: str, reask: str | None, packet: bytes | None) -> None:
+    admitted, halts = reasked_67(record, reask, packet)
+    assert halts == []
+    assert admitted == _RULED_IDS_67
+
+
+def test_the_committed_phase_67_record_admits_the_ruled_ids_and_does_not_halt(
+    fresh: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR67-01: the committed record and its re-ask record admit exactly the 13 ruled ids and do
+    not halt; a planted Stop, Keep old or Not ruled fails that check, and a halting committed
+    re-ask record is a tree-gate problem."""
+    module = sys.modules[__name__]
+    record, _raw = committed_67()
+    reask, packet = committed_reask_67()
+    assert record is not None and reask is not None
+    _admits_the_ruled_ids_67(record, reask, packet)
+    accept = SELECTED + '"Accept (Recommended)"'
+    stopped = record + "\n" + _answered_record_67({"X06": "Stop"}).split("\n\n", 1)[1]
+    kept = reask.replace(accept, SELECTED + '"Keep old"')
+    heading = f"## X03 -- {ENTRY}\n"
+    head, tail = record.split(heading, 1)
+    unruled = head + heading + tail.replace(accept, SELECTED + NOT_RULED, 1)
+    assert kept != reask and unruled != record
+    for planted_record, planted_reask in ((stopped, reask), (record, kept), (unruled, reask)):
+        with pytest.raises(AssertionError):
+            _admits_the_ruled_ids_67(planted_record, planted_reask, packet)
+    with monkeypatch.context() as planted:
+        planted.setattr(module, "committed_reask_67", lambda: (kept, packet))
+        tree_problems = admitted_tree_problems(fresh, ADMISSION_CHAIN)
+        assert "the committed Phase 67 record halts (D67-03): Keep old" in tree_problems
+
+
+def _start_commit_refusal_67(
+    fresh: dict, pre: dict, planted: dict, table: dict, raw: bytes
+) -> None:
+    expected = f"{TERMINAL_GOLDEN}: before X02 it is not its START_COMMIT_67 bytes"
+    refusal = _apply_refusal_67(
+        lambda: apply_plan_67(["X02"], {"X02"}, table, fresh, dict(planted), planted, halts=[])
+    )
+    assert refusal == expected
+    record = _answered_record_67({"X02": "Accept"})
+    assert phase_67_step(planted, fresh, record, raw)[1] == [expected]
+    planned = apply_plan_67(["X02"], {"X02"}, table, fresh, dict(pre), pre, halts=[])
+    assert sorted(planned) == [TERMINAL_GOLDEN]
+
+
+def test_apply67_refuses_a_path_not_at_its_start_commit_bytes(
+    fresh: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR67-02: --apply67's plan refuses a path whose pre bytes are not its START_COMMIT_67
+    bytes, with phase_67_step's message; with that check disarmed in memory it plans the write."""
+    module = sys.modules[__name__]
+    pre = _pre_67(fresh)
+    raw = emit_67_bytes(fresh)
+    table = edits_table_67(raw)
+    planted = {**pre, TERMINAL_GOLDEN: pre[TERMINAL_GOLDEN] + b"\n"}
+    _start_commit_refusal_67(fresh, pre, planted, table, raw)
+    with monkeypatch.context() as disarm:
+        disarm.setattr(module, "_start_problem_67", lambda *_a: None)
+        with pytest.raises(AssertionError):
+            _start_commit_refusal_67(fresh, pre, planted, table, raw)
 
 
 if __name__ == "__main__":

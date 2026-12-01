@@ -194,3 +194,13 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 **Options offered, in order:** `Disclose in retirement record (Recommended)`; `Change the pinned test too`; `Carry WR67-03 to Phase 69`.
 
 **Selected (verbatim):** "Disclose in retirement record (Recommended)" -- "As drafted. Append a disclosure to the unpinned retirement record. A new test in tests/test_v67_repin.py fails unless that disclosure names the dangling enforced_by line, with a load-bearing leg. Nothing protected or byte-pinned changes. The old entry_sources assertion stays green and is explained by the disclosure."
+
+## X67-25 -- plan-checker ISSUES on gap plans 67-13/67-14 (asked after the first plan-checker run)
+
+**Question (verbatim):** "The plan-checker returned ISSUES on gap plans 67-13/67-14: 2 blockers, 5 warnings. I confirmed blocker B1 myself. In 67-14, line 47 and the SUMMARY instruction at line 263 call the WR67-03 route an "agent pick, not a ruling", but you ruled it in X67-24, and X67-24 is cited nowhere in either plan. Blocker B2: the load-bearing test's four variants never remove the `enforced_by` phrase from the disclosure itself, so the clause X67-24 names isn't proven load-bearing; the fix is a fifth variant. Warning W1: the text you ruled "As drafted" says the test is absent "everywhere under tests/", but the check reads only top-level tests/*.py, not tests/fixtures/. W2-W5 are clarity and ordering fixes. W5's fix: forbid STATE/ROADMAP tracking commits until 67-14 closes. How should the plans be revised?"
+
+**Options offered, in order:** `Revise all, widen check (Recommended)`; `Revise all, narrow the text`; `Fix blockers only`.
+
+**Selected (verbatim):** "Revise all, widen check (Recommended)" -- "gsd-planner fixes B1, B2 and W2-W5. For W1 it widens the check to tracked tests/**/*.py so it matches your ruled text, which stays unchanged. Then the plan-checker runs again, and I report back before committing."
+
+Agent pick, not a ruling: the W5 form (no tracking commits until 67-14 closes, rather than an allow-list by hash).

@@ -150,3 +150,18 @@ How should these be handled?"
 **Options offered, in order:** `Fix all 4, targeted re-check (Recommended)`; `Fix 1-3, keep 4 as is`; `Accept all as disclosed`.
 
 **Selected (verbatim):** "Fix all 4, targeted re-check (Recommended)" -- "The planner fixes the 3 prose lines and limits the failures script to the FAILURES/ERRORS sections, then re-pins its sha. A short checker pass covers only those edits and the re-pinned script, and I report back before committing."
+
+## R68-14 -- Review warnings CR68-WR-01 / CR68-WR-02 after verification (given 2026-12-02)
+
+**Context.** 68-VERIFICATION.md (round 1) passed 5/5 with the two warnings carried as an orchestrator agent pick.
+The verifier noted that X66-U1 has the orchestrator take the recommended option, and that 68-REVIEW.md recommends
+adding tests, so the carry departed from X66-U1. The orchestrator put the choice to the developer.
+
+**Question (verbatim):** "Phase 68 passed verification 5/5 with no gaps. The code review raised two test-gap warnings: CR68-WR-01 (most read-refusal checks in the fetch transport are untested) and CR68-WR-02 (no test proves TLS can't be switched off, and the redirect test skips the real redirect path). I had picked 'carry them to the Phase 69 go/no-go packet', but the verifier correctly pointed out that your X66-U1 ruling says I take the recommended option, and the review recommends adding the tests. How should they be handled?"
+
+**Options offered, in order:** `Add the tests now (Recommended)` -- "Matches X66-U1 and the review. A gap plan 68-05 adds tests only, no source change, then reruns the affected test files and re-verifies. Costs one plan plus the run time, roughly 1.5–2 h."; `Carry to the go/no-go packet` -- "No change in Phase 68. Both warnings are written into the Phase 69 plan and quoted in the go/no-go packet, so you weigh them at that checkpoint. Faster; the tests stay weak until a later milestone."
+
+**Selected (verbatim):** "Add the tests now (Recommended)"
+
+**Scope.** This covers CR68-WR-01 and CR68-WR-02 only. The eight Info items CR68-IN-01..08 were not named and are
+not covered; they stay carried as disclosed in 68-VERIFICATION.md.

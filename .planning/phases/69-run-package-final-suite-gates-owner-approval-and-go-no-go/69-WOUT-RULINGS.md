@@ -134,3 +134,35 @@ The harness's admitted_ids_69 / halt_reasons_69 read this record.
 **Option selected (verbatim):** "Accept (Recommended)"
 
 **Free-text notes (verbatim):** none
+
+## Y09 -- tests/test_run_service_ledger.py
+
+**Asked:** 2026-12-02, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "Y09, tests/test_run_service_ledger.py (packet section Y09; DOUT-01, D69-02 narrowed by R69-01): 1 terminal-record digest/length line(s) are regenerated. Why: the terminal record now carries the required synthetic_controls_label field (DSYN-01), so its digest and length change. 26466 B sha256 5799463e -> 26466 B sha256 ab7dadba; it turns green 1 node(s) listed in the packet section, red since C69-L. Accept the regenerated file, Keep old (file unchanged; those nodes stay red and the phase stops for a gap plan), or Stop (no later question is asked)?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "69-07 writes exactly question Y09 of 69-WOUT-EDITS.json with --apply69: the after shown, 26466 B sha256 ab7dadba."
+- `Keep old` -- "The file stays byte-unchanged. The 1 node(s) named in this section stay red, and the phase stops and routes to a gap plan (DOUT-01, D69-02)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (DOUT-01)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Y10 -- tests/test_run_service_terminal.py
+
+**Asked:** 2026-12-02, by the orchestrator's own AskUserQuestion, batch 3.
+
+**Question as asked (verbatim):** "Y10, tests/test_run_service_terminal.py (packet section Y10; DOUT-01, D69-02 narrowed by R69-01): 1 terminal-record digest/length line(s) are regenerated, plus the 3 R69-03 hand lines written as the R69-05 overlay (SEALED_RECORD_LENGTH 9862 -> 10137 and the two mutation counts 47 -> 48). Why: the terminal record now carries the required synthetic_controls_label field (DSYN-01), so its digest and length change. 38482 B sha256 9f1eea91 -> 38483 B sha256 b790e55d; it turns green 2 node(s) listed in the packet section, red since C69-L. Accept the regenerated file, Keep old (file unchanged; those nodes stay red and the phase stops for a gap plan), or Stop (no later question is asked)?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "69-07 writes exactly question Y10 of 69-WOUT-EDITS.json with --apply69: the after shown, 38483 B sha256 b790e55d."
+- `Keep old` -- "The file stays byte-unchanged. The 2 node(s) named in this section stay red, and the phase stops and routes to a gap plan (DOUT-01, D69-02)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (DOUT-01)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none

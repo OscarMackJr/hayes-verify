@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "measured": true,
-  "unsharded_collected": 9471,
+  "unsharded_collected": 9492,
   "shards": [
     {
       "name": "shard-1",
@@ -297,6 +297,7 @@
         "tests/test_portfolio_purity.py",
         "tests/test_release_integrity_family.py",
         "tests/test_repository_filesystem_family.py",
+        "tests/test_riskmvp_fetch.py",
         "tests/test_run_service_applicability_pin.py",
         "tests/test_run_service_authorization.py",
         "tests/test_run_service_chain.py",
@@ -346,7 +347,7 @@
         "tests/test_v6_closing_gate.py",
         "tests/test_v6_closing_packet.py"
       ],
-      "collected": 3432,
+      "collected": 3453,
       "seconds": 2923.06
     }
   ]

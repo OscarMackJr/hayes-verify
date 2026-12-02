@@ -83,3 +83,21 @@ tests/test_run_service_retained_seal.py::test_a_fixture_only_seal_is_unchanged
 tests/test_run_service_terminal.py::test_the_builder_agrees_with_the_schema
 tests/test_run_service_terminal.py::test_the_rows_follow_the_profile_and_number_exactly_21
 ```
+
+## R69-05 -- frozen_67_step and the R69-03 HAND lines block 69-07 (asked after 69-05, C69-G 8d87a08394, SUMMARY d054884956; before 69-06)
+
+**Question (verbatim):** "69-05 is committed (C69-G 8d87a08394; all 44 output_regen tests pass). It found that 69-07 cannot finish as planned. Simulated in memory: after 69-07 applies the Phase 69 outputs, 69-04's `frozen_67_step` reads the working tree and expects the Phase 67 ruled bytes. All 10 Phase 69 moved files are also Phase 67 files, so it reports 10 problems, and 3 output_regen tests go red. 69-07's STOP rules forbid repairing that there. A second gap: R69-03's hand edits (test_run_service_terminal.py:86/427/428) would land after `--apply69`, so that file would no longer equal its ruled and freshly regenerated after. 69-06 has not run yet; no per-file question has been asked. How should this be fixed?"
+
+**Options offered, in order:** `Gap plan 69-05.1 first (Recommended)`; `Fix inside 69-07`; `Pause for replan`.
+
+**Selected (verbatim):** "Gap plan 69-05.1 first (Recommended)" -- "Before 69-06, the orchestrator writes and checks one small gap plan, which you rule as R69-05. In tests/test_ems_v2_output_regen.py it does two things. (1) `frozen_67_step` reads the START_COMMIT_69 bytes (the frozen Phase 67 tree) instead of the working tree, and the two 69-04 tests are adjusted to match. (2) `--apply69` writes the three R69-03 lines as a named overlay, so 69-06's question for that file shows one complete after-file and 69-07 still applies by script only. This supersedes R69-03's 'no harness site is added'. Then 69-06 to 69-13 run as planned."
+
+**Effect (only what the question named):**
+- One gap plan, edits only `tests/test_ems_v2_output_regen.py` (and `tests/suite_shards.json` only if a node is
+  added, removed or renamed), both on the Phase 69 seam's existing line. It runs after 69-05 and before 69-06.
+- Agent pick (not a ruling): the gap plan's id is `69-14` (file `69-14-PLAN.md`, wave 5.5, `gap_closure: true`),
+  not `69-05.1`, because the 69 § Common commit-window pattern `^(docs|feat|test)\(69(-[0-9]{2})?\)` would count a
+  `69-05.1` subject as foreign. It is the gap plan this ruling names.
+- R69-03's admission of the three lines stands; only its route changes: they are written by `--apply69` as a named
+  overlay citing R69-03, and 69-06's question for `tests/test_run_service_terminal.py` shows the one complete after.
+- 69-06 to 69-13 otherwise run as planned. Any further divergence is still a STOP.

@@ -15,3 +15,71 @@ as asked, the options offered in order, and the selection verbatim. Agent text r
 (`SEALED_RECORD_LENGTH` 9862 -> 10137) and `tests/test_run_service_terminal.py:427-428` (the two `== 47` literals
 -> 48). Any other HAND site or UNCOVERED literal is still a STOP. 69-PREREG.md's `HAND` lines for these two sites
 cite R69-03; every other 69-02 check is unchanged.
+
+## R69-04 -- 69-03 red set differs from 69-PREREG.md § Expected reds at 69-03 (asked after the 69-03 STOP; nothing committed, HEAD 1b2ffb5693)
+
+**Question (verbatim):** "Plan 69-03 has stopped: the failing tests don't match the pre-registered list. Nothing is committed: the executor hand-reverted the source and schema edits, and HEAD is still 1b2ffb5693. The edit itself measured exactly as predicted (schema `WROTE 90742 5ef57beb…`, the label digest matched, ruff and the line-length gate were clean, the terminal gates were green). The 69-PREREG list (64 tests) differs from the measured failures (47 tests) in both directions. (1) 21 crash-matrix tests that 69-PREREG listed as failing actually passed. 69-PREREG itself called its crash-matrix list an over-estimate from static analysis. (2) 4 tests failed that were not listed. Three are output_regen tests (test_admission_is_bound_to_the_ruled_after_bytes, test_the_ruled_bytes_binding_is_load_bearing, test_apply67_refuses_a_path_not_at_its_start_commit_bytes). They hit the Phase 67 drift that 69-04 exists to freeze. 69-02 only probed harness tests whose sole input was `fresh`, so it never ran these. The fourth, crash_matrix test_every_swept_src_file_matches_its_head_blob, compares the working tree to HEAD. It fails because the plan checks before committing C69-L. How should 69-03 proceed?"
+
+**Options offered, in order:** `Adopt measured set (Recommended)`; `Re-measure, re-register first`; `Pause for replan`.
+
+**Selected (verbatim):** "Adopt measured set (Recommended)" -- "Record R69-04: 69-03's expected failures become the measured 47 tests (the 64 minus the 21 that pass, plus the 3 output_regen tests). The head-blob test is judged after C69-L is committed and must pass then. 69-PREREG.md is not edited; the ruling record carries the list. 69-04 must turn the 3 output_regen tests green, as its plan already requires. 69-03 is re-run (edit, check, commit C69-L) and the differences are disclosed."
+
+**Effect (only what the question named):**
+- 69-03's red-set `cmp` is against the 47 function-level node ids below (sorted, LF; sha256
+  `ab0a36a3fbefef6ba3fd947899b26832adf8d143bb3e8f6a38018c40745b5e04` as measured into `69-03-reds.txt`), measured
+  before C69-L is committed. 69-PREREG.md § Expected reds at 69-03 stays as committed at C69-R.
+- After C69-L is committed, `tests/test_run_service_crash_matrix.py::test_every_swept_src_file_matches_its_head_blob`
+  must pass; it then leaves the red set (46 remain).
+- 69-04 ends with every `tests/test_ems_v2_output_regen.py` node green, these three included.
+- Any other difference from this list is still a STOP. The 21 crash-matrix nodes measured passing must still pass
+  at 69-07.
+
+```text
+tests/test_ems_v2_output_regen.py::test_admission_is_bound_to_the_ruled_after_bytes
+tests/test_ems_v2_output_regen.py::test_apply67_plans_a_reask_id_only_under_its_reask_record
+tests/test_ems_v2_output_regen.py::test_apply67_refuses_a_path_not_at_its_start_commit_bytes
+tests/test_ems_v2_output_regen.py::test_apply67_writes_only_admitted_ids
+tests/test_ems_v2_output_regen.py::test_every_admitted_output_equals_a_fresh_regeneration
+tests/test_ems_v2_output_regen.py::test_the_admission_chain_is_load_bearing
+tests/test_ems_v2_output_regen.py::test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration
+tests/test_ems_v2_output_regen.py::test_the_ruled_bytes_binding_is_load_bearing
+tests/test_run_service_command.py::test_every_command_outcome_prints_one_json_envelope
+tests/test_run_service_command.py::test_the_command_refuses_relative_paths_with_exit_35_and_writes_nothing
+tests/test_run_service_crash_matrix.py::test_crash_matrix_rows
+tests/test_run_service_crash_matrix.py::test_each_earlier_sited_plant_leaves_the_clean_recovery_and_verify_sources_unchanged
+tests/test_run_service_crash_matrix.py::test_each_moved_run_opened_seal_site_is_load_bearing
+tests/test_run_service_crash_matrix.py::test_each_sited_seal_plant_fires_at_its_own_call_site_only
+tests/test_run_service_crash_matrix.py::test_every_extra_seal_write_boundary_has_two_rows
+tests/test_run_service_crash_matrix.py::test_every_extra_seal_write_boundary_has_two_rows_with_the_tree_checked
+tests/test_run_service_crash_matrix.py::test_every_fresh_failed_seal_write_boundary_has_two_rows
+tests/test_run_service_crash_matrix.py::test_every_fresh_failed_seal_write_boundary_has_two_rows_over_a_restored_case_tree
+tests/test_run_service_crash_matrix.py::test_every_fresh_failed_seal_write_boundary_has_two_rows_with_the_tree_checked
+tests/test_run_service_crash_matrix.py::test_every_seal_write_boundary_has_two_rows
+tests/test_run_service_crash_matrix.py::test_every_swept_src_file_matches_its_head_blob
+tests/test_run_service_crash_matrix.py::test_every_verify_seal_write_boundary_has_two_rows
+tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows
+tests/test_run_service_crash_matrix.py::test_extra_seal_matrix_rows_with_the_tree_checked
+tests/test_run_service_crash_matrix.py::test_fresh_failed_matrix_rows
+tests/test_run_service_crash_matrix.py::test_fresh_failed_rows_hold_over_a_restored_case_tree
+tests/test_run_service_crash_matrix.py::test_fresh_failed_rows_hold_with_the_tree_checked
+tests/test_run_service_crash_matrix.py::test_rows_84_and_85_finish_to_the_run_row_86_seals_under_r44_106
+tests/test_run_service_crash_matrix.py::test_seal_matrix_rows
+tests/test_run_service_crash_matrix.py::test_the_extra_seal_completeness_check_fires_when_the_seal_gains_a_publish
+tests/test_run_service_crash_matrix.py::test_the_fresh_failed_completeness_check_fires_when_the_seal_gains_a_publish
+tests/test_run_service_crash_matrix.py::test_the_seal_completeness_check_fires_when_the_seal_gains_a_publish
+tests/test_run_service_crash_matrix.py::test_the_spent_plant_key_matches_the_resume_authorization_site_and_the_sited_plant_does_not
+tests/test_run_service_crash_matrix.py::test_the_verify_completeness_check_fires_when_the_seal_gains_a_publish
+tests/test_run_service_crash_matrix.py::test_verify_matrix_rows
+tests/test_run_service_duplicate.py::test_a_duplicate_of_a_sealed_run_returns_the_existing_record
+tests/test_run_service_entry.py::test_a_clean_run_is_sealed_with_21_evaluated_rows
+tests/test_run_service_entry.py::test_a_second_seal_is_refused
+tests/test_run_service_entry.py::test_the_bound_file_recheck_is_load_bearing
+tests/test_run_service_entry.py::test_the_pre_run_applicability_check_is_load_bearing
+tests/test_run_service_ledger.py::test_a_run_publishes_its_ledger_record_before_consumed
+tests/test_run_service_replay.py::test_a_sealed_run_replays_byte_for_byte
+tests/test_run_service_replay.py::test_the_terminal_golden_is_independently_consistent
+tests/test_run_service_resume.py::test_a_terminal_record_without_its_final_event_is_finished
+tests/test_run_service_retained_seal.py::test_a_fixture_only_seal_is_unchanged
+tests/test_run_service_terminal.py::test_the_builder_agrees_with_the_schema
+tests/test_run_service_terminal.py::test_the_rows_follow_the_profile_and_number_exactly_21
+```

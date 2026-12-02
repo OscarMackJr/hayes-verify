@@ -1,0 +1,395 @@
+{
+  "questions": {
+    "Y01": {
+      "edits": [],
+      "kind": "file",
+      "path": "docs/run_service/TERMINAL_RECORD_GOLDEN.json",
+      "whole": {
+        "new_length": 7649,
+        "new_sha256": "c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259",
+        "old_length": 7374,
+        "old_sha256": "6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755"
+      }
+    },
+    "Y02": {
+      "edits": [
+        {
+          "line": 66,
+          "new": "TERMINAL_SHA256: Final[str] = \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        },
+        {
+          "line": 67,
+          "new": "TERMINAL_LENGTH: Final[int] = 7649",
+          "old": "TERMINAL_LENGTH: Final[int] = 7374"
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_entry.py",
+      "whole": null
+    },
+    "Y03": {
+      "edits": [
+        {
+          "line": 61,
+          "new": "TERMINAL_LENGTH: Final[int] = 7649",
+          "old": "TERMINAL_LENGTH: Final[int] = 7374"
+        },
+        {
+          "line": 62,
+          "new": "TERMINAL_SHA256: Final[str] = \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_replay.py",
+      "whole": null
+    },
+    "Y04": {
+      "edits": [
+        {
+          "line": 82,
+          "new": "TERMINAL_SHA256: Final[str] = \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_resume.py",
+      "whole": null
+    },
+    "Y05": {
+      "edits": [
+        {
+          "line": 456,
+          "new": "TERMINAL_SHA256: Final[str] = \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "TERMINAL_SHA256: Final[str] = \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        },
+        {
+          "line": 1567,
+          "new": "    \"e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479\"",
+          "old": "    \"72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96\""
+        },
+        {
+          "line": 1571,
+          "new": "    \"aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce\"",
+          "old": "    \"f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6\""
+        },
+        {
+          "line": 1935,
+          "new": "        \"2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37\",",
+          "old": "        \"da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a\","
+        },
+        {
+          "line": 1943,
+          "new": "        \"0fc5773ed85854e439737c95b4e306439cc9e6c55f118b6f5b2ac19158515018\",",
+          "old": "        \"66960f4fe219f54194831cf60eba220ed1bb37f219c9f6063e949cb2397d2c3f\","
+        },
+        {
+          "line": 1951,
+          "new": "        \"04eedb639563ad37c7eee860adc23ec8033b77deea5d5fb27594df5562ade038\",",
+          "old": "        \"51d3a3c2cf70b075ede475f54b06e45a4c8d2f4d6422ae9038a3c18e13a796e8\","
+        },
+        {
+          "line": 1959,
+          "new": "        \"81ed3556b1e726232402ad1f2a8caeeaf1b0f1714d61499501a9a3dd19ab0d5c\",",
+          "old": "        \"9d43d7104b8a1fbff5735bd935f6d2ac0e7e4537cec58745f1607ef24c1dbc31\","
+        },
+        {
+          "line": 1967,
+          "new": "        \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\",",
+          "old": "        \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\","
+        },
+        {
+          "line": 1975,
+          "new": "    \"input\": \"a6276a041dd15bc7c9fd862f686762ff4cec8fc1553a478083ec8dd2b45005e9\",",
+          "old": "    \"input\": \"a5b1ccd369a72363e4fd355fd512300b884da406e28a4761c3044b3723d75fab\","
+        },
+        {
+          "line": 1976,
+          "new": "    \"resume_auth\": \"a9b988c3c6c605a689c3b1b4bfb2ba5aeb6cb7423f899c10f5c5a9e096cdedcb\",",
+          "old": "    \"resume_auth\": \"7dd6ca3f6866027c4c97b5b2925db8f5791e5e9969a8a5c7eac096aeb24b7afe\","
+        },
+        {
+          "line": 1977,
+          "new": "    \"spent\": \"8dff13ea2f50381c236e2032a118c30c31dbcfaf6d900b2e42b6e50d5b1df08c\",",
+          "old": "    \"spent\": \"88d882b45791e3668d0ec983e5eaa9dc4b37d663a34fb5fb7f4f7d037041e324\","
+        },
+        {
+          "line": 1978,
+          "new": "    \"race\": \"04eedb639563ad37c7eee860adc23ec8033b77deea5d5fb27594df5562ade038\",",
+          "old": "    \"race\": \"51d3a3c2cf70b075ede475f54b06e45a4c8d2f4d6422ae9038a3c18e13a796e8\","
+        },
+        {
+          "line": 2758,
+          "new": "        \"5c7db6b231ad39f30b14ac1ada1c76a4886cdf5f1060fa7d1ef14a57de2dd381\",",
+          "old": "        \"fb809aca26dfb02a96499b5524912c9becc5db7c83bd0ee317c43f22dd34c595\","
+        },
+        {
+          "line": 2766,
+          "new": "        \"5f407891f80a4f7c1f76c6b6b65a62f050b57316ef4a1e333c3423138ae37a52\",",
+          "old": "        \"4521ba7eb1b15c5bacd740afa60be89bb5c8f8acc27bcf4c54bcc236b1d6b82c\","
+        },
+        {
+          "line": 2774,
+          "new": "        \"5c7db6b231ad39f30b14ac1ada1c76a4886cdf5f1060fa7d1ef14a57de2dd381\",",
+          "old": "        \"fb809aca26dfb02a96499b5524912c9becc5db7c83bd0ee317c43f22dd34c595\","
+        },
+        {
+          "line": 2782,
+          "new": "        \"d2fe809ee506c2d04a96b12dc55421e652a9b912a42d5a8efd3c376182025f53\",",
+          "old": "        \"7e34ed5a35f18c7167a5ed81992559cfee3304154840edace410f08d910208bf\","
+        },
+        {
+          "line": 2790,
+          "new": "        \"7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8\",",
+          "old": "        \"57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499\","
+        },
+        {
+          "line": 2797,
+          "new": "    \"assembly_changed\": \"5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa\",",
+          "old": "    \"assembly_changed\": \"67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0\","
+        },
+        {
+          "line": 2798,
+          "new": "    \"assembly_refused\": \"bab8dae4b3a618d89706d08f97148b277d2f5334cee4ebbe583c4679ca2d4ebd\",",
+          "old": "    \"assembly_refused\": \"4f2509a4a98d5141426c925bc4dda6197741be1def3e5c334e682b2242493662\","
+        },
+        {
+          "line": 2799,
+          "new": "    \"bound_changed\": \"5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa\",",
+          "old": "    \"bound_changed\": \"67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0\","
+        },
+        {
+          "line": 2800,
+          "new": "    \"package_refused\": \"5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa\",",
+          "old": "    \"package_refused\": \"67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0\","
+        },
+        {
+          "line": 2801,
+          "new": "    \"raised\": \"5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa\",",
+          "old": "    \"raised\": \"67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0\","
+        },
+        {
+          "line": 3436,
+          "new": "    \"04eedb639563ad37c7eee860adc23ec8033b77deea5d5fb27594df5562ade038\"",
+          "old": "    \"51d3a3c2cf70b075ede475f54b06e45a4c8d2f4d6422ae9038a3c18e13a796e8\""
+        },
+        {
+          "line": 3895,
+          "new": "        \"5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa\",",
+          "old": "        \"67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0\","
+        },
+        {
+          "line": 3903,
+          "new": "        \"e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479\",",
+          "old": "        \"72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96\","
+        },
+        {
+          "line": 3911,
+          "new": "        \"2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37\",",
+          "old": "        \"da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a\","
+        },
+        {
+          "line": 3919,
+          "new": "        \"7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8\",",
+          "old": "        \"57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499\","
+        },
+        {
+          "line": 3971,
+          "new": "        \"aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce\",",
+          "old": "        \"f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6\","
+        },
+        {
+          "line": 3977,
+          "new": "        \"5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa\",",
+          "old": "        \"67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0\","
+        },
+        {
+          "line": 3983,
+          "new": "        \"5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa\",",
+          "old": "        \"67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0\","
+        },
+        {
+          "line": 3998,
+          "new": "        \"aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce\",",
+          "old": "        \"f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6\","
+        },
+        {
+          "line": 4004,
+          "new": "        \"dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9\",",
+          "old": "        \"fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53\","
+        },
+        {
+          "line": 4010,
+          "new": "        \"dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9\",",
+          "old": "        \"fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53\","
+        },
+        {
+          "line": 4016,
+          "new": "        \"dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9\",",
+          "old": "        \"fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53\","
+        },
+        {
+          "line": 4022,
+          "new": "        \"dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9\",",
+          "old": "        \"fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53\","
+        },
+        {
+          "line": 4028,
+          "new": "        \"cdf913c2dc93d3d6053f1ecd395e7363285c54f3436c368b85572ae3beecdc4d\",",
+          "old": "        \"93d8fc4733e41bfa5e47efeb07232242b3bd413a760f0ed8ded935a03f57474a\","
+        },
+        {
+          "line": 4034,
+          "new": "        \"cdf913c2dc93d3d6053f1ecd395e7363285c54f3436c368b85572ae3beecdc4d\",",
+          "old": "        \"93d8fc4733e41bfa5e47efeb07232242b3bd413a760f0ed8ded935a03f57474a\","
+        },
+        {
+          "line": 4040,
+          "new": "        \"008d3e352f958a8d7521b65bdac21ffc8d3ecee75f39e16a7382f44271186f53\",",
+          "old": "        \"7739e668a38802ffebf0138554fa019fc00caaf6ed35b38c787ca4ced1b9a8a1\","
+        },
+        {
+          "line": 4046,
+          "new": "        \"008d3e352f958a8d7521b65bdac21ffc8d3ecee75f39e16a7382f44271186f53\",",
+          "old": "        \"7739e668a38802ffebf0138554fa019fc00caaf6ed35b38c787ca4ced1b9a8a1\","
+        },
+        {
+          "line": 4052,
+          "new": "        \"aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce\",",
+          "old": "        \"f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6\","
+        },
+        {
+          "line": 4058,
+          "new": "        \"aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce\",",
+          "old": "        \"f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6\","
+        },
+        {
+          "line": 4064,
+          "new": "        \"e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479\",",
+          "old": "        \"72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96\","
+        },
+        {
+          "line": 4070,
+          "new": "        \"e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479\",",
+          "old": "        \"72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96\","
+        },
+        {
+          "line": 4076,
+          "new": "        \"e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479\",",
+          "old": "        \"72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96\","
+        },
+        {
+          "line": 4082,
+          "new": "        \"2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37\",",
+          "old": "        \"da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a\","
+        },
+        {
+          "line": 4088,
+          "new": "        \"2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37\",",
+          "old": "        \"da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a\","
+        },
+        {
+          "line": 4094,
+          "new": "        \"7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8\",",
+          "old": "        \"57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499\","
+        },
+        {
+          "line": 4100,
+          "new": "        \"7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8\",",
+          "old": "        \"57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499\","
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_crash_matrix.py",
+      "whole": null
+    },
+    "Y06": {
+      "edits": [
+        {
+          "line": 58,
+          "new": "    \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "    \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_retained_seal.py",
+      "whole": null
+    },
+    "Y07": {
+      "edits": [
+        {
+          "line": 527,
+          "new": "                \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "                \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        },
+        {
+          "line": 1226,
+          "new": "        \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "        \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_command.py",
+      "whole": null
+    },
+    "Y08": {
+      "edits": [
+        {
+          "line": 179,
+          "new": "        \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "        \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_duplicate.py",
+      "whole": null
+    },
+    "Y09": {
+      "edits": [
+        {
+          "line": 496,
+          "new": "        \"c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259\"",
+          "old": "        \"6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755\""
+        }
+      ],
+      "kind": "file",
+      "path": "tests/test_run_service_ledger.py",
+      "whole": null
+    },
+    "Y10": {
+      "edits": [
+        {
+          "line": 84,
+          "new": "    \"fa05c129034e865cdaa5e38a9cbb06baf73c1a8cf9613edfbc94dc873bbc0798\"",
+          "old": "    \"2a8d4371f7f4f4b4a935803eddacb0b2c30396aaf992d826b9b609f7ca4308a0\""
+        }
+      ],
+      "kind": "file",
+      "overlay": [
+        {
+          "line": 86,
+          "new": "SEALED_RECORD_LENGTH: Final[int] = 10137",
+          "old": "SEALED_RECORD_LENGTH: Final[int] = 9862",
+          "rulings": "R69-03, R69-05"
+        },
+        {
+          "line": 427,
+          "new": "    assert len(mutations) == 48",
+          "old": "    assert len(mutations) == 47",
+          "rulings": "R69-03, R69-05"
+        },
+        {
+          "line": 428,
+          "new": "    assert len({label for label, _record in mutations}) == 48",
+          "old": "    assert len({label for label, _record in mutations}) == 47",
+          "rulings": "R69-03, R69-05"
+        }
+      ],
+      "path": "tests/test_run_service_terminal.py",
+      "whole": null
+    }
+  },
+  "start_commit": "94b96d5f9dd040d20ccb84222dcdba66f672aeaf",
+  "version": 1
+}

@@ -56,6 +56,15 @@ chain, the frozen Phase 67 step, then the Phase 69 step. With no Phase 69 record
 nothing is admitted; a Stop, a malformed heading or a Keep old whose path the tree has changed
 halts.
 
+Generation 3, gap closure (69-14, R69-05, R69-06). `frozen_67_step` reads each admitted Phase 67
+path at its START_COMMIT_69 bytes (the frozen Phase 67 tree), never the working tree; the tree is
+still compared by the gate's output comparison, so after `--apply69` a moved path must hold its
+Phase 69 after and every other Phase 67 path its ruled Phase 67 after. The three R69-03 HAND lines
+of `tests/test_run_service_terminal.py` are the named overlay `HAND_OVERLAY_69`, carried by that
+file's Phase 69 question and applied with its edits, so the question shows one complete after-file
+and `--apply69` writes it. The tests that read the working tree as the Phase 67 after read the
+START_COMMIT_69 bytes.
+
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_ems_v2_output_regen.py
@@ -1400,7 +1409,10 @@ def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
     `rows` and then through the admitted Phase 67 ids. P69-A1: the Phase 67 step is
     `frozen_67_step`, frozen from its committed record; it reads no regeneration. Generation 3
     (DOUT-01): then the Phase 69 step over the committed Phase 69 record and table, and a halting
-    committed Phase 69 record fails the gate as a halting Phase 67 record does."""
+    committed Phase 69 record fails the gate as a halting Phase 67 record does. R69-05: the frozen
+    Phase 67 step reads START_COMMIT_69 bytes, so the tree is compared only here, by the final
+    output comparison: a Phase 67 path no admitted Phase 69 id moves must hold its START_COMMIT_69
+    bytes (its ruled Phase 67 after), and a moved path its Phase 69 after."""
     admitted, table = committed_admission()
     expected = expected_tree(admitted, fresh, table)
     chained, problems = admission_chain(expected, rows)
@@ -2258,12 +2270,14 @@ def phase_67_step(
 
 def frozen_67_step(pre: dict, *, ruled: dict | None = None) -> tuple[dict, list[str]]:
     """Generation 3 (Phase 69, P69-A1, DOUT-01): phase_67_step frozen from committed data only.
-    `pre` with each admitted Phase 67 id's path at its bytes in the tree under test, accepted only
-    when their (length, sha256) are the after-bytes its ruled question was shown (`ruled`, default
-    committed_ruled_67(); CR67-01). The admission readers are phase_67_step's (committed_67() and
-    the re-ask record); its presence, parse, table and START_COMMIT_67 problems are kept. A
-    mismatch is one problem naming the path, the id and both digests, and the path keeps its `pre`
-    bytes; a path of a non-admitted id keeps its `pre` (chained) bytes. It never regenerates."""
+    `pre` with each admitted Phase 67 id's path at its START_COMMIT_69 bytes (the frozen Phase 67
+    tree, R69-05; never the working tree), accepted only when their (length, sha256) are the
+    after-bytes its ruled question was shown (`ruled`, default committed_ruled_67(); CR67-01). The
+    admission readers are phase_67_step's (committed_67() and the re-ask record); its presence,
+    parse, table and START_COMMIT_67 problems are kept. A mismatch is one problem naming the path,
+    the id and both digests, and the path keeps its `pre` bytes; a path of a non-admitted id keeps
+    its `pre` (chained) bytes. It never regenerates. The tree is compared by
+    admitted_tree_problems' output comparison (R69-05)."""
     record, raw = committed_67()
     problems = presence_67_problems(record, raw)
     if problems or record is None or raw is None:
@@ -2284,13 +2298,13 @@ def frozen_67_step(pre: dict, *, ruled: dict | None = None) -> tuple[dict, list[
         if start is not None:
             problems.append(start)
             continue
-        data = _tree_bytes(path)
+        data = start_bytes_69(path)  # R69-05: the frozen Phase 67 tree
         if qid not in ruled:
             problems.append(f"{path}: {qid} has no ruled after-bytes")
         elif data is None or (len(data), _sha(data)) != tuple(ruled[qid]):
             length, sha = ruled[qid]
             problems.append(
-                f"{path}: {qid} tree bytes {_describe(data)} are not its ruled after"
+                f"{path}: {qid} START_COMMIT_69 bytes {_describe(data)} are not its ruled after"
                 f" {length} B sha256 {sha[:16]}"
             )
         else:
@@ -2393,6 +2407,32 @@ SECTION_HEADING_69: Final[str] = r"^## (Y[0-9]{2}) -- (\S+)$"
 # (halt_reasons_69), because a kept file must still hold its START_COMMIT_69 bytes.
 HALTING_69: Final[tuple[str, ...]] = ("Stop",)
 KEEP_OLD_69: Final[str] = "Keep old"
+# R69-03 admits the three HAND lines of tests/test_run_service_terminal.py (69-PREREG.md § Moved
+# sites); R69-05 routes them: they are this named overlay, carried by that file's Phase 69
+# question and written by `--apply69` with its edits (R69-05 supersedes R69-03's "no harness site
+# is added"). Generated from the HAND lines by 69-14's overlay script, never retyped.
+HAND_OVERLAY_69: Final[dict[str, tuple[dict, ...]]] = {
+    TERMINAL_TESTS: (
+        {
+            "line": 86,
+            "new": "SEALED_RECORD_LENGTH: Final[int] = 10137",
+            "old": "SEALED_RECORD_LENGTH: Final[int] = 9862",
+            "rulings": "R69-03, R69-05",
+        },
+        {
+            "line": 427,
+            "new": "    assert len(mutations) == 48",
+            "old": "    assert len(mutations) == 47",
+            "rulings": "R69-03, R69-05",
+        },
+        {
+            "line": 428,
+            "new": "    assert len({label for label, _record in mutations}) == 48",
+            "old": "    assert len({label for label, _record in mutations}) == 47",
+            "rulings": "R69-03, R69-05",
+        },
+    ),
+}
 
 
 @functools.cache
@@ -2503,7 +2543,9 @@ def _new_69(fresh: dict, site: dict) -> str:
 
 def phase_69_table(fresh: dict, sites: tuple | None = None, base: Callable | None = None) -> dict:
     """The EDITS_TABLE_69 document of a fresh regeneration against START_COMMIT_69: one `file`
-    question per PATHS_69 path whose sites or whole bytes change, none otherwise."""
+    question per PATHS_69 path whose sites or whole bytes change, none otherwise. R69-05: a
+    question whose path is in HAND_OVERLAY_69 also carries `overlay`, its entries; no other
+    question carries the key."""
     sites = sites_69() if sites is None else sites
     base = start_bytes_69 if base is None else base
     new_at = {(site["path"], site["line"]): site["new"] for site in fresh["sites"]}
@@ -2528,8 +2570,12 @@ def phase_69_table(fresh: dict, sites: tuple | None = None, base: Callable | Non
                 new = new_at[tuple(site["origin"])]
             if new != site["old"]:
                 edits.append({"line": site["line"], "new": new, "old": site["old"]})
-        if edits or whole is not None:
-            questions[qid] = {"edits": edits, "kind": "file", "path": path, "whole": whole}
+        overlay = [dict(entry_) for entry_ in HAND_OVERLAY_69.get(path, ())]  # R69-05
+        if edits or whole is not None or overlay:
+            question = {"edits": edits, "kind": "file", "path": path, "whole": whole}
+            if overlay:
+                question["overlay"] = overlay
+            questions[qid] = question
     return {"questions": questions, "start_commit": START_COMMIT_69, "version": 1}
 
 
@@ -2539,9 +2585,11 @@ def emit_69_bytes(fresh: dict) -> bytes:
 
 
 def edits_table_69(raw: bytes) -> dict:
-    """{Y id: {"path", "edits", "whole"}} from EDITS_TABLE_69 bytes (each edit given its path);
-    TableError unless version 1 at START_COMMIT_69 with every question a `file` question of its
-    own id's path; NoOpEdit for an edit or whole entry that changes nothing."""
+    """{Y id: {"path", "edits", "overlay", "whole"}} from EDITS_TABLE_69 bytes (each edit and
+    overlay entry given its path; `overlay` [] when absent, R69-05); TableError unless version 1
+    at START_COMMIT_69 with every question a `file` question of its own id's path, or for an
+    overlay on a whole question; NoOpEdit for an edit, overlay entry or whole entry that changes
+    nothing."""
     try:
         document = json.loads(raw.decode("utf-8"))
         questions = dict(document["questions"])
@@ -2561,7 +2609,13 @@ def edits_table_69(raw: bytes) -> dict:
         whole = question.get("whole")
         if whole is not None and whole["new_sha256"] == whole["old_sha256"]:
             raise NoOpEdit(f"{qid}: whole entry {path} has new_sha256 == old_sha256")
-        table[qid] = {"edits": edits, "path": path, "whole": whole}
+        overlay = [{**entry_, "path": path} for entry_ in question.get("overlay") or []]
+        if overlay and whole is not None:
+            raise TableError(f"question {qid!r} carries an overlay on a whole entry")
+        for entry_ in overlay:
+            if entry_["new"] == entry_["old"]:
+                raise NoOpEdit(f"{qid}: overlay {path}:{entry_['line']} has new == old")
+        table[qid] = {"edits": edits, "overlay": overlay, "path": path, "whole": whole}
     return table
 
 
@@ -2641,10 +2695,11 @@ def presence_69_problems(record: str | None, raw: bytes | None) -> list[str]:
 
 
 def question_bytes_69(question: dict, before: bytes | None, fresh: dict) -> bytes:
-    """One Phase 69 question applied: the fresh whole bytes, or its edits over `before`."""
+    """One Phase 69 question applied: the fresh whole bytes, or its edits together with its
+    overlay (R69-05) over `before`, in one apply_edits call."""
     if question["whole"] is not None:
         return fresh["files"][question["path"]]
-    return apply_edits(before, question["edits"])
+    return apply_edits(before, question["edits"] + question["overlay"])
 
 
 def table_drift_69(table: dict, fresh: dict) -> list[str]:
@@ -3359,6 +3414,8 @@ def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> No
     named = "5d681a0817860c82775469376aec2196f809d400"
     disarm = pytest.MonkeyPatch()
     disarm.setattr(sys.modules[__name__], "ADMISSION_CHAIN", ())
+    disarm.setattr(sys.modules[__name__], "committed_69", lambda: (None, None))
+    disarm.setattr(sys.modules[__name__], "_tree_bytes", start_bytes_69)
     try:
         # X67-13: the disarmed problem list itself, re-measured on the --apply67 tree.
         disarmed = admitted_tree_problems(fresh, ADMISSION_CHAIN)
@@ -3391,11 +3448,12 @@ def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> No
     assert chained[ENTRY_SOURCES] == _blob(ADMISSION_CHAIN[2][1], ENTRY_SOURCES)
     assert expected[CRASH] == _blob(named, CRASH) == _blob(f"{edc}~1", CRASH)
     assert chained[CRASH] == _blob(edc, CRASH)
-    # X67-14: after --apply67 the tree's crash matrix is the Phase 67 step's output, not chained.
+    # X67-14, R69-06: the frozen Phase 67 tree's crash matrix (START_COMMIT_69) is the Phase 67
+    # step's output, not chained.
     # P69-A1: the regeneration the Phase 67 step compares with is the pre-label one.
     stepped = phase_67_step(chained, pre_label, *committed_67(), reask=committed_reask_67())[0]
-    assert _tree_bytes(CRASH) == stepped[CRASH]
-    assert _tree_bytes(CRASH) != chained[CRASH]
+    assert start_bytes_69(CRASH) == stepped[CRASH]
+    assert start_bytes_69(CRASH) != chained[CRASH]
     assert frozen_67_step(chained)[0][CRASH] == stepped[CRASH]
     duplicate = ADMISSION_CHAIN + ADMISSION_CHAIN
     assert admission_chain(expected, duplicate)[1] == [
@@ -4193,7 +4251,8 @@ def _apply_refusal_67(call: Callable[[], object]) -> str:
 
 def test_the_ruled_after_bytes_are_read_from_the_committed_packets() -> None:
     """CR67-01: the committed records bind each ruled id to the after-bytes its question showed,
-    read from the sha-bound packets; every way the binding is unfounded is a RecordError."""
+    read from the sha-bound packets, here over the frozen Phase 67 tree (START_COMMIT_69 bytes,
+    R69-06); every way the binding is unfounded is a RecordError."""
     record, _raw = committed_67()
     reask, reask_packet = committed_reask_67()
     packet = _blob("HEAD", PACKET_67)
@@ -4203,7 +4262,7 @@ def test_the_ruled_after_bytes_are_read_from_the_committed_packets() -> None:
     assert ruled == ruled_after_67(record, packet, reask, reask_packet)
     assert set(ruled) == _RULED_IDS_67
     for qid in sorted(ruled):
-        data = _tree_bytes(PATH_OF_67[qid])
+        data = start_bytes_69(PATH_OF_67[qid])
         assert data is not None, qid
         assert ruled[qid] == (len(data), _sha(data)), qid
     # The re-ask replaced X13's after-bytes; the main packet's X13 section is never read for it.
@@ -4258,8 +4317,9 @@ def test_admission_is_bound_to_the_ruled_after_bytes(
     pre_label: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CR67-01: a table re-emitted from a regeneration that moves one value has no drift, yet the
-    step and --apply67's plan refuse the id until a ruling shows those bytes; with the packet
-    absent the step, the plan and the tree gate fail closed."""
+    step and --apply67's plan refuse the id until a ruling shows those bytes (the ruled bytes read
+    from the frozen Phase 67 tree, START_COMMIT_69, R69-06); with the packet absent the step, the
+    plan and the tree gate fail closed."""
     fresh = pre_label  # P69-A1: the regeneration with the C69-L label disarmed in memory
     module = sys.modules[__name__]
     pre = _pre_67(fresh)
@@ -4274,7 +4334,7 @@ def test_admission_is_bound_to_the_ruled_after_bytes(
     flipped["files"][TERMINAL_GOLDEN] = bytes(data)
     raw2 = emit_67_bytes(flipped)
     assert table_drift_67(edits_table_67(raw2), flipped) == []
-    ruled_bytes = _tree_bytes(TERMINAL_GOLDEN)
+    ruled_bytes = start_bytes_69(TERMINAL_GOLDEN)
     assert ruled_bytes is not None
     expected = (
         f"X02: the after-bytes {_describe(bytes(data))} are not the {len(ruled_bytes)} B sha256"
@@ -4301,7 +4361,7 @@ def test_admission_is_bound_to_the_ruled_after_bytes(
     table3 = edits_table_67(raw3)
     assert table_drift_67(table3, changed) == []
     after = question_bytes_67(table3["X13"], pre[LEDGER], changed)
-    ledger = _tree_bytes(LEDGER)
+    ledger = start_bytes_69(LEDGER)
     assert ledger is not None and after != ledger
     expected = (
         f"X13: the after-bytes {_describe(after)} are not the {len(ledger)} B sha256"
@@ -4474,18 +4534,26 @@ def _regenerating_reads(name: str) -> list[str]:
 
 
 def test_the_phase_67_tree_is_frozen_from_its_committed_record(fresh: dict) -> None:
-    """P69-A1 (DOUT-01): every admitted Phase 67 path in the tree is the after-bytes its ruled
-    question was shown (CR67-01); the frozen step moves exactly those paths, to exactly those
-    bytes, with no problem; and its body reads no regeneration and calls no producer (AST)."""
+    """P69-A1 (DOUT-01), R69-05: every admitted Phase 67 path at START_COMMIT_69 (the frozen Phase
+    67 tree) is the after-bytes its ruled question was shown (CR67-01), and in the tree too unless
+    an admitted Phase 69 id moves it; the frozen step moves exactly those paths, to exactly those
+    bytes, with no problem; its body reads START_COMMIT_69 bytes, never the working tree, and
+    reads no regeneration and calls no producer (AST)."""
     record, raw = committed_67()
     assert record is not None and raw is not None
     admitted = reasked_67(record, *committed_reask_67())[0]
     ruled = committed_ruled_67()
     assert admitted == set(ruled) == _RULED_IDS_67
+    record_69, _raw_69 = committed_69()
+    moved_69 = set()
+    if record_69 is not None:
+        moved_69 = {PATH_OF_69[qid] for qid in admitted_ids_69(record_69)}
     for qid in sorted(admitted):
-        data = _tree_bytes(PATH_OF_67[qid])
+        data = start_bytes_69(PATH_OF_67[qid])
         assert data is not None, qid
         assert (len(data), _sha(data)) == ruled[qid], qid
+        if PATH_OF_67[qid] not in moved_69:
+            assert _tree_bytes(PATH_OF_67[qid]) == data, qid
     pre = _pre_67(fresh)
     final, problems = frozen_67_step(pre)
     assert problems == []
@@ -4495,6 +4563,14 @@ def test_the_phase_67_tree_is_frozen_from_its_committed_record(fresh: dict) -> N
         path = PATH_OF_67[qid]
         assert (len(final[path]), _sha(final[path])) == ruled[qid], qid
     assert _regenerating_reads("frozen_67_step") == []
+    source = Path(__file__).read_bytes().decode("utf-8")
+    [step] = [
+        node
+        for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef) and node.name == "frozen_67_step"
+    ]
+    step_names = {node.id for node in ast.walk(step) if isinstance(node, ast.Name)}
+    assert "start_bytes_69" in step_names and "_tree_bytes" not in step_names
     # The AST check sees a regenerating read: phase_67_step takes `fresh` and emits from it.
     assert "parameter fresh" in _regenerating_reads("phase_67_step")
     assert any(f.startswith("Name emit_67_bytes") for f in _regenerating_reads("phase_67_step"))
@@ -4502,12 +4578,13 @@ def test_the_phase_67_tree_is_frozen_from_its_committed_record(fresh: dict) -> N
 
 def test_the_frozen_phase_67_step_is_load_bearing(fresh: dict, pre_label: dict) -> None:
     """P69-A1 disarm legs, in memory: one ruled after sha altered gives exactly one named problem
-    and leaves that path at its pre bytes; with the admission readers disarmed the frozen step
-    gives the START_COMMIT_67 bytes and the tree gate names every admitted path. The label moves
-    the fresh terminal golden off its ruled after; the pre-label regeneration reproduces it, and
-    its disarm is undone."""
+    and leaves that path at its pre bytes; with the admission readers (and the Phase 69 record)
+    disarmed the frozen step gives the START_COMMIT_67 bytes and the tree gate names every
+    admitted path. The label moves the fresh terminal golden off its ruled after; the pre-label
+    regeneration reproduces it, and its disarm is undone. R69-05: the frozen step's bytes are the
+    START_COMMIT_69 bytes."""
     module = sys.modules[__name__]
-    golden = _tree_bytes(TERMINAL_GOLDEN)
+    golden = start_bytes_69(TERMINAL_GOLDEN)
     assert golden is not None
     assert (len(golden), _sha(golden)) == committed_ruled_67()["X02"]
     assert pre_label["files"][TERMINAL_GOLDEN] == golden != fresh["files"][TERMINAL_GOLDEN]
@@ -4519,11 +4596,11 @@ def test_the_frozen_phase_67_step_is_load_bearing(fresh: dict, pre_label: dict) 
     length, sha = ruled["X03"]
     digit = "0" if sha[0] != "0" else "1"
     altered = {**ruled, "X03": (length, digit + sha[1:])}
-    data = _tree_bytes(ENTRY)
+    data = start_bytes_69(ENTRY)
     assert data is not None
     stepped, problems = frozen_67_step(pre, ruled=altered)
     named = (
-        f"{ENTRY}: X03 tree bytes {_describe(data)} are not its ruled after"
+        f"{ENTRY}: X03 START_COMMIT_69 bytes {_describe(data)} are not its ruled after"
         f" {length} B sha256 {digit + sha[1:16]}"
     )
     assert problems == [named]
@@ -4533,6 +4610,7 @@ def test_the_frozen_phase_67_step_is_load_bearing(fresh: dict, pre_label: dict) 
     try:
         disarm.setattr(module, "committed_67", lambda: (None, None))
         disarm.setattr(module, "committed_reask_67", lambda: (None, None))
+        disarm.setattr(module, "committed_69", lambda: (None, None))
         unadmitted, problems = frozen_67_step(pre)
         tree_problems = admitted_tree_problems(fresh, ADMISSION_CHAIN)
     finally:
@@ -4939,8 +5017,8 @@ def test_the_phase_69_record_halts_on_stop_keep_old_and_malformed_headings(
 ) -> None:
     """DOUT-01, answered forms built in memory (never written): Accept admits, Keep old does not
     and halts only once the tree has changed its path, Stop and Not ruled halt, a malformed
-    heading halts and is refused; with no record (table or not) the tree gate is clean, and a
-    halting record fails it."""
+    heading halts and is refused; with no record (table or not) the tree gate is clean over the
+    frozen Phase 67 tree (START_COMMIT_69 bytes, R69-06), and a halting record fails it."""
     module = sys.modules[__name__]
     ids = list(QUESTION_KINDS_69)
     labels = {qid: "Accept (Recommended)" for qid in ids}
@@ -4991,6 +5069,7 @@ def test_the_phase_69_record_halts_on_stop_keep_old_and_malformed_headings(
     for pair in ((None, None), (None, raw)):
         with monkeypatch.context() as absent:
             absent.setattr(module, "committed_69", lambda pair=pair: pair)
+            absent.setattr(module, "_tree_bytes", start_bytes_69)
             assert admitted_tree_problems(fresh, ADMISSION_CHAIN) == []
     prefix = "the committed Phase 69 record halts: "
     planted, malformed = malformed_records[0]
@@ -5005,6 +5084,7 @@ def test_the_phase_69_record_halts_on_stop_keep_old_and_malformed_headings(
     kept = _answered_record_69({**labels, crash: "Keep old"})
     with monkeypatch.context() as committed:
         committed.setattr(module, "committed_69", lambda: (kept, raw))
+        committed.setattr(module, "_tree_bytes", start_bytes_69)
         problems = admitted_tree_problems(fresh, ADMISSION_CHAIN)
         assert not [problem for problem in problems if problem.startswith(prefix)]
         committed.setattr(module, "_tree_bytes", changed)
@@ -5118,6 +5198,122 @@ def test_no_phase_69_value_is_read_from_a_site_constant(fresh: dict) -> None:
     finally:
         disarm.undo()
     assert unseen == sorted(set(constants) - generation_1) != []
+
+
+# 69-14 (R69-05): the after of the terminal tests question (its one harness site plus the three
+# R69-03 overlay lines over START_COMMIT_69), as pre-registered in 69-14-PLAN.md (Y10).
+_TERMINAL_AFTER_69: Final[tuple[int, str]] = (
+    38483,
+    "b790e55dbd44d0f452bbcc2219dfeb340374c5a8128abbc47de4fd15bcfe467b",
+)
+_HAND_LINE_69: Final[str] = r"HAND (\S+):([0-9]+) (?:\S+ )?`(.*)` -> `(.*)` \(R69-03\)"
+
+
+def test_the_hand_overlay_69_is_the_three_r69_03_lines(
+    fresh: dict,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """R69-03, R69-05 (69-14): HAND_OVERLAY_69 is exactly 69-PREREG.md's three HAND lines (record
+    sha256 pinned), one key, each old line its START_COMMIT_69 line; only the terminal tests
+    question carries an overlay; its after is the pre-registered one, which differs from
+    START_COMMIT_69 at exactly lines 84, 86, 427 and 428; the plan for its id and `--apply69`
+    (the writer and the regeneration in-memory stand-ins) write exactly that path at that after."""
+    module = sys.modules[__name__]
+    prereg = _blob("HEAD", PREREG_69)
+    assert prereg is not None and _sha(prereg) == _PREREG_69_SHA256
+    found = [re.fullmatch(_HAND_LINE_69, line) for line in prereg.decode("utf-8").split("\n")]
+    parsed = [(m[1], int(m[2]), m[3], m[4]) for m in found if m is not None]
+    assert sorted(HAND_OVERLAY_69) == [TERMINAL_TESTS]
+    overlay = HAND_OVERLAY_69[TERMINAL_TESTS]
+    assert len(parsed) == len(overlay) == 3
+    assert parsed == [(TERMINAL_TESTS, e["line"], e["old"], e["new"]) for e in overlay]
+    start = start_bytes_69(TERMINAL_TESTS)
+    assert start is not None
+    start_lines = start.decode("utf-8").split("\n")
+    for entry_ in overlay:
+        assert "R69-03" in entry_["rulings"] and "R69-05" in entry_["rulings"], entry_
+        assert start_lines[entry_["line"] - 1] == entry_["old"], entry_
+    document = phase_69_table(fresh)
+    carriers = [q["path"] for q in document["questions"].values() if "overlay" in q]
+    assert carriers == [TERMINAL_TESTS]
+    raw = emit_69_bytes(fresh)
+    table = edits_table_69(raw)
+    tid = ID_OF_69[TERMINAL_TESTS]
+    after = question_bytes_69(table[tid], start, fresh)
+    assert (len(after), _sha(after)) == _TERMINAL_AFTER_69
+    after_lines = after.decode("utf-8").split("\n")
+    assert len(after_lines) == len(start_lines)
+    differ = [n for n, (a, b) in enumerate(zip(after_lines, start_lines), 1) if a != b]
+    assert differ == [84, 86, 427, 428]
+    pre = _pre_69(fresh)
+    ruled = _afters_69(fresh, pre, table)
+    assert ruled[tid] == _TERMINAL_AFTER_69
+    planned = apply_plan_69([tid], {tid}, table, fresh, dict(pre), pre, halts=[], ruled=ruled)
+    assert sorted(planned) == [TERMINAL_TESTS]
+    assert (len(planned[TERMINAL_TESTS]), _sha(planned[TERMINAL_TESTS])) == _TERMINAL_AFTER_69
+    written: dict[str, bytes] = {}
+    accepted = _answered_record_69({tid: "Accept"})
+    monkeypatch.setattr(module, "_inside_repository", lambda _value: False)
+    monkeypatch.setattr(module, "committed_69", lambda: (accepted, raw))
+    monkeypatch.setattr(module, "committed_ruled_69", lambda: ruled)
+    monkeypatch.setattr(module, "regenerate", lambda _work, _patch: fresh)
+    monkeypatch.setattr(module, "write_planned", written.update)
+    capsys.readouterr()
+    assert main(["--work", str(tmp_path / "work"), "--apply69", tid]) == 0
+    assert sorted(written) == [TERMINAL_TESTS]
+    data = written[TERMINAL_TESTS]
+    assert (len(data), _sha(data)) == _TERMINAL_AFTER_69
+
+
+def test_the_hand_overlay_69_is_load_bearing(fresh: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R69-05 disarm legs, in memory: with the overlay the Phase 69 step is clean; with
+    HAND_OVERLAY_69 emptied the recorded table drifts at the terminal tests question and the step
+    refuses it, and an overlay-less table and emit with the with-overlay ruled after is refused
+    by name by the step and the plan; one overlay line changed is refused by name the same way;
+    restored, drift is [] and the step is clean."""
+    module = sys.modules[__name__]
+    tid = ID_OF_69[TERMINAL_TESTS]
+    pre = _pre_69(fresh)
+    raw = emit_69_bytes(fresh)
+    table = edits_table_69(raw)
+    afters = _afters_69(fresh, pre, table)
+    packet = _packet_69(afters)
+    record = _ruled_record_69(packet, afters)
+    ruled = ruled_after_69(record, packet)
+    assert ruled[tid] == _TERMINAL_AFTER_69
+    assert phase_69_step(pre, fresh, record, raw, ruled=ruled)[1] == []
+    drifted = f"{tid}: the recorded edits differ from a fresh regeneration"
+    length, sha = _TERMINAL_AFTER_69
+    overlay = HAND_OVERLAY_69[TERMINAL_TESTS]
+    changed = (*overlay[:2], {**overlay[2], "new": overlay[2]["new"].replace("== 48", "== 49")})
+    assert changed[2] != overlay[2]
+    for value, shown in (({}, (38482, "2ca98296fdbde6e7")), ({TERMINAL_TESTS: changed}, None)):
+        with monkeypatch.context() as disarm:
+            disarm.setattr(module, "HAND_OVERLAY_69", value)
+            assert table_drift_69(table, fresh) == [drifted]
+            assert phase_69_step(pre, fresh, record, raw, ruled=ruled)[1] == [drifted]
+            other_raw = emit_69_bytes(fresh)
+            other = edits_table_69(other_raw)
+            other_after = question_bytes_69(other[tid], pre[TERMINAL_TESTS], fresh)
+            assert other_after != pre[TERMINAL_TESTS]
+            if shown is not None:
+                assert other[tid]["overlay"] == []
+                assert (len(other_after), _sha(other_after)[:16]) == shown
+            refused = (
+                f"{tid}: the after-bytes {_describe(other_after)} are not the {length} B sha256"
+                f" {sha[:16]} its ruling was shown"
+            )
+            assert phase_69_step(pre, fresh, record, other_raw, ruled=ruled)[1] == [refused]
+            refusal = _apply_refusal_67(
+                lambda other=other: apply_plan_69(
+                    [tid], {tid}, other, fresh, dict(pre), pre, halts=[], ruled=ruled
+                )
+            )
+            assert refusal == refused
+    assert table_drift_69(table, fresh) == []
+    assert phase_69_step(pre, fresh, record, raw, ruled=ruled)[1] == []
 
 
 if __name__ == "__main__":

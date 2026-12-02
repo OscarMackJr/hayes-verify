@@ -11,7 +11,10 @@ set path and its digest and never the token (D68-11); is a `python -m` module on
 Its output is byte-identical to the stage-1 retained set and accepted unchanged by the run
 service's `--retained-set` flag (SC2), and that run seals offline with the pre-registered
 package, the indirect binding chain and the existing "not a live assessment" sentence (SC4,
-R68-02). Two rules are shown load-bearing by an in-memory disarm.
+R68-02). Two rules are shown load-bearing by an in-memory disarm. Gap plan 68-05 (R68-14) adds
+every read refusal of the copied reads, a pin of the copies to their DEMO-1B origin, and the
+Phase 30 TLS and redirect-dispatch gates over the fetch's own transport, each with an in-memory
+disarm.
 
 What this does not prove. Anything about the real GitHub API. The corpus under every
 recording is the Phase 30 synthetic corpus (`tests/fixtures/demo1b/transport/`); nothing here
@@ -25,18 +28,31 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import ast
+import base64
 import hashlib
 import json
 import re
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 import demo1b_recorded_github as double
 import pytest
 import run_service_retained_stage1 as stage1
 from demo3_fixture_run_corpus import CLEAN_DIRECTORY
+from test_demo1b_github_transport import (
+    _FORBIDDEN_TLS_NAMES,
+    _FOREIGN_REDIRECT_TARGET,
+    _GITHUB_RECORDED_3XX_HEADERS,
+    _REAL_SHAPE_REDIRECT_TARGETS,
+    _REDIRECT_STATUSES,
+    _CannedGitHubHttps,
+    _drive_a_redirect,
+    _names_and_attrs,
+    _redirect_problems,
+    _tls_problems,
+)
 from test_run_service_authorization import VALID_REQUEST
 from test_run_service_command import _argv, _command_case, _envelope_of
 from test_run_service_command import _main as _entry_main
@@ -1073,3 +1089,636 @@ def test_the_existing_output_refusal_is_load_bearing(
         print("RED", type(red.value).__name__, str(red.value).splitlines()[0])
     assert riskmvp_fetch.FETCH_OUTPUT_EXISTS in str(red.value)
     _assert_existing_out_refused(recorded_fetch, capsys, tmp_path / "restored")
+
+
+# ---------------------------------------------------------------------------------------------
+# CR68-WR-01 (R68-14): every read refusal of the copied reads, driven through main, and the copy
+# pinned to its DEMO-1B origin
+# ---------------------------------------------------------------------------------------------
+
+COMMIT_URL: Final[str] = SIX_RULED_URLS[1]
+# Every top-level function or class the fetch shares by name with the DEMO-1B transport (R68-01).
+COPIED_FROM_TRANSPORT: Final[tuple[str, ...]] = (
+    "RawReply",
+    "Read",
+    "TransportPreconditionError",
+    "TransportRefusedError",
+    "TransportResponse",
+    "_NoRedirectHandler",
+    "_decode_json_object",
+    "_filter_recorded_headers",
+    "_host_is_the_api_host",
+    "_method_is_allowed",
+    "_path_is_ruled",
+    "_reply_from_http_error",
+    "_require_admitted",
+    "_require_full_sha",
+    "_require_valid_instant",
+    "_require_valid_token",
+    "_scheme_is_https",
+    "_urllib_open",
+    "blob_url",
+    "classify_response",
+    "commit_url",
+    "github_get",
+    "make_fetch",
+    "read_blob",
+    "read_commit",
+    "read_repository",
+    "read_tree",
+    "repository_url",
+    "tree_url",
+)
+NOT_JSON: Final[str] = "MalformedBody: not a JSON object"
+COMMIT_TREE_SHA: Final[str] = "MalformedBody: commit tree sha"
+TREE_TRUNCATED: Final[str] = "PaginationTruncated: tree truncated"
+
+
+class _ReadCase(NamedTuple):
+    """One read refusal: a fresh recorded opener, the detail main must print, and the number of
+    requests the opener sees before the refusal."""
+
+    name: str
+    opener: Callable[[], object]
+    detail: str
+    requests: int
+
+
+class _Mutant(NamedTuple):
+    """One refusal disarmed in memory: `old` replaced by `new` once in the named function's own
+    source, and the cases that must then turn RED."""
+
+    function: str
+    old: str
+    new: str
+    cases: tuple[str, ...]
+
+
+def _body_opener(url: str, body: bytes) -> object:
+    return double.RecordedOpener(overrides={url: _reply(200, body=body)})
+
+
+def _changed_body_opener(url: str, change: Callable[[dict], object]) -> object:
+    """A recorded opener over a deep-copied corpus whose body at `url` is changed in memory."""
+    corpus = double.deep_copy_corpus()
+    [entry] = [item for item in corpus["responses"] if item["url"] == url]
+    change(entry["body"])
+    return double.RecordedOpener(corpus)
+
+
+def _not_utf8_opener() -> object:
+    """A corpus whose one workflow blob holds bytes that are not UTF-8, at their own git sha: the
+    tree lists that sha, and its blob URL serves those bytes with the matching size."""
+    data = b"name: ci\n\xff\xfe\n"
+    sha = hashlib.sha1(b"blob %d\x00" % len(data) + data, usedforsecurity=False).hexdigest()
+    corpus = double.deep_copy_corpus()
+    [workflow] = [
+        item
+        for item in _tree_entries(corpus)
+        if item["type"] == "blob" and item["path"].startswith(".github/workflows/")
+    ]
+    workflow["sha"] = sha
+    [entry] = [item for item in corpus["responses"] if item["url"] == BLOB_URL]
+    entry["url"] = riskmvp_fetch.blob_url(blob_sha=sha)
+    entry["body"].update(sha=sha, content=base64.b64encode(data).decode("ascii"), size=len(data))
+    return double.RecordedOpener(corpus)
+
+
+JSON_CASES: Final[tuple[_ReadCase, ...]] = (
+    _ReadCase("undecodable", lambda: _body_opener(REPOSITORY_URL, b"\xff\xfe"), NOT_JSON, 1),
+    _ReadCase("not_json", lambda: _body_opener(REPOSITORY_URL, b"not json"), NOT_JSON, 1),
+    _ReadCase("array", lambda: _body_opener(REPOSITORY_URL, b"[]"), NOT_JSON, 1),
+)
+COMMIT_CASES: Final[tuple[_ReadCase, ...]] = (
+    _ReadCase(
+        "commit_sha",
+        lambda: _changed_body_opener(COMMIT_URL, lambda body: body.update(sha="f" * 40)),
+        "TARGET_REF_MOVED: commit sha drift",
+        2,
+    ),
+    _ReadCase(
+        "tree_sha",
+        lambda: _changed_body_opener(
+            COMMIT_URL, lambda body: body["commit"]["tree"].update(sha="not-a-sha")
+        ),
+        COMMIT_TREE_SHA,
+        2,
+    ),
+    _ReadCase(
+        "commit_block",
+        lambda: _changed_body_opener(COMMIT_URL, lambda body: body.update(commit="not-a-dict")),
+        COMMIT_TREE_SHA,
+        2,
+    ),
+)
+TREE_CASES: Final[tuple[_ReadCase, ...]] = (
+    _ReadCase(
+        "tree_sha",
+        lambda: _changed_body_opener(TREE_URL, lambda body: body.update(sha="f" * 40)),
+        "TARGET_REF_MOVED: tree sha drift",
+        3,
+    ),
+    _ReadCase(
+        "truncated_true",
+        lambda: _changed_body_opener(TREE_URL, lambda body: body.update(truncated=True)),
+        TREE_TRUNCATED,
+        3,
+    ),
+    _ReadCase(
+        "truncated_missing",
+        lambda: _changed_body_opener(TREE_URL, lambda body: body.pop("truncated")),
+        TREE_TRUNCATED,
+        3,
+    ),
+    _ReadCase(
+        "entries",
+        lambda: _changed_body_opener(TREE_URL, lambda body: body.update(tree="not-a-list")),
+        "MalformedBody: tree entries",
+        3,
+    ),
+)
+BLOB_CASES: Final[tuple[_ReadCase, ...]] = (
+    _ReadCase(
+        "blob_sha",
+        lambda: _changed_body_opener(BLOB_URL, lambda body: body.update(sha="f" * 40)),
+        "TARGET_REF_MOVED: blob sha drift",
+        4,
+    ),
+    _ReadCase(
+        "encoding",
+        lambda: _changed_body_opener(BLOB_URL, lambda body: body.update(encoding="utf-8")),
+        "MalformedBody: blob encoding",
+        4,
+    ),
+    _ReadCase(
+        "content",
+        lambda: _changed_body_opener(BLOB_URL, lambda body: body.update(content="not-base64!!!")),
+        "MalformedBody: blob content",
+        4,
+    ),
+    _ReadCase(
+        "size",
+        lambda: _changed_body_opener(BLOB_URL, lambda body: body.update(size=body["size"] + 1)),
+        "MalformedBody: blob size",
+        4,
+    ),
+)
+UTF8_CASES: Final[tuple[_ReadCase, ...]] = (
+    _ReadCase("not_utf8", _not_utf8_opener, "MalformedBody: blob is not UTF-8", 4),
+)
+
+JSON_MUTANTS: Final[tuple[_Mutant, ...]] = (
+    _Mutant(
+        "_decode_json_object",
+        f'json.JSONDecodeError):\n        return None, "{NOT_JSON}"',
+        "json.JSONDecodeError):\n        return {}, None",
+        ("undecodable", "not_json"),
+    ),
+    _Mutant("_decode_json_object", "if not isinstance(decoded, dict):", "if False:", ("array",)),
+)
+COMMIT_MUTANTS: Final[tuple[_Mutant, ...]] = (
+    _Mutant("read_commit", 'if value.get("sha") != commit_sha:', "if False:", ("commit_sha",)),
+    _Mutant(
+        "read_commit",
+        "if not isinstance(tree_sha, str) or not _FULL_SHA_RE.fullmatch(tree_sha):",
+        "if False:",
+        ("tree_sha", "commit_block"),
+    ),
+)
+TREE_MUTANTS: Final[tuple[_Mutant, ...]] = (
+    _Mutant("read_tree", 'if value.get("sha") != tree_sha:', "if False:", ("tree_sha",)),
+    # The review's mutation: `is True` lets a tree with no `truncated` key through.
+    _Mutant(
+        "read_tree",
+        'value.get("truncated") is not False',
+        'value.get("truncated") is True',
+        ("truncated_missing",),
+    ),
+    _Mutant(
+        "read_tree",
+        'elif value.get("truncated") is not False:',
+        "elif False:",
+        ("truncated_true", "truncated_missing"),
+    ),
+    _Mutant(
+        "read_tree", 'elif not isinstance(value.get("tree"), list):', "elif False:", ("entries",)
+    ),
+)
+BLOB_MUTANTS: Final[tuple[_Mutant, ...]] = (
+    _Mutant("read_blob", 'if body_value.get("sha") != blob_sha:', "if False:", ("blob_sha",)),
+    _Mutant(
+        "read_blob", 'elif body_value.get("encoding") != "base64":', "elif False:", ("encoding",)
+    ),
+    _Mutant(
+        "read_blob",
+        'read_error = "MalformedBody: blob content"',
+        "read_error = None",
+        ("content",),
+    ),
+    # The review's other mutation: the declared-size comparison removed.
+    _Mutant("read_blob", "if declared_size != len(decoded_bytes):", "if False:", ("size",)),
+)
+UTF8_MUTANTS: Final[tuple[_Mutant, ...]] = (
+    _Mutant(
+        "_retain_into",
+        'texts[record_id] = data.decode("utf-8")',
+        'texts[record_id] = data.decode("utf-8", "replace")',
+        ("not_utf8",),
+    ),
+)
+
+
+def _module_sha256() -> str:
+    return hashlib.sha256(Path(riskmvp_fetch.__file__).read_bytes()).hexdigest()
+
+
+def _assert_read_refused(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, parent: Path, case: _ReadCase
+) -> None:
+    recorded.opener = case.opener()
+    out = _outs(parent, case.name) / "set"
+    status, lines, _err = _run(recorded, capsys, _argv_for(out))
+    expected = [f"refusal: {riskmvp_fetch.FETCH_READ_REFUSED}", f"detail: {case.detail}"]
+    assert lines == expected, f"{case.name}: expected {case.detail!r}, got {lines!r}"
+    assert status == riskmvp_fetch.EXIT_REFUSED, case.name
+    assert len(recorded.opener.requests) == case.requests, case.name  # type: ignore[attr-defined]
+    assert _listing(out.parent) == [], case.name
+
+
+def _disarmed(mutant: _Mutant) -> Callable[..., object]:
+    """`mutant.function` compiled in memory from its own source with `mutant.old` replaced once
+    by `mutant.new`, over a copy of the module's namespace. Nothing is written to disk."""
+    segment = _function_segment(riskmvp_fetch.__file__, mutant.function)
+    assert segment is not None
+    assert segment.count(mutant.old) == 1, mutant
+    namespace = dict(vars(riskmvp_fetch))
+    mutated = segment.replace(mutant.old, mutant.new)
+    code = compile(mutated, f"<disarmed {mutant.function}>", "exec")
+    exec(code, namespace)  # noqa: S102 -- an in-memory disarm over a namespace copy
+    return namespace[mutant.function]
+
+
+def _assert_each_disarm_is_red(
+    recorded: _Recorded,
+    capsys: pytest.CaptureFixture,
+    tmp_path: Path,
+    cases: tuple[_ReadCase, ...],
+    mutants: tuple[_Mutant, ...],
+) -> None:
+    """Armed, every case is refused. Each mutant, set in memory, makes each of its cases' checks
+    raise AssertionError naming the case's detail; restored, every case is refused again."""
+    before = _module_sha256()
+    by_name = {case.name: case for case in cases}
+    for case in cases:
+        _assert_read_refused(recorded, capsys, tmp_path / "armed", case)
+    for number, mutant in enumerate(mutants):
+        original = getattr(riskmvp_fetch, mutant.function)
+        disarmed = _disarmed(mutant)
+        for name in mutant.cases:
+            case = by_name[name]
+            with pytest.MonkeyPatch.context() as disarm:
+                disarm.setattr(riskmvp_fetch, mutant.function, disarmed)
+                with pytest.raises(AssertionError) as red:
+                    _assert_read_refused(recorded, capsys, tmp_path / f"disarmed{number}", case)
+            with capsys.disabled():
+                print("RED", mutant.function, name, type(red.value).__name__)
+            assert repr(case.detail) in str(red.value), (mutant, name)
+        assert getattr(riskmvp_fetch, mutant.function) is original
+        for case in cases:
+            _assert_read_refused(recorded, capsys, tmp_path / f"restored{number}", case)
+    assert _module_sha256() == before
+
+
+def test_a_body_that_is_not_a_json_object_is_refused_and_no_set_is_written(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    for case in JSON_CASES:
+        _assert_read_refused(recorded_fetch, capsys, tmp_path, case)
+
+
+def test_a_commit_body_off_its_sha_or_tree_is_refused_and_no_set_is_written(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    for case in COMMIT_CASES:
+        _assert_read_refused(recorded_fetch, capsys, tmp_path, case)
+
+
+def test_a_tree_body_off_its_sha_truncated_or_without_entries_is_refused(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    for case in TREE_CASES:
+        _assert_read_refused(recorded_fetch, capsys, tmp_path, case)
+
+
+def test_a_blob_body_off_its_sha_encoding_content_or_size_is_refused(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    for case in BLOB_CASES:
+        _assert_read_refused(recorded_fetch, capsys, tmp_path, case)
+
+
+def test_a_blob_that_is_not_utf8_is_refused_and_no_set_is_written(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    for case in UTF8_CASES:
+        _assert_read_refused(recorded_fetch, capsys, tmp_path, case)
+
+
+def test_the_json_object_refusal_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    _assert_each_disarm_is_red(recorded_fetch, capsys, tmp_path, JSON_CASES, JSON_MUTANTS)
+
+
+def test_the_commit_refusals_are_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    _assert_each_disarm_is_red(recorded_fetch, capsys, tmp_path, COMMIT_CASES, COMMIT_MUTANTS)
+
+
+def test_the_tree_refusals_are_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    _assert_each_disarm_is_red(recorded_fetch, capsys, tmp_path, TREE_CASES, TREE_MUTANTS)
+
+
+def test_the_blob_refusals_are_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    _assert_each_disarm_is_red(recorded_fetch, capsys, tmp_path, BLOB_CASES, BLOB_MUTANTS)
+
+
+def test_the_utf8_refusal_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    _assert_each_disarm_is_red(recorded_fetch, capsys, tmp_path, UTF8_CASES, UTF8_MUTANTS)
+
+
+def _definitions(source: str) -> dict[str, str]:
+    """Each top-level function or class of `source` as the `ast.dump` of its tree with every
+    docstring dropped, so two copies that differ only in comments or docstrings dump the same."""
+    found: dict[str, str] = {}
+    for node in ast.parse(source).body:
+        if not isinstance(node, (ast.FunctionDef, ast.ClassDef)):
+            continue
+        for inner in ast.walk(node):
+            if isinstance(inner, (ast.FunctionDef, ast.ClassDef)) and ast.get_docstring(inner):
+                inner.body = inner.body[1:] or [ast.Pass()]
+        found[node.name] = ast.dump(node)
+    return found
+
+
+def _assert_the_copies_equal_the_transport(fetch_source: str) -> None:
+    fetch = _definitions(fetch_source)
+    origin = _definitions(Path(transport.__file__).read_text(encoding="utf-8"))
+    assert tuple(sorted(set(fetch) & set(origin))) == COPIED_FROM_TRANSPORT
+    differ = [name for name in COPIED_FROM_TRANSPORT if fetch[name] != origin[name]]
+    assert differ == [], "differs from the DEMO-1B source: " + ", ".join(differ)
+
+
+def test_the_transport_copies_equal_the_demo1b_source() -> None:
+    source = Path(riskmvp_fetch.__file__).read_text(encoding="utf-8")
+    _assert_the_copies_equal_the_transport(source)
+    # A docstring-only change is not a difference.
+    docstring = '"""Exact strings, first match wins. Never raises."""'
+    assert source.count(docstring) == 1
+    _assert_the_copies_equal_the_transport(source.replace(docstring, '"""Changed."""'))
+
+
+def test_the_transport_copy_pin_is_load_bearing() -> None:
+    source = Path(riskmvp_fetch.__file__).read_text(encoding="utf-8")
+    _assert_the_copies_equal_the_transport(source)
+    mutants = [
+        mutant
+        for mutant in (*JSON_MUTANTS, *COMMIT_MUTANTS, *TREE_MUTANTS, *BLOB_MUTANTS)
+        if mutant.function in COPIED_FROM_TRANSPORT
+    ]
+    assert len(mutants) == 12
+    for mutant in mutants:
+        segment = _function_segment(riskmvp_fetch.__file__, mutant.function)
+        assert segment is not None and source.count(segment) == 1
+        assert segment.count(mutant.old) == 1, mutant
+        mutated = source.replace(segment, segment.replace(mutant.old, mutant.new), 1)
+        with pytest.raises(AssertionError) as red:
+            _assert_the_copies_equal_the_transport(mutated)
+        print("RED pin", mutant.function, type(red.value).__name__)
+        assert f"differs from the DEMO-1B source: {mutant.function}" in str(red.value), mutant
+    _assert_the_copies_equal_the_transport(source)
+
+
+# ---------------------------------------------------------------------------------------------
+# CR68-WR-02 (R68-14): the Phase 30 TLS and redirect-dispatch gates, held to the fetch's own
+# transport. The helpers are the DEMO-1B suite's own, imported unchanged; none reads `_OPENER`'s
+# assignment, and every drive stays in process (a canned HTTPS reply, never a socket).
+# ---------------------------------------------------------------------------------------------
+
+FORBIDDEN_TLS_KEYWORDS: Final[frozenset[str]] = frozenset(
+    {"context", "check_hostname", "cert_reqs", "verify_mode"}
+)
+TLS_PLANTS: Final[tuple[tuple[str, frozenset[str]], ...]] = (
+    ("_OPENER.open(request, context=None)\n", frozenset({"context"})),
+    ("urllib.request.HTTPSHandler(check_hostname=False)\n", frozenset({"check_hostname"})),
+    ("ctx = ssl._create_unverified_context()\n", frozenset({"_create_unverified_context"})),
+    ("ctx.verify_mode = ssl.CERT_NONE\n", frozenset({"CERT_NONE", "verify_mode"})),
+)
+
+
+def _tls_spellings(tree: ast.AST) -> set[str]:
+    """The DEMO-1B gate's forbidden TLS names and attributes in `tree`, plus every call keyword in
+    `FORBIDDEN_TLS_KEYWORDS` (a `context=` keyword is not a name, T-30-07)."""
+    keywords = {
+        keyword.arg
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        for keyword in node.keywords
+        if keyword.arg in FORBIDDEN_TLS_KEYWORDS
+    }
+    return (_names_and_attrs(tree) & _FORBIDDEN_TLS_NAMES) | keywords
+
+
+def _https_handler(opener: object) -> object:
+    handlers = opener.handlers  # type: ignore[attr-defined]
+    [handler] = [item for item in handlers if hasattr(item, "https_open")]
+    return handler
+
+
+def _following_opener() -> object:
+    """The fetch's handlers plus the stdlib redirect handler, which follows."""
+    request_module = riskmvp_fetch.urllib.request
+    return request_module.build_opener(
+        request_module.ProxyHandler({}),
+        riskmvp_fetch._NoRedirectHandler,
+        request_module.HTTPRedirectHandler,
+    )
+
+
+def _a_built_fetch_request() -> object:
+    """The exact request `riskmvp_fetch.github_get` builds for the ruled repository URL, with the
+    synthetic Bearer token -- captured by a stub opener, never sent."""
+    captured: list[object] = []
+
+    def _capture(request: object) -> riskmvp_fetch.RawReply:
+        captured.append(request)
+        return _reply(200)
+
+    riskmvp_fetch.github_get(
+        REPOSITORY_URL, token_provider=lambda: TOKEN, clock=double.fixed_clock, opener=_capture
+    )
+    [request] = captured
+    request.timeout = riskmvp_fetch.REQUEST_TIMEOUT_SECONDS  # type: ignore[attr-defined]
+    assert request.get_header("Authorization") == f"Bearer {TOKEN}"  # type: ignore[attr-defined]
+    return request
+
+
+def _assert_the_fetch_opener_verifies_tls() -> None:
+    problems = _tls_problems(riskmvp_fetch._OPENER)
+    assert problems == [], "tls: " + "; ".join(problems)
+    _https_handler(riskmvp_fetch._OPENER)
+
+
+def _assert_the_fetch_opener_refuses_redirects() -> None:
+    problems = _redirect_problems(riskmvp_fetch._OPENER)
+    assert problems == [], "redirect: " + "; ".join(problems)
+    request = _a_built_fetch_request()
+    for code in _REDIRECT_STATUSES:
+        outcome, follow_ups = _drive_a_redirect(riskmvp_fetch._OPENER, request, code)
+        assert follow_ups == [], f"redirect: {code} followed"
+        assert isinstance(outcome, riskmvp_fetch.urllib.error.HTTPError), (code, outcome)
+        assert outcome.code == code
+
+
+def _assert_real_shaped_redirects_return_their_status() -> None:
+    """Through the REAL fetch `_OPENER`, with only its HTTPS handler's `https_open` replaced by
+    the DEMO-1B suite's canned GitHub-shaped reply: each 3xx at each target reaches
+    `_urllib_open` as the stdlib's own `HTTPError` and comes back from `_reply_from_http_error`,
+    and from `github_get`, as its own status, the three recorded headers and GitHub's body, after
+    exactly one open; the HTTPS context is the same verifying object afterwards."""
+    bearer = f"Bearer {TOKEN}"
+    expected_call = (
+        REPOSITORY_URL,
+        riskmvp_fetch.API_HOST,
+        bearer,
+        riskmvp_fetch.REQUEST_TIMEOUT_SECONDS,
+    )
+    handler = _https_handler(riskmvp_fetch._OPENER)
+    context = handler._context  # type: ignore[attr-defined]
+    drives = 0
+    for location in _REAL_SHAPE_REDIRECT_TARGETS:
+        for code in _REDIRECT_STATUSES:
+            case = (location, code)
+            canned = _CannedGitHubHttps(code, location)
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setitem(vars(handler), "https_open", canned.https_open)
+                reply = riskmvp_fetch._urllib_open(_a_built_fetch_request())
+            assert canned.calls == [expected_call], f"followed: {case}"
+            expected = riskmvp_fetch.RawReply(
+                status=code, headers=_GITHUB_RECORDED_3XX_HEADERS, body=canned.body, error=None
+            )
+            assert reply == expected, f"reply: {case}"
+
+            canned = _CannedGitHubHttps(code, location)
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setitem(vars(handler), "https_open", canned.https_open)
+                response = riskmvp_fetch.github_get(
+                    REPOSITORY_URL, token_provider=lambda: TOKEN, clock=double.fixed_clock
+                )
+            assert canned.calls == [expected_call], f"followed: {case}"
+            assert response == riskmvp_fetch.TransportResponse(
+                url=REPOSITORY_URL,
+                status=code,
+                headers=_GITHUB_RECORDED_3XX_HEADERS,
+                body=canned.body,
+                error=None,
+                retrieved_at_utc=double.FIXED_RETRIEVED_AT_UTC,
+            ), f"reply: {case}"
+            assert riskmvp_fetch.classify_response(response) == f"Redirected: status={code}"
+            drives += 2
+    assert drives == 2 * len(_REAL_SHAPE_REDIRECT_TARGETS) * len(_REDIRECT_STATUSES) == 30
+    assert "https_open" not in vars(handler)
+    assert handler._context is context, "context swapped at call time"  # type: ignore[attr-defined]
+    _assert_the_fetch_opener_verifies_tls()
+
+
+def test_the_fetch_transport_never_disables_tls() -> None:
+    assert _tls_spellings(_module_tree()) == set()
+    for snippet, spelled in TLS_PLANTS:
+        assert _tls_spellings(ast.parse(snippet)) == spelled, snippet
+    _assert_the_fetch_opener_verifies_tls()
+
+    request_module = riskmvp_fetch.urllib.request
+    default_context = request_module.HTTPSHandler()._context
+    unverified = type(default_context)(type(default_context.protocol).PROTOCOL_TLS_SERVER)
+    no_hostname_check = type(default_context)(type(default_context.protocol).PROTOCOL_TLS_CLIENT)
+    no_hostname_check.check_hostname = False
+    for context in (unverified, no_hostname_check):
+        planted = request_module.build_opener(
+            request_module.ProxyHandler({}),
+            riskmvp_fetch._NoRedirectHandler,
+            request_module.HTTPSHandler(context=context),
+        )
+        assert _tls_problems(planted) != []
+
+
+def test_the_fetch_opener_cannot_follow_a_redirect() -> None:
+    _assert_the_fetch_opener_refuses_redirects()
+    following = _following_opener()
+    assert _redirect_problems(following) != []
+    outcome, follow_ups = _drive_a_redirect(following, _a_built_fetch_request(), 301)
+    assert outcome == "FOLLOWED"
+    assert follow_ups == [(_FOREIGN_REDIRECT_TARGET, f"Bearer {TOKEN}")]
+
+
+def test_a_real_shaped_redirect_through_the_fetch_opener_is_never_followed() -> None:
+    assert getattr(sys, "_hayes_verify_aa4_netblock_installed", False) is True
+    handler = _https_handler(riskmvp_fetch._OPENER)
+    assert type(handler) is riskmvp_fetch.urllib.request.HTTPSHandler
+    assert "https_open" not in vars(handler)
+    _assert_real_shaped_redirects_return_their_status()
+
+
+def test_the_fetch_transport_gates_are_load_bearing() -> None:
+    _assert_the_fetch_opener_verifies_tls()
+    _assert_the_fetch_opener_refuses_redirects()
+    _assert_real_shaped_redirects_return_their_status()
+    handler = _https_handler(riskmvp_fetch._OPENER)
+    real_urllib_open = riskmvp_fetch._urllib_open
+    request_module = riskmvp_fetch.urllib.request
+    default_context = request_module.HTTPSHandler()._context
+    unverified = type(default_context)(type(default_context.protocol).PROTOCOL_TLS_SERVER)
+    unverified_opener = request_module.build_opener(
+        request_module.ProxyHandler({}),
+        riskmvp_fetch._NoRedirectHandler,
+        request_module.HTTPSHandler(context=unverified),
+    )
+
+    def _status_200(exc: object) -> riskmvp_fetch.RawReply:
+        body = exc.read()  # type: ignore[attr-defined]
+        return riskmvp_fetch.RawReply(status=200, headers=(), body=body, error=None)
+
+    def _swapping_urllib_open(request: object) -> riskmvp_fetch.RawReply:
+        context = handler._context  # type: ignore[attr-defined]
+        server = type(context.protocol).PROTOCOL_TLS_SERVER
+        handler._context = type(context)(server)  # type: ignore[attr-defined]
+        return real_urllib_open(request)  # type: ignore[arg-type]
+
+    shaped = _assert_real_shaped_redirects_return_their_status
+    refuses = _assert_the_fetch_opener_refuses_redirects
+    verifies = _assert_the_fetch_opener_verifies_tls
+    legs = (
+        ("status", "_reply_from_http_error", _status_200, shaped, "reply: "),
+        ("follow", "_OPENER", _following_opener(), shaped, "followed: "),
+        ("context", "_urllib_open", _swapping_urllib_open, shaped, "context swapped"),
+        ("redirect", "_OPENER", _following_opener(), refuses, "redirect: "),
+        ("tls", "_OPENER", unverified_opener, verifies, "tls: "),
+    )
+    for name, attribute, replacement, check, tag in legs:
+        original = getattr(riskmvp_fetch, attribute)
+        with pytest.MonkeyPatch.context() as disarm:
+            disarm.setattr(handler, "_context", handler._context)  # type: ignore[attr-defined]
+            disarm.setattr(riskmvp_fetch, attribute, replacement)
+            with pytest.raises(AssertionError) as red:
+                check()
+        print("RED", name, type(red.value).__name__)
+        assert tag in str(red.value), name
+        assert getattr(riskmvp_fetch, attribute) is original
+        check()

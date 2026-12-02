@@ -1134,7 +1134,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     from HEAD's tree through the read-only git reader), so an untracked working-tree module no
     longer moves them. The Phase 45 pin of 60 had counted one untracked module; the tracked count
     is 61 after ems_v2_decision_reader.py (61-01) and ems_v2_run_records.py (62-03), and
-    ems_v2_run_records.py joins new_since_phase_23, so the count outside it stays 35."""
+    ems_v2_run_records.py joins new_since_phase_23, so the count outside it stays 35.
+
+    Phase 68 (R68-05, developer selection 2026-12-01, 'Adopt seam + bump (Recommended)'): the
+    fetch module riskmvp_fetch.py lands in the same commit as this bump. The count goes from 61
+    to 62, and riskmvp_fetch.py joins new_since_phase_23, so the count outside it stays 35."""
     head = reader.resolve_head_commit(repository_root=REPO_ROOT)
     tree = reader.read_commit(head, repository_root=REPO_ROOT)["tree"]
     for part in ("src", "hayes_verify"):
@@ -1179,10 +1183,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "run_service_recovery.py",
             "run_service_retained.py",
             "ems_v2_run_records.py",
+            "riskmvp_fetch.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 61
+    assert len(outside) == 62
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

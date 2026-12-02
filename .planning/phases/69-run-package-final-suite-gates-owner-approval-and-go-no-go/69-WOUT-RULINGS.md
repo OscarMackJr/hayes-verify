@@ -1,0 +1,72 @@
+# Phase 69 -- output checkpoint rulings (one per moved file, DOUT-01, D69-02)
+
+Written and committed by the orchestrator, one commit per batch, from its own AskUserQuestion, in plan 69-06
+Task 2 (dispatch rule `.planning/v6.6-DISPATCH-RULE.md`). The questions and options are byte-copied from
+the committed packet `69-WOUT-PACKET.md` (C69-E `2fe0b4b6bd`, sha256
+231980af342c94bb931ef16e89afef86c122f1928a8d8476e1eeec6fe7413407). An option marked "(Recommended)" was an agent
+recommendation recorded in the packet; selecting it is the developer's act. A recorded section is never edited.
+The harness's admitted_ids_69 / halt_reasons_69 read this record.
+
+## Y01 -- docs/run_service/TERMINAL_RECORD_GOLDEN.json
+
+**Asked:** 2026-12-02, by the orchestrator's own AskUserQuestion, batch 1.
+
+**Question as asked (verbatim):** "Y01, docs/run_service/TERMINAL_RECORD_GOLDEN.json (packet section Y01; DOUT-01, D69-02 narrowed by R69-01): the whole file is regenerated (the golden terminal record, now with the new field). Why: the terminal record now carries the required synthetic_controls_label field (DSYN-01), so its digest and length change. 7374 B sha256 6a9c2aa3 -> 7649 B sha256 c039470a; it turns green 2 node(s) listed in the packet section, red since C69-L. Coupling: those nodes also need tests/test_run_service_replay.py (Y03). Accept the regenerated file, Keep old (file unchanged; those nodes stay red and the phase stops for a gap plan), or Stop (no later question is asked)?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "69-07 writes exactly question Y01 of 69-WOUT-EDITS.json with --apply69: the after shown, 7649 B sha256 c039470a."
+- `Keep old` -- "The file stays byte-unchanged. The 2 node(s) named in this section stay red, and the phase stops and routes to a gap plan (DOUT-01, D69-02)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (DOUT-01)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Y02 -- tests/test_run_service_entry.py
+
+**Asked:** 2026-12-02, by the orchestrator's own AskUserQuestion, batch 1.
+
+**Question as asked (verbatim):** "Y02, tests/test_run_service_entry.py (packet section Y02; DOUT-01, D69-02 narrowed by R69-01): 2 terminal-record digest/length line(s) are regenerated. Why: the terminal record now carries the required synthetic_controls_label field (DSYN-01), so its digest and length change. 66080 B sha256 dee2d169 -> 66080 B sha256 1f7e94e1; it turns green 4 node(s) listed in the packet section, red since C69-L. Accept the regenerated file, Keep old (file unchanged; those nodes stay red and the phase stops for a gap plan), or Stop (no later question is asked)?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "69-07 writes exactly question Y02 of 69-WOUT-EDITS.json with --apply69: the after shown, 66080 B sha256 1f7e94e1."
+- `Keep old` -- "The file stays byte-unchanged. The 4 node(s) named in this section stay red, and the phase stops and routes to a gap plan (DOUT-01, D69-02)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (DOUT-01)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Y03 -- tests/test_run_service_replay.py
+
+**Asked:** 2026-12-02, by the orchestrator's own AskUserQuestion, batch 1.
+
+**Question as asked (verbatim):** "Y03, tests/test_run_service_replay.py (packet section Y03; DOUT-01, D69-02 narrowed by R69-01): 2 terminal-record digest/length line(s) are regenerated. Why: the terminal record now carries the required synthetic_controls_label field (DSYN-01), so its digest and length change. 39787 B sha256 c73b5295 -> 39787 B sha256 9253ac17; it turns green 2 node(s) listed in the packet section, red since C69-L. Coupling: those nodes also need docs/run_service/TERMINAL_RECORD_GOLDEN.json (Y01). Accept the regenerated file, Keep old (file unchanged; those nodes stay red and the phase stops for a gap plan), or Stop (no later question is asked)?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "69-07 writes exactly question Y03 of 69-WOUT-EDITS.json with --apply69: the after shown, 39787 B sha256 9253ac17."
+- `Keep old` -- "The file stays byte-unchanged. The 2 node(s) named in this section stay red, and the phase stops and routes to a gap plan (DOUT-01, D69-02)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (DOUT-01)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+## Y04 -- tests/test_run_service_resume.py
+
+**Asked:** 2026-12-02, by the orchestrator's own AskUserQuestion, batch 1.
+
+**Question as asked (verbatim):** "Y04, tests/test_run_service_resume.py (packet section Y04; DOUT-01, D69-02 narrowed by R69-01): 1 terminal-record digest/length line(s) are regenerated. Why: the terminal record now carries the required synthetic_controls_label field (DSYN-01), so its digest and length change. 83616 B sha256 f5233ae4 -> 83616 B sha256 cd130abd; it turns green 1 node(s) listed in the packet section, red since C69-L. Accept the regenerated file, Keep old (file unchanged; those nodes stay red and the phase stops for a gap plan), or Stop (no later question is asked)?"
+
+**Options offered, in order:**
+
+- `Accept (Recommended)` -- "69-07 writes exactly question Y04 of 69-WOUT-EDITS.json with --apply69: the after shown, 83616 B sha256 cd130abd."
+- `Keep old` -- "The file stays byte-unchanged. The 1 node(s) named in this section stay red, and the phase stops and routes to a gap plan (DOUT-01, D69-02)."
+- `Stop` -- "Pause the phase: no later question is asked and nothing is written (DOUT-01)."
+
+**Option selected (verbatim):** "Accept (Recommended)"
+
+**Free-text notes (verbatim):** none

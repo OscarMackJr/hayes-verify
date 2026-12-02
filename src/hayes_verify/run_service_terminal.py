@@ -51,6 +51,10 @@ Known limitations (R43-13): exactly two texts, a copy of demo3_fixture_run.FIXTU
 the ruled Phase 43 consumption sentence. The copy is checked equal to the original by a test; this
 module never imports demo3.
 
+Synthetic controls (DSYN-01, D69-02 as narrowed by R69-01): every record carries
+`synthetic_controls_label`, which states in words that controls EMS-CTRL-030, EMS-CTRL-052,
+EMS-CTRL-062 and EMS-CTRL-075 are synthetic.
+
 This module reads no file and no clock, and it reaches no network and no process. Every instant
 and digest is an argument. Builders raise ValueError (TypeError for a wrong container) on a caller
 error and never return a partial record; `terminal_record_problems` and `seal_problems` are total
@@ -159,6 +163,11 @@ LEDGER_LIMITATION: Final[str] = (
     "same authorization is not refused as already consumed."
 )
 KNOWN_LIMITATIONS: Final[tuple[str, ...]] = (FIXTURE_LIMITATION, LEDGER_LIMITATION)
+SYNTHETIC_CONTROLS_LABEL: Final[str] = (
+    "Controls EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 are synthetic: each is "
+    "assessed over a synthetic supplied placeholder record, not over material from the target "
+    "repository, so its outcome is not an assessment of the target."
+)
 
 TERMINAL_FIELDS: Final[frozenset[str]] = frozenset(
     {
@@ -175,6 +184,7 @@ TERMINAL_FIELDS: Final[frozenset[str]] = frozenset(
         "sealed_at_utc",
         "control_accounting",
         "known_limitations",
+        "synthetic_controls_label",
     }
 )
 ROW_FIELDS: Final[frozenset[str]] = frozenset(
@@ -377,6 +387,7 @@ def terminal_record_for(
         "sealed_at_utc": sealed_at_utc,
         "control_accounting": rows,
         "known_limitations": list(KNOWN_LIMITATIONS),
+        "synthetic_controls_label": SYNTHETIC_CONTROLS_LABEL,
     }
     problems = terminal_record_problems(record, manifest)
     if problems != ():
@@ -428,6 +439,7 @@ def _scalars_ok(record: dict) -> bool:
         and (package_sha256 is None or _matches(digest, package_sha256))
         and request_contract.is_utc_instant(record["sealed_at_utc"])
         and record["known_limitations"] == list(KNOWN_LIMITATIONS)
+        and record["synthetic_controls_label"] == SYNTHETIC_CONTROLS_LABEL
     )
 
 

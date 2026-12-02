@@ -1019,6 +1019,10 @@
         "stopped_at": {
           "type": "null"
         },
+        "synthetic_controls_label": {
+          "const": "Controls EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 are synthetic: each is assessed over a synthetic supplied placeholder record, not over material from the target repository, so its outcome is not an assessment of the target.",
+          "type": "string"
+        },
         "terminal_state": {
           "const": "SEALED",
           "type": "string"
@@ -1037,6 +1041,7 @@
         "schema_version",
         "sealed_at_utc",
         "stopped_at",
+        "synthetic_controls_label",
         "terminal_state"
       ],
       "type": "object"
@@ -1932,6 +1937,10 @@
           ],
           "type": "string"
         },
+        "synthetic_controls_label": {
+          "const": "Controls EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 are synthetic: each is assessed over a synthetic supplied placeholder record, not over material from the target repository, so its outcome is not an assessment of the target.",
+          "type": "string"
+        },
         "terminal_state": {
           "const": "BLOCKED",
           "type": "string"
@@ -1950,6 +1959,7 @@
         "schema_version",
         "sealed_at_utc",
         "stopped_at",
+        "synthetic_controls_label",
         "terminal_state"
       ],
       "type": "object"
@@ -2823,6 +2833,10 @@
           ],
           "type": "string"
         },
+        "synthetic_controls_label": {
+          "const": "Controls EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 are synthetic: each is assessed over a synthetic supplied placeholder record, not over material from the target repository, so its outcome is not an assessment of the target.",
+          "type": "string"
+        },
         "terminal_state": {
           "const": "FAILED",
           "type": "string"
@@ -2841,6 +2855,7 @@
         "schema_version",
         "sealed_at_utc",
         "stopped_at",
+        "synthetic_controls_label",
         "terminal_state"
       ],
       "type": "object"

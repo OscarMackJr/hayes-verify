@@ -1,0 +1,77 @@
+"""69-WOUT-SCHEMA (DOUT-01 producer for the terminal-record schema; D69-02 as narrowed by R69-01).
+
+Usage (never a bare interpreter, T-1-28), from the repository root:
+    ./.venv/Scripts/python.exe -B <this file> --dry <absolute path outside the repository>
+    ./.venv/Scripts/python.exe -B <this file> --write
+`--dry` writes the regenerated schema only to the given path; `--write` writes only
+schemas/run_service_terminal_record.schema.json, through a temp sibling and os.replace. Both
+refuse, writing nothing, unless the input has its pre-registered before digest and the result
+has its pre-registered after digest. The result is the input with one required string property
+`synthetic_controls_label`, `const` LABEL, added to each of the three closed `oneOf` variants
+and to each variant's sorted `required` list, emitted in the canonical text the terminal tests
+pin (indent 2, sorted keys, one final LF). Nothing else changes. It rules on nothing.
+"""
+import hashlib
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+SCHEMA = ROOT / "schemas" / "run_service_terminal_record.schema.json"
+FIELD = "synthetic_controls_label"
+LABEL = (
+    "Controls EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 are synthetic: each is "
+    "assessed over a synthetic supplied placeholder record, not over material from the target "
+    "repository, so its outcome is not an assessment of the target."
+)
+BEFORE = (89614, "6dd01bfa1542ba112b0e383447f7c970a9137590b31f3548252cf691a5017222")
+AFTER = (90742, "5ef57bebef1cc9d9f3a193e4e33f0c41f2e8b0b381aa218f2e45b4eea56c29f8")
+
+
+def digest(data):
+    return (len(data), hashlib.sha256(data).hexdigest())
+
+
+def regenerate(raw):
+    document = json.loads(raw.decode("utf-8"))
+    variants = document["oneOf"]
+    assert len(variants) == 3, len(variants)
+    for variant in variants:
+        assert variant["additionalProperties"] is False
+        assert FIELD not in variant["properties"] and FIELD not in variant["required"]
+        variant["properties"][FIELD] = {"const": LABEL, "type": "string"}
+        variant["required"] = sorted(variant["required"] + [FIELD])
+    return (json.dumps(document, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+
+def main(argv):
+    if not (argv == ["--write"] or (len(argv) == 2 and argv[0] == "--dry")):
+        print("USAGE: --dry <abs path> | --write")
+        return 2
+    raw = SCHEMA.read_bytes()
+    if digest(raw) != BEFORE:
+        print("BEFORE_DIFFERS", *digest(raw))
+        return 1
+    new = regenerate(raw)
+    if digest(new) != AFTER or b"\r" in new:
+        print("AFTER_DIFFERS", *digest(new))
+        return 1
+    if argv[0] == "--dry":
+        out = Path(argv[1])
+        if not out.is_absolute() or ROOT in out.resolve().parents:
+            print("DRY_PATH_REFUSED")
+            return 2
+        out.write_bytes(new)
+        print("DRY", *digest(new))
+    else:
+        temp = SCHEMA.with_name(SCHEMA.name + ".69.tmp")
+        temp.write_bytes(new)
+        os.replace(temp, SCHEMA)
+        print("WROTE", *digest(SCHEMA.read_bytes()))
+    print("SCHEMA_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

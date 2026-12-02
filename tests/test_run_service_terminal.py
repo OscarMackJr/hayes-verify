@@ -81,9 +81,9 @@ OTHER_HAYES_COMMIT: Final[str] = hashlib.sha1(b"phase 43 other stand-in hayes co
 CLEAN_CORPUS_SHA256: Final[str] = "37ef4b68ddb855b01913059dd53bd384acfbe33773671a606f318cf5ebe63f31"
 PACKAGE_SHA256: Final[str] = "94826fc054f00e95cf2344d31f67e779ad37dc7b64d56754d53647e1c71fe2a3"
 SEALED_RECORD_SHA256: Final[str] = (
-    "2a8d4371f7f4f4b4a935803eddacb0b2c30396aaf992d826b9b609f7ca4308a0"
+    "fa05c129034e865cdaa5e38a9cbb06baf73c1a8cf9613edfbc94dc873bbc0798"
 )
-SEALED_RECORD_LENGTH: Final[int] = 9862
+SEALED_RECORD_LENGTH: Final[int] = 10137
 CALENDAR_INVALID: Final[str] = "2026-02-30T00:00:00Z"
 OTHER_INSTANT: Final[str] = "2026-10-17T12:05:00Z"
 ASSEMBLY_CAUSE: Final[str] = demo3_fixture_run.RESULT_COUNT_UNEXPECTED
@@ -424,8 +424,8 @@ def test_the_builder_agrees_with_the_schema() -> None:
     for base in (sealed, blocked, failed):
         assert _accepted(base) == (True, True)
     mutations = _sealed_mutations(sealed) + _blocked_mutations(blocked) + _failed_mutations(failed)
-    assert len(mutations) == 47
-    assert len({label for label, _record in mutations}) == 47
+    assert len(mutations) == 48
+    assert len({label for label, _record in mutations}) == 48
     observed = {label: _accepted(mutated) for label, mutated in mutations}
     expected = {
         label: (True, False) if label.split("/", 1)[1] in HAND_STRICTER else (False, False)

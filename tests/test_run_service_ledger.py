@@ -493,7 +493,7 @@ def test_a_run_publishes_its_ledger_record_before_consumed(
     manifest = (store_root / "runs" / run_id / "manifest.json").read_bytes()
     assert document["manifest_sha256"] == _sha256(manifest)
     assert envelope["terminal_record_sha256"] == (
-        "6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755"
+        "c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259"
     )
 
 

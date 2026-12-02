@@ -58,8 +58,8 @@ TERMINAL_GOLDEN_PATH: Final[Path] = (
     REPO_ROOT / "docs" / "run_service" / "TERMINAL_RECORD_GOLDEN.json"
 )
 SCHEMA_PATH: Final[Path] = REPO_ROOT / "schemas" / "run_service_terminal_record.schema.json"
-TERMINAL_LENGTH: Final[int] = 7374
-TERMINAL_SHA256: Final[str] = "6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755"
+TERMINAL_LENGTH: Final[int] = 7649
+TERMINAL_SHA256: Final[str] = "c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259"
 MANIFEST_SHA256: Final[str] = "fdbff461670f4410b603eeb705aa66cd326b9f4f8e0b3311bbc88bdcd765a48f"
 PACKAGE_SHA256: Final[str] = "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
 RUN_ID: Final[str] = "SVC-5777b22fdd2902b1fad69181390d78cd6ff6973ed954b47358bc7fd7fdde1ab3"

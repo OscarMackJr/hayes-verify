@@ -206,5 +206,6 @@
   "schema_version": "1",
   "sealed_at_utc": "2026-10-17T12:00:00Z",
   "stopped_at": null,
+  "synthetic_controls_label": "Controls EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 are synthetic: each is assessed over a synthetic supplied placeholder record, not over material from the target repository, so its outcome is not an assessment of the target.",
   "terminal_state": "SEALED"
 }

@@ -453,7 +453,7 @@ def test_the_rows_are_spelled_by_hand() -> None:
 
 NEXT_NOW: Final[str] = "2026-10-17T12:00:07Z"
 AUTHORIZATION_ID: Final[str] = "RSA-PHASE41-TEST-01"
-TERMINAL_SHA256: Final[str] = "6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755"
+TERMINAL_SHA256: Final[str] = "c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259"
 REFUSED_REQUEST: Final[int] = 42
 # Row 10 is the first crash after the ledger record is durable (the after side of publish 5,
 # `RSA-PHASE41-TEST-01.json`); rows 10-22 must not acquire in the next invocation.
@@ -1564,11 +1564,11 @@ FIRST_VERIFY_ROW: Final[int] = 41
 # Pre-registered at planning (44-14-PLAN.md): the VERIFY seal's publishes, in order.
 EXPECTED_VERIFY_BOUNDARIES: Final[list[str]] = ["terminal.json", "0007-SEALED.json"]
 VERIFY_TERMINAL_SHA256: Final[str] = (
-    "72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96"
+    "e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479"
 )
 # Row 41's third invocation seals afresh at `THIRD_NOW`.
 VERIFY_RESEALED_SHA256: Final[str] = (
-    "f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6"
+    "aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce"
 )
 VERIFY_PACKAGE_SHA256: Final[str] = (
     "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704"
@@ -1932,7 +1932,7 @@ SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_APPLICABILITY_NOT_BOUND",
         30,
         None,
-        "da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a",
+        "2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37",
         None,
     ),
     "resume_auth": (
@@ -1940,7 +1940,7 @@ SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_RESUME_AUTHORIZATION_REFUSED",
         30,
         "SVC_AUTHORIZATION_EXPIRED",
-        "66960f4fe219f54194831cf60eba220ed1bb37f219c9f6063e949cb2397d2c3f",
+        "0fc5773ed85854e439737c95b4e306439cc9e6c55f118b6f5b2ac19158515018",
         None,
     ),
     "spent": (
@@ -1948,7 +1948,7 @@ SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_RESUME_AUTHORIZATION_REFUSED",
         30,
         "SVC_AUTHORIZATION_ALREADY_CONSUMED",
-        "51d3a3c2cf70b075ede475f54b06e45a4c8d2f4d6422ae9038a3c18e13a796e8",
+        "04eedb639563ad37c7eee860adc23ec8033b77deea5d5fb27594df5562ade038",
         None,
     ),
     "race": (
@@ -1956,7 +1956,7 @@ SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_RESUME_AUTHORIZATION_REFUSED",
         30,
         "SVC_AUTHORIZATION_ALREADY_CONSUMED",
-        "9d43d7104b8a1fbff5735bd935f6d2ac0e7e4537cec58745f1607ef24c1dbc31",
+        "81ed3556b1e726232402ad1f2a8caeeaf1b0f1714d61499501a9a3dd19ab0d5c",
         None,
     ),
     "finish": (
@@ -1964,7 +1964,7 @@ SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         None,
         0,
         None,
-        "6a9c2aa38e3b87837e18ff3bae6dff54addca1c4101e7e6b577dcee55062a755",
+        "c039470a2ee3cc7d42b9c0a28f7743966f91d30672e9b7fc2aa769304344f259",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
     ),
 }
@@ -1972,10 +1972,10 @@ SEAL_ENVELOPES: Final[dict[str, tuple]] = {
 # seals afresh at the second instant. `race`'s is `spent`'s sealing digest: the same
 # SEAL_BLOCKED_SPENT record at the same instant.
 SEAL_RESEALED_SHA256: Final[dict[str, str]] = {
-    "input": "a5b1ccd369a72363e4fd355fd512300b884da406e28a4761c3044b3723d75fab",
-    "resume_auth": "7dd6ca3f6866027c4c97b5b2925db8f5791e5e9969a8a5c7eac096aeb24b7afe",
-    "spent": "88d882b45791e3668d0ec983e5eaa9dc4b37d663a34fb5fb7f4f7d037041e324",
-    "race": "51d3a3c2cf70b075ede475f54b06e45a4c8d2f4d6422ae9038a3c18e13a796e8",
+    "input": "a6276a041dd15bc7c9fd862f686762ff4cec8fc1553a478083ec8dd2b45005e9",
+    "resume_auth": "a9b988c3c6c605a689c3b1b4bfb2ba5aeb6cb7423f899c10f5c5a9e096cdedcb",
+    "spent": "8dff13ea2f50381c236e2032a118c30c31dbcfaf6d900b2e42b6e50d5b1df08c",
+    "race": "04eedb639563ad37c7eee860adc23ec8033b77deea5d5fb27594df5562ade038",
 }
 # Row: the next invocation's publishes, in order.
 SEAL_NEXT_PUBLISHES: Final[dict[int, list[str]]] = {
@@ -2755,7 +2755,7 @@ FRESH_FAILED_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_BOUND_FILES_CHANGED_DURING_RUN",
         31,
         None,
-        "fb809aca26dfb02a96499b5524912c9becc5db7c83bd0ee317c43f22dd34c595",
+        "5c7db6b231ad39f30b14ac1ada1c76a4886cdf5f1060fa7d1ef14a57de2dd381",
         None,
     ),
     "assembly_refused": (
@@ -2763,7 +2763,7 @@ FRESH_FAILED_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_FIXTURE_ASSEMBLY_REFUSED",
         31,
         "FIXTURE_MANIFEST_UNUSABLE",
-        "4521ba7eb1b15c5bacd740afa60be89bb5c8f8acc27bcf4c54bcc236b1d6b82c",
+        "5f407891f80a4f7c1f76c6b6b65a62f050b57316ef4a1e333c3423138ae37a52",
         None,
     ),
     "bound_changed": (
@@ -2771,7 +2771,7 @@ FRESH_FAILED_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_BOUND_FILES_CHANGED_DURING_RUN",
         31,
         None,
-        "fb809aca26dfb02a96499b5524912c9becc5db7c83bd0ee317c43f22dd34c595",
+        "5c7db6b231ad39f30b14ac1ada1c76a4886cdf5f1060fa7d1ef14a57de2dd381",
         None,
     ),
     "package_refused": (
@@ -2779,7 +2779,7 @@ FRESH_FAILED_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_PACKAGE_PUBLISH_REFUSED",
         31,
         "STORE_WRITE_FAILED",
-        "7e34ed5a35f18c7167a5ed81992559cfee3304154840edace410f08d910208bf",
+        "d2fe809ee506c2d04a96b12dc55421e652a9b912a42d5a8efd3c376182025f53",
         None,
     ),
     "raised": (
@@ -2787,18 +2787,18 @@ FRESH_FAILED_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_RUN_RAISED_UNEXPECTEDLY",
         31,
         None,
-        "57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499",
+        "7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8",
         None,
     ),
 }
 # path: the next invocation's terminal record sha256 on the `terminal.json` before row, which
 # seals SEAL_FAILED_INTERRUPTED afresh at the second instant.
 FRESH_FAILED_RESEALED_SHA256: Final[dict[str, str]] = {
-    "assembly_changed": "67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0",
-    "assembly_refused": "4f2509a4a98d5141426c925bc4dda6197741be1def3e5c334e682b2242493662",
-    "bound_changed": "67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0",
-    "package_refused": "67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0",
-    "raised": "67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0",
+    "assembly_changed": "5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa",
+    "assembly_refused": "bab8dae4b3a618d89706d08f97148b277d2f5334cee4ebbe583c4679ca2d4ebd",
+    "bound_changed": "5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa",
+    "package_refused": "5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa",
+    "raised": "5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa",
 }
 # Row: the next invocation's publishes, in order.
 FRESH_FAILED_NEXT_PUBLISHES: Final[dict[int, list[str]]] = {
@@ -3433,7 +3433,7 @@ CROSSTALK_PATH: Final[str] = "resume_auth_consumed"
 CROSSTALK_NOW: Final[str] = "2026-10-17T12:00:07Z"
 EXPECTED_CROSSTALK_BOUNDARIES: Final[list[str]] = ["terminal.json", "0004-BLOCKED.json"]
 CROSSTALK_TERMINAL_SHA256: Final[str] = (
-    "51d3a3c2cf70b075ede475f54b06e45a4c8d2f4d6422ae9038a3c18e13a796e8"
+    "04eedb639563ad37c7eee860adc23ec8033b77deea5d5fb27594df5562ade038"
 )
 
 
@@ -3892,7 +3892,7 @@ EXTRA_SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
         31,
         None,
-        "67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0",
+        "5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa",
         None,
     ),
     "resume": (
@@ -3900,7 +3900,7 @@ EXTRA_SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         None,
         0,
         None,
-        "72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96",
+        "e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
     ),
     "finish_blocked": (
@@ -3908,7 +3908,7 @@ EXTRA_SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_APPLICABILITY_NOT_BOUND",
         30,
         None,
-        "da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a",
+        "2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37",
         None,
     ),
     "finish_failed": (
@@ -3916,7 +3916,7 @@ EXTRA_SEAL_ENVELOPES: Final[dict[str, tuple]] = {
         "SVC_RUN_RAISED_UNEXPECTEDLY",
         31,
         None,
-        "57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499",
+        "7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8",
         None,
     ),
 }
@@ -3968,19 +3968,19 @@ EXTRA_SEAL_PHANTOM_INDEX: Final[dict[str, int]] = {
 EXTRA_SEAL_NEXT: Final[dict[int, tuple]] = {
     83: (
         ["terminal.json", "0007-SEALED.json"],
-        "f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6",
+        "aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     84: (
         ["0007-FAILED.json"],
-        "67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0",
+        "5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     85: (
         ["0007-FAILED.json"],
-        "67d4a137a0ffc988e2ba5f9a86f1fbebf8bd32a7acf2167965feb79e751dfac0",
+        "5308faec6481eb4b597fa12b827ff4d0345fbb65724d1b9a89f79bc38ace23aa",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
@@ -3995,109 +3995,109 @@ EXTRA_SEAL_NEXT: Final[dict[int, tuple]] = {
             "terminal.json",
             "0007-SEALED.json",
         ],
-        "f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6",
+        "aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     88: (
         ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
-        "fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53",
+        "dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     89: (
         ["0004-CONSUMED.json", "terminal.json", "0005-FAILED.json"],
-        "fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53",
+        "dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     90: (
         ["terminal.json", "0005-FAILED.json"],
-        "fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53",
+        "dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     91: (
         ["terminal.json", "0005-FAILED.json"],
-        "fdb2e830bc3c314cc4006d066624a3bdab9d3be309e0794000897f33ec2ede53",
+        "dfe9cef0cefa296ccfd1044cb2b6f7ef808a09e579d81f3728b7e942e39716c9",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     92: (
         ["terminal.json", "0006-FAILED.json"],
-        "93d8fc4733e41bfa5e47efeb07232242b3bd413a760f0ed8ded935a03f57474a",
+        "cdf913c2dc93d3d6053f1ecd395e7363285c54f3436c368b85572ae3beecdc4d",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     93: (
         ["terminal.json", "0006-FAILED.json"],
-        "93d8fc4733e41bfa5e47efeb07232242b3bd413a760f0ed8ded935a03f57474a",
+        "cdf913c2dc93d3d6053f1ecd395e7363285c54f3436c368b85572ae3beecdc4d",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     94: (
         ["terminal.json", "0007-FAILED.json"],
-        "7739e668a38802ffebf0138554fa019fc00caaf6ed35b38c787ca4ced1b9a8a1",
+        "008d3e352f958a8d7521b65bdac21ffc8d3ecee75f39e16a7382f44271186f53",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     95: (
         ["terminal.json", "0007-FAILED.json"],
-        "7739e668a38802ffebf0138554fa019fc00caaf6ed35b38c787ca4ced1b9a8a1",
+        "008d3e352f958a8d7521b65bdac21ffc8d3ecee75f39e16a7382f44271186f53",
         None,
         "SVC_RUN_INTERRUPTED_AFTER_CONSUMPTION",
     ),
     96: (
         ["terminal.json", "0007-SEALED.json"],
-        "f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6",
+        "aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     97: (
         ["terminal.json", "0007-SEALED.json"],
-        "f83f648aee933d02063420e0955bd568200164e1545358f44ee878f91f5dbdd6",
+        "aa4af9af4f9de4b2e7362ee0ccc2b57f5412916f8c77141927fc00b14f7ee8ce",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     98: (
         ["0007-SEALED.json"],
-        "72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96",
+        "e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     99: (
         ["0007-SEALED.json"],
-        "72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96",
+        "e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     100: (
         [],
-        "72891ff733003475bb26710139499b91371752d1d9ad4b26860cb9960690fc96",
+        "e39da8362f309e34ab36d4e5a8f9c913b952ed5b5194df48f23e7760632e8479",
         "500a8e73d6b03573582aa58dbb30ce99fb301e3fdc953bd01a85eb54aa3e9704",
         None,
     ),
     101: (
         ["0004-BLOCKED.json"],
-        "da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a",
+        "2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37",
         None,
         "SVC_APPLICABILITY_NOT_BOUND",
     ),
     102: (
         [],
-        "da4ca27d0524bb38530e3ff0d890516773611a4a184893a87faa17f4f2b34f9a",
+        "2588b7771340eb0596e3312d5f29bdd0f2c837744ee2ecbb4d11f6d5f62d6f37",
         None,
         "SVC_APPLICABILITY_NOT_BOUND",
     ),
     103: (
         ["0007-FAILED.json"],
-        "57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499",
+        "7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8",
         None,
         "SVC_RUN_RAISED_UNEXPECTEDLY",
     ),
     104: (
         [],
-        "57d96b227ecbea203b95b33e8ed2d8fcf0fdcce9337fb353ed4f8850a28a5499",
+        "7f3088332a78046e5f54421329de7e53f90fd27fc88809c366d12034add638f8",
         None,
         "SVC_RUN_RAISED_UNEXPECTEDLY",
     ),

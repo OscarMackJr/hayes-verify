@@ -101,3 +101,15 @@ tests/test_run_service_terminal.py::test_the_rows_follow_the_profile_and_number_
 - R69-03's admission of the three lines stands; only its route changes: they are written by `--apply69` as a named
   overlay citing R69-03, and 69-06's question for `tests/test_run_service_terminal.py` shows the one complete after.
 - 69-06 to 69-13 otherwise run as planned. Any further divergence is still a STOP.
+
+## R69-06 -- five more output_regen nodes red after the Phase 69 apply (asked after the 69-14 plan check; 69-14 uncommitted, nothing run)
+
+**Question (verbatim):** "The checker found that gap plan 69-14 (R69-05) is not yet enough. Nothing is committed or run yet. After 69-07 applies the Phase 69 outputs, 5 more output_regen tests go red. They still compare the working tree with the Phase 67 ruled bytes, and 10 of the 13 Phase 67 paths move in Phase 69. The checker reproduced one of them in memory. The 5 tests: test_the_ruled_after_bytes_are_read_from_the_committed_packets, test_admission_is_bound_to_the_ruled_after_bytes, test_the_ruled_bytes_binding_is_load_bearing, test_the_admission_chain_is_load_bearing (CRASH tree assertion), and test_the_phase_69_record_halts_on_stop_keep_old_and_malformed_headings (two applied-tree expectations). R69-05 named only `frozen_67_step` and the two 69-04 tests, so fixing these goes beyond it. How should 69-14 proceed?"
+
+**Options offered, in order:** `Extend R69-05 to the 5 (Recommended)`; `Pause for replan`.
+
+**Selected (verbatim):** "Extend R69-05 to the 5 (Recommended)" -- "Ruling R69-06: 69-14 also adjusts these 5 tests. Where they now read the working tree as 'the Phase 67 after', they read the START_COMMIT_69 bytes (the frozen Phase 67 tree). Any changed expectation is listed with its before and after text. The probe must then run ALL output_regen test functions in memory, against both the current tree and the fully applied tree, and all must pass in both, so no other node can surprise 69-07. The planner revises the plan, the checker re-checks it, and then it runs."
+
+**Effect (only what the question named):** 69-14's scope is R69-05 plus these five named tests in
+`tests/test_ems_v2_output_regen.py`. Any node outside them that the all-node probe finds red in either state is
+still a STOP.

@@ -34,6 +34,16 @@ position among equal lines. Each takes its new value from a `_p67_*` producer th
 asserting test's scenario through that module's own builders; none reads a site constant
 (AST-checked). The four modules that gain sites only here are candidate paths from START_COMMIT_67.
 
+Generation 3, first half (Phase 69, P69-A1, DOUT-01). After C69-L every fresh regeneration carries
+the terminal record's synthetic-controls label, so a fresh run no longer reproduces the Phase 67
+edits. The Phase 67 step is therefore frozen from its committed record: `frozen_67_step` accepts
+each admitted Phase 67 id's path only at the (length, sha256) its ruled question was shown
+(`committed_ruled_67()`, CR67-01), and it never regenerates (AST-checked). A test that still
+compares a Phase 67 table or plan with a regeneration takes it from `_pre_label_regeneration`: the
+regeneration with the label disarmed in memory (the START_COMMIT_67 behaviour of
+`TERMINAL_FIELDS`, `terminal_record_for` and `_scalars_ok`). No Phase 67 id, ruling or
+ADMISSION_CHAIN row changes.
+
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_ems_v2_output_regen.py
@@ -1364,12 +1374,12 @@ def admission_chain(expected: dict, rows: tuple) -> tuple[dict, list[str]]:
 def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
     """D65.1-01: the chain's row problems, the Phase 67 step's problems (R67-06), then every
     candidate path whose tree bytes are not the frozen Phase 64 tree carried through the ruled
-    `rows` and then through the admitted Phase 67 ids."""
+    `rows` and then through the admitted Phase 67 ids. P69-A1: the Phase 67 step is
+    `frozen_67_step`, frozen from its committed record; it reads no regeneration."""
     admitted, table = committed_admission()
     expected = expected_tree(admitted, fresh, table)
     chained, problems = admission_chain(expected, rows)
-    record, raw = committed_67()
-    final, step = phase_67_step(chained, fresh, record, raw, reask=committed_reask_67())
+    final, step = frozen_67_step(chained)
     problems = problems + step
     # WR67-01: a halting committed Phase 67 record fails the tree gate.
     halts = [f"the committed Phase 67 record halts (D67-03): {h}" for h in committed_halts_67()]
@@ -2218,6 +2228,48 @@ def phase_67_step(
     return expected, problems
 
 
+def frozen_67_step(pre: dict, *, ruled: dict | None = None) -> tuple[dict, list[str]]:
+    """Generation 3 (Phase 69, P69-A1, DOUT-01): phase_67_step frozen from committed data only.
+    `pre` with each admitted Phase 67 id's path at its bytes in the tree under test, accepted only
+    when their (length, sha256) are the after-bytes its ruled question was shown (`ruled`, default
+    committed_ruled_67(); CR67-01). The admission readers are phase_67_step's (committed_67() and
+    the re-ask record); its presence, parse, table and START_COMMIT_67 problems are kept. A
+    mismatch is one problem naming the path, the id and both digests, and the path keeps its `pre`
+    bytes; a path of a non-admitted id keeps its `pre` (chained) bytes. It never regenerates."""
+    record, raw = committed_67()
+    problems = presence_67_problems(record, raw)
+    if problems or record is None or raw is None:
+        return dict(pre), problems
+    try:
+        admitted, _halts = reasked_67(record, *committed_reask_67())  # X67-18, X67-19
+        table = edits_table_67(raw)
+        ruled = committed_ruled_67() if ruled is None else ruled  # CR67-01
+    except (RecordError, TableError, NoOpEdit) as exc:
+        return dict(pre), [f"Phase 67: {exc}"]
+    final = dict(pre)
+    for qid in sorted(admitted):
+        if qid not in table:
+            problems.append(f"{qid}: admitted, but the Phase 67 edits table has no question")
+            continue
+        path = table[qid]["path"]
+        start = _start_problem_67(path, qid, pre)  # WR67-02
+        if start is not None:
+            problems.append(start)
+            continue
+        data = _tree_bytes(path)
+        if qid not in ruled:
+            problems.append(f"{path}: {qid} has no ruled after-bytes")
+        elif data is None or (len(data), _sha(data)) != tuple(ruled[qid]):
+            length, sha = ruled[qid]
+            problems.append(
+                f"{path}: {qid} tree bytes {_describe(data)} are not its ruled after"
+                f" {length} B sha256 {sha[:16]}"
+            )
+        else:
+            final[path] = data
+    return final, problems
+
+
 def apply_plan_67(
     ids: list[str],
     admitted: set,
@@ -2610,6 +2662,52 @@ def fresh(regenerations: tuple[dict, dict]) -> dict:
     return regenerations[0]
 
 
+# P69-A1: the one terminal-record field C69-L added (TERMINAL_FIELDS 13 -> 14).
+LABEL_FIELD: Final[str] = "synthetic_controls_label"
+
+
+def _pre_label_regeneration(work: Path, patch: pytest.MonkeyPatch) -> dict:
+    """P69-A1: a regeneration with the C69-L label disarmed in memory. For the duration of the call
+    the terminal module has the START_COMMIT_67 behaviour of its three moved names: TERMINAL_FIELDS
+    without LABEL_FIELD; `_scalars_ok` without the label conjunct (the labelled check over the
+    record with the label supplied); `terminal_record_for` building the labelled record under the
+    labelled names, dropping LABEL_FIELD and validating the result under the disarmed ones. The
+    MonkeyPatch `disarm` is undone in `finally`."""
+    labelled_fields = terminal.TERMINAL_FIELDS
+    labelled_scalars = terminal._scalars_ok
+    labelled_for = terminal.terminal_record_for
+
+    def scalars_ok(record: dict) -> bool:
+        return labelled_scalars({**record, LABEL_FIELD: terminal.SYNTHETIC_CONTROLS_LABEL})
+
+    def record_for(**keywords: object) -> dict:
+        with pytest.MonkeyPatch.context() as labelled:
+            labelled.setattr(terminal, "TERMINAL_FIELDS", labelled_fields)
+            labelled.setattr(terminal, "_scalars_ok", labelled_scalars)
+            record = labelled_for(**keywords)
+        del record[LABEL_FIELD]
+        problems = terminal.terminal_record_problems(record, keywords["manifest"])
+        if problems != ():
+            raise ValueError(f"terminal record refused by its validator: {problems}")
+        return record
+
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(terminal, "TERMINAL_FIELDS", labelled_fields - {LABEL_FIELD})
+        disarm.setattr(terminal, "_scalars_ok", scalars_ok)
+        disarm.setattr(terminal, "terminal_record_for", record_for)
+        return regenerate(work, patch)
+    finally:
+        disarm.undo()
+
+
+@pytest.fixture(scope="module")
+def pre_label(tmp_path_factory: pytest.TempPathFactory) -> dict:
+    """P69-A1: the module's one pre-label regeneration, on its own MonkeyPatch."""
+    with pytest.MonkeyPatch.context() as patch:
+        return _pre_label_regeneration(tmp_path_factory.mktemp("regen-pre-label"), patch)
+
+
 # 67-09: the no-site-read scope, every OUTPUTS and every DERIVED_67 owning constant.
 SITE_CONSTANTS: Final[frozenset[str]] = frozenset(
     {site.constant for site in OUTPUTS} | {site.constant for site in DERIVED_67}
@@ -2654,7 +2752,7 @@ def test_every_admitted_output_equals_a_fresh_regeneration(fresh: dict) -> None:
         assert expected[NEWGOLD] is None
 
 
-def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
+def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> None:
     """D65.1-01 CHAINLEG: dropping the R65-01 row in memory reproduces the G1 byte-pin failure;
     a duplicated, a non-candidate and a short-hash row each give their named problem."""
     edc = "edc3132a4cf3f72e786fcfb09cc9fa42fb83ed9e"
@@ -2694,9 +2792,11 @@ def test_the_admission_chain_is_load_bearing(fresh: dict) -> None:
     assert expected[CRASH] == _blob(named, CRASH) == _blob(f"{edc}~1", CRASH)
     assert chained[CRASH] == _blob(edc, CRASH)
     # X67-14: after --apply67 the tree's crash matrix is the Phase 67 step's output, not chained.
-    stepped = phase_67_step(chained, fresh, *committed_67(), reask=committed_reask_67())[0]
+    # P69-A1: the regeneration the Phase 67 step compares with is the pre-label one.
+    stepped = phase_67_step(chained, pre_label, *committed_67(), reask=committed_reask_67())[0]
     assert _tree_bytes(CRASH) == stepped[CRASH]
     assert _tree_bytes(CRASH) != chained[CRASH]
+    assert frozen_67_step(chained)[0][CRASH] == stepped[CRASH]
     duplicate = ADMISSION_CHAIN + ADMISSION_CHAIN
     assert admission_chain(expected, duplicate)[1] == [
         (
@@ -3208,7 +3308,8 @@ def test_apply67_refuses_a_halting_record(
         main(["--work", str(work), "--apply67", "X03"])
 
 
-def test_apply67_writes_only_admitted_ids(fresh: dict) -> None:
+def test_apply67_writes_only_admitted_ids(pre_label: dict) -> None:
+    fresh = pre_label  # P69-A1: the regeneration with the C69-L label disarmed in memory
     pre = _pre_67(fresh)
     table = edits_table_67(emit_67_bytes(fresh))
     ids = sorted(table)
@@ -3338,7 +3439,8 @@ def test_the_reask_record_is_refused_unless_well_formed() -> None:
         assert reason in _refusal_67(lambda r=reask, p=packet: reasked_67(record, r, p)), reason
 
 
-def test_apply67_plans_a_reask_id_only_under_its_reask_record(fresh: dict) -> None:
+def test_apply67_plans_a_reask_id_only_under_its_reask_record(pre_label: dict) -> None:
+    fresh = pre_label  # P69-A1: the regeneration with the C69-L label disarmed in memory
     pre = _pre_67(fresh)
     table = edits_table_67(emit_67_bytes(fresh))
     assert "X13" in table and table["X13"]["path"] == LEDGER
@@ -3423,7 +3525,8 @@ def test_the_reask_binding_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> N
         assert "X13" in reasked_67(record, None, None)[0]
 
 
-def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(fresh: dict) -> None:
+def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(pre_label: dict) -> None:
+    fresh = pre_label  # P69-A1: the regeneration with the C69-L label disarmed in memory
     record, raw = committed_67()
     pre = _pre_67(fresh)
     emitted = emit_67_bytes(fresh)
@@ -3552,11 +3655,12 @@ def test_the_ruled_after_bytes_are_read_from_the_committed_packets() -> None:
 
 
 def test_admission_is_bound_to_the_ruled_after_bytes(
-    fresh: dict, monkeypatch: pytest.MonkeyPatch
+    pre_label: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CR67-01: a table re-emitted from a regeneration that moves one value has no drift, yet the
     step and --apply67's plan refuse the id until a ruling shows those bytes; with the packet
     absent the step, the plan and the tree gate fail closed."""
+    fresh = pre_label  # P69-A1: the regeneration with the C69-L label disarmed in memory
     module = sys.modules[__name__]
     pre = _pre_67(fresh)
     record, raw = committed_67()
@@ -3629,10 +3733,11 @@ def test_admission_is_bound_to_the_ruled_after_bytes(
 
 
 def test_the_ruled_bytes_binding_is_load_bearing(
-    fresh: dict, monkeypatch: pytest.MonkeyPatch
+    pre_label: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """CR67-01 disarm legs, in memory: with the ruled-bytes problem, the packet citation or the
     question-shows check disarmed, its rule test fails with AssertionError."""
+    fresh = pre_label  # P69-A1: the regeneration with the C69-L label disarmed in memory
     module = sys.modules[__name__]
     test_the_ruled_after_bytes_are_read_from_the_committed_packets()
     test_admission_is_bound_to_the_ruled_after_bytes(fresh, monkeypatch)
@@ -3712,10 +3817,11 @@ def _start_commit_refusal_67(
 
 
 def test_apply67_refuses_a_path_not_at_its_start_commit_bytes(
-    fresh: dict, monkeypatch: pytest.MonkeyPatch
+    pre_label: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """WR67-02: --apply67's plan refuses a path whose pre bytes are not its START_COMMIT_67
     bytes, with phase_67_step's message; with that check disarmed in memory it plans the write."""
+    fresh = pre_label  # P69-A1: the regeneration with the C69-L label disarmed in memory
     module = sys.modules[__name__]
     pre = _pre_67(fresh)
     raw = emit_67_bytes(fresh)
@@ -3726,6 +3832,119 @@ def test_apply67_refuses_a_path_not_at_its_start_commit_bytes(
         disarm.setattr(module, "_start_problem_67", lambda *_a: None)
         with pytest.raises(AssertionError):
             _start_commit_refusal_67(fresh, pre, planted, table, raw)
+
+
+# Generation 3, first half (Phase 69, P69-A1, DOUT-01): the frozen Phase 67 step.
+# Every name whose call or reference would let the frozen step read a regeneration.
+_REGENERATING_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "regenerate",
+        "_pre_label_regeneration",
+        "emit_67_bytes",
+        "phase_67_table",
+        "table_drift_67",
+        "question_bytes_67",
+        "phase_67_step",
+        "apply_plan_67",
+        "fresh",
+        "pre_label",
+    }
+)
+
+
+def _regenerating_reads(name: str) -> list[str]:
+    """Every parameter, Name or Attribute in the body of this file's module-level function `name`
+    that is a regenerating name or a registered producer."""
+    source = Path(__file__).read_bytes().decode("utf-8")
+    [function] = [
+        node
+        for node in ast.parse(source).body
+        if isinstance(node, ast.FunctionDef) and node.name == name
+    ]
+    producers = {produce.__name__ for produce in (*PRODUCERS.values(), *PRODUCERS_67.values())}
+    names = _REGENERATING_NAMES | producers
+    found = [f"parameter {a.arg}" for a in function.args.kwonlyargs + function.args.args]
+    found = [entry_ for entry_ in found if entry_.split(" ", 1)[1] in names]
+    for node in ast.walk(function):
+        if isinstance(node, ast.Name) and node.id in names:
+            found.append(f"Name {node.id} at line {node.lineno}")
+        elif isinstance(node, ast.Attribute) and node.attr in names:
+            found.append(f"Attribute {node.attr} at line {node.lineno}")
+    return found
+
+
+def test_the_phase_67_tree_is_frozen_from_its_committed_record(fresh: dict) -> None:
+    """P69-A1 (DOUT-01): every admitted Phase 67 path in the tree is the after-bytes its ruled
+    question was shown (CR67-01); the frozen step moves exactly those paths, to exactly those
+    bytes, with no problem; and its body reads no regeneration and calls no producer (AST)."""
+    record, raw = committed_67()
+    assert record is not None and raw is not None
+    admitted = reasked_67(record, *committed_reask_67())[0]
+    ruled = committed_ruled_67()
+    assert admitted == set(ruled) == _RULED_IDS_67
+    for qid in sorted(admitted):
+        data = _tree_bytes(PATH_OF_67[qid])
+        assert data is not None, qid
+        assert (len(data), _sha(data)) == ruled[qid], qid
+    pre = _pre_67(fresh)
+    final, problems = frozen_67_step(pre)
+    assert problems == []
+    moved = {path for path in pre if final[path] != pre[path]}
+    assert moved == {PATH_OF_67[qid] for qid in admitted}
+    for qid in sorted(admitted):
+        path = PATH_OF_67[qid]
+        assert (len(final[path]), _sha(final[path])) == ruled[qid], qid
+    assert _regenerating_reads("frozen_67_step") == []
+    # The AST check sees a regenerating read: phase_67_step takes `fresh` and emits from it.
+    assert "parameter fresh" in _regenerating_reads("phase_67_step")
+    assert any(f.startswith("Name emit_67_bytes") for f in _regenerating_reads("phase_67_step"))
+
+
+def test_the_frozen_phase_67_step_is_load_bearing(fresh: dict, pre_label: dict) -> None:
+    """P69-A1 disarm legs, in memory: one ruled after sha altered gives exactly one named problem
+    and leaves that path at its pre bytes; with the admission readers disarmed the frozen step
+    gives the START_COMMIT_67 bytes and the tree gate names every admitted path. The label moves
+    the fresh terminal golden off its ruled after; the pre-label regeneration reproduces it, and
+    its disarm is undone."""
+    module = sys.modules[__name__]
+    golden = _tree_bytes(TERMINAL_GOLDEN)
+    assert golden is not None
+    assert (len(golden), _sha(golden)) == committed_ruled_67()["X02"]
+    assert pre_label["files"][TERMINAL_GOLDEN] == golden != fresh["files"][TERMINAL_GOLDEN]
+    assert LABEL_FIELD in terminal.TERMINAL_FIELDS and len(terminal.TERMINAL_FIELDS) == 14
+    pre = _pre_67(fresh)
+    ruled = committed_ruled_67()
+    final, problems = frozen_67_step(pre, ruled=ruled)
+    assert problems == []
+    length, sha = ruled["X03"]
+    digit = "0" if sha[0] != "0" else "1"
+    altered = {**ruled, "X03": (length, digit + sha[1:])}
+    data = _tree_bytes(ENTRY)
+    assert data is not None
+    stepped, problems = frozen_67_step(pre, ruled=altered)
+    named = (
+        f"{ENTRY}: X03 tree bytes {_describe(data)} are not its ruled after"
+        f" {length} B sha256 {digit + sha[1:16]}"
+    )
+    assert problems == [named]
+    assert [path for path in pre if stepped[path] != final[path]] == [ENTRY]
+    assert stepped[ENTRY] == pre[ENTRY] != data
+    disarm = pytest.MonkeyPatch()
+    try:
+        disarm.setattr(module, "committed_67", lambda: (None, None))
+        disarm.setattr(module, "committed_reask_67", lambda: (None, None))
+        unadmitted, problems = frozen_67_step(pre)
+        tree_problems = admitted_tree_problems(fresh, ADMISSION_CHAIN)
+    finally:
+        disarm.undo()
+    assert problems == []
+    paths = sorted(PATH_OF_67[qid] for qid in _RULED_IDS_67)
+    for path in paths:
+        assert unadmitted[path] == start_bytes_67(path), path
+    assert [problem.split(":")[0] for problem in tree_problems] == paths
+    # Restored: the frozen step and the tree gate are clean again.
+    assert frozen_67_step(pre) == (final, [])
+    assert admitted_tree_problems(fresh, ADMISSION_CHAIN) == []
 
 
 if __name__ == "__main__":

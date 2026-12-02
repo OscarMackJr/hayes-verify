@@ -68,12 +68,12 @@ used anywhere in the tree.
 
 ### DFETCH / DE2E / DSYN — Fetch and end to end
 
-- [ ] **DFETCH-01**: A new fetch command, whose prefix is not `run_service_*`, fetches RiskMVP at `42aa362c` over
+- [x] **DFETCH-01**: A new fetch command, whose prefix is not `run_service_*`, fetches RiskMVP at `42aa362c` over
   read-only GitHub (GET only, an allowlist limited to that repository and commit, the token read from the
   developer's environment) and writes a retained set in the exact form `--retained-set` accepts. It is proven only
   against a recorded opener; no test reaches the network. LIVE-04, the run-service no-network gates and the
   crash-matrix module lists stay unchanged, with named tests. [Q1, Q5]
-- [ ] **DE2E-01**: The 2.0.3-pinned run service consumes a retained set produced by the fetch command through the
+- [x] **DE2E-01**: The 2.0.3-pinned run service consumes a retained set produced by the fetch command through the
   recorded opener, and produces a sealed terminal record and assessment package offline, end to end, in a named
   test. The package states its evidence source plainly (recorded, not live). [Q1, Q5]
 - [ ] **DSYN-01**: Controls 030, 052, 062 and 075 keep their synthetic supplied placeholders. The package, the
@@ -132,8 +132,8 @@ used anywhere in the tree.
 | DPIN-01 | Phase 67 | Complete (67-06 C67-P 321e9d0a4f: one 2.0.3 source, SVC_EMS_PIN_SUPERSEDED stage-2 stop with negative control; 67-COMPARE REAL_OK) |
 | DPIN-02 | Phase 67 | Complete (CP1 C67-R1 d3d1d04f9a new profile file; CP2 C67-R2 e02f8faa8d digest approved, both verbatim; WSPLIT-01 retirement record and one-pin test 67-07 C67-T 2df4ee02fc) |
 | DOUT-01 | Phase 67 (governs Phases 68-69 too) | In progress: Phase 67 part done (13 files ruled per file, 67-WOUT-RULINGS.md + X13 re-ask 67-WOUT-RULINGS-X13R.md; applied C67-A 3f6ced1ebf); stays open for later v6.6 goldens |
-| DFETCH-01 | Phase 68 | Pending |
-| DE2E-01 | Phase 68 | Pending |
+| DFETCH-01 | Phase 68 | Complete (riskmvp_fetch.py C68-M 75e438a280; 37 named tests C68-T 1583556607 + C68-G e8abacaee7; 68-VERIFICATION.md SC1-SC3 verified, re-verification 95d5fd1dd0) |
+| DE2E-01 | Phase 68 | Complete (offline seal test C68-T 1583556607, chain asserted per R68-02; 68-04 REAL_OK; 68-VERIFICATION.md SC4 verified, re-verification 95d5fd1dd0) |
 | DSYN-01 | Phase 69 | Pending |
 | DPKG-01 | Phase 69 | Pending |
 | DREG-01 | Phase 69 | Pending |

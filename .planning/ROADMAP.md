@@ -3211,7 +3211,21 @@ owner-approval and go/no-go checkpoints, and the milestone ends at go/no-go what
      partial answer closes only what it names.
   5. No run, fetch, network access, push, merge, dispatch or activation occurs in the phase, as the written
      phase record and the unchanged consumption record show; the milestone ends at the go/no-go record.
-**Plans**: TBD
+**Plans**: 13 plans, 13 strictly sequential waves; research + plan-time rulings R69-01..02 dfa8c9f310 (69-PLAN-RULINGS.md); validation 69-VALIDATION.md; plan-checker round 1 PASS (0 blockers, 3 warnings as agent picks P69-W1..W3); 78 threat rows audited every-row
+Plans:
+- [ ] 69-01-PLAN.md -- Phase 69 seam (R69-02) appended verbatim, committed first and alone; 69 § Common
+- [ ] 69-02-PLAN.md -- DSYN-01 pre-registration: schema regenerator 69-WOUT-SCHEMA.py.txt + measured moved set (P69-A1)
+- [ ] 69-03-PLAN.md -- synthetic_controls_label const in run_service_terminal.py; schema written by the regenerator
+- [ ] 69-04-PLAN.md -- output_regen generation 3 part 1: freeze the Phase 67 step from its committed records
+- [ ] 69-05-PLAN.md -- output_regen generation 3 part 2: START_COMMIT_69, --emit69/--apply69, named tests
+- [ ] 69-06-PLAN.md -- DOUT-01 packet + one blocking per-file golden ruling (checkpoint)
+- [ ] 69-07-PLAN.md -- --apply69 for admitted ids only; pre-registered reds turn green
+- [ ] 69-08-PLAN.md -- run package docs/v66_run_package/ (5 files) + tests/test_v66_run_package.py (SC1, SC2)
+- [ ] 69-09-PLAN.md -- tests/test_v66_gate_records.py, green absent and answered (P69-A3)
+- [ ] 69-10-PLAN.md -- final-suite pre-registration: expected set, then the classifier copy, each alone (P69-A2)
+- [ ] 69-11-PLAN.md -- final six-shard governed suite, 69-COMPARE.md vs BASE65, shard-6 seconds (CR68-IN-08)
+- [ ] 69-12-PLAN.md -- owner-approval checkpoint, own verbatim record (DGATE-01)
+- [ ] 69-13-PLAN.md -- go/no-go checkpoint, separate verbatim record, SC5 phase record; milestone ends here
 
 ## Progress
 

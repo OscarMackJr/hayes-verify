@@ -85,3 +85,22 @@ phases `65, 65.1, 66, 67, 68, 69`; 15 existing paths all present, 7 new paths al
 - **P69-A3 (Open Question 4):** the gate-record test file is written before the final suite run and is green
   both with the records absent and with them answered, so it falls inside the DREG-01 comparison.
 - **P69-A4:** new test files are placed in shard 6 of `tests/suite_shards.json` (shard 4 is at 3586.83 s).
+
+## Plan-checker round 1 (2026-12-02): VERIFICATION PASSED, 0 blockers, 3 warnings, 2 info
+
+The checker audited every row of the last `<threat_model>` block of each plan by script, excluding the block
+itself: 78 rows over 13 plans, 66 `mitigate`, 0 rows without a named enforcing check. It re-ran CHECK66 with
+69-01's `rule-append` block appended in memory: `PLANS 54`, `PROBLEMS 0`.
+
+Warnings handled as agent picks under X66-U1 (not rulings); no developer question was needed:
+- **P69-W1** (69-07 file count, 12 files): accepted as is; the count follows from the ruled seam.
+- **P69-W2** (T-69-01-05 and T-69-03-05 carried a literal `|` inside a table cell, and T-69-01-05 a raw CR byte):
+  the two Mitigation Plan cells were reworded by the orchestrator to name the same Task 1 verify without a pipe.
+  After the edit every `T-69-` row of all 13 plans has 6 pipes and no plan holds a CR byte.
+- **P69-W3** (`$P0`, `$PLANS_COMMIT`, `$SCRATCH`, `$PH69` do not persist across shell calls): each execute-phase
+  dispatch prompt carries the four values and tells the executor to set them in the same command as each verify.
+
+Planner agent picks carried into the plans (not rulings): 13 plans (regen harness split as 67-08/67-09); the SC5
+consumption-record and audit-marker check is a named command check in 69-13 Task 3, because the T-31-05 sweep in
+`tests/test_demo1b_consumption_record.py` forbids tests that spell those paths (checker verified the sweep); the
+owner-approval and go/no-go question texts are pinned in 69-09 with no option marked Recommended.

@@ -126,3 +126,24 @@ still a STOP.
 `tests/test_run_service_entry_sources.py::test_each_pin_is_checked_in_its_own_place` (CLASS.baselined "baseline
 PASSED -> run ABSENT", or CLASS.absent) is admitted in 69-11. Every other finding, every judge `DIFF` not covered
 by a named plan or record, and every other 69-11 STOP rule stands.
+
+## R69-08 -- shard 3 still shows Kernel-Power events after its one D64-13 re-run (asked after the 69-11 STOP; nothing committed, HEAD 9d1350c057)
+
+**Question 1 (verbatim):** "Phase 69 plan 69-11 (final suite) stopped. Shard 3 slept twice: its first run logged 2 Kernel-Power standby events and its one allowed re-run (D64-13) logged 7, all on idle timeout. Both runs failed the same 4 tests, all in .planning/v6.6-RULED-REDS.json, with no timeouts and the expected 1656 collected. The re-run allowance is used up, so a ruling is needed. How should shard 3 proceed?"
+
+**Options offered, in order:** `One more run, no sleep (Recommended)`; `Accept the re-run as is`; `Re-run all six shards`.
+
+**Selected (verbatim):** "One more run, no sleep (Recommended)" -- "Admit one more shard-3 run, counted only if its Kernel-Power read shows 0 events, started after standby is prevented (see the next question). Keeps the rule that every counted shard ran without sleeping. Costs about 25-55 min."
+
+**Question 2 (verbatim):** "Shards 3-6 still need a sleep-free run of roughly 3-4 h; the agent's attempt to hold the machine awake through the system API did not stop Modern Standby. How should standby be prevented? I won't change power settings myself."
+
+**Options offered, in order:** `I'll disable AC sleep (Recommended)`; `I'll stay at the machine`; `Pause until later`.
+
+**Selected (verbatim):** "I'll disable AC sleep (Recommended)" -- "You run e.g. `! powercfg /change standby-timeout-ac 0` and `! powercfg /change monitor-timeout-ac 0` (restore afterwards), then the suite continues unattended."
+
+**Effect (only what the questions named):** shard 3 gets exactly one further run, the third, after the developer
+has disabled AC standby. It counts only if its Kernel-Power read is `read ok events 0`; otherwise it is a STOP. The
+first counted run (`69-11-shard-3.txt`, events 2) and the D64-13 re-run (`69-11-shard-3-rerun.txt`, events 7) are
+kept under their own names and are not counted. Shards 4-6 keep the ordinary D64-13 rule (one re-run each). Shards 1
+and 2 stay as kept (agent pick at resume, not a ruling). No agent changes power settings. Every other 69-11 STOP rule
+stands, including R69-07 unchanged.

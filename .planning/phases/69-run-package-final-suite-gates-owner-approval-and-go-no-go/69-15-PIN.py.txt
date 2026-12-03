@@ -1,0 +1,62 @@
+"""69-15-PIN (R69-09 producer for the one stale pin of tests/test_riskmvp_fetch.py).
+
+Usage (never a bare interpreter, T-1-28), from the repository root:
+    ./.venv/Scripts/python.exe -B <this file> --dry <absolute path outside the repository>
+    ./.venv/Scripts/python.exe -B <this file> --write
+`--dry` writes the result only to the given path; `--write` writes only
+tests/test_riskmvp_fetch.py, through a temp sibling and os.replace. Both refuse, writing
+nothing, unless the input has its pre-registered before digest, the old pin line occurs
+exactly once, and the result has its pre-registered after digest. The result is the input
+with the one value of TERMINAL_RECORD_SHA256 replaced, bytes for bytes, line endings kept.
+Nothing else changes. It rules on nothing.
+"""
+import hashlib
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+TEST = ROOT / "tests" / "test_riskmvp_fetch.py"
+OLD = b'    "a5ae4e93999a249735d79290a15f4061e231a05cb57f098ae1ad1007f1ec5ca0"\n'
+NEW = b'    "fc9f6bbfa829d197b423e7b00176f85fe03922f6a563f7a8ecad58741c354bf4"\n'
+BEFORE = (71222, "d9e801354e3a5553f24e78ebe6de6b7c1b2a872dd6c33d0732dfc93dc86139a1")
+AFTER = (71222, "3ad1bed5dbe198b55135de4ac166d8ef9d7832302bab3b1e8b9c70670503d92e")
+
+
+def digest(data):
+    return (len(data), hashlib.sha256(data).hexdigest())
+
+
+def main(argv):
+    if not (argv == ["--write"] or (len(argv) == 2 and argv[0] == "--dry")):
+        print("USAGE: --dry <abs path> | --write")
+        return 2
+    raw = TEST.read_bytes()
+    if digest(raw) != BEFORE:
+        print("BEFORE_DIFFERS", *digest(raw))
+        return 1
+    if raw.count(OLD) != 1 or raw.count(NEW) != 0:
+        print("PIN_COUNT_DIFFERS", raw.count(OLD), raw.count(NEW))
+        return 1
+    new = raw.replace(OLD, NEW)
+    if digest(new) != AFTER or b"\r" in new:
+        print("AFTER_DIFFERS", *digest(new))
+        return 1
+    if argv[0] == "--dry":
+        out = Path(argv[1])
+        if not out.is_absolute() or ROOT in out.resolve().parents:
+            print("DRY_PATH_REFUSED")
+            return 2
+        out.write_bytes(new)
+        print("DRY", *digest(new))
+    else:
+        temp = TEST.with_name(TEST.name + ".69.tmp")
+        temp.write_bytes(new)
+        os.replace(temp, TEST)
+        print("WROTE", *digest(TEST.read_bytes()))
+    print("PIN_OK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -162,3 +162,23 @@ checkpoint before it is committed; 69-11 then re-runs all six shards at the resu
 at 8343ac1ec9 are kept in SCRATCH and not counted. This ruling does not amend the Phase 69 seam (R69-02), which does not
 list `tests/test_riskmvp_fetch.py`; that amendment, and any second stale value in the same test, are asked separately.
 R69-07 and R69-08 stand.
+
+## R69-10 -- seam amendment for gap plan 69-15 (asked after R69-09, 2a3f3981ff; nothing else committed)
+
+**Measured before asking (orchestrator, pre-registered ground truth for 69-15):** running
+`tests/test_riskmvp_fetch.py::test_the_fetch_output_seals_offline_through_the_run_service` at 2a3f3981ff with only
+`TERMINAL_RECORD_SHA256` rebound in memory (scratch pytest plugin, no file written) to
+`fc9f6bbfa829d197b423e7b00176f85fe03922f6a563f7a8ecad58741c354bf4` gave `1 passed`, PYTEST_EXIT=0. The same value
+was printed by the 69-11 shard-6 failure at 8343ac1ec9. No other pin in the test is stale; no file pins the test's
+bytes (sha256 at 2a3f3981ff `d9e801354e3a5553f24e78ebe6de6b7c1b2a872dd6c33d0732dfc93dc86139a1`).
+
+**Question (verbatim):** "Gap plan 69-15 (ruling R69-09) must edit tests/test_riskmvp_fetch.py, but the Phase 69 seam ruled in R69-02 (.planning/v6.6-DISPATCH-RULE.md § Seam -- Phase 69) does not list that file, so no Phase 69 plan may touch it yet. I measured the change: replacing only the one TERMINAL_RECORD_SHA256 pin with fc9f6bbf... makes the test pass, and nothing else in it is stale. How should the seam be amended?"
+
+**Options offered, in order:** `Add that one file (Recommended)`; `Do not amend; rethink`.
+
+**Selected (verbatim):** "Add that one file (Recommended)" -- "69-15 first appends an amendment paragraph citing this ruling to the append-only dispatch rule, adding tests/test_riskmvp_fetch.py to the Phase 69 seam's existing paths, committed alone; then the pin edit."
+
+**Effect (only what the question named):** 69-15's first commit appends to `.planning/v6.6-DISPATCH-RULE.md` an
+amendment paragraph citing R69-10 (and R69-09) that adds `tests/test_riskmvp_fetch.py`, and only it, to the Phase 69
+seam's existing paths. The new pin value is still put to the developer at R69-09's blocking per-file checkpoint
+before the pin edit is committed. R69-02 is otherwise unchanged.

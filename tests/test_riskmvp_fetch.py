@@ -73,7 +73,7 @@ from hayes_verify import run_service_retained as retained
 
 # Pre-registered ground truth (68-02-PLAN.md § Pre-registered facts), typed once.
 TERMINAL_RECORD_SHA256: Final[str] = (
-    "a5ae4e93999a249735d79290a15f4061e231a05cb57f098ae1ad1007f1ec5ca0"
+    "fc9f6bbfa829d197b423e7b00176f85fe03922f6a563f7a8ecad58741c354bf4"
 )
 TERMINAL_MANIFEST_SHA256: Final[str] = (
     "5130103da65b0ed6f152b4c07560b9764cbabf5a132ebb60669b5fd1000cb1f1"

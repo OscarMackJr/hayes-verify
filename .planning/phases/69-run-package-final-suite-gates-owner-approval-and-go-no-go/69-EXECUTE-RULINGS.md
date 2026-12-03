@@ -113,3 +113,16 @@ tests/test_run_service_terminal.py::test_the_rows_follow_the_profile_and_number_
 **Effect (only what the question named):** 69-14's scope is R69-05 plus these five named tests in
 `tests/test_ems_v2_output_regen.py`. Any node outside them that the all-node probe finds red in either state is
 still a STOP.
+
+## R69-07 -- the one GONE node in the final classification (asked after 69-10, C69-X 8f14226344, C69-K a132b9e4a6, SUMMARY fa9f271664; before 69-11)
+
+**Question (verbatim):** "69-10 is committed. The expected set (C69-X 8f14226344) covers all 9534 collected tests with no unexplained node, and the classifier copy (C69-K) passes its self-test 31/31. One known issue: tests/test_run_service_entry_sources.py::test_each_pin_is_checked_in_its_own_place is PASSED in the classifier's Phase 64.1 baseline, but Phase 67 deleted it (67-07-SUMMARY; 67-COMPARE.md judged it GONE with --deselect). The Phase 65 classifier grammar has no class for a removed test, so the final classification will print FINDINGS 1 even if every test behaves exactly as expected. 69-11's rules require FINDINGS 0 and STOP otherwise, and that would only surface after the ~5.5 h run. 69-10 pre-registered it as a `# GONE` line citing 67-07. How should 69-11 treat it?"
+
+**Options offered, in order:** `Accept exactly that one (Recommended)`; `Gap plan: add a GONE class`; `Decide after the run`.
+
+**Selected (verbatim):** "Accept exactly that one (Recommended)" -- "Record R69-07: 69-11 passes if the classifier's ONLY finding is that single CLASS.baselined/absent line for that one test, which matches C69-X's `# GONE` line and 67-07. Any other finding, or a second one, is still a STOP. 69-COMPARE.md records `FINDINGS 1 (R69-07: the one pre-registered GONE node)` where the plan says `FINDINGS 0`. No code or plan edit."
+
+**Effect (only what the question named):** the single classifier finding for
+`tests/test_run_service_entry_sources.py::test_each_pin_is_checked_in_its_own_place` (CLASS.baselined "baseline
+PASSED -> run ABSENT", or CLASS.absent) is admitted in 69-11. Every other finding, every judge `DIFF` not covered
+by a named plan or record, and every other 69-11 STOP rule stands.

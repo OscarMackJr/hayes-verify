@@ -182,3 +182,43 @@ bytes (sha256 at 2a3f3981ff `d9e801354e3a5553f24e78ebe6de6b7c1b2a872dd6c33d0732d
 amendment paragraph citing R69-10 (and R69-09) that adds `tests/test_riskmvp_fetch.py`, and only it, to the Phase 69
 seam's existing paths. The new pin value is still put to the developer at R69-09's blocking per-file checkpoint
 before the pin edit is committed. R69-02 is otherwise unchanged.
+
+## R69-11 -- four 69-15 planning divergences (asked after the 69-15 draft, plan uncommitted; HEAD 6df1792131)
+
+**Verified by the orchestrator before asking:** `tests/test_riskmvp_fetch.py` is absent from V66BASE
+`fdd84a4be90902d9365e6bfad4857f6ca974ddb8`; CHECK66 `parse_seams` refuses a repeated seam heading
+("seam heading appears twice") and `check_plan` admits a post-base path only from the seam `- new:` line;
+`tests/test_v66_gate_records.py:76-83` (`PHASE_69_SEAM_NEW`) pins that line byte for byte.
+
+**Question 1 (verbatim):** "Gap plan 69-15, seam edit (R69-10 follow-up): the dispatch check reads only the three-line '## Seam -- Phase 69' section, refuses a second heading, and admits tests/test_riskmvp_fetch.py only from the '- new:' line because the file is newer than the v6.6 base commit. So an appended paragraph alone, the form R69-10 named, cannot add it. How should the rule be amended?"
+
+**Options offered, in order:** `In-place line + amendment (Recommended)`; `Do not edit the seam line`.
+
+**Selected (verbatim):** "In-place line + amendment (Recommended)" -- "Append `tests/test_riskmvp_fetch.py` to the end of the Phase 69 '- new:' line in place, plus an appended amendment paragraph citing the rulings, the same form as R65.1-02 and R66-10. Committed alone. No other byte of the rule changes."
+
+**Question 2 (verbatim):** "Gap plan 69-15: tests/test_v66_gate_records.py (constant PHASE_69_SEAM_NEW, lines 76-83) pins the Phase 69 seam '- new:' line byte for byte, so test_the_phase_69_surface_is_inside_the_ruled_seam goes red once that line gains tests/test_riskmvp_fetch.py. May 69-15 edit that one constant to the new line?"
+
+**Options offered, in order:** `Edit that one constant (Recommended)`; `Do not edit it`.
+
+**Selected (verbatim):** "Edit that one constant (Recommended)" -- "Change only line 82 to end '`tests/test_v66_gate_records.py`, `tests/test_riskmvp_fetch.py`'. Committed alone, after running red before and green after. The file is already in the Phase 69 seam."
+
+**Question 3 (verbatim):** "Final-suite precondition: 69-11 requires that no Phase 69 source or test commit follows C69-K (a132b9e4a6, the classifier copy). 69-15's two test commits (the gate-test constant and the fetch pin) would follow it. Neither adds, removes or renames a test node; both nodes are already ACCEPTED in the expected set, so re-registering it would produce identical bytes. How should 69-11 treat those two commits?"
+
+**Options offered, in order:** `Admit exactly those two (Recommended)`; `Re-register 69-10 after 69-15`.
+
+**Selected (verbatim):** "Admit exactly those two (Recommended)" -- "69-11 admits exactly the two 69-15 test commits after C69-K; C69-X and C69-K stand unchanged. 69-15 proves that the only non-.planning paths changed since C69-K are those two test files."
+
+**Question 4 (verbatim):** "Full re-run of the six shards after 69-15 (R69-09): each shard normally gets one re-run if it sleeps or times out (D64-13). R69-08 used up shard 3's re-run in the earlier attempt. Does that allowance start fresh for this new run at the new commit?"
+
+**Options offered, in order:** `Fresh for all six (Recommended)`; `Shard 3 has none`.
+
+**Selected (verbatim):** "Fresh for all six (Recommended)" -- "The new run is a new attempt at a new commit; every shard, including shard 3, gets the ordinary single D64-13 re-run. Standby stays disabled."
+
+**Effect (only what the questions named):** (1) R69-10's form is superseded for this one path: 69-15 appends
+`tests/test_riskmvp_fetch.py` to the end of the `## Seam -- Phase 69` `- new:` line in place and appends an
+amendment paragraph citing R69-09, R69-10 and R69-11, committed alone; no other byte of the rule changes. (2) 69-15
+changes only `PHASE_69_SEAM_NEW`'s last line in `tests/test_v66_gate_records.py`, committed alone, red before and green
+after. (3) 69-11 admits exactly the 69-15 gate-test commit and pin commit after C69-K; C69-X and C69-K stand; any other
+source or test commit after C69-K is still a STOP. (4) In the 69-11 re-run after 69-15 every shard has the ordinary
+single D64-13 re-run; R69-08's shard-3 limit applied to the 8343ac1ec9 attempt only. The R69-09 per-file pin checkpoint
+is still asked. R69-07 stands.

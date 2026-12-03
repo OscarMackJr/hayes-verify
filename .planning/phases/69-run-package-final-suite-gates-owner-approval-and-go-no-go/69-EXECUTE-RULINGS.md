@@ -147,3 +147,18 @@ first counted run (`69-11-shard-3.txt`, events 2) and the D64-13 re-run (`69-11-
 kept under their own names and are not counted. Shards 4-6 keep the ordinary D64-13 rule (one re-run each). Shards 1
 and 2 stay as kept (agent pick at resume, not a ruling). No agent changes power settings. Every other 69-11 STOP rule
 stands, including R69-07 unchanged.
+
+## R69-09 -- the stale fetch-test terminal-record pin found by the final classification (asked after the 69-11 STOP at FROZEN 8343ac1ec9; nothing committed)
+
+**Question (verbatim):** "Phase 69 final suite (69-11): all six shards ran clean at 8343ac1ec9 with no sleep events, but the classifier found one unexpected red besides the R69-07 one: tests/test_riskmvp_fetch.py::test_the_fetch_output_seals_offline_through_the_run_service. Its TERMINAL_RECORD_SHA256 pin (a5ae4e93...) is stale. Plan 69-03 added the ruled synthetic_controls_label field to every terminal record, so the sealed record now hashes to fc9f6bbf..., and the pin was missed by DOUT-01 and by the expected set. The seal and retained-package hash still match. How should this test be handled?"
+
+**Options offered, in order:** `Fix pin, re-run suite (Recommended)`; `Admit as a red, carry`; `Fix pin, re-run shard 6 only`.
+
+**Selected (verbatim):** "Fix pin, re-run suite (Recommended)" -- "Gap plan 69-15: move the one pin to fc9f6bbf... via a committed script, put the new value to you at a blocking per-file checkpoint (DOUT-01 style), then re-run all six shards at the new commit (~5.5 h, standby is off). Leaves no known-stale pin in the tree."
+
+**Effect (only what the question named):** a gap plan 69-15 moves the one pin `TERMINAL_RECORD_SHA256` in
+`tests/test_riskmvp_fetch.py` by a committed script; the new value goes to the developer at a blocking per-file
+checkpoint before it is committed; 69-11 then re-runs all six shards at the resulting commit. The six counted outputs
+at 8343ac1ec9 are kept in SCRATCH and not counted. This ruling does not amend the Phase 69 seam (R69-02), which does not
+list `tests/test_riskmvp_fetch.py`; that amendment, and any second stale value in the same test, are asked separately.
+R69-07 and R69-08 stand.

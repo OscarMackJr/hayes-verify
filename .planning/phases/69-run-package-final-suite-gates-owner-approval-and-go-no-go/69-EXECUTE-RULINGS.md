@@ -222,3 +222,16 @@ after. (3) 69-11 admits exactly the 69-15 gate-test commit and pin commit after 
 source or test commit after C69-K is still a STOP. (4) In the 69-11 re-run after 69-15 every shard has the ordinary
 single D64-13 re-run; R69-08's shard-3 limit applied to the 8343ac1ec9 attempt only. The R69-09 per-file pin checkpoint
 is still asked. R69-07 stands.
+
+## R69-12 -- 69-15 pin, tests/test_riskmvp_fetch.py (69-15 Task 3 blocking checkpoint; asked at C69-SP a455130dae, packet 69-15-PIN-PACKET.md sha256 35e355f37216d206cddb144e1c90e1572265c94e0b5db8b73befb6774de61189)
+
+**Question (verbatim):** "69-15 pin, tests/test_riskmvp_fetch.py (packet 69-15-PIN-PACKET.md § P01; R69-09, DOUT-01 style): one line changes, line 76, the value of TERMINAL_RECORD_SHA256. Why: plan 69-03 added the ruled synthetic_controls_label field to every terminal record, so the terminal record the offline fetch test seals now hashes differently. a5ae4e93999a249735d79290a15f4061e231a05cb57f098ae1ad1007f1ec5ca0 -> fc9f6bbfa829d197b423e7b00176f85fe03922f6a563f7a8ecad58741c354bf4. File 71222 B sha256 d9e80135 -> 71222 B sha256 3ad1bed5. It turns green test_the_fetch_output_seals_offline_through_the_run_service (red in 69-11 shard 6 at 8343ac1ec9). Nothing else in the file changes, including the line-74 comment."
+
+**Options offered, in order:** `Accept (Recommended)`; `Keep old`; `Stop`.
+
+**Selected (verbatim):** "Accept (Recommended)" -- "69-15 writes exactly this after with 69-15-PIN.py.txt --write and commits it alone: 71222 B sha256 3ad1bed5. Then 69-11 re-runs all six shards (R69-09)."
+
+**Effect (only what the question named):** 69-15 Task 4 writes `tests/test_riskmvp_fetch.py` to exactly 71222 B sha256
+`3ad1bed5dbe198b55135de4ac166d8ef9d7832302bab3b1e8b9c70670503d92e` (line 76 only) with `69-15-PIN.py.txt --write`
+and commits it alone as C69-P; then 69-11 re-runs all six shards per R69-09 and R69-11. Nothing else in the file
+changes.

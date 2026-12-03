@@ -235,3 +235,22 @@ is still asked. R69-07 stands.
 `3ad1bed5dbe198b55135de4ac166d8ef9d7832302bab3b1e8b9c70670503d92e` (line 76 only) with `69-15-PIN.py.txt --write`
 and commits it alone as C69-P; then 69-11 re-runs all six shards per R69-09 and R69-11. Nothing else in the file
 changes.
+
+## R69-13 -- 69-15 Task 4 module gate red on a non-pin node (asked after the 69-15 Task 4 STOP; pin written uncommitted, HEAD 674d885ebf)
+
+**Measured before asking (orchestrator, diagnostic only, not counted):** with the R69-12 after bytes in the tree,
+`tests/test_riskmvp_fetch.py::test_no_exit_path_prints_or_writes_the_token` run alone 5 times in sequence gave
+`1 passed` 5 of 5 (PYTEST_EXIT=0 each). The executor's module run gave `1 failed, 36 passed`, the red node being that
+test, its "success" leg refused `FETCH_OUTPUT_REFUSED` with an empty `success/` directory left behind.
+
+**Question (verbatim):** "69-15 Task 4 stopped: with your accepted pin written (uncommitted), the fetch module gave 1 failed, 36 passed instead of 37 passed. The red test was not the pin test but tests/test_riskmvp_fetch.py::test_no_exit_path_prints_or_writes_the_token. Its 'success' leg was refused with FETCH_OUTPUT_REFUSED, which for a fresh directory can only come from an OSError on the temp-dir mkdir or rename (riskmvp_fetch.py:738-746), a pattern typical of a Windows scanner briefly holding new files. That test passed in the full run at 8343ac1ec9, and in 5 diagnostic re-runs I just made (not counted) it passed 5 of 5. The plan's STOP rule needs a ruling. How should 69-15 proceed?"
+
+**Options offered, in order:** `One module re-run (Recommended)`; `Diagnose before committing`; `Restore pin and pause`.
+
+**Selected (verbatim):** "One module re-run (Recommended)" -- "Admit one more background run of the whole fetch module as the gate. On 37 passed, commit C69-P and finish 69-15; the failure and the 5 diagnostic passes are recorded in the SUMMARY. Any red in it is a STOP. If the test fails again in the 5.5 h suite, that is a STOP too."
+
+**Effect (only what the question named):** 69-15 Task 4 step 5 gets exactly one more background run of
+`tests/test_riskmvp_fetch.py` as its gate. On `37 passed` the executor commits C69-P and completes 69-15; the first
+module run's failure and the 5 diagnostic passes are recorded in 69-15-SUMMARY.md. Any red in the re-run is a STOP.
+A red of `test_no_exit_path_prints_or_writes_the_token` in the 69-11 re-run is a STOP. R69-12 and every other
+69-15 STOP rule stand.

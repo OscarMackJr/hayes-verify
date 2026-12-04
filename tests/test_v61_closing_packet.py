@@ -15,6 +15,7 @@ import copy
 import functools
 import json
 import re
+import types
 from typing import Any, Final
 
 import pytest
@@ -26,6 +27,52 @@ import v61_closing_packet as p
 EMPTY_REFERENCES: Final[packet46.References] = packet46.References(
     frozenset(), frozenset(), frozenset()
 )
+
+# D70-01: the parent of the developer's 8091-B swap e1d67fed21, the last commit holding the
+# 9477-B CLAUDE.md these pins describe; HEAD:CLAUDE.md is 8091 B since the swap and grows in
+# Phase 73.
+# D70-01 disclosure: the committed packet's sc4_exit figure reads
+# `git diff --quiet 1e84ed5e89 HEAD -- CLAUDE.md`; these tests execute it with HEAD read as the
+# pre-swap commit. The packet still describes the pre-swap state it recorded; no committed record
+# changes.
+CLAUDE_PRE_SWAP_COMMIT: Final[str] = "1673c996d801602c33cd48438fcc0d44299df653"
+_REAL_BLOB_AT = p.blob_at
+_REAL_SCOPE_SECTION = p.render_scope_section
+
+
+def _pre_swap_blob_at(root, commit, path):
+    pinned = CLAUDE_PRE_SWAP_COMMIT if (commit, path) == ("HEAD", "CLAUDE.md") else commit
+    return _REAL_BLOB_AT(root, pinned, path)
+
+
+def _pre_swap_sc4_exit(root=p.REPO_ROOT):
+    return packet46._run_git(
+        str(root), "diff", "--quiet", p.SC4_BASE, CLAUDE_PRE_SWAP_COMMIT, "--", "CLAUDE.md"
+    )[0]
+
+
+def _pre_swap_scope_section(repository_root=p.REPO_ROOT):
+    """render_scope_section, cloned in memory with CLAUDE.md read at the pre-swap commit; the
+    module itself is never edited and p.blob_at / p.sc4_exit are never rebound (D70-01)."""
+    names = {
+        **_REAL_SCOPE_SECTION.__globals__,
+        "blob_at": _pre_swap_blob_at,
+        "sc4_exit": _pre_swap_sc4_exit,
+    }
+    clone = types.FunctionType(
+        _REAL_SCOPE_SECTION.__code__,
+        names,
+        "render_scope_section",
+        _REAL_SCOPE_SECTION.__defaults__,
+    )
+    return clone(repository_root)
+
+
+@pytest.fixture(autouse=True)
+def _claude_pre_swap():
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(p, "render_scope_section", _pre_swap_scope_section)
+        yield
 
 # ---------------------------------------------------------------------------------------------
 # 51-05 Task 1: the primitives by import, the FIG grammar and the packet sweeps
@@ -852,7 +899,9 @@ def fig_source_problems(text: str) -> list[str]:
                 problems.append(f"{fig.name}: {fig.path} is not at commit {fig.ident}")
             continue
         blobs: list[str] = []
-        head = g._committed_blob("HEAD", fig.path)
+        head = g._committed_blob(
+            CLAUDE_PRE_SWAP_COMMIT if fig.path == "CLAUDE.md" else "HEAD", fig.path
+        )
         if head is not None:
             blobs.append(packet46.short(packet46.blob_id(head)))
         if (p.REPO_ROOT / fig.path).exists():
@@ -886,7 +935,11 @@ def fig_value_problems(
             continue
         checked.add(kind)
         if kind == "scope":
-            code, _ = packet46._run_git(str(p.REPO_ROOT), *fig.command.split(" ")[1:])
+            argv = fig.command.split(" ")[1:]
+            if fig.path == "CLAUDE.md":
+                # D70-01 disclosure: HEAD in the packet's command is read as the pre-swap commit.
+                argv = [CLAUDE_PRE_SWAP_COMMIT if token == "HEAD" else token for token in argv]
+            code, _ = packet46._run_git(str(p.REPO_ROOT), *argv)
             if str(code) != fig.value:
                 problems.append(f"{fig.name}: the command exits {code}, not {fig.value}")
         elif kind == "suite":
@@ -1216,7 +1269,9 @@ def fig_source_head_problems(
             if code != 0:
                 problems.append(f"{fig.name}: {fig.path} is not at commit {fig.ident}")
             continue
-        data = g._committed_blob("HEAD", fig.path)
+        data = g._committed_blob(
+            CLAUDE_PRE_SWAP_COMMIT if fig.path == "CLAUDE.md" else "HEAD", fig.path
+        )
         if data is None:
             data = (disk_bytes or {}).get(fig.path)
             if data is None and (p.REPO_ROOT / fig.path).exists():

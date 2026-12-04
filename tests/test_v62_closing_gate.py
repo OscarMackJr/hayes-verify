@@ -823,6 +823,10 @@ def test_every_rehearsed_form_passes_every_record_check() -> None:
 OPENING_COMMIT_SHORT: Final[str] = "1e84ed5e89"
 CLAUDE_SHA256: Final[str] = "615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1"
 CLAUDE_BLOB_ID: Final[str] = "9626182ab33e670505f1718323b568e2c736b043"
+# D70-01: the parent of the developer's 8091-B swap e1d67fed21, the last commit holding the
+# 9477-B CLAUDE.md these pins describe; HEAD:CLAUDE.md is 8091 B since the swap and grows in
+# Phase 73.
+CLAUDE_PRE_SWAP_COMMIT: Final[str] = "1673c996d801602c33cd48438fcc0d44299df653"
 ROADMAP_PATH: Final[str] = ".planning/ROADMAP.md"
 
 
@@ -885,17 +889,17 @@ def _git_bytes(*args: str) -> bytes:
 def test_claude_md_is_unchanged_over_committed_trees() -> None:
     assert g.claude_md_problems is g61.claude_md_problems
     assert g61.OPENING_COMMIT.startswith(OPENING_COMMIT_SHORT)
-    assert g61.claude_md_problems(g61.OPENING_COMMIT, "HEAD") == []
-    head = _git_bytes("show", "HEAD:CLAUDE.md")
-    assert hashlib.sha256(head).hexdigest() == g.CLAUDE_COMMITTED_SHA256 == CLAUDE_SHA256
-    assert len(head) == g.CLAUDE_COMMITTED_BYTES == 9477
-    for commit in (OPENING_COMMIT_SHORT, "HEAD"):
+    assert g61.claude_md_problems(g61.OPENING_COMMIT, CLAUDE_PRE_SWAP_COMMIT) == []
+    pre_swap = _git_bytes("show", f"{CLAUDE_PRE_SWAP_COMMIT}:CLAUDE.md")
+    assert hashlib.sha256(pre_swap).hexdigest() == g.CLAUDE_COMMITTED_SHA256 == CLAUDE_SHA256
+    assert len(pre_swap) == g.CLAUDE_COMMITTED_BYTES == 9477
+    for commit in (OPENING_COMMIT_SHORT, CLAUDE_PRE_SWAP_COMMIT):
         blob = _git_bytes("rev-parse", f"{commit}:CLAUDE.md").decode("ascii").strip()
         assert blob == CLAUDE_BLOB_ID, commit
     # The SC5 command itself: it compares two commits, never the working tree.
     done = subprocess.run(
-        ["git", "-C", str(g.REPO_ROOT), "diff", "--quiet", OPENING_COMMIT_SHORT, "HEAD", "--"]
-        + ["CLAUDE.md"],
+        ["git", "-C", str(g.REPO_ROOT), "diff", "--quiet", OPENING_COMMIT_SHORT]
+        + [CLAUDE_PRE_SWAP_COMMIT, "--", "CLAUDE.md"],
         capture_output=True,
         check=False,
     )
@@ -904,21 +908,21 @@ def test_claude_md_is_unchanged_over_committed_trees() -> None:
 
 def test_the_claude_md_pin_is_load_bearing(monkeypatch) -> None:
     opening = g61.OPENING_COMMIT
-    assert g61.claude_md_problems(opening, "HEAD") == []
+    assert g61.claude_md_problems(opening, CLAUDE_PRE_SWAP_COMMIT) == []
     monkeypatch.setattr(g61, "CLAUDE_COMMITTED_BYTES", 9476)
-    assert g61.claude_md_problems(opening, "HEAD") == [
+    assert g61.claude_md_problems(opening, CLAUDE_PRE_SWAP_COMMIT) == [
         f"CLAUDE.md: 9477 bytes at {opening}, pinned 9476",
-        "CLAUDE.md: 9477 bytes at HEAD, pinned 9476",
+        f"CLAUDE.md: 9477 bytes at {CLAUDE_PRE_SWAP_COMMIT}, pinned 9476",
     ]
     monkeypatch.undo()
     monkeypatch.setattr(g61, "CLAUDE_COMMITTED_SHA256", "0" * 64)
-    assert g61.claude_md_problems(opening, "HEAD") == [
+    assert g61.claude_md_problems(opening, CLAUDE_PRE_SWAP_COMMIT) == [
         f"CLAUDE.md: the sha256 at {opening} is not the pinned digest",
-        "CLAUDE.md: the sha256 at HEAD is not the pinned digest",
+        f"CLAUDE.md: the sha256 at {CLAUDE_PRE_SWAP_COMMIT} is not the pinned digest",
     ]
     monkeypatch.undo()
     assert g61.CLAUDE_COMMITTED_BYTES == 9477
-    assert g61.claude_md_problems(opening, "HEAD") == []
+    assert g61.claude_md_problems(opening, CLAUDE_PRE_SWAP_COMMIT) == []
 
 
 def _row(sha: str, files: set[str], parents: tuple[str, ...] = ("0" * 40,)):

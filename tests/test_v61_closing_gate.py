@@ -816,6 +816,10 @@ def test_every_rehearsed_form_passes_every_record_check() -> None:
 
 # The parent of de26f2aedd, the last commit to change CLAUDE.md; its blob differs (measured).
 CLAUDE_PLANTED_COMMIT: Final[str] = "cf5e3de3f1f4c62e1c7ee2c79b17f68feede2d43"
+# D70-01: the parent of the developer's 8091-B swap e1d67fed21, the last commit holding the
+# 9477-B CLAUDE.md these pins describe; HEAD:CLAUDE.md is 8091 B since the swap and grows in
+# Phase 73.
+CLAUDE_PRE_SWAP_COMMIT: Final[str] = "1673c996d801602c33cd48438fcc0d44299df653"
 EXPECTED_RUN_ACTION_WORDS: Final[tuple[str, ...]] = (
     "run",
     "runs",
@@ -846,29 +850,36 @@ def _mapped_values() -> list[str]:
 def test_claude_md_is_unchanged_over_committed_trees() -> None:
     assert g.OPENING_COMMIT == "1e84ed5e898910dccc3bcb19511db861d0011ad7"
     assert len(g.CLAUDE_COMMITTED_SHA256) == 64 and g.CLAUDE_COMMITTED_BYTES == 9477
-    assert g.claude_md_problems(g.OPENING_COMMIT, "HEAD") == []
-    head = packet.blob_at(g.REPO_ROOT, "HEAD", "CLAUDE.md")
-    assert hashlib.sha256(head).hexdigest() == g.CLAUDE_COMMITTED_SHA256
-    assert len(head) == g.CLAUDE_COMMITTED_BYTES
+    assert g.claude_md_problems(g.OPENING_COMMIT, CLAUDE_PRE_SWAP_COMMIT) == []
+    pre_swap = packet.blob_at(g.REPO_ROOT, CLAUDE_PRE_SWAP_COMMIT, "CLAUDE.md")
+    assert hashlib.sha256(pre_swap).hexdigest() == g.CLAUDE_COMMITTED_SHA256
+    assert len(pre_swap) == g.CLAUDE_COMMITTED_BYTES
     # The SC4 command itself, by subprocess; it compares two commits, never the working tree.
     code, _ = packet._run_git(
-        str(g.REPO_ROOT), "diff", "--quiet", "1e84ed5e89", "HEAD", "--", "CLAUDE.md"
+        str(g.REPO_ROOT),
+        "diff",
+        "--quiet",
+        "1e84ed5e89",
+        CLAUDE_PRE_SWAP_COMMIT,
+        "--",
+        "CLAUDE.md",
     )
     assert code == 0
 
 
 def test_the_claude_md_pin_is_load_bearing(monkeypatch) -> None:
-    assert g.claude_md_problems(g.OPENING_COMMIT, "HEAD") == []
+    assert g.claude_md_problems(g.OPENING_COMMIT, CLAUDE_PRE_SWAP_COMMIT) == []
     monkeypatch.setattr(g, "OPENING_COMMIT", CLAUDE_PLANTED_COMMIT)
-    planted = g.claude_md_problems(g.OPENING_COMMIT, "HEAD")
+    planted = g.claude_md_problems(g.OPENING_COMMIT, CLAUDE_PRE_SWAP_COMMIT)
     assert planted != []
-    assert f"CLAUDE.md: the blob at HEAD differs from the blob at {CLAUDE_PLANTED_COMMIT}" in (
-        planted
-    )
+    assert (
+        f"CLAUDE.md: the blob at {CLAUDE_PRE_SWAP_COMMIT} differs from the blob at "
+        f"{CLAUDE_PLANTED_COMMIT}"
+    ) in planted
     assert f"CLAUDE.md: the sha256 at {CLAUDE_PLANTED_COMMIT} is not the pinned digest" in planted
     monkeypatch.undo()
     assert g.OPENING_COMMIT != CLAUDE_PLANTED_COMMIT
-    assert g.claude_md_problems(g.OPENING_COMMIT, "HEAD") == []
+    assert g.claude_md_problems(g.OPENING_COMMIT, CLAUDE_PRE_SWAP_COMMIT) == []
 
 
 def test_no_answer_value_starts_a_run() -> None:

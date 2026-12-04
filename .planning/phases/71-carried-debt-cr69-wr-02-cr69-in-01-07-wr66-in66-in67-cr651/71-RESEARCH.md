@@ -211,10 +211,10 @@ Python 3.12.10 in `./.venv`; git; no external services. `slopcheck`: not applica
 | A3 | Line numbers cited are as of 2026-12-04 | planner must re-grep |
 | A4 | Shard-count deltas are not computed; they depend on final node counts | manifest check goes red until updated |
 
-## Open Questions
-1. Does any `tests/test_run_service_*.py` enumerate exit-35 reason codes? Run `grep -n SVC_ARGUMENTS_REFUSED tests/*.py` at plan time; if so, reuse the existing code.
-2. Phase 72 also edits `docs/v67_run_package/*` and `tests/test_v67_run_package.py`: sequence the phases' plans (72 depends on 71).
-3. CR651-I1 versus CR651R2-W2: needs the developer's choice (recommended: fix I1, close R2-W2).
+## Open Questions (RESOLVED)
+1. Does any `tests/test_run_service_*.py` enumerate exit-35 reason codes? Run `grep -n SVC_ARGUMENTS_REFUSED tests/*.py` at plan time; if so, reuse the existing code. RESOLVED: no test pins the entry reason codes (orchestrator plan-time check, 71-PLAN-RULINGS.md); SVC_STORE_RETAINED_OVERLAP stands.
+2. Phase 72 also edits `docs/v67_run_package/*` and `tests/test_v67_run_package.py`: sequence the phases' plans (72 depends on 71). RESOLVED: Phase 72 depends on Phase 71 (ROADMAP); Phase 71 plans run in a strict depends_on chain.
+3. CR651-I1 versus CR651R2-W2: needs the developer's choice (recommended: fix I1, close R2-W2). RESOLVED: R71-13 "Fix I1, close R2-W2 (Recommended)".
 
 ## Validation Architecture
 

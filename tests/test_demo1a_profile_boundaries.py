@@ -1208,6 +1208,100 @@ def test_the_decision_reader_outcome_pin_is_load_bearing(
     _assert_reader_outcome_pin(real)
 
 
+def reader_import_problems(source: str) -> list[str]:
+    """WR66-11 (R71-16): every import of the decision reader in `source`, one named problem each:
+    an `Import` alias or an `ImportFrom` module (or module plus alias) whose dotted name ends in
+    the reader's module name, or a call to `importlib.import_module`, `import_module` or
+    `__import__` whose first argument is a string constant containing it. The module name is
+    built here, so this file gains no new contiguous token for the purity file's walk."""
+    stem = "ems_v2_" + "decision_reader"
+
+    def names_it(dotted: str) -> bool:
+        return dotted.split(".")[-1] == stem
+
+    problems: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            problems.extend(
+                f"{node.lineno}: import {alias.name}"
+                for alias in node.names
+                if names_it(alias.name)
+            )
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if module and names_it(module):
+                problems.append(f"{node.lineno}: from {module} import")
+            else:
+                problems.extend(
+                    f"{node.lineno}: from {module or '.'} import {alias.name}"
+                    for alias in node.names
+                    if names_it(alias.name)
+                )
+        elif isinstance(node, ast.Call):
+            func = node.func
+            dynamic = (
+                isinstance(func, ast.Name) and func.id in {"__import__", "import_module"}
+            ) or (
+                isinstance(func, ast.Attribute)
+                and func.attr == "import_module"
+                and isinstance(func.value, ast.Name)
+                and func.value.id == "importlib"
+            )
+            first = node.args[0] if node.args else None
+            if (
+                dynamic
+                and isinstance(first, ast.Constant)
+                and isinstance(first.value, str)
+                and stem in first.value
+            ):
+                problems.append(f"{node.lineno}: dynamic import {first.value}")
+    return problems
+
+
+def _assert_no_reader_import(source: str) -> None:
+    """`source` never imports the decision reader. The scanner is looked up by name at call
+    time."""
+    problems = reader_import_problems(source)
+    assert problems == [], f"the source imports the decision reader: {problems}"
+
+
+def test_this_file_does_not_import_the_decision_reader() -> None:
+    """WR66-11, T-71-42 (R71-16, 'Fix in-seam self-check (Recommended)'): this file is admitted
+    to the purity file's reader-namer set because it names the reader's file; it must never
+    import the reader, statically or dynamically."""
+    _assert_no_reader_import(Path(__file__).read_text(encoding="utf-8"))
+
+
+def test_the_reader_import_check_is_load_bearing(capsys: pytest.CaptureFixture[str]) -> None:
+    """WR66-11 (R71-16): four planted imports -- `ImportFrom`, `Import`,
+    `importlib.import_module` and `__import__` -- each give exactly one problem and each turns
+    the self-check red; with the scanner disarmed in memory a plant passes, so the scanner is
+    what refuses; restored, the plant is red again and this file green."""
+    stem = "ems_v2_" + "decision_reader"
+    plants = (
+        f"from hayes_verify import {stem}\n",
+        f"import hayes_verify.{stem}\n",
+        f'import importlib\nM = importlib.import_module("hayes_verify.{stem}")\n',
+        f'M = __import__("hayes_verify.{stem}")\n',
+    )
+    own = Path(__file__).read_text(encoding="utf-8")
+    _assert_no_reader_import(own)
+    for plant in plants:
+        assert len(reader_import_problems(plant)) == 1, plant
+        with pytest.raises(AssertionError):
+            _assert_no_reader_import(own + plant)
+    with capsys.disabled():
+        print("RED reader_import AssertionError")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(THIS_MODULE, "reader_import_problems", lambda _s: [])
+        for plant in plants:
+            _assert_no_reader_import(own + plant)
+    for plant in plants:
+        with pytest.raises(AssertionError):
+            _assert_no_reader_import(own + plant)
+    _assert_no_reader_import(own)
+
+
 def test_the_module_scope_figures_are_the_measured_set() -> None:
     """The declared scope figures cannot drift silently: every name `_all_module_names()` returns
     is also in `_all_source_module_names()`; `_outside_glob_module_names()` holds exactly 35 names

@@ -27,7 +27,7 @@ anywhere in the tree at 2026-12-04.
 
 ### RGOV — Governance
 
-- [ ] **RGOV-01**: `.planning/v6.7-DISPATCH-RULE.md` records the v6.7 seam: which existing files each requirement may
+- [x] **RGOV-01**: `.planning/v6.7-DISPATCH-RULE.md` records the v6.7 seam: which existing files each requirement may
   edit, and the rule that an existing file is edited only when the plan that edits it lists it. A committed check
   asserts that every v6.7 plan carries a permitted-paths section and that every existing-file path it lists is inside
   the seam. These are never edited: the `demo1a_*`/`demo1b_*` modules and the DEMO-1A/1B chain, `.gitignore`, the
@@ -36,15 +36,15 @@ anywhere in the tree at 2026-12-04.
 
 ### RFIX — C8 fixes
 
-- [ ] **RFIX-01** (CR69-WR-01): when the fetch's rename retries are exhausted, the command refuses and leaves no
+- [x] **RFIX-01** (CR69-WR-01): when the fetch's rename retries are exhausted, the command refuses and leaves no
   `<out>.partial` sibling. If the cleanup is itself blocked, the refusal names the leftover path instead of hiding
   it. A named test shows this, and an in-memory load-bearing leg shows the clause matters. [Q1; C8]
-- [ ] **RFIX-02** (CR69-WR-03): the amendment draft, the walkthrough and the package tests name the amendment base
+- [x] **RFIX-02** (CR69-WR-03): the amendment draft, the walkthrough and the package tests name the amendment base
   as the committed 8091-B CLAUDE.md by length and sha256
   (`0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2`), not by a bare byte offset. The developer
   commits the swap first, together with the `tests/demo3_run_request_draft.py` re-pin. No agent edits the first
   8091 bytes. A test fails if the committed base differs. [Q3; C8]
-- [ ] **RFIX-03** (CR69-WR-04): the two `!` commands use distinct placeholders for the fetch output, the store root
+- [x] **RFIX-03** (CR69-WR-04): the two `!` commands use distinct placeholders for the fetch output, the store root
   and the retained set. A check refuses the pair when the run's `--retained-set` is not the fetch's `--out`. A named
   test and a load-bearing leg back it. [Q1; C8]
 
@@ -122,10 +122,10 @@ only the part it names.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| RGOV-01 | Phase 70 | Pending |
-| RFIX-01 | Phase 70 | Pending |
-| RFIX-02 | Phase 70 | Pending |
-| RFIX-03 | Phase 70 | Pending |
+| RGOV-01 | Phase 70 | Complete |
+| RFIX-01 | Phase 70 | Complete |
+| RFIX-02 | Phase 70 | Complete |
+| RFIX-03 | Phase 70 | Complete |
 | RDEBT-01 | Phase 71 | Pending |
 | RDEBT-02 | Phase 71 | Pending |
 | RDEBT-03 | Phase 71 | Pending |

@@ -10,6 +10,10 @@ R66-D13 with its verbatim selection.
 Consumers (the Phase 66 TARGETED66 compare, Phase 69's classifier) treat a REBASELINED node as
 expected-red and FIXED as expected-PASSED; a red that the record does not list is a stop.
 
+The BASE65 E-line prefix of each row is compared with the agent-authored 66-DIAGNOSIS.md
+text, not recomputed from a raw E-line source (WR66-03, R71-05: docstring only;
+`.planning/v6.6-RULED-REDS.json` is unchanged).
+
 Every check is a pure function over bytes. The plants of `test_the_record_check_is_load_bearing`
 are built in memory from the committed record; nothing on disk is changed.
 """
@@ -20,8 +24,9 @@ import copy
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 import pytest
 
@@ -68,6 +73,7 @@ ROW_KEYS: Final[frozenset[str]] = frozenset(
 RULE_KEYS: Final[frozenset[str]] = frozenset(
     {"description", "ruling_id", "selected_label", "source"}
 )
+D13_SUBJECT: Final[str] = "tests/suite_shards.json durability"
 EXPECTED_OUTCOME: Final[dict[str, str]] = {"FIXED": "PASSED", "REBASELINED": "FAILED"}
 CAUSE_CLASSES: Final[frozenset[str]] = frozenset(
     {"ENVIRONMENTAL", "STALE_PIN", "TEST_DEFECT", "CODE_DEFECT"}
@@ -103,6 +109,37 @@ def canonical(record: object) -> bytes:
     return (json.dumps(record, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
 
 
+STR_ROW_KEYS: Final[tuple[str, ...]] = (
+    "node",
+    "cluster",
+    "cause_class",
+    "location",
+    "disposition",
+    "expected_outcome",
+    "selected_label",
+)
+
+
+def row_type_problems(rows: list[dict]) -> list[str]:
+    """WR66-07: exact field types. `n` is an int (not a bool); the evidence fields are non-empty
+    `str`; `fix_id` is a non-empty `str` or null; the prefix is 16 lower-hex. `ruling_id` is
+    typed by `disposition_problems`, whose `R66-Cnn` match refuses a null or empty id."""
+    problems: list[str] = []
+    for i, row in enumerate(rows, start=1):
+        if type(row["n"]) is not int:
+            problems.append(f"#{i}: n is not an int")
+        for key in STR_ROW_KEYS:
+            if type(row[key]) is not str or not row[key]:
+                problems.append(f"#{i}: {key} is not a non-empty str")
+        fix_id = row["fix_id"]
+        if fix_id is not None and (type(fix_id) is not str or not fix_id):
+            problems.append(f"#{i}: fix_id is not a non-empty str or null")
+        prefix = row["base65_eline_sha256_prefix"]
+        if type(prefix) is not str or not re.fullmatch(r"[0-9a-f]{16}", prefix):
+            problems.append(f"#{i}: base65_eline_sha256_prefix is not 16 lower-hex")
+    return problems
+
+
 def form_problems(raw: bytes) -> list[str]:
     """Why the bytes are not a canonical record with the closed key sets."""
     if b"\r" in raw:
@@ -124,12 +161,15 @@ def form_problems(raw: bytes) -> list[str]:
     if sources != (PRIOR, RULINGS, DIAGNOSIS):
         problems.append("the source records are not the pinned paths")
     rows = record["rows"]
-    if not isinstance(rows, list) or any(
+    keys_ok = isinstance(rows, list) and not any(
         not isinstance(row, dict) or set(row) != ROW_KEYS for row in rows
-    ):
+    )
+    if not keys_ok:
         problems.append("a row is not an object with the closed row key set")
     elif [row["n"] for row in rows] != list(range(1, len(rows) + 1)):
         problems.append("the rows are not numbered 1..n in order")
+    if keys_ok:
+        problems.extend(row_type_problems(rows))
     rules = record["standing_rules"]
     if not isinstance(rules, list) or any(
         not isinstance(rule, dict) or set(rule) != RULE_KEYS for rule in rules
@@ -230,33 +270,46 @@ def ruling_problems(record: dict, rulings_text: str, questions_text: str) -> lis
         d13 = sections.get("R66-D13")
         if d13 is None:
             problems.append("the rulings record has no section R66-D13")
-        elif d13[1] != rule["selected_label"]:
-            problems.append("R66-D13's selected label is not its verbatim selection")
+        else:
+            if d13[1] != rule["selected_label"]:
+                problems.append("R66-D13's selected label is not its verbatim selection")
+            if d13[0] != D13_SUBJECT:
+                problems.append("R66-D13's subject is not tests/suite_shards.json durability")
         if rule["source"] != QUESTIONS or offered not in questions_text:
             problems.append("R66-D13's description is not an offered option text of 66-03")
     return problems
 
 
-def diagnosis_rows(diagnosis_text: str) -> dict[int, dict[str, str]]:
-    """{n: {"node", "cluster", "cause_class", "location", "base65_prefix"}} from 66-DIAGNOSIS.md."""
-    rows: dict[int, dict[str, str]] = {}
+def diagnosis_rows(diagnosis_text: str) -> dict[int, dict]:
+    """{n: {"node", "cluster", "cause_class", "location", "base65_prefix", "offered"}} from
+    66-DIAGNOSIS.md. A missing line is a missing key, an empty line is kept as "", a prefix
+    line that is not four ` / ` parts with a 16 lower-hex BASE65 part is the key
+    "base65_malformed", and `offered` is the tuple of backticked option labels."""
+    rows: dict[int, dict] = {}
     for chunk in diagnosis_text.split("\n## #")[1:]:
         head = re.match(r"(\d+) -- (\S+)\n", chunk)
         if not head:
             continue
-        fields = {"node": head.group(2)}
+        fields: dict = {"node": head.group(2)}
         for line in chunk.split("\n"):
             for prefix, key in (
                 ("- Cluster: ", "cluster"),
                 ("- Cause class: ", "cause_class"),
                 ("- Location: ", "location"),
                 ("- E-line sha256 prefixes (F / F641 / BASE65 / fresh): ", "base65_prefix"),
+                ("- Offered options (66-03): ", "offered"),
             ):
                 if line.startswith(prefix) and key not in fields:
                     fields[key] = line[len(prefix) :]
+        if "offered" in fields:
+            fields["offered"] = tuple(re.findall(r"`([^`]*)`", fields["offered"]))
         if "base65_prefix" in fields:
             parts = fields["base65_prefix"].split(" / ")
-            fields["base65_prefix"] = parts[2] if len(parts) == 4 else ""
+            if len(parts) == 4 and re.fullmatch(r"[0-9a-f]{16}", parts[2]):
+                fields["base65_prefix"] = parts[2]
+            else:
+                del fields["base65_prefix"]
+                fields["base65_malformed"] = ""
         rows[int(head.group(1))] = fields
     return rows
 
@@ -282,8 +335,18 @@ def diagnosis_problems(record: dict, diagnosis_text: str, baseline: bytes) -> li
             ("location", row["location"]),
             ("base65_prefix", row["base65_eline_sha256_prefix"]),
         ):
-            if found.get(key) != mine:
+            if key == "base65_prefix" and "base65_malformed" in found:
+                problems.append(f"#{n}: 66-DIAGNOSIS.md #{n} has a malformed E-line prefix line")
+            elif key not in found:
+                problems.append(f"#{n}: 66-DIAGNOSIS.md #{n} has no {key} line")
+            elif found[key] == "":
+                problems.append(f"#{n}: 66-DIAGNOSIS.md #{n} has an empty {key} line")
+            elif found[key] != mine:
                 problems.append(f"#{n}: {key} differs from 66-DIAGNOSIS.md #{n}")
+        if row["selected_label"] not in found.get("offered", ()):
+            problems.append(
+                f"#{n}: the selected label is not an offered option of 66-DIAGNOSIS.md #{n}"
+            )
         if row["node"] not in failed:
             problems.append(f"#{n}: the node is not FAILED in BASE65")
         if row["fix_id"] is not None and row["fix_id"] not in fixes:
@@ -291,22 +354,65 @@ def diagnosis_problems(record: dict, diagnosis_text: str, baseline: bytes) -> li
     return problems
 
 
-def all_problems(raw: bytes) -> list[str]:
-    """Every check over the record bytes and the committed records they cite."""
+def duplicate_problems(rulings_text: str, diagnosis_text: str) -> list[str]:
+    """Why a ruling or diagnosis section is repeated, or a ruling section has no selection."""
+    problems: list[str] = []
+    rids: list[str] = []
+    for chunk in rulings_text.split("\n## ")[1:]:
+        head = re.match(r"(R66-[CPD]\d\d) -- (.+)\n", chunk)
+        if not head:
+            continue
+        rids.append(head.group(1))
+        if not re.search(r'^\*\*Selected \(verbatim\):\*\* "(.*)"$', chunk, re.MULTILINE):
+            problems.append(f"ruling section {head.group(1)} has no Selected (verbatim) line")
+    problems += [
+        f"ruling section {rid} appears {rids.count(rid)} times"
+        for rid in sorted(set(rids))
+        if rids.count(rid) > 1
+    ]
+    ns = [
+        int(head.group(1))
+        for chunk in diagnosis_text.split("\n## #")[1:]
+        if (head := re.match(r"(\d+) -- (\S+)\n", chunk))
+    ]
+    problems += [
+        f"diagnosis row #{n} appears {ns.count(n)} times"
+        for n in sorted(set(ns))
+        if ns.count(n) > 1
+    ]
+    return problems
+
+
+def all_problems(
+    raw: bytes,
+    *,
+    rulings: str | None = None,
+    diagnosis: str | None = None,
+    baseline: bytes | None = None,
+) -> list[str]:
+    """Every check over the record bytes and the committed records they cite (or, for a
+    plant, the planted text and bytes passed in their place)."""
     problems = form_problems(raw)
     if problems:
         return problems
     record = json.loads(raw.decode("utf-8"))
+    rulings_text = _text(RULINGS) if rulings is None else rulings
+    diagnosis_text = _text(DIAGNOSIS) if diagnosis is None else diagnosis
+    baseline_bytes = _read(BASELINE) if baseline is None else baseline
     return (
         population_problems(record, _text(PRIOR))
         + disposition_problems(record)
-        + ruling_problems(record, _text(RULINGS), _text(QUESTIONS))
-        + diagnosis_problems(record, _text(DIAGNOSIS), _read(BASELINE))
+        + ruling_problems(record, rulings_text, _text(QUESTIONS))
+        + diagnosis_problems(record, diagnosis_text, baseline_bytes)
+        + duplicate_problems(rulings_text, diagnosis_text)
     )
 
 
 def ruled_red_nodes(raw: bytes) -> frozenset[str]:
     """The REBASELINED node ids: the reds a later compare treats as expected, and no others."""
+    problems = all_problems(raw)
+    if problems:
+        raise ValueError(problems)
     record = json.loads(raw.decode("utf-8"))
     return frozenset(r["node"] for r in record["rows"] if r["disposition"] == "REBASELINED")
 
@@ -448,3 +554,304 @@ def test_a_missing_r66_d13_section_is_reported() -> None:
     assert "R66-D13" not in ruling_sections(unruled)
     got = ruling_problems(planted, unruled, _text(QUESTIONS))
     assert got == ["the rulings record has no section R66-D13"]
+
+
+THIS = sys.modules[__name__]
+
+
+class _Planted(NamedTuple):
+    """One in-memory plant: the checker to call, the planted record bytes, the exact problems
+    it must report, and the planted texts or pin it needs in place of the committed ones."""
+
+    checker: str
+    raw: bytes
+    want: list[str]
+    rulings: str | None = None
+    diagnosis: str | None = None
+    baseline: bytes | None = None
+    pin: str | None = None
+
+
+def _chunk_bounds(text: str, heading: str) -> tuple[int, int]:
+    assert text.count(heading) == 1, f"{heading!r} is not unique in the text"
+    start = text.index(heading)
+    end = text.find("\n## ", start + 1)
+    return start, len(text) if end == -1 else end
+
+
+def _edit_chunk(text: str, heading: str, old: str, new: str) -> str:
+    """Replace `old` with `new` inside the one chunk that `heading` opens; `old` must occur
+    exactly once in that chunk."""
+    start, end = _chunk_bounds(text, heading)
+    chunk = text[start:end]
+    assert chunk.count(old) == 1, f"{old!r} is not unique in the chunk {heading!r}"
+    return text[:start] + chunk.replace(old, new) + text[end:]
+
+
+def _chunk_line(text: str, heading: str, prefix: str) -> str:
+    start, end = _chunk_bounds(text, heading)
+    found = re.findall(rf"^{re.escape(prefix)}.*\n", text[start:end], re.MULTILINE)
+    assert len(found) == 1, f"{prefix!r} is not one line of the chunk {heading!r}"
+    return found[0]
+
+
+def _duplicate_chunk(text: str, heading: str) -> str:
+    start, end = _chunk_bounds(text, heading)
+    return text[:end] + text[start:end] + text[end:]
+
+
+def _branch_plant(plant: str) -> _Planted:
+    """The plant `plant`, built in memory from the committed record and records."""
+    record = copy.deepcopy(_record())
+    rows, rule = record["rows"], record["standing_rules"][0]
+    rulings, diagnosis, baseline = _text(RULINGS), _text(DIAGNOSIS), _read(BASELINE)
+    head1, rhead1 = "\n## #1 -- ", "\n## R66-C01 -- "
+
+    def planted(checker: str, want: list[str], **more: object) -> _Planted:
+        return _Planted(checker, canonical(record), want, **more)  # type: ignore[arg-type]
+
+    if plant == "evidence_mismatch":
+        rows[0]["cluster"] = "X"
+        return planted("diagnosis", ["#1: cluster differs from 66-DIAGNOSIS.md #1"])
+    if plant == "node_not_failed":
+        line = b"FAILED " + rows[0]["node"].encode("utf-8") + b"\n"
+        assert baseline.count(line) == 1
+        cut = baseline.replace(line, b"")
+        record["baseline"]["sha256"] = hashlib.sha256(cut).hexdigest()
+        return planted(
+            "diagnosis",
+            ["#1: the node is not FAILED in BASE65"],
+            baseline=cut,
+            pin=record["baseline"]["sha256"],
+        )
+    if plant == "missing_fixdigest":
+        assert diagnosis.count("FIXDIGEST F7a ") == 1
+        cut_text = diagnosis.replace("FIXDIGEST F7a ", "NOTDIGEST F7a ")
+        want = ["#7: fix F7a has no FIXDIGEST line in 66-DIAGNOSIS.md"]
+        return planted("diagnosis", want, diagnosis=cut_text)
+    if plant == "base65_sha_pin":
+        return planted(
+            "diagnosis", ["BASE65 does not have its pinned sha256"], baseline=baseline + b"\n"
+        )
+    if plant == "d13_label_differs":
+        rule["selected_label"] = "X"
+        return planted("ruling", ["R66-D13's selected label is not its verbatim selection"])
+    if plant == "d13_description_not_offered":
+        rule["description"] = "X"
+        return planted(
+            "ruling", ["R66-D13's description is not an offered option text of 66-03"]
+        )
+    if plant == "subject_differs":
+        rows[0]["ruling_id"] = rows[1]["ruling_id"]
+        return planted(
+            "ruling",
+            [f"#1: {rows[1]['ruling_id']} rules on {rows[1]['node']}, not on this row's node"],
+        )
+    if plant == "selected_label_differs":
+        rows[0]["selected_label"] = "Re-baseline: environmental"
+        return planted("ruling", ["#1: the selected label is not R66-C01's verbatim selection"])
+    if plant == "expected_outcome_mismatch":
+        rows[0]["expected_outcome"] = "PASSED"
+        return planted("disposition", ["#1: a REBASELINED row expects 'PASSED'"])
+    if plant == "fix_id_without_fixed":
+        rows[0]["fix_id"] = "F7a"
+        return planted("disposition", ["#1: fix_id is set if and only if the row is FIXED"])
+    if plant == "fixed_without_fix_id":
+        rows[6]["fix_id"] = None
+        return planted("disposition", ["#7: fix_id is set if and only if the row is FIXED"])
+    if plant == "order":
+        rows[0]["node"], rows[1]["node"] = rows[1]["node"], rows[0]["node"]
+        return planted("population", ["the rows are not in the order of the CLASS PRIOR lines"])
+    if plant == "numbering":
+        rows[1]["n"] = 3
+        return planted("form", ["the rows are not numbered 1..n in order"])
+    if plant == "record_kind_pin":
+        record["record_kind"] = "X"
+        return planted(
+            "form", ["the record kind and schema version are not V66_RULED_REDS 1"]
+        )
+    if plant == "baseline_pin":
+        record["baseline"]["sha256"] = "0" * 64
+        return planted("form", ["the baseline is not BASE65 by path and sha256"])
+    if plant == "source_path_pin":
+        record["prior_record"] = "x"
+        return planted("form", ["the source records are not the pinned paths"])
+    if plant == "row_key_set":
+        rows[0]["extra"] = 1
+        return planted("form", ["a row is not an object with the closed row key set"])
+    if plant == "rule_key_set":
+        rule["extra"] = 1
+        return planted(
+            "form", ["a standing rule is not an object with the closed rule key set"]
+        )
+    if plant == "missing_field_line":
+        line = _chunk_line(diagnosis, head1, "- Location: ")
+        cut_text = _edit_chunk(diagnosis, head1, line, "")
+        want = ["#1: 66-DIAGNOSIS.md #1 has no location line"]
+        return planted("diagnosis", want, diagnosis=cut_text)
+    if plant == "empty_field_line":
+        line = _chunk_line(diagnosis, head1, "- Location: ")
+        cut_text = _edit_chunk(diagnosis, head1, line, "- Location: \n")
+        return planted(
+            "diagnosis", ["#1: 66-DIAGNOSIS.md #1 has an empty location line"], diagnosis=cut_text
+        )
+    if plant == "malformed_prefix_line":
+        prefix = "- E-line sha256 prefixes (F / F641 / BASE65 / fresh): "
+        line = _chunk_line(diagnosis, head1, prefix)
+        three = prefix + " / ".join(line[len(prefix) :].rstrip("\n").split(" / ")[:3]) + "\n"
+        cut_text = _edit_chunk(diagnosis, head1, line, three)
+        return planted(
+            "diagnosis",
+            ["#1: 66-DIAGNOSIS.md #1 has a malformed E-line prefix line"],
+            diagnosis=cut_text,
+        )
+    if plant == "n_is_a_bool":
+        rows[0]["n"] = True
+        return planted("form", ["#1: n is not an int"])
+    if plant == "node_not_a_str":
+        rows[0]["node"] = 7
+        return planted("form", ["#1: node is not a non-empty str"])
+    if plant == "empty_location":
+        rows[0]["location"] = ""
+        return planted("form", ["#1: location is not a non-empty str"])
+    if plant == "fix_id_not_a_str":
+        rows[6]["fix_id"] = 7
+        return planted("form", ["#7: fix_id is not a non-empty str or null"])
+    if plant == "prefix_not_16_hex":
+        rows[0]["base65_eline_sha256_prefix"] = "xyz"
+        return planted("form", ["#1: base65_eline_sha256_prefix is not 16 lower-hex"])
+    if plant == "unoffered_label":
+        rows[0]["selected_label"] = "Re-baseline: environmental"
+        cut_text = _edit_chunk(
+            rulings,
+            rhead1,
+            '**Selected (verbatim):** "Re-baseline: environmental (Recommended)"',
+            '**Selected (verbatim):** "Re-baseline: environmental"',
+        )
+        return planted(
+            "diagnosis",
+            ["#1: the selected label is not an offered option of 66-DIAGNOSIS.md #1"],
+            rulings=cut_text,
+        )
+    raise AssertionError(plant)
+
+
+_BRANCH_IDS: Final[tuple[str, ...]] = (
+    "evidence_mismatch",
+    "node_not_failed",
+    "missing_fixdigest",
+    "base65_sha_pin",
+    "d13_label_differs",
+    "d13_description_not_offered",
+    "subject_differs",
+    "selected_label_differs",
+    "expected_outcome_mismatch",
+    "fix_id_without_fixed",
+    "fixed_without_fix_id",
+    "order",
+    "numbering",
+    "record_kind_pin",
+    "baseline_pin",
+    "source_path_pin",
+    "row_key_set",
+    "rule_key_set",
+    "missing_field_line",
+    "empty_field_line",
+    "malformed_prefix_line",
+    "n_is_a_bool",
+    "node_not_a_str",
+    "empty_location",
+    "fix_id_not_a_str",
+    "prefix_not_16_hex",
+    "unoffered_label",
+)
+
+
+def _run_checker(planted: _Planted) -> list[str]:
+    if planted.checker == "form":
+        return form_problems(planted.raw)
+    record = json.loads(planted.raw.decode("utf-8"))
+    rulings = _text(RULINGS) if planted.rulings is None else planted.rulings
+    diagnosis = _text(DIAGNOSIS) if planted.diagnosis is None else planted.diagnosis
+    baseline = _read(BASELINE) if planted.baseline is None else planted.baseline
+    return {
+        "population": lambda: population_problems(record, _text(PRIOR)),
+        "disposition": lambda: disposition_problems(record),
+        "ruling": lambda: ruling_problems(record, rulings, _text(QUESTIONS)),
+        "diagnosis": lambda: diagnosis_problems(record, diagnosis, baseline),
+        "duplicate": lambda: duplicate_problems(rulings, diagnosis),
+    }[planted.checker]()
+
+
+@pytest.mark.parametrize("plant", _BRANCH_IDS)
+def test_each_review_branch_is_load_bearing(plant: str) -> None:
+    """WR66-05: one plant per review branch (and per WR66-01/02/04/07, IN66-01 item), each
+    asserting its exact problem list from its checker, contained in the all-problems call."""
+    assert all_problems(_record_bytes()) == []
+    planted = _branch_plant(plant)
+    with pytest.MonkeyPatch.context() as patch:
+        if planted.pin is not None:
+            patch.setattr(THIS, "BASELINE_SHA256", planted.pin)
+        got = _run_checker(planted)
+        everything = all_problems(
+            planted.raw,
+            rulings=planted.rulings,
+            diagnosis=planted.diagnosis,
+            baseline=planted.baseline,
+        )
+    assert got == planted.want
+    assert set(planted.want) <= set(everything)
+    assert all_problems(_record_bytes()) == []
+
+
+def test_a_duplicate_ruling_or_diagnosis_section_is_reported() -> None:
+    """WR66-04: a repeated `## R66-` or `## #n --` section, and a ruling section with no
+    Selected (verbatim) line, are problems, not a last-wins overwrite."""
+    rulings, diagnosis = _text(RULINGS), _text(DIAGNOSIS)
+    assert duplicate_problems(rulings, diagnosis) == []
+    raw = _record_bytes()
+    twice = _duplicate_chunk(rulings, "\n## R66-C01 -- ")
+    got = duplicate_problems(twice, diagnosis)
+    assert got == ["ruling section R66-C01 appears 2 times"]
+    assert set(got) <= set(all_problems(raw, rulings=twice))
+    twice = _duplicate_chunk(diagnosis, "\n## #1 -- ")
+    got = duplicate_problems(rulings, twice)
+    assert got == ["diagnosis row #1 appears 2 times"]
+    assert set(got) <= set(all_problems(raw, diagnosis=twice))
+    cut = _edit_chunk(rulings, "\n## R66-C01 -- ", "**Selected (verbatim):**", "**Selection:**")
+    got = duplicate_problems(cut, diagnosis)
+    assert got == ["ruling section R66-C01 has no Selected (verbatim) line"]
+    assert set(got) <= set(all_problems(raw, rulings=cut))
+
+
+def test_ruled_red_nodes_refuses_an_invalid_record() -> None:
+    """WR66-06: an invalid record exempts no red; the committed record returns its 10."""
+    raw = _record_bytes()
+    record = json.loads(raw.decode("utf-8"))
+    expected = frozenset(r["node"] for r in record["rows"] if r["disposition"] == "REBASELINED")
+    assert len(expected) == 10
+    assert ruled_red_nodes(raw) == expected
+    planted = _plant(record, "fourteen_rows")[1]
+    try:
+        ruled_red_nodes(planted)
+    except ValueError:
+        return
+    raise AssertionError("ruled_red_nodes returned nodes for an invalid record")
+
+
+def test_the_d13_subject_and_offered_labels_are_checked() -> None:
+    """IN66-01: R66-D13's subject is `tests/suite_shards.json durability`; each diagnosis
+    row offers the labels its selection must be one of."""
+    record, rulings = _record(), _text(RULINGS)
+    heading = f"\n## R66-D13 -- {D13_SUBJECT}\n"
+    assert rulings.count(heading) == 1
+    reworded = rulings.replace(heading, heading[:-1] + " (reworded)\n")
+    got = ruling_problems(record, reworded, _text(QUESTIONS))
+    assert got == ["R66-D13's subject is not tests/suite_shards.json durability"]
+    rows = diagnosis_rows(_text(DIAGNOSIS))
+    assert rows[1]["offered"] == (
+        "Re-baseline: environmental (Recommended)",
+        "Request a pinned fix (pauses)",
+        "Leave and pause",
+    )
+    assert all(row["selected_label"] in rows[row["n"]]["offered"] for row in record["rows"])

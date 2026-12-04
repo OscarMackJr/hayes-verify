@@ -448,7 +448,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
   pin only EMS 2.0.3, the developer approves the new profile digest, and every changed output is ruled per file
 - [x] **Phase 68: Fetch Command & Offline End to End** - A read-only fetch command proven on a recorded opener
   writes a retained set that the 2.0.3-pinned run service turns into a sealed package offline
-- [ ] **Phase 69: Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go** - The run package is drafted
+- [x] **Phase 69: Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go** - The run package is drafted
   and validated with the four synthetic controls labelled, the full suite runs once more, and the milestone ends
   at the developer's go/no-go gate with no run started
 
@@ -3213,19 +3213,22 @@ owner-approval and go/no-go checkpoints, and the milestone ends at go/no-go what
      phase record and the unchanged consumption record show; the milestone ends at the go/no-go record.
 **Plans**: 13 plans, 13 strictly sequential waves; research + plan-time rulings R69-01..02 dfa8c9f310 (69-PLAN-RULINGS.md); validation 69-VALIDATION.md; plan-checker round 1 PASS (0 blockers, 3 warnings as agent picks P69-W1..W3); 78 threat rows audited every-row
 Plans:
-- [ ] 69-01-PLAN.md -- Phase 69 seam (R69-02) appended verbatim, committed first and alone; 69 § Common
-- [ ] 69-02-PLAN.md -- DSYN-01 pre-registration: schema regenerator 69-WOUT-SCHEMA.py.txt + measured moved set (P69-A1)
-- [ ] 69-03-PLAN.md -- synthetic_controls_label const in run_service_terminal.py; schema written by the regenerator
-- [ ] 69-04-PLAN.md -- output_regen generation 3 part 1: freeze the Phase 67 step from its committed records
-- [ ] 69-05-PLAN.md -- output_regen generation 3 part 2: START_COMMIT_69, --emit69/--apply69, named tests
-- [ ] 69-06-PLAN.md -- DOUT-01 packet + one blocking per-file golden ruling (checkpoint)
-- [ ] 69-07-PLAN.md -- --apply69 for admitted ids only; pre-registered reds turn green
-- [ ] 69-08-PLAN.md -- run package docs/v66_run_package/ (5 files) + tests/test_v66_run_package.py (SC1, SC2)
-- [ ] 69-09-PLAN.md -- tests/test_v66_gate_records.py, green absent and answered (P69-A3)
-- [ ] 69-10-PLAN.md -- final-suite pre-registration: expected set, then the classifier copy, each alone (P69-A2)
-- [ ] 69-11-PLAN.md -- final six-shard governed suite, 69-COMPARE.md vs BASE65, shard-6 seconds (CR68-IN-08)
-- [ ] 69-12-PLAN.md -- owner-approval checkpoint, own verbatim record (DGATE-01)
-- [ ] 69-13-PLAN.md -- go/no-go checkpoint, separate verbatim record, SC5 phase record; milestone ends here
+- [x] 69-01-PLAN.md -- Phase 69 seam (R69-02) appended verbatim, committed first and alone; 69 § Common
+- [x] 69-02-PLAN.md -- DSYN-01 pre-registration: schema regenerator 69-WOUT-SCHEMA.py.txt + measured moved set (P69-A1)
+- [x] 69-03-PLAN.md -- synthetic_controls_label const in run_service_terminal.py; schema written by the regenerator
+- [x] 69-04-PLAN.md -- output_regen generation 3 part 1: freeze the Phase 67 step from its committed records
+- [x] 69-05-PLAN.md -- output_regen generation 3 part 2: START_COMMIT_69, --emit69/--apply69, named tests
+- [x] 69-06-PLAN.md -- DOUT-01 packet + one blocking per-file golden ruling (checkpoint)
+- [x] 69-07-PLAN.md -- --apply69 for admitted ids only; pre-registered reds turn green
+- [x] 69-08-PLAN.md -- run package docs/v66_run_package/ (5 files) + tests/test_v66_run_package.py (SC1, SC2)
+- [x] 69-09-PLAN.md -- tests/test_v66_gate_records.py, green absent and answered (P69-A3)
+- [x] 69-10-PLAN.md -- final-suite pre-registration: expected set, then the classifier copy, each alone (P69-A2)
+- [x] 69-11-PLAN.md -- final six-shard governed suite, 69-COMPARE.md vs BASE65, shard-6 seconds (CR68-IN-08)
+- [x] 69-12-PLAN.md -- owner-approval checkpoint, own verbatim record (DGATE-01)
+- [x] 69-13-PLAN.md -- go/no-go checkpoint, separate verbatim record, SC5 phase record; milestone ends here
+- [x] 69-14-PLAN.md -- gap (R69-05/06): freeze Phase 67 checks at START_COMMIT_69 + HAND_OVERLAY_69
+- [x] 69-15-PLAN.md -- gap (R69-09..13): move the stale fetch-test terminal-record pin
+- [x] 69-16-PLAN.md -- gap (R69-14..16): PermissionError-only bounded retry on the fetch output rename
 
 ## Progress
 
@@ -3304,7 +3307,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 66. The 15 Reds -- Diagnose, Fix or Re-baseline Per Test | v6.6 | 9/9 | Complete | 2026-11-28 |
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 14/14 | Complete | 2026-12-01 |
 | 68. Fetch Command & Offline End to End | v6.6 | 5/5 | Complete | 2026-12-02 |
-| 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 0/TBD | Not started | - |
+| 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 16/16 | Complete | 2026-12-04 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -22,6 +22,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -33,6 +34,7 @@ from typing import Final
 import pytest
 import v6_closing_packet as packet46
 
+from hayes_verify import demo3_control_collectors as collectors
 from hayes_verify import riskmvp_fetch as fetch
 from hayes_verify import run_service_entry as entry
 from hayes_verify import run_service_terminal as terminal
@@ -50,6 +52,18 @@ CLAUDE_BASE_SHA256: Final[str] = (
 SWAP_COMMIT: Final[str] = ("e1d67fed21cc417f0e50e56e57eeae88c4d4c3f1")
 PRE_SWAP_COMMIT: Final[str] = ("1673c996d801602c33cd48438fcc0d44299df653")
 PRE_SWAP_LENGTH: Final[int] = 9477
+PRE_SWAP_COPIES: Final[tuple[str, ...]] = (
+    "tests/test_v61_closing_gate.py",
+    "tests/test_v62_closing_gate.py",
+    "tests/test_v61_closing_packet.py",
+)
+# Pre-registered (CR69-IN-05): the controls whose only slot has the NO_REAL_EXEMPLAR shape.
+EXPECTED_SYNTHETIC_IDS: Final[list[str]] = [
+    "EMS-CTRL-030",
+    "EMS-CTRL-052",
+    "EMS-CTRL-062",
+    "EMS-CTRL-075",
+]
 BASE_STATEMENT: Final[str] = (
     "appended at the end of CLAUDE.md, whose committed base is "
     f"{CLAUDE_BASE_LENGTH} bytes, sha256 `{CLAUDE_BASE_SHA256}`"
@@ -100,6 +114,10 @@ PARSERS: Final[dict[str, object]] = {
 }
 MISMATCH: Final[str] = "run --retained-set is not the fetch --out"
 OVERLAP: Final[str] = "store root and retained set overlap"
+# An ISO-8601 date, optionally with a time and a Z or numeric offset (CR69-IN-03, T-71-16).
+_INSTANT: Final[re.Pattern[str]] = re.compile(
+    r"\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:\d{2}))?"
+)
 # A `<...>` placeholder may hold spaces; it stays inside one token of the raw text.
 _RAW_TOKEN: Final[re.Pattern[str]] = re.compile(r"(?:<[^<>]*>|[^\s<])+")
 
@@ -142,6 +160,43 @@ def base_statement_problems(name: str, text: str) -> list[str]:
     if BARE_OFFSET in flat:
         problems.append(f"{name}: bare byte offset")
     return problems
+
+
+def claude_whole_file_problems(blob: bytes) -> list[str]:
+    """D71-03 / CR70-WR-03: until Phase 73 the committed CLAUDE.md is exactly the base, so bytes
+    appended before the ruled append are refused. The two literals are written, never derived."""
+    if len(blob) != CLAUDE_BASE_LENGTH:
+        return [f"CLAUDE.md: {len(blob)} bytes, D71-03 pins exactly 8091 until Phase 73"]
+    if _whole_sha256(blob) != CLAUDE_BASE_SHA256:
+        return ["CLAUDE.md: the sha256 is not the 8091-byte base"]
+    return []
+
+
+def _whole_sha256(blob: bytes) -> str:
+    return hashlib.sha256(blob).hexdigest()
+
+
+def pre_swap_copy_problems(path: str, source: str) -> list[str]:
+    """R71-09 / CR70-IN-02: `CLAUDE_PRE_SWAP_COMMIT` is bound exactly once at module level, to a
+    str constant equal to PRE_SWAP_COMMIT. Read by `ast`; nothing is imported or edited."""
+    values = []
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Assign):
+            targets, value = node.targets, node.value
+        elif isinstance(node, ast.AnnAssign):
+            targets, value = [node.target], node.value
+        else:
+            continue
+        if any(isinstance(t, ast.Name) and t.id == "CLAUDE_PRE_SWAP_COMMIT" for t in targets):
+            values.append(value.value if isinstance(value, ast.Constant) else None)
+    if values != [PRE_SWAP_COMMIT]:
+        return [f"{path}: CLAUDE_PRE_SWAP_COMMIT is not the pre-swap commit"]
+    return []
+
+
+def instant_problems(text: str) -> list[str]:
+    """Each ISO-8601 date or instant shape in `text` (CR69-IN-03)."""
+    return [f"instant-shaped text: {match.group(0)}" for match in _INSTANT.finditer(text)]
 
 
 # --- RFIX-03: the two commands and the pair ----------------------------------------------------
@@ -244,7 +299,14 @@ def _placeholder_of(token: str) -> str:
 def placeholder_problems(text: str) -> list[str]:
     """Each way the raw command lines fail to keep `--out`, `--store-root` and the inputs on
     distinct placeholders, with `--retained-set` the fetch's `--out` (D70-05)."""
-    lines = {_RAW_TOKEN.findall(line[2:])[2]: line for line in _command_lines(text)}
+    lines = {}
+    for line in _command_lines(text):
+        tokens = _RAW_TOKEN.findall(line[2:])
+        if len(tokens) < 3:
+            return [f"command line too short: {line}"]
+        if len(tokens[3:]) % 2 or any(not flag.startswith("--") for flag in tokens[3::2]):
+            return [f"command line is not flag/value pairs: {line}"]
+        lines[tokens[2]] = line
     if set(lines) != {FETCH_MODULE, RUN_MODULE}:
         return [f"command modules are {sorted(lines)}"]
     fetch_flags, run_flags = _flag_tokens(lines[FETCH_MODULE]), _flag_tokens(lines[RUN_MODULE])
@@ -413,6 +475,7 @@ def test_the_amendment_draft_is_not_adopted() -> None:
         if len(word.strip("`\",.")) == 20 and word.strip("`\",.")[10::9] == "TZ"
     ]
     assert instants == []
+    assert instant_problems(text) == []
     assert "docs/v67_run_package/RUN_PACKAGE.md" in text
     assert "RSA-" not in text
 
@@ -632,3 +695,174 @@ def test_overlap_refusal_is_load_bearing(capsys, tmp_path) -> None:
         lambda parsed: False,
         owner=entry,
     )
+
+
+# --- D71-03, R71-09 and the not-asked package checks (plan 71-02) -------------------------------
+
+
+def _assert_planted_whole_files_refused(base: bytes) -> None:
+    assert claude_whole_file_problems(base) == []
+    assert claude_whole_file_problems(base + b"x") == [
+        "CLAUDE.md: 8092 bytes, D71-03 pins exactly 8091 until Phase 73"
+    ]
+    flipped = base[:8090] + bytes([base[8090] ^ 0x01]) + base[8091:]
+    assert claude_whole_file_problems(flipped) == [
+        "CLAUDE.md: the sha256 is not the 8091-byte base"
+    ]
+
+
+def test_head_claude_md_is_the_8091_byte_base() -> None:
+    """Phase 73's RAMD-01 plan replaces this pin in the same plan that appends (D71-03); the
+    prefix test above stays. Until then any unruled append turns this red."""
+    assert claude_whole_file_problems(packet46.blob_at(REPO_ROOT, "HEAD", "CLAUDE.md")) == []
+
+
+def test_the_whole_file_claude_md_pin_is_load_bearing(capsys) -> None:
+    base = _swap_blob()
+    _assert_load_bearing(
+        capsys,
+        "test_the_whole_file_claude_md_pin_is_load_bearing",
+        lambda: _assert_planted_whole_files_refused(base),
+        "claude_whole_file_problems",
+        lambda _blob: [],
+    )
+
+
+def _git_text(*args: str) -> str:
+    code, out = packet46._run_git(str(REPO_ROOT), *args)
+    assert code == 0, args
+    return out.decode("utf-8")
+
+
+def test_the_pre_swap_commit_is_the_swap_parent_and_every_copy_equals_it() -> None:
+    assert _git_text("rev-parse", f"{SWAP_COMMIT}^").strip() == PRE_SWAP_COMMIT
+    history = _git_text("rev-list", "HEAD").split()
+    assert SWAP_COMMIT in history
+    assert PRE_SWAP_COMMIT in history
+    for path in PRE_SWAP_COPIES:
+        source = packet46.blob_at(REPO_ROOT, "HEAD", path).decode("utf-8")
+        assert pre_swap_copy_problems(path, source) == [], path
+        planted = source.replace(PRE_SWAP_COMMIT, "f" * 40)
+        assert planted != source, path
+        assert pre_swap_copy_problems(path, planted) == [
+            f"{path}: CLAUDE_PRE_SWAP_COMMIT is not the pre-swap commit"
+        ], path
+
+
+def _assert_planted_instants_refused() -> None:
+    assert instant_problems(_text("CLAUDE_MD_AMENDMENT_DRAFT.md")) == []
+    for planted, shape in (
+        ("window (2027-01-01T00:00:00Z) open", "2027-01-01T00:00:00Z"),
+        ("at 2027-01-01T00:00:00.5+00:00 only", "2027-01-01T00:00:00.5+00:00"),
+        ("on 2027-01-01 only", "2027-01-01"),
+    ):
+        assert instant_problems(planted) == [f"instant-shaped text: {shape}"], planted
+
+
+def test_the_no_instant_check_catches_every_iso_8601_shape(capsys) -> None:
+    _assert_load_bearing(
+        capsys,
+        "test_the_no_instant_check_catches_every_iso_8601_shape",
+        _assert_planted_instants_refused,
+        "instant_problems",
+        lambda _text: [],
+    )
+
+
+def _assert_synthetic_word_refused() -> None:
+    label = terminal.SYNTHETIC_CONTROLS_LABEL
+    for name in ("RUN_PACKAGE.md", "WALKTHROUGH.md"):
+        short = label.replace("synthetic", "placeholder")
+        assert label_problems(name, _text(name).replace(label, short), short) == [
+            f"{name}: label lacks the word synthetic"
+        ], name
+
+
+def test_the_synthetic_label_branch_is_load_bearing(capsys) -> None:
+    original = THIS.label_problems
+
+    def blind(name, text, label=terminal.SYNTHETIC_CONTROLS_LABEL):
+        return [p for p in original(name, text, label) if "the word synthetic" not in p]
+
+    _assert_load_bearing(
+        capsys,
+        "test_the_synthetic_label_branch_is_load_bearing",
+        _assert_synthetic_word_refused,
+        "label_problems",
+        blind,
+    )
+
+
+def test_the_synthetic_label_ids_match_control_slots() -> None:
+    derived = sorted(
+        cid
+        for cid, slots in collectors.CONTROL_SLOTS.items()
+        if any(shape == collectors.NO_REAL_EXEMPLAR for _slot, shape in slots)
+    )
+    assert derived == ["EMS-CTRL-030", "EMS-CTRL-052", "EMS-CTRL-062", "EMS-CTRL-075"]
+    assert derived == EXPECTED_SYNTHETIC_IDS
+    assert derived == list(SYNTHETIC_IDS)
+    for cid in derived:
+        assert cid in terminal.SYNTHETIC_CONTROLS_LABEL, cid
+
+
+def _run_package_lines() -> tuple[str, str, str]:
+    text = _text("RUN_PACKAGE.md")
+    fetch_line, run_line = _command_lines(text)
+    return text, fetch_line, run_line
+
+
+def test_a_malformed_command_line_is_a_named_problem() -> None:
+    text, _fetch_line, run_line = _run_package_lines()
+    assert placeholder_problems(text.replace(run_line, "! x")) == ["command line too short: ! x"]
+    module = f"-m {RUN_MODULE} "
+    stray = run_line.replace(module, f"{module}stray ", 1)
+    assert stray != run_line
+    assert placeholder_problems(text.replace(run_line, stray)) == [
+        f"command line is not flag/value pairs: {stray}"
+    ]
+    odd = run_line + " --extra"
+    assert placeholder_problems(text.replace(run_line, odd)) == [
+        f"command line is not flag/value pairs: {odd}"
+    ]
+
+
+def test_each_placeholder_clause_is_load_bearing() -> None:
+    text = _text("RUN_PACKAGE.md")
+    retained_set = f"--retained-set {RETAINED_PARENT}/{RETAINED_LEAF}"
+    store = f"--store-root {STORE_ROOT}"
+    request = f"--request {INPUTS_DIR}/RUN_REQUEST.json"
+    assert (text.count(retained_set), text.count(store), text.count(request)) == (1, 1, 1)
+    assert placeholder_problems(text) == []
+    assert placeholder_problems(text.replace(RETAINED_LEAF, "other-leaf")) == [
+        f"fetch --out is {RETAINED_PARENT}/other-leaf"
+    ]
+    assert placeholder_problems(text.replace(store, f"{store}/x")) == [
+        f"run --store-root is {STORE_ROOT}/x"
+    ]
+    assert placeholder_problems(text.replace(retained_set, f"{retained_set}/x")) == [
+        "run --retained-set is not the fetch --out token"
+    ]
+    assert placeholder_problems(text + "\n<ABS NEW DIR>\n") == ["<ABS NEW DIR> present"]
+    shared = text.replace(request, f"--request {STORE_ROOT}/RUN_REQUEST.json")
+    assert placeholder_problems(shared) == [
+        f"placeholders not distinct: ['{RETAINED_PARENT}', '{STORE_ROOT}', '{STORE_ROOT}']"
+    ]
+    same = dict(COMMAND_SAMPLES)
+    same[STORE_ROOT] = same[RETAINED_PARENT]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(THIS, "COMMAND_SAMPLES", same)
+        assert placeholder_problems(text) == [
+            f"samples not distinct: ['{RETAINED_PARENT}', '{STORE_ROOT}', '{INPUTS_DIR}']"
+        ]
+    assert placeholder_problems(text) == []
+
+
+def test_each_base_statement_clause_is_load_bearing() -> None:
+    name = "CLAUDE_MD_AMENDMENT_DRAFT.md"
+    flat = _flat(_text(name))
+    assert base_statement_problems(name, flat) == []
+    assert base_statement_problems(name, flat.replace(BASE_STATEMENT, "")) == [
+        f"{name}: base statement missing"
+    ]
+    assert base_statement_problems(name, f"{flat} past byte 8091") == [f"{name}: bare byte offset"]

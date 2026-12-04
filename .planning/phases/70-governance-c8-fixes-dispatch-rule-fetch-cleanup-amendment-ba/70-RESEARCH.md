@@ -361,15 +361,15 @@ assert hashlib.sha256(data[:8091]).hexdigest() == BASE_SHA256 and len(data) >= 8
 | A4 | A blocked-cleanup leftover should be named on every refusal path, not only the rename path | Section 5 | Low: either reading satisfies RFIX-01 if tested; the plan must state its pick |
 | A5 | Each v6.7 plan's `<threat_model>` rows need named checks per CLAUDE.md; rows proposed below name them | Security Domain | Low |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Seam for all 16 requirements (SC1 wording) vs per-phase seams (D65-07).**
    - Known: ROADMAP SC1 says the rule states which existing files each v6.7 requirement may edit; v6.6 appended seams per phase by ruling.
    - Unclear: whether Phase 70 must pre-write seams for Phases 71-74.
-   - Recommendation: write Phase 70's real seam now; mark RDEBT/RPKG/RREG/RREC/RAMD/RRUN as "to be appended by ruling before that phase's first plan" and ask once at plan time (an agent reading, not a ruling).
-2. **CLAUDE.md in the never-edited set.** See Section 6 item 4. Recommend per-seam refusal plus the byte-prefix tests; ask once.
-3. **Extra frozen-by-record files** (Section 2). Recommend adding them to the rule's never-edited list; ask once, or record as an agent pick.
-4. **Leftover wording scope (A4).** Plan-time pick, stated in the plan.
+   - Recommendation: write Phase 70's real seam now; mark RDEBT/RPKG/RREG/RREC/RAMD/RRUN as "to be appended by ruling before that phase's first plan" and ask once at plan time (an agent reading, not a ruling). RESOLVED: R70-01 (70-PLAN-RULINGS.md).
+2. **CLAUDE.md in the never-edited set.** See Section 6 item 4. Recommend per-seam refusal plus the byte-prefix tests; ask once. RESOLVED: R70-02.
+3. **Extra frozen-by-record files** (Section 2). Recommend adding them to the rule's never-edited list; ask once, or record as an agent pick. RESOLVED: R70-03.
+4. **Leftover wording scope (A4).** Plan-time pick, stated in the plan. RESOLVED: plan-time agent pick in 70-03 (not a ruling).
 
 ## Environment Availability
 

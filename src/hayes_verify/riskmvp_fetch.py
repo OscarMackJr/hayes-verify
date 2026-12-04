@@ -23,8 +23,10 @@ Output (R68-03, R68-04, D68-10, D68-11). The six reads of the ruled order (the r
 commit, the tree, and the one workflow blob three times, once per workflow slot) are retained
 under a temp sibling `<out>.partial`, with the index and the materialised manifest in the exact
 layout the run service's retained-set verifier accepts; one rename then moves the complete set
-to `--out`. An existing `--out` is refused, and on any refusal the temp sibling is removed, so
-no partial set is left. Success prints `retained_set_directory: <out>` and
+to `--out`. An existing `--out` is refused, and on any refusal the temp sibling is removed, the
+removal retried over the rename waits (D70-03); if it is still present the refusal's detail
+names it (`leftover <path>`), and a later fetch refuses it with `temp sibling exists: <path>`
+(D70-04). Success prints `retained_set_directory: <out>` and
 `retained_set_sha256: <hex>`; a refusal prints `refusal: <CODE>` and, when it has one,
 `detail: <text>`.
 """
@@ -661,15 +663,18 @@ def load_base_manifest(fixture_directory: Path) -> dict:
     return base
 
 
-def _output_problem(out: Path) -> str | None:
-    """The refusal code for an unusable `--out`, else None (D68-10)."""
+def _output_problem(out: Path) -> tuple[str, str] | None:
+    """`(code, detail)` for an unusable `--out`, else None (D68-10). An existing temp sibling
+    `<out>.partial` is refused with a detail naming its path, `temp sibling exists: <path>`
+    (D70-04); the other refusals carry no detail."""
     out = Path(out)
     if os.path.lexists(out) or out.is_junction():
-        return FETCH_OUTPUT_EXISTS
+        return FETCH_OUTPUT_EXISTS, ""
     if not out.is_absolute() or not out.parent.is_dir():
-        return FETCH_OUTPUT_REFUSED
-    if os.path.lexists(out.with_name(out.name + TEMP_SUFFIX)):
-        return FETCH_OUTPUT_REFUSED
+        return FETCH_OUTPUT_REFUSED, ""
+    temp = out.with_name(out.name + TEMP_SUFFIX)
+    if os.path.lexists(temp):
+        return FETCH_OUTPUT_REFUSED, f"temp sibling exists: {temp}"
     return None
 
 
@@ -751,13 +756,41 @@ def _rename_into_place(temp: Path, out: Path) -> None:
     temp.rename(out)
 
 
+def _remove_temp(temp: Path) -> bool:
+    """Remove the temp sibling, True once it is gone (D70-03). A failed removal, on Windows
+    typically a scanner still holding a file, is retried after each wait of
+    `RENAME_RETRY_WAITS_SECONDS` through `_sleep` (eight attempts, about 3.6 s at most); no wait
+    when the first attempt succeeds. False if the temp sibling is still present afterwards."""
+    for wait in (*RENAME_RETRY_WAITS_SECONDS, None):
+        if not os.path.lexists(temp):
+            return True
+        try:
+            shutil.rmtree(temp)
+        except OSError:
+            pass
+        if not os.path.lexists(temp):
+            return True
+        if wait is not None:
+            _sleep(wait)
+    return False
+
+
+def _with_leftover(detail: str, temp: Path) -> str:
+    """`detail` with the path of a temp sibling the cleanup could not remove appended (D70-03)."""
+    if detail:
+        return f"{detail}; leftover {temp}"
+    return f"leftover {temp}"
+
+
 def fetch_retained_set(fetch: Fetch, base_manifest: dict, out: Path) -> str:
     """Fetch and write one retained set at `out` through the temp sibling and one rename, and
-    return its digest. On any exception the temp sibling is removed and nothing is left."""
+    return its digest. On any exception the temp sibling is removed, the removal retried over the
+    rename waits (D70-03); if it is still present the refusal's detail names it (`leftover
+    <path>`), and a later fetch refuses it with `temp sibling exists: <path>` (D70-04)."""
     out = Path(out)
     problem = _output_problem(out)
     if problem is not None:
-        raise FetchRefusedError(problem)
+        raise FetchRefusedError(problem[0], detail=problem[1])
     temp = out.with_name(out.name + TEMP_SUFFIX)
     try:
         temp.mkdir()
@@ -769,9 +802,21 @@ def fetch_retained_set(fetch: Fetch, base_manifest: dict, out: Path) -> str:
             _rename_into_place(temp, out)
         except OSError as exc:
             raise FetchRefusedError(FETCH_OUTPUT_REFUSED, detail="rename") from exc
-    finally:
-        if os.path.lexists(temp):
-            shutil.rmtree(temp, ignore_errors=True)
+    except FetchRefusedError as refusal:
+        if not _remove_temp(temp):
+            raise FetchRefusedError(
+                refusal.code, detail=_with_leftover(refusal.detail, temp)
+            ) from refusal
+        raise
+    except Exception as exc:
+        if not _remove_temp(temp):
+            raise FetchRefusedError(
+                FETCH_FAILED, detail=_with_leftover(type(exc).__name__, temp)
+            ) from exc
+        raise
+    except BaseException:
+        _remove_temp(temp)
+        raise
     return digest
 
 
@@ -815,7 +860,7 @@ def main(argv: list[str] | None = None) -> int:
         out, fixture_directory = arguments
         problem = _output_problem(out)
         if problem is not None:
-            raise FetchRefusedError(problem)
+            raise FetchRefusedError(problem[0], detail=problem[1])
         base_manifest = load_base_manifest(fixture_directory)
         token = os.environ.get(TOKEN_ENV_VAR_NAME)
         if not token:

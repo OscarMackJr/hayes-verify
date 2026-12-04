@@ -1,0 +1,500 @@
+"""Phase 70: the v6.7 run package names its amendment base and keeps its directories apart.
+
+* RFIX-02 / SC4 (R70-02): the committed first 8091 bytes of CLAUDE.md are the named base (sha256
+  0555b210...). The check never asserts that CLAUDE.md is exactly 8091 bytes, so the Phase 73
+  append keeps it green. The amendment draft and the walkthrough name the base by length and
+  sha256, and no doc states a bare byte offset (CR69-WR-03).
+* RFIX-03 / SC3 (D70-05, D70-06): the two `!` commands use distinct placeholders for the fetch's
+  `--out`, the run's `--store-root` and the inputs; the pair taken from the parsed commands is
+  refused when the run's `--retained-set` is not the fetch's `--out`, and when the store root and
+  the retained set overlap either way. Paths are absolute Windows paths compared with case and
+  separators normalised, lexically; nothing is resolved on disk (CR69-WR-04).
+* D70-02: the committed v66 package is read (never written) and fails the v67 checks.
+* Each refusal clause is load-bearing in memory: disarmed, its planted case is no longer refused.
+
+What this does not prove. Nothing here runs a fetch, a run or any network call, no credential is
+read, and the working-tree CLAUDE.md is never read (only committed blobs are).
+
+Reproduction (never a bare `python`, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_v67_run_package.py
+"""
+
+from __future__ import annotations
+
+import hashlib
+import ntpath
+import re
+import shlex
+import sys
+from pathlib import Path, PureWindowsPath
+from typing import Final
+
+import pytest
+import v6_closing_packet as packet46
+
+from hayes_verify import riskmvp_fetch as fetch
+from hayes_verify import run_service_entry as entry
+from hayes_verify import run_service_terminal as terminal
+
+THIS = sys.modules[__name__]
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+PACKAGE_DIR: Final[Path] = REPO_ROOT / "docs" / "v67_run_package"
+# Read only, through committed blobs (D70-02).
+V66_PACKAGE_DIR: Final[str] = "docs/v66_run_package"
+
+CLAUDE_BASE_LENGTH: Final[int] = 8091
+CLAUDE_BASE_SHA256: Final[str] = (
+    "0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2"
+)
+SWAP_COMMIT: Final[str] = ("e1d67fed21cc417f0e50e56e57eeae88c4d4c3f1")
+PRE_SWAP_COMMIT: Final[str] = ("1673c996d801602c33cd48438fcc0d44299df653")
+PRE_SWAP_LENGTH: Final[int] = 9477
+BASE_STATEMENT: Final[str] = (
+    "appended at the end of CLAUDE.md, whose committed base is "
+    f"{CLAUDE_BASE_LENGTH} bytes, sha256 `{CLAUDE_BASE_SHA256}`"
+)
+BARE_OFFSET: Final[str] = "past byte"
+BANNER: Final[str] = "**AGENT DRAFT -- NOT ADOPTED.**"
+NOT_PART_STATEMENT: Final[str] = "It is not part of CLAUDE.md"
+UNAMENDED_STATEMENT: Final[str] = "Until then CLAUDE.md § Scope governs unamended."
+UNBOUND_SLOTS: Final[tuple[str, str]] = (
+    "<OWNER APPROVAL as ruled>",
+    "<RUN AUTHORIZATION as ruled>",
+)
+WINDOW_NAMES: Final[tuple[str, str]] = ("window_end_utc", "window_start_utc")
+SYNTHETIC_IDS: Final[tuple[str, ...]] = (
+    "EMS-CTRL-030",
+    "EMS-CTRL-052",
+    "EMS-CTRL-062",
+    "EMS-CTRL-075",
+)
+R69_01_SENTENCE: Final[str] = (
+    "The assessment package (package.json) built by the run stays unlabelled; the label is "
+    "carried by this run package, the terminal record and the walkthrough (R69-01)."
+)
+RETAINED_LEAF: Final[str] = "retained-riskmvp-42aa362c"
+RETAINED_PARENT: Final[str] = "<ABS RETAINED PARENT>"
+STORE_ROOT: Final[str] = "<ABS STORE ROOT>"
+INPUTS_DIR: Final[str] = "<ABS INPUTS DIR>"
+# Fixed absolute samples, one distinct value per `<...>` placeholder of the two command lines.
+COMMAND_SAMPLES: Final[dict[str, str]] = {
+    RETAINED_PARENT: "C:/sample/v67-retained",
+    STORE_ROOT: "C:/sample/v67-store",
+    INPUTS_DIR: "C:/sample/v67-inputs",
+    "<YYYY-MM-DDTHH:MM:SSZ>": "2027-01-01T00:00:00Z",
+    "<40 hex of the Hayes commit>": "0" * 40,
+}
+# The v66 samples, copied from tests/test_v66_run_package.py, for the read-only v66 check.
+V66_COMMAND_SAMPLES: Final[dict[str, str]] = {
+    "<ABS NEW DIR>": "C:/sample/v66-run-store",
+    "<ABS>": "C:/sample/v66-run-inputs",
+    "<YYYY-MM-DDTHH:MM:SSZ>": "2027-01-01T00:00:00Z",
+    "<40 hex of the Hayes commit>": "0" * 40,
+}
+FETCH_MODULE: Final[str] = "hayes_verify.riskmvp_fetch"
+RUN_MODULE: Final[str] = "hayes_verify.run_service_entry"
+PARSERS: Final[dict[str, object]] = {
+    FETCH_MODULE: fetch._parse_arguments,
+    RUN_MODULE: entry._parse_arguments,
+}
+MISMATCH: Final[str] = "run --retained-set is not the fetch --out"
+OVERLAP: Final[str] = "store root and retained set overlap"
+# A `<...>` placeholder may hold spaces; it stays inside one token of the raw text.
+_RAW_TOKEN: Final[re.Pattern[str]] = re.compile(r"(?:<[^<>]*>|[^\s<])+")
+
+
+def _text(name: str) -> str:
+    return (PACKAGE_DIR / name).read_bytes().decode("utf-8")
+
+
+def _v66_text(name: str) -> str:
+    return packet46.blob_at(REPO_ROOT, "HEAD", f"{V66_PACKAGE_DIR}/{name}").decode("utf-8")
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+# --- RFIX-02: the CLAUDE.md base ---------------------------------------------------------------
+
+
+def _prefix_sha256(blob: bytes) -> str:
+    return hashlib.sha256(blob[:CLAUDE_BASE_LENGTH]).hexdigest()
+
+
+def claude_base_problems(blob: bytes) -> list[str]:
+    """Each way the committed CLAUDE.md fails to start with the named base. Bytes appended after
+    the base are allowed (Phase 73)."""
+    if len(blob) < CLAUDE_BASE_LENGTH:
+        return [f"CLAUDE.md: {len(blob)} bytes, the base needs {CLAUDE_BASE_LENGTH}"]
+    if _prefix_sha256(blob) != CLAUDE_BASE_SHA256:
+        return [f"CLAUDE.md: the first {CLAUDE_BASE_LENGTH} bytes are not the named base"]
+    return []
+
+
+def base_statement_problems(name: str, text: str) -> list[str]:
+    """Each way `text` fails to name the base by length and sha256, or states a bare offset."""
+    flat = _flat(text)
+    problems = []
+    if BASE_STATEMENT not in flat:
+        problems.append(f"{name}: base statement missing")
+    if BARE_OFFSET in flat:
+        problems.append(f"{name}: bare byte offset")
+    return problems
+
+
+# --- RFIX-03: the two commands and the pair ----------------------------------------------------
+
+
+def _command_lines(text: str) -> list[str]:
+    return [line.rstrip("\r") for line in text.split("\n") if line.startswith("! ")]
+
+
+def _parse_commands(text: str, samples: dict[str, str]) -> tuple[dict[str, object], list[str]]:
+    """Module -> real parser result for each `!` line, and the problems found (copied from the
+    v66 `command_problems`)."""
+    parsed: dict[str, object] = {}
+    problems = []
+    modules = []
+    for line in _command_lines(text):
+        for placeholder, sample in samples.items():
+            line = line.replace(placeholder, sample)
+        argv = shlex.split(line[2:], posix=True)
+        if argv[:2] != ["./.venv/Scripts/python.exe", "-m"] or len(argv) < 3:
+            problems.append(f"not a venv `-m` command: {line}")
+            continue
+        module = argv[2]
+        modules.append(module)
+        parser = PARSERS.get(module)
+        if parser is None:
+            problems.append(f"unknown module: {module}")
+            continue
+        result = parser(argv[3:])
+        if result is None:
+            problems.append(f"does not parse: {module}")
+        else:
+            parsed[module] = result
+    if sorted(modules) != sorted(PARSERS):
+        problems.append(f"command modules are {modules}")
+    return parsed, problems
+
+
+def parsed_commands(text: str, samples: dict[str, str]) -> dict[str, object]:
+    return _parse_commands(text, samples)[0]
+
+
+def command_problems(text: str, samples: dict[str, str]) -> list[str]:
+    return _parse_commands(text, samples)[1]
+
+
+def _normalised(path: str) -> PureWindowsPath:
+    """Case and separators normalised, lexically; nothing is resolved on disk (D70-06)."""
+    return PureWindowsPath(ntpath.normcase(ntpath.normpath(path)))
+
+
+def _absolute(path: str) -> bool:
+    """A drive and a root (or UNC); `ntpath.isabs` differs across 3.12 and 3.13."""
+    return PureWindowsPath(path).is_absolute()
+
+
+def retained_set_mismatch(fetch_out: str, retained_set: str) -> bool:
+    return _normalised(fetch_out) != _normalised(retained_set)
+
+
+def paths_overlap(a: str, b: str) -> bool:
+    """One path is at or under the other, component-wise."""
+    first, second = _normalised(a).parts, _normalised(b).parts
+    return first[: len(second)] == second or second[: len(first)] == first
+
+
+def pair_problems(fetch_out: str, store_root: str, retained_set: str) -> list[str]:
+    """Each way the fetch output, the run store root and the run retained set break D70-05."""
+    problems = [
+        f"not absolute: {path}"
+        for path in (fetch_out, store_root, retained_set)
+        if not _absolute(path)
+    ]
+    if problems:
+        return problems
+    if retained_set_mismatch(fetch_out, retained_set):
+        problems.append(MISMATCH)
+    if paths_overlap(store_root, retained_set):
+        problems.append(OVERLAP)
+    return problems
+
+
+def package_pair_problems(text: str, samples: dict[str, str]) -> list[str]:
+    """`pair_problems` over the values the real parsers return, never over raw text."""
+    parsed = parsed_commands(text, samples)
+    fetched, run = parsed.get(FETCH_MODULE), parsed.get(RUN_MODULE)
+    if fetched is None or run is None:
+        return ["the fetch or the run command does not parse"]
+    if "retained_set" not in run:
+        return ["run --retained-set missing"]
+    out, _fixture_dir = fetched
+    return pair_problems(str(out), run["store_root"], run["retained_set"])
+
+
+def _flag_tokens(line: str) -> dict[str, str]:
+    tokens = _RAW_TOKEN.findall(line[2:])
+    return dict(zip(tokens[3::2], tokens[4::2], strict=False))
+
+
+def _placeholder_of(token: str) -> str:
+    return token[: token.index(">") + 1] if token.startswith("<") and ">" in token else ""
+
+
+def placeholder_problems(text: str) -> list[str]:
+    """Each way the raw command lines fail to keep `--out`, `--store-root` and the inputs on
+    distinct placeholders, with `--retained-set` the fetch's `--out` (D70-05)."""
+    lines = {_RAW_TOKEN.findall(line[2:])[2]: line for line in _command_lines(text)}
+    if set(lines) != {FETCH_MODULE, RUN_MODULE}:
+        return [f"command modules are {sorted(lines)}"]
+    fetch_flags, run_flags = _flag_tokens(lines[FETCH_MODULE]), _flag_tokens(lines[RUN_MODULE])
+    out = fetch_flags.get("--out", "")
+    problems = []
+    if out != f"{RETAINED_PARENT}/{RETAINED_LEAF}":
+        problems.append(f"fetch --out is {out}")
+    if run_flags.get("--store-root") != STORE_ROOT:
+        problems.append(f"run --store-root is {run_flags.get('--store-root')}")
+    if run_flags.get("--retained-set") != out:
+        problems.append("run --retained-set is not the fetch --out token")
+    if "<ABS NEW DIR>" in text:
+        problems.append("<ABS NEW DIR> present")
+    names = [
+        _placeholder_of(out),
+        _placeholder_of(run_flags.get("--store-root", "")),
+        _placeholder_of(run_flags.get("--request", "")),
+    ]
+    if len(set(names)) != 3 or "" in names:
+        problems.append(f"placeholders not distinct: {names}")
+    elif len({COMMAND_SAMPLES.get(name) for name in names} - {None}) != 3:
+        problems.append(f"samples not distinct: {names}")
+    return problems
+
+
+def label_problems(
+    name: str, text: str, label: str = terminal.SYNTHETIC_CONTROLS_LABEL
+) -> list[str]:
+    """Each way `text` (named `name`) fails to carry a label naming the four controls synthetic."""
+    problems = [f"{name}: label lacks {cid}" for cid in SYNTHETIC_IDS if cid not in label]
+    if "synthetic" not in label:
+        problems.append(f"{name}: label lacks the word synthetic")
+    if label not in text:
+        problems.append(f"{name}: label not carried verbatim")
+    return problems
+
+
+# --- load-bearing scaffolding ------------------------------------------------------------------
+
+
+def _assert_load_bearing(capsys, name: str, helper, attribute: str, replacement) -> None:
+    """Armed green, disarmed AssertionError, restored green; all in memory."""
+    original = getattr(THIS, attribute)
+    helper()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(THIS, attribute, replacement)
+        with pytest.raises(AssertionError):
+            helper()
+    assert getattr(THIS, attribute) is original
+    with capsys.disabled():
+        print(f"\nRED {name} AssertionError")
+    helper()
+
+
+def _swap_blob() -> bytes:
+    return packet46.blob_at(REPO_ROOT, SWAP_COMMIT, "CLAUDE.md")
+
+
+def _assert_planted_bases_refused(base: bytes) -> None:
+    assert claude_base_problems(base) == []
+    for offset in (100, CLAUDE_BASE_LENGTH - 1):
+        flipped = base[:offset] + bytes([base[offset] ^ 0x01]) + base[offset + 1 :]
+        assert claude_base_problems(flipped) != [], offset
+    assert claude_base_problems(base[: CLAUDE_BASE_LENGTH - 1]) != []
+    assert claude_base_problems(base + b"appended\n") == []
+
+
+def _assert_planted_base_statements_refused() -> None:
+    name = "CLAUDE_MD_AMENDMENT_DRAFT.md"
+    flat = _flat(_text(name))
+    assert BASE_STATEMENT in flat
+    planted = flat.replace(BASE_STATEMENT, "appended to CLAUDE.md past byte 8091")
+    assert base_statement_problems(name, planted) == [
+        f"{name}: base statement missing",
+        f"{name}: bare byte offset",
+    ]
+    v66 = _v66_text(name)
+    assert base_statement_problems("v66", v66) == [
+        "v66: base statement missing",
+        "v66: bare byte offset",
+    ]
+
+
+def _planted_mismatch_text() -> str:
+    text = _text("RUN_PACKAGE.md")
+    good = f"--retained-set {RETAINED_PARENT}/{RETAINED_LEAF}"
+    assert text.count(good) == 1
+    return text.replace(good, f"--retained-set {INPUTS_DIR}/{RETAINED_LEAF}")
+
+
+def _assert_planted_mismatch_refused() -> None:
+    assert package_pair_problems(_planted_mismatch_text(), COMMAND_SAMPLES) == [MISMATCH]
+    assert pair_problems("C:/a/out", "C:/b", "C:/a/other") == [MISMATCH]
+
+
+OVERLAP_CASES: Final[tuple[tuple[str, str], ...]] = (
+    ("C:/sample/r/retained", "C:/sample/r/retained"),
+    ("C:/sample/r", "C:/sample/r/retained"),
+    ("C:/sample/r/retained/inner", "C:/sample/r/retained"),
+    ("c:\\SAMPLE\\r", "C:/sample/r/retained"),
+)
+
+
+def _assert_planted_overlaps_refused() -> None:
+    for store_root, retained in OVERLAP_CASES:
+        assert pair_problems(retained, store_root, retained) == [OVERLAP], store_root
+    assert package_pair_problems(_v66_text("RUN_PACKAGE.md"), V66_COMMAND_SAMPLES) == [OVERLAP]
+
+
+# --- tests -------------------------------------------------------------------------------------
+
+
+def test_the_committed_claude_md_prefix_is_the_named_base() -> None:
+    assert claude_base_problems(packet46.blob_at(REPO_ROOT, "HEAD", "CLAUDE.md")) == []
+    swap = _swap_blob()
+    assert len(swap) == CLAUDE_BASE_LENGTH
+    assert hashlib.sha256(swap).hexdigest() == CLAUDE_BASE_SHA256
+    pre_swap = packet46.blob_at(REPO_ROOT, PRE_SWAP_COMMIT, "CLAUDE.md")
+    assert len(pre_swap) == PRE_SWAP_LENGTH
+    assert claude_base_problems(pre_swap) == [
+        f"CLAUDE.md: the first {CLAUDE_BASE_LENGTH} bytes are not the named base"
+    ]
+
+
+def test_the_claude_md_base_check_is_load_bearing(capsys) -> None:
+    base = _swap_blob()
+    _assert_load_bearing(
+        capsys,
+        "test_the_claude_md_base_check_is_load_bearing",
+        lambda: _assert_planted_bases_refused(base),
+        "_prefix_sha256",
+        lambda _blob: CLAUDE_BASE_SHA256,
+    )
+
+
+def test_the_amendment_draft_and_walkthrough_name_the_base_by_length_and_sha256() -> None:
+    for name in ("CLAUDE_MD_AMENDMENT_DRAFT.md", "WALKTHROUGH.md"):
+        assert base_statement_problems(name, _text(name)) == [], name
+    assert BARE_OFFSET not in _flat(_text("RUN_PACKAGE.md"))
+
+
+def test_the_base_statement_check_is_load_bearing(capsys) -> None:
+    _assert_load_bearing(
+        capsys,
+        "test_the_base_statement_check_is_load_bearing",
+        _assert_planted_base_statements_refused,
+        "base_statement_problems",
+        lambda *_: [],
+    )
+
+
+def test_the_amendment_draft_is_not_adopted() -> None:
+    text = _text("CLAUDE_MD_AMENDMENT_DRAFT.md")
+    assert text.split("\n")[0].rstrip("\r") == BANNER
+    flat = _flat(text)
+    for statement in (NOT_PART_STATEMENT, BASE_STATEMENT, UNAMENDED_STATEMENT, *UNBOUND_SLOTS):
+        assert statement in flat, statement
+    for name in WINDOW_NAMES:
+        assert name not in text, name
+    instants = [
+        word
+        for word in text.split()
+        if len(word.strip("`\",.")) == 20 and word.strip("`\",.")[10::9] == "TZ"
+    ]
+    assert instants == []
+    assert "docs/v67_run_package/RUN_PACKAGE.md" in text
+    assert "RSA-" not in text
+
+
+def test_the_fetch_and_run_commands_parse_under_the_real_argument_parsers() -> None:
+    text = _text("RUN_PACKAGE.md")
+    assert command_problems(text, COMMAND_SAMPLES) == []
+    assert sum(line.startswith("! ") for line in text.split("\n")) == 2
+
+
+def test_the_commands_use_distinct_placeholders_for_out_store_root_and_retained_set() -> None:
+    text = _text("RUN_PACKAGE.md")
+    assert placeholder_problems(text) == []
+    assert len(set(COMMAND_SAMPLES.values())) == len(COMMAND_SAMPLES)
+    assert placeholder_problems(text.replace(STORE_ROOT, RETAINED_PARENT)) != []
+
+
+def test_the_pair_is_refused_when_the_retained_set_is_not_the_fetch_out() -> None:
+    assert package_pair_problems(_text("RUN_PACKAGE.md"), COMMAND_SAMPLES) == []
+    assert package_pair_problems(_planted_mismatch_text(), COMMAND_SAMPLES) == [MISMATCH]
+    assert retained_set_mismatch("C:/S/x", "c:\\s\\x") is False
+    assert pair_problems("C:/S/x", "C:/T", "c:\\s\\x") == []
+    for relative in ("x/y", "/x", "C:x"):
+        assert pair_problems("C:/a/out", "C:/b", relative) == [
+            f"not absolute: {relative}"
+        ], relative
+
+
+def test_the_pair_is_refused_when_the_store_root_and_retained_set_overlap() -> None:
+    for store_root, retained in OVERLAP_CASES:
+        assert pair_problems(retained, store_root, retained) == [OVERLAP], store_root
+    assert pair_problems("C:/sample/a/b", "C:/sample/ab", "C:/sample/a/b") == []
+    assert paths_overlap("C:/sample/ab", "C:/sample/a/b") is False
+
+
+def test_the_retained_set_clause_is_load_bearing(capsys) -> None:
+    _assert_load_bearing(
+        capsys,
+        "test_the_retained_set_clause_is_load_bearing",
+        _assert_planted_mismatch_refused,
+        "retained_set_mismatch",
+        lambda *_: False,
+    )
+
+
+def test_the_overlap_clause_is_load_bearing(capsys) -> None:
+    _assert_load_bearing(
+        capsys,
+        "test_the_overlap_clause_is_load_bearing",
+        _assert_planted_overlaps_refused,
+        "paths_overlap",
+        lambda *_: False,
+    )
+
+
+def test_the_v66_package_fails_the_v67_checks() -> None:
+    v66_run_package = _v66_text("RUN_PACKAGE.md")
+    assert package_pair_problems(v66_run_package, V66_COMMAND_SAMPLES) == [OVERLAP]
+    assert placeholder_problems(v66_run_package) != []
+    assert base_statement_problems("WALKTHROUGH.md", _v66_text("WALKTHROUGH.md")) != []
+
+
+def test_each_output_labels_controls_030_052_062_075_synthetic() -> None:
+    for name in ("RUN_PACKAGE.md", "WALKTHROUGH.md"):
+        assert label_problems(name, _text(name)) == [], name
+
+
+def test_the_label_check_is_load_bearing() -> None:
+    label = terminal.SYNTHETIC_CONTROLS_LABEL
+    for name in ("RUN_PACKAGE.md", "WALKTHROUGH.md"):
+        text = _text(name)
+        assert label in text, name
+        assert label_problems(name, text.replace(label, "")) == [
+            f"{name}: label not carried verbatim"
+        ]
+        for cid in SYNTHETIC_IDS:
+            short = label.replace(cid, "EMS-CTRL-999")
+            assert label_problems(name, text.replace(label, short), short) == [
+                f"{name}: label lacks {cid}"
+            ], cid
+
+
+def test_the_run_package_states_the_assessment_package_stays_unlabelled() -> None:
+    assert R69_01_SENTENCE in _text("RUN_PACKAGE.md")

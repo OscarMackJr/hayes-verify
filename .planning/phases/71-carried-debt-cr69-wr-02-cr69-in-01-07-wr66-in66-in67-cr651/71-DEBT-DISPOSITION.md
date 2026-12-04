@@ -58,4 +58,41 @@ and no agent closes an item (D71-08).
 
 ## Verification
 
-Filled by plan 71-09.
+Filled by plan 71-09 (Task 2, T-71-20). No table row above was changed.
+
+Script: `C:\Users\OMack\AppData\Local\Temp\claude\s\221658000099\scratchpad\p71\71-09-disposition.py`, run as
+`PYTHONUTF8=1 ./.venv/Scripts/python.exe -B <script> <scratch dir>` from the repository root at f71c35e436. It
+parses the table (47 rows, 47 distinct ids); for each `fix` row checks every backticked `test_...` name (any
+`[param]` stripped) is a `def <name>(` in a Phase 71 test file (the named file where the cell names one) and every
+`[param]` is in the fresh `--collect-only -q` output of plan 71-09 Task 1; runs a named grep for the edit-only rows
+WR66-03, CR651-I2, IN67-03, CR70-IN-07, CR69-IN-01 and for the non-test edits of WR66-09, CR651-W1, CR651R3-I1,
+CR70-IN-01, IN67-05; checks every cited `R71-NN` is a heading of 71-PLAN-RULINGS.md, every `D71-NN` an id in
+71-CONTEXT.md, and `R67-05` cited there; checks each carry/close row's Plan cell is `none`, names no test, and is
+named by no Phase 71 commit outside `.planning/`; checks WR66-05 names 18 branch plants and
+`tests/test_v66_ruled_reds.py` collects exactly the 18 branch ids of 71-05 Task 1 (plus the 9 item ids) under
+`test_each_review_branch_is_load_bearing`; checks WR66-11 cites R71-16 and both its tests exist.
+
+Output, verbatim:
+
+```
+ROWS 47
+PROBLEMS 0
+```
+
+Negative control (`71-09-disposition-control.py`, same directory): over a scratch copy with one bogus test name
+(CR70-IN-05), one unknown ruling id (IN66-02 `R71-99`) and one carry row given a plan (IN66-03 `71-01`), the script
+printed `PROBLEMS 4` (the three plants, plus CR70-IN-05 left naming no test).
+
+Phase 71 commits (from the eight SUMMARY files):
+
+- 71-01: C71-OVL 56c5ded5ee (lint follow-up 77aaee3362), C71-I1 496da4c1fb
+- 71-02: C71-DISP 81a546f445, C71-PKG aa803206ae, C71-DOCS d39a88d243
+- 71-03: C71-FETCH 2caea8aed2
+- 71-04: C71-GATE 17a0b90e94
+- 71-05: C71-RED 6ad178c4dd
+- 71-06: C71-REPIN 2b41fad84a, C71-NAMES 17677caf77
+- 71-07: C71-DEMO a75b2b31d7, C71-W11 0002a3a038
+- 71-08: C71-REGEN b66ce0136e
+- 71-09: C71-SHARDS f71c35e436
+
+Execute-time rulings cited: R71-E1 (39eaf0695f), R71-E2 (ab56c95838), both in 71-RULINGS-EXECUTE.md.

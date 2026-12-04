@@ -188,6 +188,18 @@ ADMISSION_CHAIN: Final[tuple[tuple[str, str, str], ...]] = (
     # R67-03 (SC3, D67-04): 67-07's hand edit of the entry-sources seam module (C67-T).
     (ENTRY_SOURCES, "2df4ee02fc04ecf97077fd3e32cb17fee1e8fe35", "R67-03"),
 )
+# CR651-W1: the rulings file in which each ADMISSION_CHAIN ruling id must be a `##`/`###`
+# heading (read at HEAD); a new row adds its ruling here.
+RULING_FILES: Final[dict[str, str]] = {
+    "R65-01": (
+        ".planning/phases/65-governance-baseline-carried-debt-dispatch-rule-finish-seal-s"
+        "/65-PLAN-RULINGS.md"
+    ),
+    "R65.1-E4": (
+        ".planning/phases/65.1-close-gap-regen-pin-and-cr65-w1-w2-inserted/65.1-RULINGS-EXECUTE.md"
+    ),
+    "R67-03": PH67 + "/67-PLAN-RULINGS.md",
+}
 
 # The 22 question ids in the 64-01 § Common order, their kinds, closed label sets, admitting label.
 QUESTION_KINDS: Final[dict[str, str]] = {
@@ -1377,18 +1389,65 @@ def expected_tree(admitted: set, fresh: dict, table: dict) -> dict[str, bytes | 
     }
 
 
+def _is_ruling_heading(ruling: str) -> bool:
+    """CR651-W1: `ruling` is in RULING_FILES and a `##` or `###` heading of that file at HEAD."""
+    named = RULING_FILES.get(ruling)
+    data = None if named is None else _blob("HEAD", named)
+    if data is None:
+        return False
+    heading = rf"^#{{2,3}} {re.escape(ruling)}\b"
+    return re.search(heading, data.decode("utf-8"), re.MULTILINE) is not None
+
+
+# IN67-01, CR651-W2 (R71-11, R71-12): the two shapes a disarmed-chain problem takes after its
+# path, instead of absolute sizes and hash prefixes.
+CHAIN_PROBLEM_SHAPES: Final[tuple[str, ...]] = (
+    r"before X\d\d it is not its START_COMMIT_67 bytes",
+    r"\d+ B sha256 [0-9a-f]{16} is not \d+ B sha256 [0-9a-f]{16}",
+)
+
+
+def chain_shape_problems(problems: list[str], rows: tuple) -> list[str]:
+    """IN67-01, CR651-W2 (R71-11, R71-12): one named problem per violation of the structure of
+    the problem list a disarmed chain gives: every problem starts with a chain path and ": ",
+    then takes one of CHAIN_PROBLEM_SHAPES; every chain path is named by at least one problem."""
+    paths = list(dict.fromkeys(row[0] for row in rows))
+    named: set[str] = set()
+    found: list[str] = []
+    for problem in problems:
+        path = next((p for p in paths if problem.startswith(f"{p}: ")), None)
+        if path is None:
+            found.append(f"{problem!r} names no chain path")
+            continue
+        named.add(path)
+        rest = problem[len(path) + 2 :]
+        if not any(re.fullmatch(shape, rest) for shape in CHAIN_PROBLEM_SHAPES):
+            found.append(f"{problem!r} takes none of the chain problem shapes")
+    found.extend(f"{path}: no problem names this chain path" for path in paths if path not in named)
+    return found
+
+
 def admission_chain(expected: dict, rows: tuple) -> tuple[dict, list[str]]:
     """D65.1-01: `expected` with each ruled row's bytes carried in, oldest row first, and one
-    problem per row that has no full commit hash or ruling id, names a path that is not a
-    candidate, or whose parent bytes are not the bytes before it (the previous row's, else the
-    expected tree's). A path without a row keeps its expected bytes."""
+    problem per row that has no full commit hash or ruling id, whose commit is not an ancestor of
+    HEAD or whose ruling id is not a heading of its RULING_FILES file (CR651-W1), names a path
+    that is not a candidate, or whose parent bytes are not the bytes before it (the previous
+    row's, else the expected tree's). A path without a row keeps its expected bytes."""
     chained = dict(expected)
     previous: dict[str, bytes | None] = {}
     problems: list[str] = []
+    ancestors = set(_git("rev-list", "HEAD").stdout.decode().split())
     for path, commit, ruling in rows:
         hashed = re.fullmatch(r"[0-9a-f]{40}", commit) is not None
         if not hashed or re.fullmatch(r"R[0-9]+(?:\.[0-9]+)?-E?[0-9]+", ruling) is None:
             problems.append(f"{path}: row {ruling} has no full commit hash or no ruling id")
+            continue
+        if commit not in ancestors:
+            problems.append(f"{path}: row {ruling} commit is not an ancestor of HEAD")
+            continue
+        if not _is_ruling_heading(ruling):
+            named = RULING_FILES.get(ruling, "any file of RULING_FILES")
+            problems.append(f"{path}: row {ruling} is not a heading of {named}")
             continue
         if path not in expected:
             problems.append(f"{path}: row {ruling} names a path that is not a candidate")
@@ -2446,6 +2505,7 @@ def _ruled_lines_67() -> dict[tuple[str, int], str]:
     committed record with its re-ask record, and the committed table); {} while either is
     absent."""
     record, raw = committed_67()
+    # IN67-05: kept on purpose; it serves helper callers with absent records.
     if record is None or raw is None:
         return {}
     admitted = reasked_67(record, *committed_reask_67())[0]
@@ -2584,12 +2644,20 @@ def emit_69_bytes(fresh: dict) -> bytes:
     return (json.dumps(phase_69_table(fresh), indent=2, sort_keys=True) + "\n").encode("utf-8")
 
 
+def _entry_69(qid: str, kind: str, entry_: object, keys: tuple[str, ...]) -> dict:
+    """CR69-IN-06: `entry_` when it is a dict holding every key of `keys`, else TableError naming
+    the question (never a KeyError or TypeError from the read that follows)."""
+    if not isinstance(entry_, dict) or any(key not in entry_ for key in keys):
+        raise TableError(f"question {qid!r} has a malformed {kind} entry")
+    return entry_
+
+
 def edits_table_69(raw: bytes) -> dict:
     """{Y id: {"path", "edits", "overlay", "whole"}} from EDITS_TABLE_69 bytes (each edit and
     overlay entry given its path; `overlay` [] when absent, R69-05); TableError unless version 1
     at START_COMMIT_69 with every question a `file` question of its own id's path, or for an
     overlay on a whole question; NoOpEdit for an edit, overlay entry or whole entry that changes
-    nothing."""
+    nothing; TableError for a malformed one (CR69-IN-06)."""
     try:
         document = json.loads(raw.decode("utf-8"))
         questions = dict(document["questions"])
@@ -2602,14 +2670,22 @@ def edits_table_69(raw: bytes) -> dict:
         path = PATH_OF_69.get(qid)
         if path is None or question.get("path") != path or question.get("kind") != "file":
             raise TableError(f"question {qid!r} is not the Phase 69 file question of its path")
-        edits = [{**edit, "path": path} for edit in question.get("edits") or []]
+        edits = [
+            {**_entry_69(qid, "edit", edit, ("line", "old", "new")), "path": path}
+            for edit in question.get("edits") or []
+        ]
         for edit in edits:
             if edit["new"] == edit["old"]:
                 raise NoOpEdit(f"{qid}: {path}:{edit['line']} has new == old")
         whole = question.get("whole")
+        if whole is not None:
+            _entry_69(qid, "whole", whole, ("old_sha256", "new_sha256"))
         if whole is not None and whole["new_sha256"] == whole["old_sha256"]:
             raise NoOpEdit(f"{qid}: whole entry {path} has new_sha256 == old_sha256")
-        overlay = [{**entry_, "path": path} for entry_ in question.get("overlay") or []]
+        overlay = [
+            {**_entry_69(qid, "overlay", entry_, ("line", "old", "new")), "path": path}
+            for entry_ in question.get("overlay") or []
+        ]
         if overlay and whole is not None:
             raise TableError(f"question {qid!r} carries an overlay on a whole entry")
         for entry_ in overlay:
@@ -3400,35 +3476,28 @@ def test_two_regenerations_are_byte_identical(regenerations: tuple[dict, dict]) 
 
 def test_every_admitted_output_equals_a_fresh_regeneration(fresh: dict) -> None:
     assert admitted_tree_problems(fresh, ADMISSION_CHAIN) == []
-    admitted, table = committed_admission()
-    expected = expected_tree(admitted, fresh, table)
-    if not admitted:
-        assert expected == {path: start_bytes(path) for path in expected}
-        assert expected[NEWGOLD] is None
+    # IN67-05: the committed record admits ids, so the former not-admitted branch was dead.
+    admitted, _table = committed_admission()
+    assert admitted
 
 
 def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> None:
     """D65.1-01 CHAINLEG: dropping the R65-01 row in memory reproduces the G1 byte-pin failure;
-    a duplicated, a non-candidate and a short-hash row each give their named problem."""
+    a duplicated, a non-candidate, a short-hash, a non-ancestor and an unruled row each give their
+    named problem (CR651-W1). IN67-01, CR651-W2 (R71-11, R71-12): structural, no absolute sizes
+    or hash prefixes; the chain reproduces its admitted blobs in history order."""
     edc = "edc3132a4cf3f72e786fcfb09cc9fa42fb83ed9e"
     named = "5d681a0817860c82775469376aec2196f809d400"
+    chain = ADMISSION_CHAIN
     disarm = pytest.MonkeyPatch()
     disarm.setattr(sys.modules[__name__], "ADMISSION_CHAIN", ())
     disarm.setattr(sys.modules[__name__], "committed_69", lambda: (None, None))
     disarm.setattr(sys.modules[__name__], "_tree_bytes", start_bytes_69)
     try:
-        # X67-13: the disarmed problem list itself, re-measured on the --apply67 tree.
+        # X67-13: the disarmed problem list itself, on the --apply67 tree; its structure, not
+        # its sizes and hashes (IN67-01, CR651-W2; R71-11, R71-12).
         disarmed = admitted_tree_problems(fresh, ADMISSION_CHAIN)
-        assert disarmed == [
-            f"{CRASH}: before X07 it is not its START_COMMIT_67 bytes",
-            f"{LEDGER}: before X13 it is not its START_COMMIT_67 bytes",
-            f"{CRASH}: 420671 B sha256 d4f7bdc7fd15236b is not 419580 B sha256 78cc8cd01e1a7c9b",
-            (
-                f"{ENTRY_SOURCES}: 26902 B sha256 85cdad00d7361c2f"
-                " is not 30924 B sha256 1c788bf285a877ee"
-            ),
-            f"{LEDGER}: 26466 B sha256 5799463e95b3a794 is not 26368 B sha256 e5772604eff339eb",
-        ]
+        assert disarmed and chain_shape_problems(disarmed, chain) == [], disarmed
         with pytest.raises(AssertionError):
             test_every_admitted_output_equals_a_fresh_regeneration(fresh)
     finally:
@@ -3439,13 +3508,18 @@ def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> No
     assert admission_chain(expected, ()) == (expected, [])
     chained, problems = admission_chain(expected, ADMISSION_CHAIN)
     assert problems == []
-    # R65.1-04: the R65.1-E4 ledger row is the chain's second admitted path; R67-03 the third.
+    # R65.1-04: the admitted paths are exactly the chain's paths (R71-12: no literal set).
     assert {path for path in expected if chained[path] != expected[path]} == {
-        CRASH,
-        LEDGER,
-        ENTRY_SOURCES,
+        row[0] for row in ADMISSION_CHAIN
     }
     assert chained[ENTRY_SOURCES] == _blob(ADMISSION_CHAIN[2][1], ENTRY_SOURCES)
+    # R71-12: each path's last chained row reproduces its admitted blob.
+    for path, commit in {path: commit for path, commit, _ruling in ADMISSION_CHAIN}.items():
+        assert chained[path] == _blob(commit, path), path
+    # R71-12: the chain is in history order (strictly increasing in rev-list --reverse HEAD).
+    history = _git("rev-list", "--reverse", "HEAD").stdout.decode().split()
+    indices = [history.index(commit) for _path, commit, _ruling in ADMISSION_CHAIN]
+    assert all(first < second for first, second in itertools.pairwise(indices)), indices
     assert expected[CRASH] == _blob(named, CRASH) == _blob(f"{edc}~1", CRASH)
     assert chained[CRASH] == _blob(edc, CRASH)
     # X67-14, R69-06: the frozen Phase 67 tree's crash matrix (START_COMMIT_69) is the Phase 67
@@ -3455,21 +3529,12 @@ def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> No
     assert start_bytes_69(CRASH) == stepped[CRASH]
     assert start_bytes_69(CRASH) != chained[CRASH]
     assert frozen_67_step(chained)[0][CRASH] == stepped[CRASH]
-    duplicate = ADMISSION_CHAIN + ADMISSION_CHAIN
-    assert admission_chain(expected, duplicate)[1] == [
-        (
-            f"{CRASH}: row R65-01 parent 419580 B sha256 78cc8cd01e1a7c9b"
-            " is not 420671 B sha256 3b472071a99952a5"
-        ),
-        (
-            f"{LEDGER}: row R65.1-E4 parent 26368 B sha256 e5772604eff339eb"
-            " is not 26466 B sha256 1da9edb5f23e3664"
-        ),
-        (
-            f"{ENTRY_SOURCES}: row R67-03 parent 30924 B sha256 1c788bf285a877ee"
-            " is not 26902 B sha256 85cdad00d7361c2f"
-        ),
-    ]
+    # IN67-01, CR651-W2: a duplicated chain gives one parent problem per row, in chain order.
+    duplicated = admission_chain(expected, ADMISSION_CHAIN + ADMISSION_CHAIN)[1]
+    assert len(duplicated) == len(ADMISSION_CHAIN), duplicated
+    for problem, (path, _commit, ruling) in zip(duplicated, ADMISSION_CHAIN, strict=True):
+        shape = rf"{re.escape(path)}: row {re.escape(ruling)} parent .* is not .*"
+        assert re.fullmatch(shape, problem), problem
     gates = "tests/test_run_service_entry_gates.py"
     assert admission_chain(expected, ((gates, edc, "R65-01"),))[1] == [
         f"{gates}: row R65-01 names a path that is not a candidate"
@@ -3477,6 +3542,55 @@ def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> No
     assert admission_chain(expected, ((CRASH, "edc3132a4c", "R65-01"),))[1] == [
         f"{CRASH}: row R65-01 has no full commit hash or no ruling id"
     ]
+    # CR651-W1: a well-formed commit off HEAD's history is refused before any blob is read.
+    module = sys.modules[__name__]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(module, "_blob", lambda *_a: pytest.fail("_blob was called"))
+        assert admission_chain(expected, ((CRASH, "a" * 40, "R65-01"),))[1] == [
+            f"{CRASH}: row R65-01 commit is not an ancestor of HEAD"
+        ]
+    # CR651-W1: a ruling id that is not a heading of its rulings file, mapped or unmapped.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(RULING_FILES, "R65-99", RULING_FILES["R65-01"])
+        assert admission_chain(expected, ((CRASH, edc, "R65-99"),))[1] == [
+            f"{CRASH}: row R65-99 is not a heading of {RULING_FILES['R65-01']}"
+        ]
+    assert admission_chain(expected, ((CRASH, edc, "R65-98"),))[1] == [
+        f"{CRASH}: row R65-98 is not a heading of any file of RULING_FILES"
+    ]
+
+
+def _assert_chain_shape_refuses(planted_sets: list[tuple[list[str], str]]) -> None:
+    """Each planted problem list gives exactly one chain-shape problem, naming its path."""
+    for planted, named in planted_sets:
+        found = chain_shape_problems(planted, ADMISSION_CHAIN)
+        assert len(found) == 1 and named in found[0], found
+
+
+def test_the_chain_shape_check_is_load_bearing(capsys: pytest.CaptureFixture[str]) -> None:
+    """IN67-01, CR651-W2 (R71-11, R71-12) negative control: a synthetic problem list of the real
+    shape (chain paths, made-up sizes and prefixes) passes; one with a path's only line dropped,
+    or with a non-chain path's line added, gives one named problem each; armed green, disarmed
+    AssertionError, restored green."""
+    paths = list(dict.fromkeys(row[0] for row in ADMISSION_CHAIN))
+    synthetic = [f"{paths[0]}: before X07 it is not its START_COMMIT_67 bytes"] + [
+        f"{path}: {100 + k} B sha256 {k:016x} is not {200 + k} B sha256 {k + 1:016x}"
+        for k, path in enumerate(paths)
+    ]
+    assert chain_shape_problems(synthetic, ADMISSION_CHAIN) == []
+    stranger = "tests/test_run_service_entry_gates.py"
+    plants = [
+        (synthetic[:-1], paths[-1]),
+        ([*synthetic, f"{stranger}: 1 B sha256 {0:016x} is not 2 B sha256 {1:016x}"], stranger),
+    ]
+    _assert_chain_shape_refuses(plants)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys.modules[__name__], "chain_shape_problems", lambda _p, _r: [])
+        with pytest.raises(AssertionError):
+            _assert_chain_shape_refuses(plants)
+        with capsys.disabled():
+            print("RED chain_shape AssertionError")
+    _assert_chain_shape_refuses(plants)
 
 
 def test_the_fresh_regeneration_check_is_load_bearing(fresh: dict) -> None:
@@ -3947,6 +4061,8 @@ def test_apply67_refuses_a_halting_record(
     module = sys.modules[__name__]
     monkeypatch.setattr(module, "regenerate", refusing)
     monkeypatch.setattr(module, "_inside_repository", lambda _value: False)
+    # IN67-05: independent of HEAD's re-ask record.
+    monkeypatch.setattr(module, "committed_reask_67", lambda: (None, None))
     stub = json.dumps(_TABLE_67_STUB).encode("utf-8")
     kept = _answered_record_67({"X03": "Keep old"})
     monkeypatch.setattr(module, "committed_67", lambda: (kept, stub))
@@ -4190,13 +4306,9 @@ def test_the_phase_67_edits_table_is_the_emit_of_a_fresh_regeneration(pre_label:
     emitted = emit_67_bytes(fresh)
     assert emitted == emit_67_bytes(fresh)
     assert emitted.endswith(b"}\n") and b"\r" not in emitted
-    if raw is None:
-        assert record is None
-        assert phase_67_step(pre, fresh, record, raw, reask=committed_reask_67()) == (pre, [])
-        # With the Phase 67 step empty, the expected tree is the tree at START_COMMIT_67.
-        assert pre == {path: start_bytes_67(path) for path in pre}
-    else:
-        assert raw == emitted
+    # IN67-05 (W7): both records are committed; the former absent-table branch was dead.
+    assert record is not None and raw is not None
+    assert raw == emitted
     table = edits_table_67(emitted)
     assert set(table) <= set(QUESTION_KINDS_67)
     for qid, question in table.items():
@@ -5010,6 +5122,38 @@ def test_apply69_refuses_before_start_commit_69(
         disarm.setattr(module, "_start_problem_69", lambda *_a: None)
         with pytest.raises(AssertionError):
             _start_commit_refusal_69(fresh, pre, planted, table, raw, ruled)
+
+
+# CR69-IN-06: (question id, kind, malformation) over the committed Phase 69 table; each drops one
+# field the parser reads, or makes an edit a list.
+_MALFORMED_69: Final[tuple[tuple[str, str, str], ...]] = (
+    ("Y02", "edits", "new"),
+    ("Y02", "edits", "line"),
+    ("Y01", "whole", "new_sha256"),
+    ("Y10", "overlay", "new"),
+    ("Y02", "edits", "list"),
+)
+
+
+@pytest.mark.parametrize(("qid", "where", "change"), _MALFORMED_69)
+def test_edits_table_69_reports_a_malformed_entry_as_table_error(
+    qid: str, where: str, change: str
+) -> None:
+    """CR69-IN-06: a malformed edit, overlay or whole entry of the Phase 69 table is a TableError
+    naming its question, never a KeyError or TypeError; the committed table still parses."""
+    raw = _blob("HEAD", EDITS_TABLE_69)
+    assert raw is not None
+    document = json.loads(raw.decode("utf-8"))
+    assert edits_table_69(json.dumps(document).encode("utf-8")) == edits_table_69(raw)
+    question = document["questions"][qid]
+    if where == "whole":
+        del question["whole"][change]
+    elif change == "list":
+        question[where][0] = list(question[where][0].values())
+    else:
+        del question[where][0][change]
+    with pytest.raises(TableError, match=qid):
+        edits_table_69(json.dumps(document).encode("utf-8"))
 
 
 def test_the_phase_69_record_halts_on_stop_keep_old_and_malformed_headings(

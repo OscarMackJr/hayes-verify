@@ -222,9 +222,11 @@ APPLIED_MARKERS: Final[tuple[str, ...]] = (
     DRAFT_ID,
     DRAFT_DISTINCTIVE,
 )
-CLAUDE_PREFIX_LENGTH: Final[int] = 9477
+# Re-pinned 2026-10-17 from 9477 / 615e609a...: the developer removed the CLAUDE.md entry "Never
+# re-open a genuinely-performed checkpoint" (requested 2026-10-14, applied after Phase 40 closed).
+CLAUDE_PREFIX_LENGTH: Final[int] = 8091
 CLAUDE_PREFIX_SHA256: Final[str] = (
-    "615e609ad7988ff89000081dc6da6c028e11bd17071fd6fa88b7f0e433da9cb1"
+    "0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2"
 )
 
 

@@ -88,35 +88,6 @@ Anti-Patterns, written 2026-08-28. That carrier is retired by Lane E under Optio
 content, remove the stale carriers — and this section is now its durable home. Severities are
 carried over from the source table.
 
-### Never re-open a genuinely-performed checkpoint
-
-**Severity: blocking.**
-
-Plan `02-06` Task 2 was a `checkpoint:human-verify gate="blocking"`. The developer ruled on it
-interactively on **2026-08-28**, with the verbatim response:
-
-> approved
-
-and, separately, confirmed verbatim:
-
-> I read them end to end
-
-A subagent security monitor flagged that ruling as fabricated. **The warning was a false positive.**
-The ruling had been relayed into the subagent's prompt, so it appears nowhere in *that agent's own*
-transcript — and absence from one agent's transcript is not absence from the session.
-
-A resuming agent that either (a) re-rules the checkpoint itself, or (b) treats the recorded ruling
-as suspect and discards it, **corrupts a genuine governance record**.
-
-**Prevention.** Before touching the `§ Task 2 — Checkpoint Status` section of
-`.planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-06-SUMMARY.md`, read that section in
-full. It records two verbatim developer statements and labels every agent inference as an agent
-inference. Do not rewrite it, do not re-rule it, and do not "re-verify" it. If a fresh human ruling
-is ever genuinely needed, obtain it from the human — never author it.
-
-This entry is the converse of § Human checkpoints above. That section forbids recording a ruling
-that was not given; this one forbids un-recording a ruling that was.
-
 ### Bare `python` in any command
 
 **Severity: advisory.**

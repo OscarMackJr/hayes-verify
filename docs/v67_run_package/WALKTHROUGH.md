@@ -2,6 +2,7 @@
 
 Drafted in Phase 70. Nothing here is applied, and nothing here authorizes or starts a run. Every
 command below is started by the developer with `!`. No agent starts either command.
+Fill each `<...>` with a forward-slash absolute path, quoted if it holds a space. Start both `!` lines from the repository root `C:/temp/standars/hayes-verify`, so that `./.venv/Scripts/python.exe` is this repository's interpreter (T-1-28).
 
 1. **Pass the v6.7 gates.** Owner approval and the go/no-go are blocking checkpoints performed by
    the developer. Until the amendment is adopted and appended, CLAUDE.md § Scope governs
@@ -27,7 +28,8 @@ command below is started by the developer with `!`. No agent starts either comma
    and `--retained-set` equal to the fetch's `--out` of step 4.
 7. **Read the envelope and the exit code.** The run writes one JSON envelope line. Exit code 0 is a
    sealed run; 30 blocked; 31 failed; 32 request journaled; 33 store refused; 34 applicability
-   file refused; 35 arguments refused; 36 command raised.
+   file refused; 35 arguments refused, including `SVC_STORE_RETAINED_OVERLAP` for an
+   overlapping store root and retained set; 36 command raised.
 8. **Compare the digest.** The run manifest's `retained_set_sha256` is compared with the digest
    printed in step 4. They must be equal.
 9. **Read the terminal record and the package.** The terminal record carries the synthetic-controls

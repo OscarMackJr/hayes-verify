@@ -29,10 +29,15 @@ developer with an absolute path, an instant or a commit.
 - `<ABS RETAINED PARENT>` and `<ABS STORE ROOT>` are two existing, empty, separate absolute
   directories, neither inside the other (D70-05). The fetch refuses an `--out` whose parent is not
   an existing directory, and the run's store root must already exist and is never created.
-- The run's `--retained-set` is exactly the fetch's `--out`. The pair is checked by
-  `tests/test_v67_run_package.py`: it refuses a `--retained-set` that is not the fetch's `--out`,
-  and a store root and retained set that overlap either way, comparing absolute Windows paths with
-  case and separators normalised and without touching the disk (D70-05, D70-06).
+- The run's `--retained-set` is exactly the fetch's `--out`. The command template is checked by
+  `tests/test_v67_run_package.py`; the values you substitute are not checked by that test. The run
+  service itself refuses, before it reads any file, a store root and a retained set that overlap
+  either way, with reason `SVC_STORE_RETAINED_OVERLAP` and exit 35; it compares the two absolute
+  paths lexically, with case, separators, trailing dots and spaces and the `\\?\` and `\\.\`
+  prefixes normalised, and never touches the disk, so 8.3 names, junctions and symlinks are not
+  seen (D71-02, D70-06). Nothing checks at run time that `--retained-set` is the fetch's `--out`.
+- Fill each `<...>` with a forward-slash absolute path, quoted if it holds a space.
+- Start both `!` lines from the repository root `C:/temp/standars/hayes-verify`, so that `./.venv/Scripts/python.exe` is this repository's interpreter (T-1-28).
 - `<ABS INPUTS DIR>` holds `RUN_REQUEST.json` and `RUN_AUTHORIZATION.json`, the developer's copies
   of the two drafts added in Phase 72.
 - The first line is the fetch. It reads the read-only credential only from the developer's own

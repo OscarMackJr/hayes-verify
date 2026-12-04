@@ -114,6 +114,13 @@ PARSERS: Final[dict[str, object]] = {
 }
 MISMATCH: Final[str] = "run --retained-set is not the fetch --out"
 OVERLAP: Final[str] = "store root and retained set overlap"
+PATH_SPELLING_SENTENCE: Final[str] = (
+    "Fill each `<...>` with a forward-slash absolute path, quoted if it holds a space."
+)
+CWD_SENTENCE: Final[str] = (
+    "Start both `!` lines from the repository root `C:/temp/standars/hayes-verify`, so that "
+    "`./.venv/Scripts/python.exe` is this repository's interpreter (T-1-28)."
+)
 # An ISO-8601 date, optionally with a time and a Z or numeric offset (CR69-IN-03, T-71-16).
 _INSTANT: Final[re.Pattern[str]] = re.compile(
     r"\d{4}-\d{2}-\d{2}(?:T[\d:.]+(?:Z|[+-]\d{2}:\d{2}))?"
@@ -866,3 +873,20 @@ def test_each_base_statement_clause_is_load_bearing() -> None:
         f"{name}: base statement missing"
     ]
     assert base_statement_problems(name, f"{flat} past byte 8091") == [f"{name}: bare byte offset"]
+
+
+def test_the_run_package_names_the_run_service_overlap_refusal() -> None:
+    code = entry.SVC_STORE_RETAINED_OVERLAP
+    assert code == "SVC_STORE_RETAINED_OVERLAP"
+    run_package = _flat(_text("RUN_PACKAGE.md"))
+    assert code in run_package
+    assert code in _flat(_text("WALKTHROUGH.md"))
+    assert "the values you substitute are not checked by that test" in run_package
+    assert "The pair is checked by `tests/test_v67_run_package.py`: it refuses" not in run_package
+
+
+def test_the_package_states_the_working_directory_and_path_spelling() -> None:
+    for name in ("RUN_PACKAGE.md", "WALKTHROUGH.md"):
+        flat = _flat(_text(name))
+        assert PATH_SPELLING_SENTENCE in flat, name
+        assert CWD_SENTENCE in flat, name

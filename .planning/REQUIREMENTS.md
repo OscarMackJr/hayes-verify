@@ -56,6 +56,10 @@ anywhere in the tree at 2026-12-04.
 - [ ] **RDEBT-03**: WR66-01..11, IN66-01..03, IN67-01..05 and the 9 CR651 items (CR651-W1/W2/I1..I3,
   CR651R2-W2/I1/I2, CR651R3-I1), 28 in all, are each fixed. An item whose fix would leave the seam or change a
   byte-pinned file is put to the developer one item at a time. [Q2]
+- [ ] **RDEBT-04** (added by D71-01): the Phase 70 review debt, CR70-WR-01..04 and CR70-IN-01..07, is fixed
+  with one named test or edit per item. WR-01 becomes a run-service refusal of an overlapping store root and
+  retained set (D71-02), and WR-03 a whole-file CLAUDE.md pin held until Phase 73 (D71-03). An item whose fix
+  would leave the seam or change a byte-pinned file is put to the developer one item at a time. [D71-01]
 
 ### RREG — Regression
 
@@ -129,6 +133,7 @@ only the part it names.
 | RDEBT-01 | Phase 71 | Pending |
 | RDEBT-02 | Phase 71 | Pending |
 | RDEBT-03 | Phase 71 | Pending |
+| RDEBT-04 | Phase 71 | Pending |
 | RREG-01 | Phase 72 | Pending |
 | RPKG-01 | Phase 72 | Pending |
 | RGATE-01 | Phase 73 | Pending |
@@ -142,3 +147,5 @@ only the part it names.
 ---
 *Requirements defined: 2026-12-04 under the v6.7 start rulings Q1-Q7. The wording is the orchestrator's, presented
 to the developer for approval (Q7).*
+*RDEBT-04 added 2026-12-04 by the developer's Phase 71 discussion ruling D71-01
+(`.planning/phases/71-carried-debt-cr69-wr-02-cr69-in-01-07-wr66-in66-in67-cr651/71-CONTEXT.md`).*

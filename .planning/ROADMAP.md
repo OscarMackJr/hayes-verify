@@ -518,7 +518,8 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [ ] **Phase 71: Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651** - The gate-record tests
   fail on a missing ruled record and cross-check selections, the seven CR69 Info items and the 28 older review
   items are each fixed with a named test or edit, and any item that would leave the seam or touch a byte-pinned
-  file is ruled by the developer one at a time (RDEBT-01, RDEBT-02, RDEBT-03)
+  file is ruled by the developer one at a time (RDEBT-01, RDEBT-02, RDEBT-03); the Phase 70 review debt
+  CR70-WR-01..04/IN-01..07 is folded in by D71-01 (RDEBT-04)
 - [ ] **Phase 72: Amended Package, Second-Run Refusal & Full Suite** - The run package is amended for the C8
   fixes with no slot filled, a check refuses any fetch or run start once a v6.7 consumption record exists, and
   the full governed suite runs once against the v6.6 final suite before any gate (RPKG-01, RREC-01, RREG-01)
@@ -3322,8 +3323,11 @@ they fail when a ruled record is missing and cross-check the owner-approval and 
 v6.7 gate records (RGATE-01..03) get the same treatment (CR69-WR-02). CR69-IN-01..07 are each fixed, and the 28
 older items (WR66-01..11, IN66-01..03, IN67-01..05, CR651-W1/W2/I1..I3, CR651R2-W2/I1/I2, CR651R3-I1) are each
 fixed, with one named test or edit per item.
+Added by the developer's discussion ruling D71-01 (71-CONTEXT.md): the Phase 70 review debt CR70-WR-01..04 and
+CR70-IN-01..07 is fixed here too, WR-01 as a run-service overlap refusal (D71-02) and WR-03 as a whole-file
+CLAUDE.md pin held until Phase 73 (D71-03).
 **Depends on**: Phase 70
-**Requirements**: RDEBT-01, RDEBT-02, RDEBT-03
+**Requirements**: RDEBT-01, RDEBT-02, RDEBT-03, RDEBT-04
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
   1. Named tests show the v6.6 gate-record tests failing when `69-CHECKPOINT-OWNER.md` or
      `69-CHECKPOINT-GONOGO.md` is absent (in memory, not by deleting the pinned records) and when the recorded
@@ -3336,6 +3340,10 @@ fixed, with one named test or edit per item.
      fixed before its ruling (RDEBT-03).
   4. No existing test changes outcome against the v6.6 final suite unless a Phase 71 plan names it; any other
      change is put to the developer per test. Targeted tests run at phase end; no network access occurs.
+  5. A written per-item table maps each of CR70-WR-01..04 and CR70-IN-01..07 to a named test or edit, or to
+     the developer's verbatim per-item ruling; a named test shows the run service refusing an overlapping store
+     root and retained set, with an in-memory load-bearing leg, and a named test fails when HEAD:CLAUDE.md is
+     not exactly 8091 B with sha256 0555b210... (RDEBT-04; D71-01..03).
 **Plans**: TBD
 
 ### Phase 72: Amended Package, Second-Run Refusal & Full Suite

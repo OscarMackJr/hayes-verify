@@ -33,6 +33,7 @@ import hashlib
 import json
 import re
 import sys
+import types
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Final, NamedTuple
@@ -650,7 +651,10 @@ def test_an_existing_output_directory_is_refused(
     out = parent / "set"
     (parent / ("set" + riskmvp_fetch.TEMP_SUFFIX)).mkdir()
     status, lines, _err = _run(recorded_fetch, capsys, _argv_for(out))
-    assert lines == [f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}"]
+    assert lines == [
+        f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}",
+        f"detail: temp sibling exists: {parent / ('set' + riskmvp_fetch.TEMP_SUFFIX)}",
+    ]
     assert status == riskmvp_fetch.EXIT_REFUSED
     assert recorded_fetch.opener.requests == []  # type: ignore[attr-defined]
     assert _listing(parent) == ["set" + riskmvp_fetch.TEMP_SUFFIX]
@@ -1792,3 +1796,162 @@ def test_the_output_rename_retries_only_a_permission_error_within_the_ruled_wait
     assert mixed == (exit_refused, refused, "", [], 2, [0.05], 0)
     assert getattr(riskmvp_fetch, "RENAME_RETRY_WAITS_SECONDS", None) == RULED_RENAME_WAITS
     assert sum(RULED_RENAME_WAITS) == pytest.approx(3.55)
+
+
+# ---------------------------------------------------------------------------------------------
+# D70-03 / D70-04 (RFIX-01): the cleanup of the temp sibling is retried and a leftover is named
+# ---------------------------------------------------------------------------------------------
+
+# Captured once at import, before any test patches them; `_cleanup_case` asserts by identity
+# that each is back after its patches are undone (T-70-03-07).
+_REAL_SHUTIL: Final[object] = riskmvp_fetch.shutil
+_REAL_RMTREE: Final[Callable[..., object]] = riskmvp_fetch.shutil.rmtree
+_REAL_SLEEP: Final[Callable[[float], None]] = riskmvp_fetch._sleep
+_REAL_RENAME: Final[Callable[..., object]] = Path.rename
+# Every planned `shutil` stand-in `_cleanup_case` installs, newest last.
+_LAST_RMTREE: Final[list[types.SimpleNamespace]] = []
+
+
+def _planned_rmtree(failures: int | None) -> tuple[types.SimpleNamespace, list[str]]:
+    """A stand-in for the module's `shutil`. Its `rmtree` records the name of each path it is
+    given and, while `failures` remain (`None`: always), raises PermissionError without touching
+    disk; afterwards it delegates to the real `shutil.rmtree`. `.calls` is the call list."""
+    calls: list[str] = []
+    remaining: list[int | None] = [failures]
+
+    def rmtree(path: Path, *args: object, **kwargs: object) -> object:
+        calls.append(Path(path).name)
+        left = remaining[0]
+        if left is None or left > 0:
+            if left is not None:
+                remaining[0] = left - 1
+            raise PermissionError(13, "injected: cleanup denied")
+        return _REAL_RMTREE(path, *args, **kwargs)
+
+    return types.SimpleNamespace(rmtree=rmtree, calls=calls), calls
+
+
+def _cleanup_case(
+    recorded: _Recorded,
+    capsys: pytest.CaptureFixture,
+    tmp_path: Path,
+    name: str,
+    *,
+    rename_failures: int,
+    rmtree_failures: int | None,
+    opener: Callable[[], object] | None = None,
+) -> tuple[int, list[str], str, list[str], int, list[float], int, Path]:
+    """One run of the fetch command on `<tmp_path>/<name>/set` with `rename_failures` planned
+    PermissionErrors on the temp sibling's renames, a planned `rmtree` failing `rmtree_failures`
+    times, and every wait recorded through `_sleep`. The patches are undone, and asserted undone
+    by identity, before it returns `(status, lines, err, listing, rename attempts, waits, rmtree
+    calls, the temp sibling's path)`."""
+    attempts: list[str] = []
+    waits: list[float] = []
+    failures = [PermissionError(13, "injected: access is denied") for _ in range(rename_failures)]
+
+    def planned_rename(self: Path, target: object) -> object:
+        if self.name.endswith(riskmvp_fetch.TEMP_SUFFIX):
+            attempts.append(self.name)
+            if failures:
+                raise failures.pop(0)
+        return _REAL_RENAME(self, target)
+
+    planned, calls = _planned_rmtree(rmtree_failures)
+    recorded.opener = double.RecordedOpener() if opener is None else opener()
+    out = _outs(tmp_path, name) / "set"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Path, "rename", planned_rename, raising=True)
+        patch.setattr(riskmvp_fetch, "_sleep", waits.append, raising=True)
+        patch.setattr(riskmvp_fetch, "shutil", planned, raising=True)
+        _LAST_RMTREE.append(planned)
+        status, lines, err = _run(recorded, capsys, _argv_for(out))
+    assert riskmvp_fetch.shutil is _REAL_SHUTIL
+    assert riskmvp_fetch._sleep is _REAL_SLEEP
+    assert Path.rename is _REAL_RENAME
+    partial = out.with_name(out.name + riskmvp_fetch.TEMP_SUFFIX)
+    listing = _listing(out.parent)
+    return status, lines, err, listing, len(attempts), list(waits), len(calls), partial
+
+
+def _assert_cleanup_retried(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, base: Path
+) -> None:
+    """D70-03: after the eight rename attempts are exhausted, a cleanup blocked twice is retried
+    through `_sleep` over the first ruled waits, succeeds on its third call, and no
+    `<out>.partial` is left; the refusal is `rename` as before."""
+    case = _cleanup_case(recorded, capsys, base, "retried", rename_failures=20, rmtree_failures=2)
+    partial = base / "retried" / ("set" + riskmvp_fetch.TEMP_SUFFIX)
+    refused = [f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}", "detail: rename"]
+    waits = [*RULED_RENAME_WAITS, 0.05, 0.1]
+    expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [], 8, waits, 3, partial)
+    assert case == expected, f"retried cleanup: got {case!r}"
+
+
+def _assert_leftover_named_after_rename(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, base: Path
+) -> None:
+    """D70-03 and D70-04: a cleanup blocked on all eight calls after an exhausted rename leaves
+    `<out>.partial`, and the refusal names it; the next fetch on the same `--out` refuses before
+    any request with `temp sibling exists: <path>`."""
+    case = _cleanup_case(
+        recorded, capsys, base, "blocked", rename_failures=20, rmtree_failures=None
+    )
+    partial = base / "blocked" / ("set" + riskmvp_fetch.TEMP_SUFFIX)
+    refused = [
+        f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}",
+        f"detail: rename; leftover {partial}",
+    ]
+    waits = list(RULED_RENAME_WAITS) * 2
+    expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [partial.name], 8, waits, 8, partial)
+    assert case == expected, f"blocked cleanup after rename: got {case!r}"
+    recorded.opener = double.RecordedOpener()
+    status, lines, err = _run(recorded, capsys, _argv_for(base / "blocked" / "set"))
+    requests = recorded.opener.requests  # type: ignore[attr-defined]
+    second = (status, lines, err, requests, _listing(partial.parent))
+    next_refused = [
+        f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}",
+        f"detail: temp sibling exists: {partial}",
+    ]
+    expected_second = (riskmvp_fetch.EXIT_REFUSED, next_refused, "", [], [partial.name])
+    assert second == expected_second, f"next fetch: got {second!r}"
+
+
+def _assert_leftover_named_after_read_refusal(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, base: Path
+) -> None:
+    """Agent pick (not a ruling), Open Question 4: a cleanup blocked after a read refusal is
+    named too; the refusal code and its detail are kept and the leftover is appended."""
+    read = JSON_CASES[0]
+    case = _cleanup_case(
+        recorded, capsys, base, "read", rename_failures=0, rmtree_failures=None, opener=read.opener
+    )
+    partial = base / "read" / ("set" + riskmvp_fetch.TEMP_SUFFIX)
+    refused = [
+        f"refusal: {riskmvp_fetch.FETCH_READ_REFUSED}",
+        f"detail: {read.detail}; leftover {partial}",
+    ]
+    waits = list(RULED_RENAME_WAITS)
+    expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [partial.name], 0, waits, 8, partial)
+    assert case == expected, f"blocked cleanup after a read refusal: got {case!r}"
+
+
+def test_an_exhausted_rename_leaves_no_partial_sibling_when_a_retried_cleanup_succeeds(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """D70-03 (RFIX-01, SC2): the cleanup is retried over the ruled waits through `_sleep`."""
+    _assert_cleanup_retried(recorded_fetch, capsys, tmp_path)
+
+
+def test_a_blocked_cleanup_after_an_exhausted_rename_names_the_leftover_and_the_next_fetch_names_it(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """D70-03 and D70-04 (RFIX-01, SC2): a residue is never silent."""
+    _assert_leftover_named_after_rename(recorded_fetch, capsys, tmp_path)
+
+
+def test_a_blocked_cleanup_after_a_read_refusal_names_the_leftover(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """Agent pick (not a ruling), Open Question 4: every refusal path names a leftover."""
+    _assert_leftover_named_after_read_refusal(recorded_fetch, capsys, tmp_path)

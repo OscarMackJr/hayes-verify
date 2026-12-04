@@ -44,6 +44,7 @@ Reproduction (never an unbound interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
@@ -57,6 +58,8 @@ from hayes_verify import demo1a_profile_approval_gate as gate
 from hayes_verify import demo1a_profile_conditions as conditions
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+# This module, so an in-memory leg can rebind a helper by name (`patch.setattr(THIS_MODULE, ...)`).
+THIS_MODULE = sys.modules[__name__]
 _MODULE_DIR: Final[Path] = REPO_ROOT / "src" / "hayes_verify"
 _PHASE_TWENTY_ONE_GATE: Final[str] = "demo1a_profile_consumption_gate.py"
 
@@ -522,6 +525,35 @@ def _outside_glob_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]
     return tuple(sorted(source - globbed))
 
 
+def _tracked_module_names() -> frozenset[str]:
+    """The one population F7a and F8a both count (WR66-09): the `*.py` modules (excluding
+    `__init__.py`) tracked at HEAD under `src/hayes_verify`, read through the read-only git
+    reader. An untracked working-tree module in the protected worktree is never in it."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    tree = reader.read_commit(head, repository_root=REPO_ROOT)["tree"]
+    for part in ("src", "hayes_verify"):
+        tree = next(
+            entry.object_id
+            for entry in reader.read_tree(tree, repository_root=REPO_ROOT)
+            if entry.name == part and entry.mode == reader.TREE_MODE
+        )
+    return frozenset(
+        entry.name
+        for entry in reader.read_tree(tree, repository_root=REPO_ROOT)
+        if entry.mode != reader.TREE_MODE
+        and entry.name.endswith(".py")
+        and entry.name != "__init__.py"
+    )
+
+
+def _routing_population() -> tuple[str, ...]:
+    """The modules the outside-glob routing sweep (F8a) reads: `_outside_glob_module_names()`
+    filtered to `_tracked_module_names()` (WR66-09). Both are looked up by name at call time, so
+    an in-memory rebinding of either is observed."""
+    tracked = _tracked_module_names()
+    return tuple(name for name in _outside_glob_module_names() if name in tracked)
+
+
 # SEC-23-01: the measured outside-glob modules that assign a per-control outcome without routing
 # through the fallback. The first eight are `aa4_*` and `demo0_*` modules that predate
 # `outcome_when_authority_absent` entirely. This is a declared scope boundary, not an absolution:
@@ -548,6 +580,8 @@ def _outside_glob_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]
 # Phase 66 (66-DIAGNOSIS.md F8a): ems_v2_decision_reader.py (61-01) carries NOT_APPLICABLE in
 # EXPECTED_RESOLUTION, a 2.0.3 applicability result that shares its name with a control outcome;
 # the module builds no control result from it. It is admitted by name, 10 -> 11.
+# Phase 71 (WR66-10): that NOT_APPLICABLE is its only outcome literal, and it names no outcome
+# collection, is pinned by `test_the_decision_reader_names_only_the_not_applicable_outcome`.
 _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
     {
         "aa4_github_app_launcher.py",
@@ -1052,10 +1086,126 @@ def test_the_widened_module_scope_fires_on_a_planted_non_demo1a_consumer(tmp_pat
 def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
     """SEC-23-01, T-23-43: the routing sweep's outside-glob scope is declared at the measured
     nine (D30-11 widens eight to nine), pinned by set equality -- a tenth outside-glob outcome
-    assigner is red."""
-    outside = _outside_glob_module_names()
+    assigner is red.
+
+    Phase 71 (WR66-09): the population is the tracked one F7a counts, `_routing_population()`,
+    so an untracked working-tree module cannot move it
+    (`test_the_routing_population_ignores_an_untracked_module`)."""
+    outside = _routing_population()
     assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
     assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 11
+
+
+def _assert_population_ignores(name: str) -> None:
+    """`name` is planted into the working-tree outside-glob list; the routing population must
+    not hold it."""
+    assert name in _outside_glob_module_names(), "the plant did not take"
+    assert name not in _routing_population(), f"the routing population counts {name}"
+
+
+def test_the_routing_population_ignores_an_untracked_module(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """WR66-09, T-71-40: an untracked working-tree module never enters F8a's population. A module
+    name planted into the working-tree list in memory leaves the population unchanged; with the
+    tracked filter disarmed in memory the check is red; restored, it is green."""
+    real = _outside_glob_module_names
+    expected = _routing_population()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            THIS_MODULE,
+            "_outside_glob_module_names",
+            lambda directory=_MODULE_DIR: real(directory) + ("zz_untracked.py",),
+        )
+        _assert_population_ignores("zz_untracked.py")
+        assert _routing_population() == expected
+        with pytest.MonkeyPatch.context() as disarm:
+            disarm.setattr(
+                THIS_MODULE,
+                "_tracked_module_names",
+                lambda: frozenset(real()) | {"zz_untracked.py"},
+            )
+            with pytest.raises(AssertionError):
+                _assert_population_ignores("zz_untracked.py")
+            with capsys.disabled():
+                print("RED routing_population AssertionError")
+        _assert_population_ignores("zz_untracked.py")
+    assert _routing_population() == expected
+
+
+def _decision_reader_source() -> str:
+    """The decision reader's source text, read from disk (the module is never imported here)."""
+    return (_MODULE_DIR / ("ems_v2_" + "decision_reader" + ".py")).read_text(encoding="utf-8")
+
+
+def decision_reader_outcome_literals(source: str) -> list[str]:
+    """WR66-10: the sorted non-docstring string constants of `source` that are members of
+    `contracts.CONTROL_OUTCOMES`."""
+    tree = ast.parse(source)
+    docstrings = _docstring_nodes(tree)
+    return sorted(
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+        and node.value in contracts.CONTROL_OUTCOMES
+    )
+
+
+def decision_reader_collection_names(source: str) -> list[str]:
+    """WR66-10: the sorted names and attributes of `source` in `_OUTCOME_COLLECTION_NAMES`."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Name) and node.id in _OUTCOME_COLLECTION_NAMES:
+            found.add(node.id)
+        elif isinstance(node, ast.Attribute) and node.attr in _OUTCOME_COLLECTION_NAMES:
+            found.add(node.attr)
+    return sorted(found)
+
+
+def _assert_reader_outcome_pin(source: str) -> None:
+    """The decision reader carries exactly the one outcome literal NOT_APPLICABLE and names no
+    outcome collection. Both scanners are looked up by name at call time."""
+    literals = decision_reader_outcome_literals(source)
+    assert literals == ["NOT_APPLICABLE"], f"the decision reader's outcome literals: {literals}"
+    collections = decision_reader_collection_names(source)
+    assert collections == [], f"the decision reader names outcome collections: {collections}"
+
+
+def test_the_decision_reader_names_only_the_not_applicable_outcome() -> None:
+    """WR66-10, T-71-41: the exempt decision reader's only control-outcome literal is
+    NOT_APPLICABLE (its 2.0.3 applicability result), and it names none of the outcome
+    collections, so the F8a exemption cannot hide a new outcome literal."""
+    _assert_reader_outcome_pin(_decision_reader_source())
+
+
+def test_the_decision_reader_outcome_pin_is_load_bearing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """WR66-10: a planted `PASS` literal and a planted `CONTROL_OUTCOMES` name each turn the pin
+    red; with the literal scanner disarmed in memory the `PASS` plant passes, so the scanner is
+    what refuses; restored, the plant is red again and the real source green."""
+    real = _decision_reader_source()
+    literal_plant = real + '\nx = "PASS"\n'
+    collection_plant = real + "\ny = CONTROL_OUTCOMES\n"
+    _assert_reader_outcome_pin(real)
+    assert decision_reader_outcome_literals(literal_plant) == ["NOT_APPLICABLE", "PASS"]
+    assert decision_reader_collection_names(collection_plant) == ["CONTROL_OUTCOMES"]
+    with pytest.raises(AssertionError):
+        _assert_reader_outcome_pin(literal_plant)
+    with pytest.raises(AssertionError):
+        _assert_reader_outcome_pin(collection_plant)
+    with capsys.disabled():
+        print("RED reader_outcome_pin AssertionError")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            THIS_MODULE, "decision_reader_outcome_literals", lambda _s: ["NOT_APPLICABLE"]
+        )
+        _assert_reader_outcome_pin(literal_plant)
+    with pytest.raises(AssertionError):
+        _assert_reader_outcome_pin(literal_plant)
+    _assert_reader_outcome_pin(real)
 
 
 def test_the_module_scope_figures_are_the_measured_set() -> None:
@@ -1138,20 +1288,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
 
     Phase 68 (R68-05, developer selection 2026-12-01, 'Adopt seam + bump (Recommended)'): the
     fetch module riskmvp_fetch.py lands in the same commit as this bump. The count goes from 61
-    to 62, and riskmvp_fetch.py joins new_since_phase_23, so the count outside it stays 35."""
-    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
-    tree = reader.read_commit(head, repository_root=REPO_ROOT)["tree"]
-    for part in ("src", "hayes_verify"):
-        tree = next(
-            entry.object_id
-            for entry in reader.read_tree(tree, repository_root=REPO_ROOT)
-            if entry.name == part and entry.mode == reader.TREE_MODE
-        )
-    tracked = {
-        entry.name
-        for entry in reader.read_tree(tree, repository_root=REPO_ROOT)
-        if entry.mode != reader.TREE_MODE
-    }
+    to 62, and riskmvp_fetch.py joins new_since_phase_23, so the count outside it stays 35.
+
+    Phase 71 (WR66-09): the tracked set is `_tracked_module_names()`, the one population F8a
+    also reads; the figures and assertions are unchanged."""
+    tracked = _tracked_module_names()
     all_source = set(_all_source_module_names()) & tracked
     globbed = set(_all_module_names()) & tracked
     outside = set(_outside_glob_module_names()) & tracked

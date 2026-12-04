@@ -510,7 +510,7 @@ WR66/IN66/IN67/CR651 is fixed before the gates (Q2).
 
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6.7-MILESTONE-START-RULINGS.md` (Q1-Q7).
 
-- [ ] **Phase 70: Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check** -
+- [x] **Phase 70: Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check** -
   The v6.7 seam is recorded and checked before any source edit; the fetch leaves no partial sibling after
   exhausted retries, the `!` pair is refused when `--retained-set` is not the fetch's `--out`, and, once the
   developer has committed the 8091-B swap, the amendment base is named by length and sha256
@@ -3311,10 +3311,10 @@ bytes of CLAUDE.md or makes the swap; if the swap is not committed, RFIX-02 wait
      change is put to the developer per test. Targeted tests run at phase end; no network access occurs.
 **Plans**: 4 plans (plan eb446d6853), 4 strictly sequential waves; research + validation fc327b9e64; plan-time rulings R70-01..R70-04 2f9a3d9c4a (70-PLAN-RULINGS.md); plan-checker round 1 ISSUES (1 blocker, 4 warnings), round 2 PASS; 40 threat rows audited every-row
 Plans:
-- [ ] 70-01-PLAN.md -- v6.7 dispatch rule + check (R70-01..04, D70-02), committed first and alone (RGOV-01)
-- [ ] 70-02-PLAN.md -- D70-01 re-pin of the 8 swap reds to 1673c996d8; three test files only, frozen modules byte-identical
-- [ ] 70-03-PLAN.md -- RFIX-01 fetch cleanup retry + named leftover (D70-03/04), RED/GREEN/load-bearing
-- [ ] 70-04-PLAN.md -- docs/v67_run_package/ + tests/test_v67_run_package.py + suite_shards.json (RFIX-02/03)
+- [x] 70-01-PLAN.md -- v6.7 dispatch rule + check (R70-01..04, D70-02), committed first and alone (RGOV-01)
+- [x] 70-02-PLAN.md -- D70-01 re-pin of the 8 swap reds to 1673c996d8; three test files only, frozen modules byte-identical
+- [x] 70-03-PLAN.md -- RFIX-01 fetch cleanup retry + named leftover (D70-03/04), RED/GREEN/load-bearing
+- [x] 70-04-PLAN.md -- docs/v67_run_package/ + tests/test_v67_run_package.py + suite_shards.json (RFIX-02/03)
 
 ### Phase 71: Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651
 **Goal**: The debt carried into v6.7 by Q2 is fixed on fixtures. The gate-record tests stop passing vacuously:
@@ -3480,7 +3480,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 14/14 | Complete | 2026-12-01 |
 | 68. Fetch Command & Offline End to End | v6.6 | 5/5 | Complete | 2026-12-02 |
 | 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 16/16 | Complete | 2026-12-04 |
-| 70. Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check | v6.7 | 0/TBD | Not started | - |
+| 70. Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check | v6.7 | 4/4 | Complete | 2026-12-04 |
 | 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 0/TBD | Not started | - |
 | 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 0/TBD | Not started | - |
 | 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 0/TBD | Not started | - |

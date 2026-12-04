@@ -254,3 +254,30 @@ test, its "success" leg refused `FETCH_OUTPUT_REFUSED` with an empty `success/` 
 module run's failure and the 5 diagnostic passes are recorded in 69-15-SUMMARY.md. Any red in the re-run is a STOP.
 A red of `test_no_exit_path_prints_or_writes_the_token` in the 69-11 re-run is a STOP. R69-12 and every other
 69-15 STOP rule stand.
+
+## R69-14 -- 69-11 shard-6 fetch-seal red: rename refused by WinError 5 (asked after PAUSED-4, before classify; HEAD b54ffa9d66)
+
+**Measured before asking (orchestrator, diagnostic only, not counted):** the counted shard-6 output gives
+`tests/test_riskmvp_fetch.py:981` `assert 3 == 0` with no refusal code, because the test discards it. The shard-6
+`tmp_path` (`.pytest-temp/test_the_fetch_output_seals_of0`, 20:48:42Z) has an empty `outs/` that was last written 39 ms
+after it was created, so the `.partial` sibling was created and then removed. A scratch loop (`fetch_repro.py` sha256
+`86c99240...41f6`, output sha256 `b8565fb6...bb7`, in the orchestrator's session scratchpad) called
+`riskmvp_fetch.fetch_retained_set` with the test's recorded opener 600 times. 13 were refused: 5/300 in the
+scratchpad and 8/300 under `.pytest-temp/`. Every refusal was `FETCH_OUTPUT_REFUSED detail='rename'`, caused by
+`PermissionError` errno 13 / winerror 5 on `set.partial -> set` (`src/hayes_verify/riskmvp_fetch.py:744`). There was
+no other failure type. Porcelain stayed `cmp`-equal to `69-11-porc-before.txt` and nothing was committed.
+
+**Question (verbatim):** "Phase 69 / plan 69-11 is stopped before classify. All six shards were counted at FROZEN b54ffa9d66 with no standby or timeout events. One red is unexpected: tests/test_riskmvp_fetch.py::test_the_fetch_output_seals_offline_through_the_run_service (ACCEPTED set, exit 3 at line 981), so R6907 will STOP. I diagnosed it read-only, with nothing committed and the porcelain unchanged. It is a real defect in src/hayes_verify/riskmvp_fetch.py:744, not a test problem. The final directory rename set.partial -> set fails with PermissionError WinError 5 (access denied) about 2% of the time on this machine: 13 of 600 fetches in a loop outside pytest (5/300 in the scratchpad, 8/300 in-repo). Every failure was this same rename. This is almost certainly a scanner or indexer holding a just-written file. The R69-13 red was very likely the same cause. The same code path runs in the developer-started live fetch. How should 69-11 proceed?"
+
+**Options offered, in order:** `Fix at source (Recommended)`; `One shard-6 re-run`; `Admit the red`;
+`Pause for more diagnosis`.
+
+**Selected (verbatim):** "Fix at source (Recommended)" -- "Gap plan 69-16 adds a bounded retry/backoff on the rename for PermissionError only, with a test that injects a transient failure. This needs a seam addition for riskmvp_fetch.py, a new FROZEN, and a full six-shard re-run (~5.5 h). It also protects the live fetch."
+
+**Effect (only what the question named):** 69-11 does not classify the six shards counted at b54ffa9d66. Gap plan
+69-16 is planned and executed. It adds a bounded retry with backoff around the rename at `riskmvp_fetch.py:744`,
+limited to `PermissionError`, and a test that injects a transient failure. It adds `src/hayes_verify/riskmvp_fetch.py`
+to the seam. After 69-16 a new FROZEN is set and all six shards are re-run. Not settled by this ruling, and so to be
+asked or recorded as agent picks: the retry count and the backoff values, the seam amendment wording, the
+commit-window admission of the 69-16 commits, and the suffix the b54ffa9d66 outputs are kept under. R69-07..R69-13
+stand.

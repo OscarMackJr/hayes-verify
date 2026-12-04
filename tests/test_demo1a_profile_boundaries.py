@@ -44,7 +44,6 @@ Reproduction (never an unbound interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Final
@@ -58,8 +57,6 @@ from hayes_verify import demo1a_profile_approval_gate as gate
 from hayes_verify import demo1a_profile_conditions as conditions
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
-# This module, so an in-memory leg can rebind a helper by name (`patch.setattr(THIS_MODULE, ...)`).
-THIS_MODULE = sys.modules[__name__]
 _MODULE_DIR: Final[Path] = REPO_ROOT / "src" / "hayes_verify"
 _PHASE_TWENTY_ONE_GATE: Final[str] = "demo1a_profile_consumption_gate.py"
 
@@ -546,12 +543,15 @@ def _tracked_module_names() -> frozenset[str]:
     )
 
 
-def _routing_population() -> tuple[str, ...]:
+def _routing_population(
+    outside_glob: Callable[[], tuple[str, ...]] = _outside_glob_module_names,
+    tracked_names: Callable[[], frozenset[str]] = _tracked_module_names,
+) -> tuple[str, ...]:
     """The modules the outside-glob routing sweep (F8a) reads: `_outside_glob_module_names()`
-    filtered to `_tracked_module_names()` (WR66-09). Both are looked up by name at call time, so
-    an in-memory rebinding of either is observed."""
-    tracked = _tracked_module_names()
-    return tuple(name for name in _outside_glob_module_names() if name in tracked)
+    filtered to `_tracked_module_names()` (WR66-09). Both are parameters whose defaults are the
+    real functions, so an in-memory leg passes a stub instead of rebinding either."""
+    tracked = tracked_names()
+    return tuple(name for name in outside_glob() if name in tracked)
 
 
 # SEC-23-01: the measured outside-glob modules that assign a per-control outcome without routing
@@ -1096,11 +1096,16 @@ def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
     assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 11
 
 
-def _assert_population_ignores(name: str) -> None:
+def _assert_population_ignores(
+    name: str,
+    outside_glob: Callable[[], tuple[str, ...]] = _outside_glob_module_names,
+    tracked_names: Callable[[], frozenset[str]] = _tracked_module_names,
+) -> None:
     """`name` is planted into the working-tree outside-glob list; the routing population must
-    not hold it."""
-    assert name in _outside_glob_module_names(), "the plant did not take"
-    assert name not in _routing_population(), f"the routing population counts {name}"
+    not hold it. The two populations are parameters, so a leg passes stubs."""
+    assert name in outside_glob(), "the plant did not take"
+    population = _routing_population(outside_glob, tracked_names)
+    assert name not in population, f"the routing population counts {name}"
 
 
 def test_the_routing_population_ignores_an_untracked_module(
@@ -1111,25 +1116,20 @@ def test_the_routing_population_ignores_an_untracked_module(
     tracked filter disarmed in memory the check is red; restored, it is green."""
     real = _outside_glob_module_names
     expected = _routing_population()
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            THIS_MODULE,
-            "_outside_glob_module_names",
-            lambda directory=_MODULE_DIR: real(directory) + ("zz_untracked.py",),
-        )
-        _assert_population_ignores("zz_untracked.py")
-        assert _routing_population() == expected
-        with pytest.MonkeyPatch.context() as disarm:
-            disarm.setattr(
-                THIS_MODULE,
-                "_tracked_module_names",
-                lambda: frozenset(real()) | {"zz_untracked.py"},
-            )
-            with pytest.raises(AssertionError):
-                _assert_population_ignores("zz_untracked.py")
-            with capsys.disabled():
-                print("RED routing_population AssertionError")
-        _assert_population_ignores("zz_untracked.py")
+
+    def planted() -> tuple[str, ...]:
+        return real() + ("zz_untracked.py",)
+
+    def disarmed() -> frozenset[str]:
+        return frozenset(real()) | {"zz_untracked.py"}
+
+    _assert_population_ignores("zz_untracked.py", planted)
+    assert _routing_population(planted) == expected
+    with pytest.raises(AssertionError):
+        _assert_population_ignores("zz_untracked.py", planted, disarmed)
+    with capsys.disabled():
+        print("RED routing_population AssertionError")
+    _assert_population_ignores("zz_untracked.py", planted)
     assert _routing_population() == expected
 
 
@@ -1164,12 +1164,16 @@ def decision_reader_collection_names(source: str) -> list[str]:
     return sorted(found)
 
 
-def _assert_reader_outcome_pin(source: str) -> None:
+def _assert_reader_outcome_pin(
+    source: str,
+    literals_of: Callable[[str], list[str]] = decision_reader_outcome_literals,
+    collections_of: Callable[[str], list[str]] = decision_reader_collection_names,
+) -> None:
     """The decision reader carries exactly the one outcome literal NOT_APPLICABLE and names no
-    outcome collection. Both scanners are looked up by name at call time."""
-    literals = decision_reader_outcome_literals(source)
+    outcome collection. Both scanners are parameters whose defaults are the real ones."""
+    literals = literals_of(source)
     assert literals == ["NOT_APPLICABLE"], f"the decision reader's outcome literals: {literals}"
-    collections = decision_reader_collection_names(source)
+    collections = collections_of(source)
     assert collections == [], f"the decision reader names outcome collections: {collections}"
 
 
@@ -1198,11 +1202,7 @@ def test_the_decision_reader_outcome_pin_is_load_bearing(
         _assert_reader_outcome_pin(collection_plant)
     with capsys.disabled():
         print("RED reader_outcome_pin AssertionError")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            THIS_MODULE, "decision_reader_outcome_literals", lambda _s: ["NOT_APPLICABLE"]
-        )
-        _assert_reader_outcome_pin(literal_plant)
+    _assert_reader_outcome_pin(literal_plant, lambda _s: ["NOT_APPLICABLE"])
     with pytest.raises(AssertionError):
         _assert_reader_outcome_pin(literal_plant)
     _assert_reader_outcome_pin(real)
@@ -1258,10 +1258,12 @@ def reader_import_problems(source: str) -> list[str]:
     return problems
 
 
-def _assert_no_reader_import(source: str) -> None:
-    """`source` never imports the decision reader. The scanner is looked up by name at call
-    time."""
-    problems = reader_import_problems(source)
+def _assert_no_reader_import(
+    source: str, problems_of: Callable[[str], list[str]] = reader_import_problems
+) -> None:
+    """`source` never imports the decision reader. The scanner is a parameter whose default is
+    the real one."""
+    problems = problems_of(source)
     assert problems == [], f"the source imports the decision reader: {problems}"
 
 
@@ -1292,10 +1294,8 @@ def test_the_reader_import_check_is_load_bearing(capsys: pytest.CaptureFixture[s
             _assert_no_reader_import(own + plant)
     with capsys.disabled():
         print("RED reader_import AssertionError")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(THIS_MODULE, "reader_import_problems", lambda _s: [])
-        for plant in plants:
-            _assert_no_reader_import(own + plant)
+    for plant in plants:
+        _assert_no_reader_import(own + plant, lambda _s: [])
     for plant in plants:
         with pytest.raises(AssertionError):
             _assert_no_reader_import(own + plant)

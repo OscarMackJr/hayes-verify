@@ -68,6 +68,20 @@ def _pre_swap_scope_section(repository_root=p.REPO_ROOT):
     return clone(repository_root)
 
 
+def test_the_scope_section_clone_redirects_the_names_the_real_function_reads() -> None:
+    """CR70-IN-03: the clone redirects exactly blob_at and sc4_exit, and nothing is rebound."""
+    assert {"blob_at", "sc4_exit"} <= set(_REAL_SCOPE_SECTION.__code__.co_names)
+    names = {
+        **_REAL_SCOPE_SECTION.__globals__,
+        "blob_at": _pre_swap_blob_at,
+        "sc4_exit": _pre_swap_sc4_exit,
+    }
+    real = _REAL_SCOPE_SECTION.__globals__
+    assert {key for key in names if names[key] is not real[key]} == {"blob_at", "sc4_exit"}
+    assert p.render_scope_section is _pre_swap_scope_section
+    assert p.blob_at is _REAL_BLOB_AT
+
+
 @pytest.fixture(autouse=True)
 def _claude_pre_swap():
     with pytest.MonkeyPatch.context() as patch:
@@ -1307,6 +1321,8 @@ def test_the_committed_packet_is_the_render_of_the_committed_inputs() -> None:
         inputs, record_json=None, mismatch_text=SYNTHETIC_MISMATCH, ems_record=_ems_equal_record()
     )
     assert p.render_packet_from(**planted).encode("utf-8") != packet_blob
+    # CR70-IN-03: HEAD here is the post-swap HEAD that `fig_source_head_problems` reads; the
+    # packet's scope section itself is rendered by the autouse pre-swap clone.
     # Planted (W2): a FIG source naming a synthetic blob of CLAUDE.md, tracked at HEAD, is refused,
     # though a disk-accepting check takes it; the same blob for a path HEAD lacks is accepted.
     ident = packet46.short(packet46.blob_id(SYNTHETIC_DISK_BYTES))

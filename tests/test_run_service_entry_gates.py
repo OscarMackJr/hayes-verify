@@ -688,8 +688,9 @@ def test_the_entry_exit_codes_are_disjoint_from_every_other_module(tmp_path: Pat
     assert exit_collisions([planted], ENTRY_EXIT_VALUES[1:]) == ["exit_plant.py: EXIT_X = 31"]
 
 
-def test_the_entry_catches_exception_once_and_never_base_exception(tmp_path: Path) -> None:
+def test_the_entry_has_five_exception_handlers_and_no_base_or_bare_handler(tmp_path: Path) -> None:
     # D65.1-02, R65.1-01: the fifth handler is the never-raises except of _applicability_bound.
+    # CR651-I3: named for what it asserts.
     assert handler_profile(ENTRY) == {"exception": 5, "base": 0, "bare": 0}
     planted = _write(
         tmp_path,

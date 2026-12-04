@@ -582,10 +582,13 @@ def _applicability_bound(
     first two runs inside one `except Exception` that returns False. Never raises: an input whose
     comparison, ordering or kind check raises is not bound. R65.1-E5 (CR651-C1): each record's
     `applicability_source` stamp must be exactly `str` before the kind check compares it.
+    R65.1-E8 (CR651R2-W1): each record's own field names must be exactly `str` before either
+    read. CR651-I1 (R71-13): the manifest is exactly a dict and its control ids exactly a list
+    of `str`.
     """
     if type(applicability_records) is not dict or not applicability_records:
         return False
-    if not isinstance(manifest, dict):
+    if type(manifest) is not dict:
         return False
     wanted = {
         "ems_commit": request_contract.APPLICABILITY_EMS_COMMIT,
@@ -614,7 +617,10 @@ def _applicability_bound(
             ):
                 return False
         control_ids = sorted(applicability_records)
-        if control_ids != manifest.get("control_ids"):
+        ids = dict.get(manifest, "control_ids")
+        if type(ids) is not list or any(type(control_id) is not str for control_id in ids):
+            return False
+        if control_ids != ids:
             return False
         return fixture_run.document_kind_of(applicability_records) == fixture_run.PACKAGE_KIND
     except Exception:  # noqa: BLE001 -- D65.1-02, R65.1-01: never raises; an error is not bound

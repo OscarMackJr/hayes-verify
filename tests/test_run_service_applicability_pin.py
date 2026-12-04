@@ -819,21 +819,30 @@ def test_a_dict_subclass_with_an_overridden_get_is_refused_through_run(
     assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
 
 
+# `record` is pinned here for form, not as a proven gate: its clause is loosened only together
+# with the record read in EXACT_CLAUSE_LEGS (D65.1-03, CR651-I2).
 EXACT_TYPE_SUBJECTS: Final[frozenset[str]] = frozenset(
-    {"applicability_records", "record", "citations", "citations[0]"}
+    {"applicability_records", "record", "citations", "citations[0]", "manifest", "ids"}
 )
-EXACT_STR_SUBJECTS: Final[frozenset[str]] = frozenset({"key", "field", "value"})
+EXACT_STR_SUBJECTS: Final[frozenset[str]] = frozenset(
+    {"key", "field", "value", "stamp", "name", "control_id"}
+)
+RECORD_GET_KEYS: Final[tuple[str, str]] = ("applicability_rule_citations", "applicability_source")
 
 
 def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
     """D65-03 by AST: `_applicability_bound` has no `isinstance` call on the records, a record or
     the citations and no `record.get` call; it has a `type(...) is not` comparison for each of
-    the records, the record, the citations and `citations[0]`, two `dict.get(record, ...)` calls,
-    and its loop precedes the `document_kind_of` call (65-RESEARCH.md Pitfall 3)."""
+    the records, the record, the citations, `citations[0]`, the manifest and the ids, and an
+    exact-`str` one for the key, field, value, stamp, name and control id; it has two
+    `dict.get(record, ...)` calls, whose keys are exactly `applicability_rule_citations` and
+    `applicability_source` (CR651R2-I2), and its loop precedes the `document_kind_of` call
+    (65-RESEARCH.md Pitfall 3)."""
     function = _entry_function(_entry_tree(), "_applicability_bound")
     loose: list[str] = []
     exact: set[str] = set()
     dict_gets: list[int] = []
+    get_keys: list[str] = []
     for node in ast.walk(function):
         if (
             isinstance(node, ast.Call)
@@ -855,6 +864,8 @@ def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
                     and node.args[0].id == "record"
                 ):
                     dict_gets.append(node.lineno)
+                    if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
+                        get_keys.append(str(node.args[1].value))
         if (
             isinstance(node, ast.Compare)
             and isinstance(node.left, ast.Call)
@@ -871,6 +882,7 @@ def test_applicability_bound_uses_no_isinstance_on_its_inputs() -> None:
     assert EXACT_STR_SUBJECTS <= exact, sorted(EXACT_STR_SUBJECTS - exact)
     # R65.1-E5 (CR651-C1): the stamp read is the second `dict.get(record, ...)` call.
     assert len(dict_gets) == 2, dict_gets
+    assert sorted(get_keys) == sorted(RECORD_GET_KEYS), get_keys
     loops = [node for node in ast.walk(function) if isinstance(node, ast.For)]
     kinds = [
         node
@@ -1364,3 +1376,107 @@ def test_each_exact_type_plant_is_refused_through_run(
     assert state["names"][-1] == "0007-FAILED.json"
     assert rebuilt == [1]
     assert state["package"] == PACKAGE_GOLDEN_PATH.read_bytes()
+
+
+# Phase 71 (RDEBT-03, R71-13, CR651-I1): the manifest and its control ids are exact-typed too.
+
+CLEAN_DIRECTORY: Final[Path] = Path("fixture-directory-is-not-read")
+
+
+class _NeverUnequalList(list):
+    """CR651-I1's id plant: a list that claims equality with anything and is never unequal."""
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+
+class _SubDict(dict):
+    """CR651-I1's manifest plant: a dict subclass holding the same control ids."""
+
+
+def _manifest_plants(records: dict) -> tuple[dict, dict, dict]:
+    """The good manifest, a dict-subclass manifest, and a plain-dict manifest whose control ids
+    are a never-unequal list holding one extra id."""
+    ids = sorted(records)
+    good = {"control_ids": list(ids)}
+    subclass = _SubDict({"control_ids": list(ids)})
+    never_unequal = {"control_ids": _NeverUnequalList([*ids, "EMS-CTRL-999"])}
+    return good, subclass, never_unequal
+
+
+def _assert_manifest_plants_refused(bound) -> None:
+    from test_run_service_entry import PINNED_RECORDS
+
+    good, subclass, never_unequal = _manifest_plants(PINNED_RECORDS)
+    assert bound(PINNED_RECORDS, good, CLEAN_DIRECTORY) is True
+    assert bound(PINNED_RECORDS, subclass, CLEAN_DIRECTORY) is False
+    assert bound(PINNED_RECORDS, never_unequal, CLEAN_DIRECTORY) is False
+
+
+def test_a_dict_subclass_or_never_unequal_manifest_is_refused() -> None:
+    """R71-13 (CR651-I1): `_applicability_bound` binds the pinned records for a plain-dict
+    manifest and refuses a dict-subclass manifest and a never-unequal control-id list."""
+    _assert_manifest_plants_refused(entry._applicability_bound)
+
+
+MANIFEST_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] = (
+    ("manifest_type", (("type(manifest) is not dict", "not isinstance(manifest, dict)"),)),
+    ("ids_type", (("type(ids) is not list", "False"),)),
+)
+
+
+def test_the_manifest_exact_type_checks_are_load_bearing(capsys) -> None:
+    """R71-13 (CR651-I1, T-71-09): the entry's own function is replaced in memory by a copy with
+    one manifest clause loosened; its plant is then bound, and the helper is RED with an
+    AssertionError. Restored, the real function refuses both plants again."""
+    _assert_manifest_plants_refused(entry._applicability_bound)
+    for clause_id, replacements in MANIFEST_LEGS:
+        loosened = _applicability_bound_loosened(clause_id, replacements)
+        with pytest.raises(AssertionError):
+            _assert_manifest_plants_refused(loosened)
+        with capsys.disabled():
+            print(f"\nRED {clause_id} AssertionError")
+        _assert_manifest_plants_refused(entry._applicability_bound)
+
+
+def _liar_seam_stamp_records() -> dict:
+    """CR651R2-I1: the bound pinned set with every `applicability_source` stamp a str subclass
+    that claims equality with anything, holding the stand-in `TEST_ONLY_SEAM` text. It is not an
+    EXACT_PLANTS row: the `liar_stamp` plant keeps the EMS text for its VERIFY leg."""
+    from test_run_service_entry import PINNED_RECORDS
+
+    records = copy.deepcopy(PINNED_RECORDS)
+    for record in records.values():
+        record["applicability_source"] = _LiarEqStr(evaluators.TEST_ONLY_SEAM)
+    return records
+
+
+def test_a_test_only_seam_liar_stamp_is_refused_on_a_fresh_run(capsys, tmp_path: Path) -> None:
+    """R71-13 (CR651R2-I1, T-71-11): a fresh run over records stamped by a liar str holding
+    `TEST_ONLY_SEAM` is SVC_APPLICABILITY_NOT_BOUND, exit 34, nothing written. With the stamp's
+    exact-type check loosened in memory the same fresh run seals; restored, it is refused."""
+    from test_run_service_entry import _case, _files_under, _run
+
+    store_root, repository_root = _case(tmp_path / "real")
+    envelope = _run(store_root, repository_root, applicability_records=_liar_seam_stamp_records())
+    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope
+    assert entry.exit_code_of(envelope) == 34, envelope
+    assert _files_under(store_root) == []
+    loosened = _applicability_bound_loosened("stamp_str", (("type(stamp) is not str", "False"),))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(entry, "_applicability_bound", loosened)
+        store_root, repository_root = _case(tmp_path / "loosened")
+        envelope = _run(
+            store_root, repository_root, applicability_records=_liar_seam_stamp_records()
+        )
+        assert envelope["terminal_state"] == "SEALED", envelope
+    with capsys.disabled():
+        print("\nRED test_a_test_only_seam_liar_stamp_is_refused_on_a_fresh_run AssertionError")
+    store_root, repository_root = _case(tmp_path / "restored")
+    envelope = _run(store_root, repository_root, applicability_records=_liar_seam_stamp_records())
+    assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope
+    assert entry.exit_code_of(envelope) == 34, envelope
+    assert _files_under(store_root) == []

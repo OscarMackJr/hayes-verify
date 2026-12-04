@@ -360,3 +360,24 @@ columns, which fails ruff E501 and `tests/test_lint_line_length_regression.py`.
   implicit string concatenation, and that change is committed alone (C69-SG2), red before and green after.
 
 The 69-16 dispatch carries R69-16 together with R69-14 and R69-15. R69-07..R69-15 stand.
+
+## R69-17 -- reach of R69-07 into 69-12 and 69-13 (asked after 69-11 completed, 69-11 SUMMARY 8535dff198; HEAD 8535dff198)
+
+**Measured before asking (orchestrator):** 69-11 completed at FROZEN f82ae03ab0 with six counted shards, KP 0 each, no
+re-run; CLASS69 last line `FINDINGS 1` (the single R69-07 GONE node), `R6907_OK`; judge `REAL_OK`. 69-COMPARE.md
+(f03b4a4b5a) records `FINDINGS 1 (R69-07: the one pre-registered GONE node)`. 69-12-PLAN.md's STOP rules include
+"69-COMPARE.md does not record `FINDINGS 0`" and its Task 1 verify runs `grep -c 'FINDINGS 0'` on 69-COMPARE.md;
+69-13-PLAN.md line 141 states "final suite FINDINGS 0" for its SUMMARY. R69-07's question named only 69-11 and
+69-COMPARE.md.
+
+**Question (verbatim):** "Phase 69's final suite (69-11) has passed: six shards at f82ae03ab0, no Kernel-Power events or re-runs, judge REAL_OK. The only classifier finding is the single GONE node that R69-07 admitted, so 69-COMPARE.md records `FINDINGS 1 (R69-07: the one pre-registered GONE node)`. Two later plans still require `FINDINGS 0`. 69-12, the owner-approval plan, STOPs if 69-COMPARE.md does not record it, and its Task 1 verify greps for it. 69-13's SUMMARY text also says 'final suite FINDINGS 0'. R69-07 named only 69-11 and 69-COMPARE. How should 69-12 and 69-13 treat this?"
+
+**Options offered, in order:** `Extend R69-07 (Recommended)`; `Gap plan first`; `Stop here`.
+
+**Selected (verbatim):** "Extend R69-07 (Recommended)" -- "In 69-12 and 69-13, R69-07's recorded line counts as the FINDINGS 0 precondition. The gate packet and both SUMMARYs quote the actual line `FINDINGS 1 (R69-07: ...)` and cite R69-07 and this ruling. 69-12's grep for 'FINDINGS 0' is recorded as printing 0, covered by this ruling. No plan or test is edited."
+
+**Effect (only what the question named):** in 69-12 and 69-13 only, the 69-COMPARE.md line
+`FINDINGS 1 (R69-07: the one pre-registered GONE node)` satisfies the `FINDINGS 0` precondition and STOP rule. The
+69-12 gate packet and the 69-12 and 69-13 SUMMARYs quote that actual line and cite R69-07 and R69-17; 69-12 Task 1's
+`grep -c 'FINDINGS 0'` is recorded as printing 0, covered by R69-17. No plan or test is edited. The owner and
+go/no-go questions themselves are not ruled by this record. Every other STOP rule stands.

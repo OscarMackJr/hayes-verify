@@ -23,7 +23,7 @@
       "type": "array"
     },
     "ems_authority_pin": {
-      "$comment": "applicability_basis is in docs/demo3/EXPECTED_COUNTS_POST_CRITERIA.json.",
+      "$comment": "applicability_basis is the 2.0.3 pin EMS_PIN_2_0_3 in src/hayes_verify/run_service_request.py; the pin-split record docs/ems_v2/ems_v2_pin_split_retired_record.md is retired.",
       "additionalProperties": false,
       "description": "ems_commit renames applicability_basis.ems_pin; resolver dropped (D41-03).",
       "properties": {

@@ -267,11 +267,15 @@ def record_problems(record: str, packet: str, n: int, digest: str | None = None)
         if not line.strip():
             break
         paragraph.append(line)
-    if "AskUserQuestion" not in "\n".join(paragraph):
-        problems.append("P6 the source paragraph lacks AskUserQuestion")
+    if len(starts) != 1 or "AskUserQuestion" not in "\n".join(paragraph):
+        problems.append(
+            f"P6 the record has {len(starts)} Source paragraphs, or it lacks AskUserQuestion"
+        )
     if n == 2:
+        # IN67-02: the shown digest is compared with the approved constant, not the argument.
+        approved = request_contract.APPROVED_PROFILE_DIGEST
         shown = _one(section, D_PREFIX)
-        if digest is None or digest not in packet or shown != f"{D_PREFIX}`{digest}`":
+        if approved not in packet or shown != f"{D_PREFIX}`{approved}`":
             problems.append("P7 the digest shown differs from the packet's measured digest")
     return problems
 
@@ -293,19 +297,34 @@ def test_the_phase_67_profile_choice_and_digest_approval_are_recorded_verbatim()
     assert _digest_shown(cp2_record) == _digest_shown(_text(CP2_PACKET_PATH))
 
 
-def _variants(n: int, record: str, digest: str | None) -> dict[str, str]:
+def _variants(n: int, record: str, packet: str, digest: str | None) -> dict[str, tuple[str, str]]:
     lines = record.split("\n")
     selected = _one(lines, S_PREFIX)
     assert selected is not None
     section = "\n".join(_section(lines, n))
+    first_source = next(line for line in lines if line.startswith(SOURCE_PREFIX))
     variants = {
-        "not_ruled": record.replace(selected, S_PREFIX + NOT_RULED),
-        "label_not_offered": record.replace(selected, S_PREFIX + '"Not an option"'),
-        "second_section": record.rstrip("\n") + "\n\n" + section + "\n",
+        "not_ruled": (record.replace(selected, S_PREFIX + NOT_RULED), packet),
+        "label_not_offered": (record.replace(selected, S_PREFIX + '"Not an option"'), packet),
+        "second_section": (record.rstrip("\n") + "\n\n" + section + "\n", packet),
+        # IN67-02 P6: the first Source paragraph loses AskUserQuestion; a second one carries it.
+        "second_source": (
+            record.replace(first_source, first_source.replace("AskUserQuestion", "the tool"))
+            .rstrip("\n")
+            + "\n\n"
+            + SOURCE_PREFIX
+            + " AskUserQuestion.\n",
+            packet,
+        ),
     }
     if digest is not None:
         flipped = digest[:-1] + ("0" if digest[-1] != "0" else "1")
-        variants["digest_one_off"] = record.replace(f"`{digest}`", f"`{flipped}`")
+        variants["digest_one_off"] = (record.replace(f"`{digest}`", f"`{flipped}`"), packet)
+        # IN67-02 P7: record and packet agree on a digest that is not the approved one.
+        variants["unapproved_digest"] = (
+            record.replace(f"`{digest}`", f"`{flipped}`"),
+            packet.replace(f"`{digest}`", f"`{flipped}`"),
+        )
     return variants
 
 
@@ -313,18 +332,34 @@ def test_the_checkpoint_record_check_is_load_bearing() -> None:
     counts: dict[str, int] = {}
     for n, record, packet, digest, _selection in _cases():
         assert record_problems(record, packet, n, digest) == [], n
-        for label, variant in _variants(n, record, digest).items():
-            assert variant != record, (n, label)
-            counts[f"CP{n}:{label}"] = len(record_problems(variant, packet, n, digest))
+        for label, (variant, planted_packet) in _variants(n, record, packet, digest).items():
+            assert (variant, planted_packet) != (record, packet), (n, label)
+            # The argument follows the planted packet, as the old vacuous comparison needed it to.
+            argument = _digest_shown(planted_packet) if label == "unapproved_digest" else digest
+            counts[f"CP{n}:{label}"] = len(record_problems(variant, planted_packet, n, argument))
     assert counts == {
         "CP1:not_ruled": 1,
         "CP1:label_not_offered": 1,
         "CP1:second_section": 1,
+        "CP1:second_source": 1,
         "CP2:not_ruled": 1,
         "CP2:label_not_offered": 1,
         "CP2:second_section": 1,
+        "CP2:second_source": 1,
         "CP2:digest_one_off": 1,
+        "CP2:unapproved_digest": 1,
     }
+
+
+def test_the_request_and_manifest_schemas_cite_the_2_0_3_pin() -> None:
+    assert request_contract.EMS_PIN_2_0_3
+    for path in (REQUEST_SCHEMA_PATH, MANIFEST_SCHEMA_PATH):
+        text = _text(path)
+        assert text == json.dumps(json.loads(text), indent=2, sort_keys=True) + "\n", path
+        assert "EXPECTED_COUNTS_POST_CRITERIA" not in text, path
+        comment = json.loads(text)["properties"]["ems_authority_pin"]["$comment"]
+        assert "EMS_PIN_2_0_3" in comment, path
+        assert "ems_v2_pin_split_retired_record.md" in comment, path
 
 
 # ---------------------------------------------------------------------------------------------

@@ -30,6 +30,7 @@ from __future__ import annotations
 import ast
 import base64
 import hashlib
+import io
 import json
 import re
 import sys
@@ -1761,7 +1762,7 @@ def test_the_output_rename_retries_only_a_permission_error_within_the_ruled_wait
         return real_rename(self, target)
 
     monkeypatch.setattr(Path, "rename", planned_rename)
-    monkeypatch.setattr(riskmvp_fetch, "_sleep", waits.append, raising=False)
+    monkeypatch.setattr(riskmvp_fetch, "_sleep", waits.append)
 
     def denied(count: int) -> list[OSError]:
         return [PermissionError(13, "injected: access is denied") for _ in range(count)]
@@ -1808,8 +1809,6 @@ _REAL_SHUTIL: Final[object] = riskmvp_fetch.shutil
 _REAL_RMTREE: Final[Callable[..., object]] = riskmvp_fetch.shutil.rmtree
 _REAL_SLEEP: Final[Callable[[float], None]] = riskmvp_fetch._sleep
 _REAL_RENAME: Final[Callable[..., object]] = Path.rename
-# Every planned `shutil` stand-in `_cleanup_case` installs, newest last.
-_LAST_RMTREE: Final[list[types.SimpleNamespace]] = []
 
 
 def _planned_rmtree(failures: int | None) -> tuple[types.SimpleNamespace, list[str]]:
@@ -1840,12 +1839,12 @@ def _cleanup_case(
     rename_failures: int,
     rmtree_failures: int | None,
     opener: Callable[[], object] | None = None,
-) -> tuple[int, list[str], str, list[str], int, list[float], int, Path]:
+) -> tuple[int, list[str], str, list[str], int, list[float], int, Path, types.SimpleNamespace]:
     """One run of the fetch command on `<tmp_path>/<name>/set` with `rename_failures` planned
     PermissionErrors on the temp sibling's renames, a planned `rmtree` failing `rmtree_failures`
     times, and every wait recorded through `_sleep`. The patches are undone, and asserted undone
     by identity, before it returns `(status, lines, err, listing, rename attempts, waits, rmtree
-    calls, the temp sibling's path)`."""
+    calls, the temp sibling's path, this case's own rmtree stand-in)`."""
     attempts: list[str] = []
     waits: list[float] = []
     failures = [PermissionError(13, "injected: access is denied") for _ in range(rename_failures)]
@@ -1864,28 +1863,34 @@ def _cleanup_case(
         patch.setattr(Path, "rename", planned_rename, raising=True)
         patch.setattr(riskmvp_fetch, "_sleep", waits.append, raising=True)
         patch.setattr(riskmvp_fetch, "shutil", planned, raising=True)
-        _LAST_RMTREE.append(planned)
         status, lines, err = _run(recorded, capsys, _argv_for(out))
     assert riskmvp_fetch.shutil is _REAL_SHUTIL
     assert riskmvp_fetch._sleep is _REAL_SLEEP
     assert Path.rename is _REAL_RENAME
     partial = out.with_name(out.name + riskmvp_fetch.TEMP_SUFFIX)
     listing = _listing(out.parent)
-    return status, lines, err, listing, len(attempts), list(waits), len(calls), partial
+    return status, lines, err, listing, len(attempts), list(waits), len(calls), partial, planned
 
 
 def _assert_cleanup_retried(
-    recorded: _Recorded, capsys: pytest.CaptureFixture, base: Path
+    recorded: _Recorded,
+    capsys: pytest.CaptureFixture,
+    base: Path,
+    stand_ins: list[types.SimpleNamespace] | None = None,
 ) -> None:
     """D70-03: after the eight rename attempts are exhausted, a cleanup blocked twice is retried
     through `_sleep` over the first ruled waits, succeeds on its third call, and no
     `<out>.partial` is left; the refusal is `rename` as before."""
-    case = _cleanup_case(recorded, capsys, base, "retried", rename_failures=20, rmtree_failures=2)
+    *case, stand_in = _cleanup_case(
+        recorded, capsys, base, "retried", rename_failures=20, rmtree_failures=2
+    )
+    if stand_ins is not None:
+        stand_ins.append(stand_in)
     partial = base / "retried" / ("set" + riskmvp_fetch.TEMP_SUFFIX)
     refused = [f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}", "detail: rename"]
     waits = [*RULED_RENAME_WAITS, 0.05, 0.1]
     expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [], 8, waits, 3, partial)
-    assert case == expected, f"retried cleanup: got {case!r}"
+    assert tuple(case) == expected, f"retried cleanup: got {case!r}"
 
 
 def _assert_leftover_named_after_rename(
@@ -1894,7 +1899,7 @@ def _assert_leftover_named_after_rename(
     """D70-03 and D70-04: a cleanup blocked on all eight calls after an exhausted rename leaves
     `<out>.partial`, and the refusal names it; the next fetch on the same `--out` refuses before
     any request with `temp sibling exists: <path>`."""
-    case = _cleanup_case(
+    *case, _stand_in = _cleanup_case(
         recorded, capsys, base, "blocked", rename_failures=20, rmtree_failures=None
     )
     partial = base / "blocked" / ("set" + riskmvp_fetch.TEMP_SUFFIX)
@@ -1904,7 +1909,7 @@ def _assert_leftover_named_after_rename(
     ]
     waits = list(RULED_RENAME_WAITS) * 2
     expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [partial.name], 8, waits, 8, partial)
-    assert case == expected, f"blocked cleanup after rename: got {case!r}"
+    assert tuple(case) == expected, f"blocked cleanup after rename: got {case!r}"
     recorded.opener = double.RecordedOpener()
     status, lines, err = _run(recorded, capsys, _argv_for(base / "blocked" / "set"))
     requests = recorded.opener.requests  # type: ignore[attr-defined]
@@ -1923,7 +1928,7 @@ def _assert_leftover_named_after_read_refusal(
     """Agent pick (not a ruling), Open Question 4: a cleanup blocked after a read refusal is
     named too; the refusal code and its detail are kept and the leftover is appended."""
     read = JSON_CASES[0]
-    case = _cleanup_case(
+    *case, _stand_in = _cleanup_case(
         recorded, capsys, base, "read", rename_failures=0, rmtree_failures=None, opener=read.opener
     )
     partial = base / "read" / ("set" + riskmvp_fetch.TEMP_SUFFIX)
@@ -1933,7 +1938,62 @@ def _assert_leftover_named_after_read_refusal(
     ]
     waits = list(RULED_RENAME_WAITS)
     expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [partial.name], 0, waits, 8, partial)
-    assert case == expected, f"blocked cleanup after a read refusal: got {case!r}"
+    assert tuple(case) == expected, f"blocked cleanup after a read refusal: got {case!r}"
+
+
+def _assert_leftover_named_after_unexpected_error(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, base: Path
+) -> None:
+    """CR70-WR-04 (D71-09): a cleanup blocked on all eight calls after an unexpected error from
+    inside the fetch leaves `<out>.partial`, and the refusal names it after the exception type."""
+
+    def raising_build_index(*_args: object, **_kwargs: object) -> object:
+        raise RuntimeError("injected")
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(riskmvp_fetch, "build_index", raising_build_index, raising=True)
+        *case, _stand_in = _cleanup_case(
+            recorded, capsys, base, "unexpected", rename_failures=0, rmtree_failures=None
+        )
+    partial = base / "unexpected" / ("set" + riskmvp_fetch.TEMP_SUFFIX)
+    refused = [
+        f"refusal: {riskmvp_fetch.FETCH_FAILED}",
+        f"detail: RuntimeError; leftover {partial}",
+    ]
+    waits = list(RULED_RENAME_WAITS)
+    expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [partial.name], 0, waits, 8, partial)
+    assert tuple(case) == expected, f"blocked cleanup after an unexpected error: got {case!r}"
+
+
+def _assert_interrupt_names_a_blocked_leftover(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, base: Path
+) -> None:
+    """CR70-IN-01: an interrupt (a BaseException) from inside the fetch is re-raised after the
+    cleanup; a temp sibling the cleanup could not remove is named on stderr as
+    `leftover <path>`, and nothing is written to stderr when the cleanup succeeds."""
+
+    def interrupted_build_index(*_args: object, **_kwargs: object) -> object:
+        raise KeyboardInterrupt
+
+    def interrupted(name: str, rmtree_failures: int | None) -> tuple[str, Path, list[str]]:
+        planned, _calls = _planned_rmtree(rmtree_failures)
+        recorded.opener = double.RecordedOpener()
+        out = _outs(base, name) / "set"
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(riskmvp_fetch, "build_index", interrupted_build_index, raising=True)
+            patch.setattr(riskmvp_fetch, "_sleep", lambda _wait: None, raising=True)
+            patch.setattr(riskmvp_fetch, "shutil", planned, raising=True)
+            with pytest.raises(KeyboardInterrupt):
+                _run(recorded, capsys, _argv_for(out))
+        err = capsys.readouterr().err
+        return err, out.with_name(out.name + riskmvp_fetch.TEMP_SUFFIX), _listing(out.parent)
+
+    err, partial, listing = interrupted("blocked", None)
+    assert f"leftover {partial}" in err, f"blocked interrupt: got {err!r}"
+    assert listing == [partial.name], listing
+    err, partial, listing = interrupted("removed", 0)
+    assert err == "", f"removed interrupt: got {err!r}"
+    assert listing == [], listing
 
 
 def test_an_exhausted_rename_leaves_no_partial_sibling_when_a_retried_cleanup_succeeds(
@@ -1955,6 +2015,20 @@ def test_a_blocked_cleanup_after_a_read_refusal_names_the_leftover(
 ) -> None:
     """Agent pick (not a ruling), Open Question 4: every refusal path names a leftover."""
     _assert_leftover_named_after_read_refusal(recorded_fetch, capsys, tmp_path)
+
+
+def test_a_blocked_cleanup_after_an_unexpected_error_names_the_leftover(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """CR70-WR-04 (D71-09, ratified): the generic branch names a leftover too."""
+    _assert_leftover_named_after_unexpected_error(recorded_fetch, capsys, tmp_path)
+
+
+def test_an_interrupted_fetch_names_a_blocked_leftover_on_stderr(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """CR70-IN-01, agent pick (not a ruling): stderr is the channel for an interrupt."""
+    _assert_interrupt_names_a_blocked_leftover(recorded_fetch, capsys, tmp_path)
 
 
 def _live_mutant(fn: Callable[..., object]) -> Callable[[Path], object]:
@@ -1999,15 +2073,16 @@ def test_the_cleanup_retry_is_load_bearing(
     before = _module_sha256()
     original = riskmvp_fetch._remove_temp
     _assert_cleanup_retried(recorded_fetch, capsys, tmp_path / "armed")
+    stand_ins: list[types.SimpleNamespace] = []
     mutant = _Mutant("_remove_temp", "(*RENAME_RETRY_WAITS_SECONDS, None)", "(None,)", ())
     disarmed = _live_mutant(_disarmed(mutant))
     with pytest.MonkeyPatch.context() as disarm:
         disarm.setattr(riskmvp_fetch, "_remove_temp", disarmed, raising=True)
         with pytest.raises(AssertionError) as red:
-            _assert_cleanup_retried(recorded_fetch, capsys, tmp_path / "disarmed")
+            _assert_cleanup_retried(recorded_fetch, capsys, tmp_path / "disarmed", stand_ins)
     with capsys.disabled():
         print("RED", "_remove_temp", type(red.value).__name__)
-    assert _LAST_RMTREE[-1].calls == ["set" + riskmvp_fetch.TEMP_SUFFIX]
+    assert [stand_in.calls for stand_in in stand_ins] == [["set" + riskmvp_fetch.TEMP_SUFFIX]]
     assert "leftover" in str(red.value)
     assert riskmvp_fetch._remove_temp is original
     _assert_cleanup_retried(recorded_fetch, capsys, tmp_path / "restored")
@@ -2018,13 +2093,14 @@ def test_the_leftover_naming_is_load_bearing(
     recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
 ) -> None:
     """D70-03 and the Open Question 4 agent pick (not a ruling): with `_with_leftover` disarmed
-    in memory, both the rename path and the read-refusal path are RED, each printing its
+    in memory, all three paths (rename, read refusal, unexpected error) are RED, each printing its
     unchanged detail without the leftover."""
     before = _module_sha256()
     original = riskmvp_fetch._with_leftover
     legs = (
         (_assert_leftover_named_after_rename, "'detail: rename'"),
         (_assert_leftover_named_after_read_refusal, f"'detail: {NOT_JSON}'"),
+        (_assert_leftover_named_after_unexpected_error, "'detail: RuntimeError'"),
     )
     for helper, _shown in legs:
         helper(recorded_fetch, capsys, tmp_path / "armed" / helper.__name__)
@@ -2062,4 +2138,25 @@ def test_the_temp_sibling_detail_is_load_bearing(
     assert f"['refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}']" in str(red.value)
     assert riskmvp_fetch._output_problem is original
     _assert_temp_sibling_named(recorded_fetch, capsys, tmp_path / "restored")
+    assert _module_sha256() == before
+
+
+def test_the_interrupted_leftover_print_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """CR70-IN-01: with the leftover print's stderr sunk in memory, the interrupted-fetch check
+    is RED on its stderr assertion."""
+    before = _module_sha256()
+    _assert_interrupt_names_a_blocked_leftover(recorded_fetch, capsys, tmp_path / "armed")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(riskmvp_fetch, "sys", types.SimpleNamespace(stderr=io.StringIO()))
+        with pytest.raises(AssertionError) as red:
+            _assert_interrupt_names_a_blocked_leftover(
+                recorded_fetch, capsys, tmp_path / "disarmed"
+            )
+    with capsys.disabled():
+        print("RED", "interrupted_leftover", type(red.value).__name__)
+    assert "blocked interrupt" in str(red.value)
+    assert riskmvp_fetch.sys is sys
+    _assert_interrupt_names_a_blocked_leftover(recorded_fetch, capsys, tmp_path / "restored")
     assert _module_sha256() == before

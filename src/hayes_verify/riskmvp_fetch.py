@@ -786,7 +786,9 @@ def fetch_retained_set(fetch: Fetch, base_manifest: dict, out: Path) -> str:
     """Fetch and write one retained set at `out` through the temp sibling and one rename, and
     return its digest. On any exception the temp sibling is removed, the removal retried over the
     rename waits (D70-03); if it is still present the refusal's detail names it (`leftover
-    <path>`), and a later fetch refuses it with `temp sibling exists: <path>` (D70-04)."""
+    <path>`), and a later fetch refuses it with `temp sibling exists: <path>` (D70-04). An
+    interrupt re-raises after the cleanup, and a temp sibling the cleanup could not remove is named
+    on stderr as `leftover <path>` (D70-03, CR70-IN-01)."""
     out = Path(out)
     problem = _output_problem(out)
     if problem is not None:
@@ -815,7 +817,8 @@ def fetch_retained_set(fetch: Fetch, base_manifest: dict, out: Path) -> str:
             ) from exc
         raise
     except BaseException:
-        _remove_temp(temp)
+        if not _remove_temp(temp):
+            print(f"leftover {temp}", file=sys.stderr)
         raise
     return digest
 

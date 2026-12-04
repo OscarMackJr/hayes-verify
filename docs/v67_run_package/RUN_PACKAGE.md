@@ -1,0 +1,49 @@
+# v6.7 run package -- RiskMVP at 42aa362c (RFIX-02, RFIX-03)
+
+Drafted in Phase 70 (RFIX-02, RFIX-03). Nothing in this package is applied.
+
+This package is a draft for the one v6.7 run. It authorizes no run and starts no run. CLAUDE.md
+§ Scope governs unamended until the amendment the developer adopts is appended to CLAUDE.md
+(Phase 73, RAMD-01).
+
+## Files
+
+- `RUN_PACKAGE.md` -- this index: the two commands, the directory rules, the label and the R69-01
+  statement.
+- `CLAUDE_MD_AMENDMENT_DRAFT.md` -- an agent draft of the one-run amendment, not adopted.
+- `WALKTHROUGH.md` -- the numbered steps of the run.
+- `RUN_REQUEST_DRAFT.json` and `RUN_AUTHORIZATION_DRAFT.json` are not in this directory yet. They
+  are added to this directory in Phase 72 (RPKG-01, D70-02).
+
+## Commands
+
+Each line is for the developer to start with `!`, after the blocking go/no-go checkpoint is
+performed by the developer. No agent starts either command. Every `<...>` is filled by the
+developer with an absolute path, an instant or a commit.
+
+```
+! ./.venv/Scripts/python.exe -m hayes_verify.riskmvp_fetch --out <ABS RETAINED PARENT>/retained-riskmvp-42aa362c --fixture-dir C:/temp/standars/hayes-verify/tests/demo3_run_fixtures/clean
+! ./.venv/Scripts/python.exe -m hayes_verify.run_service_entry --request <ABS INPUTS DIR>/RUN_REQUEST.json --authorization <ABS INPUTS DIR>/RUN_AUTHORIZATION.json --fixture-dir C:/temp/standars/hayes-verify/tests/demo3_run_fixtures/clean --store-root <ABS STORE ROOT> --repository-root C:/temp/standars/hayes-verify --now <YYYY-MM-DDTHH:MM:SSZ> --hayes-commit <40 hex of the Hayes commit> --retained-set <ABS RETAINED PARENT>/retained-riskmvp-42aa362c
+```
+
+- `<ABS RETAINED PARENT>` and `<ABS STORE ROOT>` are two existing, empty, separate absolute
+  directories, neither inside the other (D70-05). The fetch refuses an `--out` whose parent is not
+  an existing directory, and the run's store root must already exist and is never created.
+- The run's `--retained-set` is exactly the fetch's `--out`. The pair is checked by
+  `tests/test_v67_run_package.py`: it refuses a `--retained-set` that is not the fetch's `--out`,
+  and a store root and retained set that overlap either way, comparing absolute Windows paths with
+  case and separators normalised and without touching the disk (D70-05, D70-06).
+- `<ABS INPUTS DIR>` holds `RUN_REQUEST.json` and `RUN_AUTHORIZATION.json`, the developer's copies
+  of the two drafts added in Phase 72.
+- The first line is the fetch. It reads the read-only credential only from the developer's own
+  environment variable `HAYES_FETCH_GITHUB_TOKEN`. No value of it appears in this package, in any
+  command line or in any file of the repository.
+- The run takes no `retained_set_sha256` argument. It computes the retained-set digest itself and
+  binds it in the run manifest. The `retained_set_sha256` the fetch prints is compared with the
+  manifest binding afterwards, as a cross-check.
+
+## Synthetic controls (DSYN-01)
+
+Controls EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 are synthetic: each is assessed over a synthetic supplied placeholder record, not over material from the target repository, so its outcome is not an assessment of the target.
+
+The assessment package (package.json) built by the run stays unlabelled; the label is carried by this run package, the terminal record and the walkthrough (R69-01).

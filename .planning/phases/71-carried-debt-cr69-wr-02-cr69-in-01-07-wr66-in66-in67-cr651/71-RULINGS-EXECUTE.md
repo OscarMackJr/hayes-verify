@@ -59,3 +59,40 @@ porcelain 266.
 - 71-08-PLAN.md is not edited; its sha256 stays f151475e6ca169d38b1f3c41629d132f7d32dc915d52bd13a8572393a9d61017.
 - No subagent stood between question and answer: the developer answered the orchestrator's own AskUserQuestion in
   the main session on 2026-12-04.
+
+## R71-E3 -- 71-09 gate selection 6: the consumption sweep refuses 71-07's `sys.modules`
+
+**Raised by:** plan 71-09 Task 3, gate selection 6 (STOP: "any gate selection fails"). Tasks 1 and 2 were committed
+(f71c35e436, 4af94092d8); nothing was edited after the STOP.
+
+**Orchestrator measurement (before asking):**
+- `tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record` fails with
+  `AssertionError: {'test_demo1a_profile_boundaries.py': ['(l) line 62: sys.modules beside the run module']}`
+  (`1 failed, 61 passed`).
+- Line 62 of `tests/test_demo1a_profile_boundaries.py` is `THIS_MODULE = sys.modules[__name__]`, added by 71-07
+  (a75b2b31d7). 71-07-PLAN.md Task 1 itself prescribed that binding; the planner and the checker did not select the
+  consumption sweep, and 71-07 never ran it. The sweep's rule (l) refuses `sys.modules` in a source that carries the
+  run module's name in a string constant, and the boundaries file does.
+- `THIS_MODULE` is used only as the `patch.setattr` target of the three in-memory legs (routing population, reader
+  outcome pin, reader import check).
+
+**Question 1 (verbatim):** "STOP at 71-09's phase gate: tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record is now red. Plan 71-07 (a75b2b31d7) added `THIS_MODULE = sys.modules[__name__]` at tests/test_demo1a_profile_boundaries.py:62, and the sweep's rule (l) forbids sys.modules in a file that names demo1b_run. Everything else in 71-09 is green: the shard counts (+7/+5/+101, unsharded 9669) match every plan's report, 47/47 disposition rows verified, and gate selections 1-5 and 7 passed. Nothing has been edited since the STOP. How should it be fixed?"
+
+**Selected:** "Gap plan 71-10 (Recommended)".
+
+**Option text:** "A gap plan edits only the boundaries file. It drops `import sys` and THIS_MODULE, and the three _assert_* helpers take the scanner as a parameter, so the legs pass a stub instead of patching the module. Each leg still goes green, then disarmed AssertionError, then green. It re-runs the consumption sweep, the boundaries file, the purity file and lint, then re-runs gate selection 6. The sweep file is not touched."
+
+**Question 2 (verbatim):** "71-09's SUMMARY is written but not committed. It records Tasks 1-2 (f71c35e436, 4af94092d8) and the STOP. What should happen to it now?"
+
+**Selected:** "Commit it now as is (Recommended)".
+
+**Option text:** "It is an accurate record of the STOP. The fix and the green gate get their own record (the gap plan's SUMMARY or a deviation note)."
+
+**Consequences (as the options state, nothing added):**
+- Gap plan 71-10 edits only `tests/test_demo1a_profile_boundaries.py`: no `import sys`, no `THIS_MODULE`; the legs
+  pass a stub scanner as a parameter instead of patching the module; each leg stays armed green, disarmed
+  AssertionError, restored green. `tests/test_demo1b_consumption_record.py` is not edited.
+- 71-10 re-runs the consumption sweep, the boundaries file, the purity file and lint, then gate selection 6.
+- 71-09-SUMMARY.md is committed as written, recording the STOP; the fix and the green gate are recorded by 71-10.
+- No subagent stood between question and answer: the developer answered the orchestrator's own AskUserQuestion in
+  the main session on 2026-12-04.

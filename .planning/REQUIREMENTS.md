@@ -1,144 +1,144 @@
-# Requirements: Hayes Verify — EMS 2.0.3 Live Demo Readiness
+# Requirements: Hayes Verify — RiskMVP One Live Run
 
-**Defined:** 2026-11-26
-**Milestone:** v6.6 EMS 2.0.3 Live Demo Readiness
+**Defined:** 2026-12-04
+**Milestone:** v6.7 RiskMVP One Live Run
 **Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 
-The v6.5 requirements are archived at `.planning/milestones/v6.5-REQUIREMENTS.md`.
+The v6.6 requirements are archived at `.planning/milestones/v6.6-REQUIREMENTS.md`.
 
 ## Where these come from
 
 | Source | What is drawn from it |
 |---|---|
-| v6.6 start rulings Q1-Q10, `.planning/v6.6-MILESTONE-START-RULINGS.md` (238d6bab2b) | **Binding.** Live run via the run service (Q1), ending at a go/no-go gate (Q2); owner approval asked at a gate (Q3); debt first: FINISH_SEAL, CR641-W1/W2, the 15 reds, the re-pin (Q4); a separate fetch command (Q5); the four supplied controls kept and labelled synthetic (Q6); a full re-pin of request and profile (Q7); the full suite as a baseline and once at the end (Q8); summary confirmed (Q9); research skipped (Q10) |
-| The scoping pass (a read-only Explore subagent at `ad8ab9ecd3`; the orchestrator re-checked the import, "no fetch" and `NO_RUN_AUTHORIZED` claims) | Design input only |
-| The v6.5 records: archive, both audits, the R2 rulings and the close rulings C1-C4 | **Not edited.** WSPLIT-01 is superseded by Q4/Q7. The FINISH_SEAL (R2-3) and CR641 (R641-E2) carries become work items |
-| CLAUDE.md § Scope (unamended in v6.6) | **Binding.** No live run, live acquisition, network, push, merge, dispatch, activation or promotion in any phase. The fetch command is proven against a recorded opener only |
+| v6.7 start rulings Q1-Q7, `.planning/v6.7-MILESTONE-START-RULINGS.md` (Q1-Q6 at fc5b22c89a; Q7 with this file) | **Binding.** The one run (Q1); debt CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 (Q2); the amendment appended after the developer's 8091-B swap (Q3); the full suite once before go/no-go (Q4); summary confirmed (Q5); research skipped (Q6); requirements approved (Q7) |
+| v6.6 close ruling C8 (`9c9c4ff436`) | **Binding.** CR69-WR-01/03/04 are fixed first, and owner approval of the amended package is asked again before any run |
+| v6.6 records: archive, audit, close rulings C1-C8, `69-REVIEW.md`, `docs/v66_run_package/` | **Not edited**, except the package files RPKG-01 names, if the phase rules to edit them in place. The v6.6 owner approval (`bc00f8ef1a`) and Go (`24dbfe1c27`) stand for v6.6 and do not authorize the amended package |
+| CLAUDE.md § Scope | **Binding** until the adopted amendment is appended (RAMD-01). After that it is binding in everything the amendment does not permit |
 
 **Each requirement implements a named ruling.** The ruling is cited in brackets at the end. Where a ruled option left a
 choice to the phase, the requirement says so and picks nothing further. Any existing test whose outcome changes
-against the baseline is put to the developer for each test, never repaired silently.
+against the v6.6 final suite is put to the developer for each test, never repaired silently.
 
-**Ids.** v6.6 ids carry a `D` prefix: DGOV, DDEBT, DRED, DPIN, DOUT, DFETCH, DE2E, DSYN, DPKG, DGATE and DREG. None is
-used anywhere in the tree.
+**Ids.** v6.7 ids carry an `R` prefix: RGOV, RFIX, RDEBT, RREG, RPKG, RGATE, RAMD, RRUN and RREC. None was used
+anywhere in the tree at 2026-12-04.
 
-## v6.6 Requirements
+## v6.7 Requirements
 
-### DGOV — Governance
+### RGOV — Governance
 
-- [x] **DGOV-01**: `.planning/v6.6-DISPATCH-RULE.md` records the v6.6 seam: which existing files each requirement may
+- [ ] **RGOV-01**: `.planning/v6.7-DISPATCH-RULE.md` records the v6.7 seam: which existing files each requirement may
   edit, and the rule that an existing file is edited only when the plan that edits it lists it. A committed check
-  asserts that every v6.6 plan carries a permitted-paths section and that every existing-file path it lists is
-  inside the seam. These are never edited: the `demo1a_*`/`demo1b_*` modules, the DEMO-1A/1B chain, `.gitignore`,
-  the v4.1 consumption record and audit marker, and the first 8091 bytes of CLAUDE.md. [Q1, Q5, Q7]
+  asserts that every v6.7 plan carries a permitted-paths section and that every existing-file path it lists is inside
+  the seam. These are never edited: the `demo1a_*`/`demo1b_*` modules and the DEMO-1A/1B chain, `.gitignore`, the
+  v4.1 consumption record and audit marker, the v6.6 gate records (`69-CHECKPOINT-OWNER.md`,
+  `69-CHECKPOINT-GONOGO.md`), and the first 8091 bytes of CLAUDE.md. [Q1, Q3]
 
-### DDEBT — Carried debt
+### RFIX — C8 fixes
 
-- [x] **DDEBT-01**: FINISH_SEAL refuses an applicability set that does not bind to the 2.0.3 triple, as VERIFY and
-  RESUME already do. A named test shows the refusal, and an in-memory load-bearing leg shows the clause matters.
-  Neither an existing refusal code nor an existing outcome changes beyond what this test names. [Q4; v6.5 R2-3]
-- [x] **DDEBT-02**: CR641-W1 is closed. A dict subclass whose `.get` is overridden cannot pass the binding check
-  through `run()`. A named test uses such a subclass. [Q4; 64.1-REVIEW.md CR641-W1]
-- [x] **DDEBT-03**: CR641-W2 is closed. The load-bearing leg for the 64.1 binding clause is clause-specific: it
-  disarms only that clause, asserts the call count, and adds the assertions the review found missing. [Q4;
-  64.1-REVIEW.md CR641-W2]
+- [ ] **RFIX-01** (CR69-WR-01): when the fetch's rename retries are exhausted, the command refuses and leaves no
+  `<out>.partial` sibling. If the cleanup is itself blocked, the refusal names the leftover path instead of hiding
+  it. A named test shows this, and an in-memory load-bearing leg shows the clause matters. [Q1; C8]
+- [ ] **RFIX-02** (CR69-WR-03): the amendment draft, the walkthrough and the package tests name the amendment base
+  as the committed 8091-B CLAUDE.md by length and sha256
+  (`0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2`), not by a bare byte offset. The developer
+  commits the swap first, together with the `tests/demo3_run_request_draft.py` re-pin. No agent edits the first
+  8091 bytes. A test fails if the committed base differs. [Q3; C8]
+- [ ] **RFIX-03** (CR69-WR-04): the two `!` commands use distinct placeholders for the fetch output, the store root
+  and the retained set. A check refuses the pair when the run's `--retained-set` is not the fetch's `--out`. A named
+  test and a load-bearing leg back it. [Q1; C8]
 
-### DRED — The 15 reds
+### RDEBT — Carried debt
 
-- [x] **DRED-01**: Each of the 15 tests that were red at both F (Phase 64) and F641 (Phase 64.1) is diagnosed, then
-  either fixed or re-baselined. Every re-baseline is ruled by the developer, one test at a time. Recorded
-  environmental causes, such as the DEMO-0 provenance tests that read live `../ems` HEAD, are named as such. No
-  agent decides that a red is expected. [Q4]
+- [ ] **RDEBT-01** (CR69-WR-02): the gate-record tests fail when a ruled record is missing, and they cross-check the
+  owner-approval and go/no-go selections. The v6.7 gate records (RGATE-01..03) get the same treatment. [Q2]
+- [ ] **RDEBT-02**: CR69-IN-01..07 are each fixed, with one named test or edit per item. [Q2]
+- [ ] **RDEBT-03**: WR66-01..11, IN66-01..03, IN67-01..05 and the 9 CR651 items (CR651-W1/W2/I1..I3,
+  CR651R2-W2/I1/I2, CR651R3-I1), 28 in all, are each fixed. An item whose fix would leave the seam or change a
+  byte-pinned file is put to the developer one item at a time. [Q2]
 
-### DPIN / DOUT — Full re-pin to EMS 2.0.3
+### RREG — Regression
 
-- [x] **DPIN-01**: The run request carries only the 2.0.3 authority: `ems_authority_pin` cites commit `1544dc19ba235d732c832d1651895550ed5a265d`,
-  path `registry/archive_assessment_applicability_authority_v2.json` and blob `e8637ed0aa`, in
-  `schemas/run_service_request.schema.json` and in `run_service_request.py`. A request citing 62a8955 or blob 26197f68
-  is refused by a named stop with a committed negative control. [Q4, Q7]
-- [x] **DPIN-02**: The run service's approved profile pins EMS 2.0.3, which gives a new profile digest. The developer
-  approves it at a blocking checkpoint, and the approval is recorded verbatim. The phase puts one choice to the
-  developer: whether this is a new profile file (leaving the DEMO-1A profile and its 45 byte pins untouched) or an
-  edit to the existing one. A committed record states that the profile/authority split (v6.5 WSPLIT-01) is retired,
-  and a named test proves that one pin governs both control selection and applicability. [Q7]
-- [x] **DOUT-01**: Every expected or golden output that changes anywhere in v6.6 -- because of DPIN-01/02, DDEBT,
-  DE2E-01 or DSYN-01 -- is regenerated by a committed script. Each is shown as a before/after diff at a blocking `checkpoint:human-verify`, with one ruling per
-  file, recorded verbatim. No output is ever accepted by an agent. [Q7]
+- [ ] **RREG-01**: the full governed six-shard suite runs once, after RFIX and RDEBT and before the gates. It runs in
+  the background with Kernel-Power reads, and its ground truth is pre-registered before dispatch. An existing test
+  may change outcome against the v6.6 final suite only if a v6.7 plan names it. Any other change is put to the
+  developer for each test. Targeted tests run at each phase end. [Q4]
 
-### DFETCH / DE2E / DSYN — Fetch and end to end
+### RPKG — Run package
 
-- [x] **DFETCH-01**: A new fetch command, whose prefix is not `run_service_*`, fetches RiskMVP at `42aa362c` over
-  read-only GitHub (GET only, an allowlist limited to that repository and commit, the token read from the
-  developer's environment) and writes a retained set in the exact form `--retained-set` accepts. It is proven only
-  against a recorded opener; no test reaches the network. LIVE-04, the run-service no-network gates and the
-  crash-matrix module lists stay unchanged, with named tests. [Q1, Q5]
-- [x] **DE2E-01**: The 2.0.3-pinned run service consumes a retained set produced by the fetch command through the
-  recorded opener, and produces a sealed terminal record and assessment package offline, end to end, in a named
-  test. The package states its evidence source plainly (recorded, not live). [Q1, Q5]
-- [x] **DSYN-01**: Controls 030, 052, 062 and 075 keep their synthetic supplied placeholders. The package, the
-  terminal record and the walkthrough each label them synthetic in words, and a named test asserts the label. [Q6]
+- [ ] **RPKG-01**: the run package is amended for RFIX-02/03: the request, the `RSA-` authorization draft, both `!`
+  commands, the amendment draft and the walkthrough. The phase rules whether this is a new directory or an in-place
+  edit of `docs/v66_run_package/`. Nothing in it is applied, and no slot is filled by an agent. [Q1; C8]
 
-### DPKG / DGATE — Run package and gates
+### RGATE — Gates
 
-- [x] **DPKG-01**: A run package is drafted, and nothing in it is applied. It contains:
-  - the run request (RiskMVP @ `42aa362c`, the 2.0.3 profile and the 21 controls);
-  - an `RSA-` authorization record draft, scoped to that target, commit and profile, with its window left for the
-    developer;
-  - the exact `!` commands for the fetch and the run;
-  - the text of a CLAUDE.md one-run amendment, to be appended past byte 8091 only when a later milestone opens for
-    the run;
-  - a demo walkthrough.
+Each gate is a blocking `checkpoint:human-verify`. It is asked through the orchestrator's own `AskUserQuestion` and
+recorded verbatim. It is never auto-approved, and no agent records a ruling that was not given. A partial ruling closes
+only the part it names.
 
-  A committed check validates the request and authorization drafts against their schemas. [Q1, Q2, Q3]
-- [x] **DGATE-01**: Two blocking checkpoints, each answered by the developer and recorded verbatim, never
-  auto-approved:
-  - **owner approval** for a live run against RiskMVP, which supersedes nothing until given;
-  - **go/no-go** on the run package.
+- [ ] **RGATE-01**: owner approval of the amended package, asked again under C8. [Q1; C8]
+- [ ] **RGATE-02**: adoption of the amendment wording, including the owner-approval and run-authorization slot
+  values. [Q1, Q3]
+- [ ] **RGATE-03**: the go/no-go. No run starts before it is performed. [Q1]
 
-  The milestone ends at the go/no-go gate whatever its answer. No run starts in v6.6. [Q2, Q3]
+### RAMD — Amendment
 
-### DREG — Regression
+- [ ] **RAMD-01**: the adopted wording is appended to CLAUDE.md after the 8091-B base, append-only. A test asserts
+  that the first 8091 bytes keep sha256 `0555b210…` and that the appended text equals the RGATE-02 ruling byte for
+  byte. [Q1, Q3]
 
-- [x] **DREG-01**: The full governed six-shard suite runs as a baseline before the first source edit, and once at
-  the end, before the go/no-go gate. Both runs are in the background with Kernel-Power reads. An existing test may
-  change outcome against the baseline only if a v6.6 plan names it, a DOUT-01 ruling covers it, or a DRED-01 ruling
-  covers it. Any other change is put to the developer for each test. Targeted tests run at each phase end. [Q4, Q8]
+### RRUN — The run
+
+- [ ] **RRUN-01**: the developer runs the fetch command and then the run service, once each, with `! <command>`,
+  holding the read-only credential in the developer's own environment. No agent holds the credential or starts
+  either command. [Q1]
+
+### RREC — Records
+
+- [ ] **RREC-01**: before the run, and on fixtures, a check refuses any fetch or run start once a v6.7 consumption
+  record exists, and a named test shows it. The consumption record is written when the first run starts, whatever its
+  outcome. [Q1]
+- [ ] **RREC-02**: after the run, an outcome record cites the sealed local package (not promoted), its terminal state
+  and the consumption record. No result is promoted. [Q1]
 
 ## Out of Scope
 
 | Item | Why |
 |---|---|
-| Any live run, live fetch or network access; any CLAUDE.md edit or Scope amendment (the amendment is drafted text only) | Q2; CLAUDE.md § Scope |
-| A live mode in `run_service_entry` or any `run_service_*` module; any change to LIVE-04 or to the no-network gates | Q5 |
-| Reusing or editing `demo1b_github_transport` or any `demo1a_*`/`demo1b_*` module | Q5 |
-| Real artifacts for controls 030/052/062/075 | Q6 |
-| Owner approval or a go/no-go answer inferred or recorded by an agent | Q3; CLAUDE.md human checkpoints |
-| Editing the v6.5 records (archive, audits, rulings) | Start rulings, scope note |
-| Touching `.gitignore`, the v4.1 consumption record or audit marker, or the first 8091 bytes of CLAUDE.md | Pinned paths |
-| Push, merge, workflow dispatch, binding activation, evidence promotion or target mutation | CLAUDE.md § Scope |
-| The developer's uncommitted CLAUDE.md swap and the other modified tracked paths | The developer's own, left uncommitted |
+| A second run, a re-fetch after the consumption record exists, or any run before RGATE-03 | Q1; CLAUDE.md human checkpoints |
+| Push, merge, workflow dispatch, binding activation, evidence promotion or target mutation | Q1; CLAUDE.md § Scope |
+| An agent holding the credential, or starting the fetch or the run | Q1; v4.1 precedent |
+| An agent editing the first 8091 bytes of CLAUDE.md, or making the developer's swap | Q3 |
+| Owner approval, amendment wording or a go/no-go inferred, carried over from v6.6, or recorded by an agent | C8; CLAUDE.md human checkpoints |
+| META-66 and the Nyquist frontmatter | Carried as debt (C5, C6) |
+| A live mode in any `run_service_*` module; any change to LIVE-04 or to the no-network gates | v6.6 Q5 |
+| Reusing or editing `demo1b_github_transport` or any `demo1a_*`/`demo1b_*` module | v6.6 Q5 |
+| Real artifacts for controls 030/052/062/075 (they stay labelled synthetic) | v6.6 Q6 |
+| Touching `.gitignore`, the v4.1 consumption record or audit marker, or the v6.6 gate records | Pinned paths |
+| The other modified tracked paths and the Wave 2D work | The developer's own, left uncommitted |
 | Any agent command or change in the `../ems` sibling tree | CLAUDE.md; v6.4 E1 |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |---|---|---|
-| DGOV-01 | Phase 65 | Complete (SC1 under the OQ4 reading, R65-E4) |
-| DDEBT-01 | Phase 65, gaps G1/G2 in Phase 65.1 | Complete |
-| DDEBT-02 | Phase 65 (CR65-W2 leg in Phase 65.1) | Complete |
-| DDEBT-03 | Phase 65 | Complete |
-| DRED-01 | Phase 66 | Complete |
-| DPIN-01 | Phase 67 | Complete (67-06 C67-P 321e9d0a4f: one 2.0.3 source, SVC_EMS_PIN_SUPERSEDED stage-2 stop with negative control; 67-COMPARE REAL_OK) |
-| DPIN-02 | Phase 67 | Complete (CP1 C67-R1 d3d1d04f9a new profile file; CP2 C67-R2 e02f8faa8d digest approved, both verbatim; WSPLIT-01 retirement record and one-pin test 67-07 C67-T 2df4ee02fc) |
-| DOUT-01 | Phase 67 (governs Phases 68-69 too) | Complete (Phase 67: 13 files ruled per file, 67-WOUT-RULINGS.md + X13 re-ask 67-WOUT-RULINGS-X13R.md, applied C67-A 3f6ced1ebf; Phase 68: no golden moved; Phase 69: Y01..Y10 ruled per file, 69-WOUT-RULINGS.md, applied C69-A f3eb710b1d; 69-VERIFICATION.md passed 5/5, 32c23b0982) |
-| DFETCH-01 | Phase 68 | Complete (riskmvp_fetch.py C68-M 75e438a280; 37 named tests C68-T 1583556607 + C68-G e8abacaee7; 68-VERIFICATION.md SC1-SC3 verified, re-verification 95d5fd1dd0) |
-| DE2E-01 | Phase 68 | Complete (offline seal test C68-T 1583556607, chain asserted per R68-02; 68-04 REAL_OK; 68-VERIFICATION.md SC4 verified, re-verification 95d5fd1dd0) |
-| DSYN-01 | Phase 69 | Complete (label in run package, terminal record and walkthrough; package.json stays unlabelled per R69-01; tests/test_v66_run_package.py; 69-VERIFICATION.md SC2) |
-| DPKG-01 | Phase 69 | Complete (docs/v66_run_package/ 5 files, nothing applied, window unset; 69-VERIFICATION.md SC1; CR69-WR-03 byte-8091 wording carried to the next milestone) |
-| DREG-01 | Phase 69 | Complete (final suite at FROZEN f82ae03ab0, 9535 nodes, FINDINGS 1 = R69-07 GONE node (R69-17), judge REAL_OK; 69-COMPARE.md f03b4a4b5a; 69-VERIFICATION.md SC3) |
-| DGATE-01 | Phase 69 | Complete (owner "Approve the run package" bc00f8ef1a; go/no-go "Go" 24dbfe1c27; both verbatim, orchestrator AskUserQuestion; no run in v6.6) |
+| RGOV-01 | TBD | Pending |
+| RFIX-01 | TBD | Pending |
+| RFIX-02 | TBD | Pending |
+| RFIX-03 | TBD | Pending |
+| RDEBT-01 | TBD | Pending |
+| RDEBT-02 | TBD | Pending |
+| RDEBT-03 | TBD | Pending |
+| RREG-01 | TBD | Pending |
+| RPKG-01 | TBD | Pending |
+| RGATE-01 | TBD | Pending |
+| RGATE-02 | TBD | Pending |
+| RGATE-03 | TBD | Pending |
+| RAMD-01 | TBD | Pending |
+| RRUN-01 | TBD | Pending |
+| RREC-01 | TBD | Pending |
+| RREC-02 | TBD | Pending |
 
 ---
-*Requirements defined: 2026-11-26 under the v6.6 start rulings Q1-Q10. The wording is the orchestrator's, presented
-to the developer for approval. DOUT-01 widened to every v6.6 golden at the roadmap approval (Q12).*
+*Requirements defined: 2026-12-04 under the v6.7 start rulings Q1-Q7. The wording is the orchestrator's, presented
+to the developer for approval (Q7).*

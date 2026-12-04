@@ -176,12 +176,14 @@ def gate_order_problems(owner: str | None, gonogo: str | None) -> list[str]:
         problems.append("O1 a go/no-go record without an owner record")
     if owner is not None and gonogo is not None and owner == gonogo:
         problems.append("O2 the owner and go/no-go records are one text")
-    if owner is not None and gonogo is not None:
+    if owner is not None and gonogo is not None and owner != gonogo:
         owner_selected = _first(owner.split("\n"), S_PREFIX)
         go_selected = _first(gonogo.split("\n"), S_PREFIX)
+        # CR71-WR-02 (R71-E4): fail closed; every selection but the exact `No-go` is a Go.
+        # One text is O2 alone, as v67's R6 returns alone.
         if (
             owner_selected != f'{S_PREFIX}"Approve the run package"'
-            and go_selected == f'{S_PREFIX}"Go"'
+            and go_selected != f'{S_PREFIX}"No-go"'
         ):
             problems.append(O3_PROBLEM)
     return problems
@@ -331,8 +333,12 @@ def test_the_go_needs_the_approving_owner_selection_is_load_bearing(
         approve = _answered("OWNER", "Approve the run package", "none")
         decline = _answered("OWNER", "Do not approve", "none")
         go, nogo = _answered("GONOGO", "Go", "none"), _answered("GONOGO", "No-go", "none")
+        # CR71-WR-02 (R71-E4): a free-text Go, well formed beside its note, still meets O3.
+        free_go = _answered("GONOGO", "Go, proceed with the one run", "Free text.")
         assert gate_order_problems(decline, go) == [O3_PROBLEM]
+        assert gate_order_problems(decline, free_go) == [O3_PROBLEM]
         assert gate_order_problems(approve, go) == []
+        assert gate_order_problems(approve, free_go) == []
         assert gate_order_problems(decline, nogo) == []
 
     _pairs()

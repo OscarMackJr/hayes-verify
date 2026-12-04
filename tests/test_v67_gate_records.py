@@ -129,7 +129,8 @@ def _slot_absent(prefix: str) -> Callable[[str], bool]:
 
 
 def _is_go(gonogo: str | None) -> bool:
-    return _selected(gonogo) == "Go"
+    """CR71-WR-02 (R71-E4): fail closed; every recorded selection but the exact `No-go` is a Go."""
+    return gonogo is not None and _selected(gonogo) != "No-go"
 
 
 RGATE_RULES: dict[str, Callable[..., bool]] = {
@@ -252,7 +253,12 @@ _ORDER_NAMES: Final[tuple[str, ...]] = (
     "go_before_append",
     "nogo_permits_run",
     "records_one_text",
+    "free_go_without_owner",
+    "free_go_owner_not_approving",
+    "free_go_without_adoption",
 )
+# CR71-WR-02 (R71-E4): a free-text Go, well formed beside its note, still meets R1-R3.
+FREE_GO_LABEL: Final[str] = "Go, proceed with the one run"
 CASES: Final[list[str]] = (
     [f"{gate}:{name}" for gate in GATES for name in _FORM_NAMES]
     + [f"RGATE-02:{name}" for name in _SLOT_PLANTS]
@@ -272,7 +278,13 @@ def _actual_and_expected(case: str) -> tuple[list[str], list[str]]:
     owner = _rgate_answered("RGATE-01", APPROVE, "none")
     amendment = _rgate_answered("RGATE-02", ADOPT, "none")
     go = _rgate_answered("RGATE-03", "Go", "none")
+    free_go = _rgate_answered("RGATE-03", FREE_GO_LABEL, "Free text.")
+    decline = _rgate_answered("RGATE-01", "Do not approve", "none")
+    not_adopted = _rgate_answered("RGATE-02", "Do not adopt", "none")
     expected = {
+        "free_go_without_owner": ("R1", (None, amendment, free_go)),
+        "free_go_owner_not_approving": ("R2", (decline, amendment, free_go)),
+        "free_go_without_adoption": ("R3", (owner, not_adopted, free_go)),
         "go_without_owner": ("R1", (None, amendment, go)),
         "go_owner_not_approving": (
             "R2",
@@ -349,16 +361,25 @@ _RULE_CASES: Final[dict[str, str]] = {
     "R5": "RGATE-03:nogo_permits_run",
     "R6": "RGATE-03:records_one_text",
 }
+# CR71-WR-02 (R71-E4): the free-text-Go plant rides in each of R1-R3's load-bearing legs.
+_FREE_GO_CASES: Final[dict[str, str]] = {
+    "R1": "RGATE-03:free_go_without_owner",
+    "R2": "RGATE-03:free_go_owner_not_approving",
+    "R3": "RGATE-03:free_go_without_adoption",
+}
 
 
 @pytest.mark.parametrize("rule", list(_RULE_CASES))
 def test_each_rgate_rule_is_load_bearing(rule: str, capsys: pytest.CaptureFixture[str]) -> None:
-    case = _RULE_CASES[rule]
-    _assert_plant(case)
+    cases = [_RULE_CASES[rule]] + ([_FREE_GO_CASES[rule]] if rule in _FREE_GO_CASES else [])
+    for case in cases:
+        _assert_plant(case)
     with pytest.MonkeyPatch.context() as patch:
         patch.setitem(RGATE_RULES, rule, lambda *_: False)
-        with pytest.raises(AssertionError):
-            _assert_plant(case)
+        for case in cases:
+            with pytest.raises(AssertionError):
+                _assert_plant(case)
         with capsys.disabled():
             print(f"RED {rule} AssertionError")
-    _assert_plant(case)
+    for case in cases:
+        _assert_plant(case)

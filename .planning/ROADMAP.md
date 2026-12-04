@@ -3344,7 +3344,17 @@ CLAUDE.md pin held until Phase 73 (D71-03).
      the developer's verbatim per-item ruling; a named test shows the run service refusing an overlapping store
      root and retained set, with an in-memory load-bearing leg, and a named test fails when HEAD:CLAUDE.md is
      not exactly 8091 B with sha256 0555b210... (RDEBT-04; D71-01..03).
-**Plans**: TBD
+**Plans**: 9 plans (plan c416443f0d), 9 strictly sequential waves; validation a83ef42c8b; plan-time rulings R71-01..15 d88470754b and R71-16 72338b27a2 (71-PLAN-RULINGS.md); seam 576b34f7c9; plan-checker round 1 ISSUES (3 blockers, 8 warnings), round 2 PASS; 58 threat rows audited every-row
+Plans:
+- [ ] 71-01-PLAN.md -- D71-02 overlap refusal SVC_STORE_RETAINED_OVERLAP (exit 35) in run_service_entry.py; CR651-I1 exact-type; applicability-pin items (RDEBT-03/04)
+- [ ] 71-02-PLAN.md -- 71-DEBT-DISPOSITION.md (47 rows); v67 package and docs items; CLAUDE.md 8091 B whole-file pin (D71-03); CR70-IN-02 assert-only (RDEBT-02/03/04)
+- [ ] 71-03-PLAN.md -- fetch tests and riskmvp_fetch.py: CR69-IN-01, CR70-WR-04, CR70-IN-01, CR70-IN-07 (RDEBT-02/04)
+- [ ] 71-04-PLAN.md -- v6.6 gate records present-and-verbatim; new tests/test_v67_gate_records.py RGATE helpers (D71-04/05) (RDEBT-01/02)
+- [ ] 71-05-PLAN.md -- ruled-reds: WR66-01..07 incl. 18 WR66-05 branch plants, IN66-01, WR66-03 docstring (R71-05) (RDEBT-03)
+- [ ] 71-06-PLAN.md -- repin IN67-02, schemas IN67-03, entry-gates rename CR651-I3, v61 packet CR70-IN-03 (RDEBT-03/04)
+- [ ] 71-07-PLAN.md -- boundaries file WR66-09, WR66-10, WR66-11 in-seam self-check (R71-16) (RDEBT-03)
+- [ ] 71-08-PLAN.md -- regen harness CR69-IN-06, IN67-01/CR651-W2 structural (R71-11/12), CR651-W1, IN67-05 (RDEBT-02/03)
+- [ ] 71-09-PLAN.md -- shard counts once, 47-row disposition check, phase-end targeted gate (RDEBT-01..04)
 
 ### Phase 72: Amended Package, Second-Run Refusal & Full Suite
 **Goal**: The run package is amended for RFIX-02/03 (the request, the `RSA-` authorization draft, both `!`
@@ -3489,7 +3499,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 68. Fetch Command & Offline End to End | v6.6 | 5/5 | Complete | 2026-12-02 |
 | 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 16/16 | Complete | 2026-12-04 |
 | 70. Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check | v6.7 | 4/4 | Complete | 2026-12-04 |
-| 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 0/TBD | Not started | - |
+| 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 0/9 | Planned | - |
 | 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 0/TBD | Not started | - |
 | 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 0/TBD | Not started | - |
 | 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/TBD | Not started | - |

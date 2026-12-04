@@ -167,7 +167,7 @@ from __future__ import annotations
 
 import json
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Final
 
 import hayes_verify.demo3_fixture_run as fixture_run
@@ -206,6 +206,8 @@ SVC_APPLICABILITY_FILE_UNREADABLE: Final[str] = "SVC_APPLICABILITY_FILE_UNREADAB
 SVC_APPLICABILITY_FILE_DIGEST_MISMATCH: Final[str] = "SVC_APPLICABILITY_FILE_DIGEST_MISMATCH"
 SVC_APPLICABILITY_FILE_NOT_BOUND: Final[str] = "SVC_APPLICABILITY_FILE_NOT_BOUND"
 SVC_ARGUMENTS_REFUSED: Final[str] = "SVC_ARGUMENTS_REFUSED"
+SVC_STORE_RETAINED_OVERLAP: Final[str] = "SVC_STORE_RETAINED_OVERLAP"
+_EXTENDED_PREFIXES: Final[tuple[str, str]] = ("\\\\?\\", "\\\\.\\")
 SVC_BOUND_FILE_DIGEST_MISMATCH: Final[str] = "SVC_BOUND_FILE_DIGEST_MISMATCH"
 # D48-03 (CR43-07): the envelope code of `main`'s guard; envelope-only, never a stop code.
 SVC_COMMAND_RAISED_UNEXPECTEDLY: Final[str] = "SVC_COMMAND_RAISED_UNEXPECTEDLY"
@@ -958,6 +960,54 @@ def _paths_absolute(parsed: object) -> bool:
         if type(value) is not str or value == "" or not Path(value).is_absolute():
             return False
     return True
+
+
+def path_key(path: str) -> tuple[str, ...]:
+    """The comparable form of one absolute Windows path: drive, then each part, lower-cased.
+
+    D71-02 (CR70-WR-02): trailing dots and spaces are stripped from each part, a part that strips
+    to empty is dropped, `..` pops the part before it, and one `\\\\?\\` or `\\\\.\\` prefix is
+    reduced (`UNC\\` becomes a `\\\\` drive). Lexical; nothing is resolved on disk; 8.3 names,
+    junctions and symlinks are not seen (T-71-08).
+    """
+    pure = PureWindowsPath(path)
+    drive = pure.drive
+    rest = list(pure.parts[1:]) if pure.root else list(pure.parts)
+    if drive[:4] in _EXTENDED_PREFIXES:
+        drive = drive[4:]
+        if drive[:4].upper() == "UNC\\":
+            drive = "\\\\" + drive[4:]
+    kept: list[str] = []
+    for part in rest:
+        if part == "..":
+            if kept:
+                kept.pop()
+            continue
+        stripped = part.rstrip(". ")
+        if stripped:
+            kept.append(stripped)
+    return (drive.lower(), *(name.lower() for name in kept))
+
+
+def paths_overlap(first: str, second: str) -> bool:
+    """True when one path is at or under the other, either way, by `path_key`.
+
+    D71-02 (CR70-WR-01): component-wise, so `C:/s/ab` is not under `C:/s/a`. Lexical; nothing is
+    resolved on disk; 8.3 names, junctions and symlinks are not seen (T-71-08).
+    """
+    one, two = path_key(first), path_key(second)
+    return one[: len(two)] == two or two[: len(one)] == one
+
+
+def _store_retained_overlap(parsed: object) -> bool:
+    """True only when `parsed` holds a retained set and it overlaps the store root either way.
+
+    D71-02 (CR70-WR-01, CR70-WR-02): False for an argument set with no `--retained-set`. Lexical;
+    nothing is resolved on disk; 8.3 names, junctions and symlinks are not seen (T-71-08).
+    """
+    if type(parsed) is not dict or "retained_set" not in parsed:
+        return False
+    return paths_overlap(parsed["store_root"], parsed["retained_set"])
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1884,7 +1934,11 @@ def exit_code_of(envelope: dict) -> int:
         or reason == terminal.SVC_APPLICABILITY_NOT_BOUND
     ):
         return EXIT_APPLICABILITY_FILE_REFUSED
-    if reason in (SVC_ARGUMENTS_REFUSED, terminal.SVC_FIXTURE_MANIFEST_UNREADABLE):
+    if reason in (
+        SVC_ARGUMENTS_REFUSED,
+        SVC_STORE_RETAINED_OVERLAP,
+        terminal.SVC_FIXTURE_MANIFEST_UNREADABLE,
+    ):
         return EXIT_ARGUMENTS_REFUSED
     if reason == SVC_COMMAND_RAISED_UNEXPECTEDLY:
         return EXIT_COMMAND_RAISED
@@ -2069,9 +2123,10 @@ def replay(
 def main(argv: list[str] | None = None) -> int:
     """The one `-m` command: one JSON envelope line on stdout and the ruled exit (D43-17).
 
-    Order: the arguments, then each path flag absolute and non-empty (exit 35, R43-15), the
-    request and authorization files, the instant and the commit (each exit 35), the pinned
-    applicability file (exit 34), the five bound files (exit 34, R43-18), then `run` (0, 30-34,
+    Order: the arguments, then each path flag absolute and non-empty (exit 35, R43-15), then the
+    store root and the retained set must not overlap either way (exit 35,
+    SVC_STORE_RETAINED_OVERLAP, D71-02), the request and authorization files, the instant and
+    the commit (each exit 35), the pinned applicability file (exit 34), the five bound files (exit 34, R43-18), then `run` (0, 30-34,
     or 35: 34 for applicability records refused before a run, R43-17 and R43-19, and 35 for a
     fixture unreadable before a run, R43-03). An exception `run` raises is answered by one
     envelope SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36, never a traceback (D48-03, CR43-07).
@@ -2088,6 +2143,9 @@ def main(argv: list[str] | None = None) -> int:
     envelope = _envelope(reason_code=SVC_ARGUMENTS_REFUSED)
     parsed = globals()["_parse_arguments"](arguments)
     if parsed is not None and not globals()["_paths_absolute"](parsed):
+        parsed = None
+    elif parsed is not None and globals()["_store_retained_overlap"](parsed):
+        envelope = _envelope(reason_code=SVC_STORE_RETAINED_OVERLAP)
         parsed = None
     if parsed is not None:
         request_read, request = _read_json_file(parsed["request"])

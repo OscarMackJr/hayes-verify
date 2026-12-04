@@ -23,7 +23,7 @@ Reproduction (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import hashlib
-import ntpath
+import json
 import re
 import shlex
 import sys
@@ -188,24 +188,20 @@ def command_problems(text: str, samples: dict[str, str]) -> list[str]:
     return _parse_commands(text, samples)[1]
 
 
-def _normalised(path: str) -> PureWindowsPath:
-    """Case and separators normalised, lexically; nothing is resolved on disk (D70-06)."""
-    return PureWindowsPath(ntpath.normcase(ntpath.normpath(path)))
-
-
 def _absolute(path: str) -> bool:
     """A drive and a root (or UNC); `ntpath.isabs` differs across 3.12 and 3.13."""
     return PureWindowsPath(path).is_absolute()
 
 
 def retained_set_mismatch(fetch_out: str, retained_set: str) -> bool:
-    return _normalised(fetch_out) != _normalised(retained_set)
+    """Case, separators, dots, spaces and prefixes normalised by the entry's own `path_key`
+    (D71-02), lexically; nothing is resolved on disk (D70-06)."""
+    return entry.path_key(fetch_out) != entry.path_key(retained_set)
 
 
 def paths_overlap(a: str, b: str) -> bool:
-    """One path is at or under the other, component-wise."""
-    first, second = _normalised(a).parts, _normalised(b).parts
-    return first[: len(second)] == second or second[: len(first)] == first
+    """One path is at or under the other, component-wise, by the entry's own normaliser."""
+    return entry.paths_overlap(a, b)
 
 
 def pair_problems(fetch_out: str, store_root: str, retained_set: str) -> list[str]:
@@ -289,15 +285,18 @@ def label_problems(
 # --- load-bearing scaffolding ------------------------------------------------------------------
 
 
-def _assert_load_bearing(capsys, name: str, helper, attribute: str, replacement) -> None:
-    """Armed green, disarmed AssertionError, restored green; all in memory."""
-    original = getattr(THIS, attribute)
+def _assert_load_bearing(
+    capsys, name: str, helper, attribute: str, replacement, owner: object = THIS
+) -> None:
+    """Armed green, disarmed AssertionError, restored green; all in memory. `owner` is the
+    module whose attribute is disarmed (this module unless a leg names the entry)."""
+    original = getattr(owner, attribute)
     helper()
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(THIS, attribute, replacement)
+        patch.setattr(owner, attribute, replacement)
         with pytest.raises(AssertionError):
             helper()
-    assert getattr(THIS, attribute) is original
+    assert getattr(owner, attribute) is original
     with capsys.disabled():
         print(f"\nRED {name} AssertionError")
     helper()
@@ -498,3 +497,138 @@ def test_the_label_check_is_load_bearing() -> None:
 
 def test_the_run_package_states_the_assessment_package_stays_unlabelled() -> None:
     assert R69_01_SENTENCE in _text("RUN_PACKAGE.md")
+
+
+# --- D71-02: the run service refuses an overlapping store root and retained set ----------------
+
+_R: Final[str] = "C:/s/r/retained"
+# (store_root, retained_set, overlap). Measured over the research prototype, Python 3.12.10. The
+# `C:/s/r/.../retained` spelling is not a row: `...` strips to empty and is dropped, so it reports
+# overlap, a fail-closed false positive (documented, never an expected-False case).
+OVERLAP_TABLE: Final[tuple[tuple[str, str, bool], ...]] = (
+    ("C:/s/r", _R, True),
+    (_R, _R, True),
+    ("C:/s/r/retained/inner", _R, True),
+    ("c:\\S\\R", _R, True),
+    ("C:/s/r.", _R, True),
+    ("C:/s/r ", _R, True),
+    ("//?/C:/s/r", _R, True),
+    ("//./C:/s/r", _R, True),
+    ("\\\\?\\C:\\s\\r", _R, True),
+    ("C:/s/r/", _R, True),
+    ("C:/s/x/../r", _R, True),
+    ("C:/s/./r", _R, True),
+    ("C://s//r", _R, True),
+    ("//?/UNC/host/share/r", "//host/share/r/retained", True),
+    ("C:/", _R, True),
+    ("C:/s/r..", _R, True),
+    ("C:/s/ab", "C:/s/a/b", False),
+    ("C:/s/rx", _R, False),
+    ("D:/s/r", _R, False),
+    ("C:/s/r-store", "C:/s/r-retained", False),
+)
+WIN32_SPELLING_ROWS: Final[tuple[str, ...]] = (
+    "c:\\S\\R",
+    "C:/s/r.",
+    "C:/s/r ",
+    "//?/C:/s/r",
+    "//./C:/s/r",
+    "\\\\?\\C:\\s\\r",
+    "C:/s/r/",
+    "C:/s/x/../r",
+    "C:/s/./r",
+    "C://s//r",
+)
+
+
+def _entry_function(name: str):
+    """The entry's own function, or an AssertionError so a missing name is RED, never an error."""
+    function = getattr(entry, name, None)
+    assert callable(function), f"entry.{name} is missing"
+    return function
+
+
+def _assert_win32_rows_overlap() -> None:
+    overlaps = _entry_function("paths_overlap")
+    assert len(WIN32_SPELLING_ROWS) == 10
+    for store_root in WIN32_SPELLING_ROWS:
+        assert overlaps(store_root, _R) is True, store_root
+        assert overlaps(_R, store_root) is True, store_root
+
+
+def test_the_overlap_normaliser_treats_win32_equivalent_spellings_as_one_directory() -> None:
+    overlaps = _entry_function("paths_overlap")
+    assert len(OVERLAP_TABLE) == 20
+    for store_root, retained, expected in OVERLAP_TABLE:
+        assert overlaps(store_root, retained) is expected, (store_root, retained)
+        assert overlaps(retained, store_root) is expected, (retained, store_root)
+        assert THIS.paths_overlap(store_root, retained) is expected, (store_root, retained)
+        assert THIS.paths_overlap(retained, store_root) is expected, (retained, store_root)
+
+
+def test_the_win32_spelling_normalisation_is_load_bearing(capsys) -> None:
+    _entry_function("path_key")
+    _assert_load_bearing(
+        capsys,
+        "test_the_win32_spelling_normalisation_is_load_bearing",
+        _assert_win32_rows_overlap,
+        "path_key",
+        lambda path: tuple(PureWindowsPath(path).parts),
+        owner=entry,
+    )
+
+
+def _overlap_argv(tmp_path: Path, store_root: str, retained_set: str) -> list[str]:
+    base = tmp_path / "absent"
+    return [
+        "--request", str(base / "request.json"),
+        "--authorization", str(base / "authorization.json"),
+        "--fixture-dir", str(base / "fixture"),
+        "--store-root", store_root,
+        "--repository-root", str(base / "repo"),
+        "--now", "2027-01-01T00:00:00Z",
+        "--hayes-commit", "0" * 40,
+        "--retained-set", retained_set,
+    ]  # fmt: skip
+
+
+def _assert_overlap_refused(capsys, tmp_path: Path) -> None:
+    run_main = _entry_function("main")
+    capsys.readouterr()
+    before = sorted(tmp_path.rglob("*"))
+    retained = str(tmp_path / "absent" / "retained")
+    overlapping = (
+        retained,
+        str(tmp_path / "absent"),
+        retained + "/inner",
+        retained + ".",
+        retained + " ",
+    )
+    for store_root in overlapping:
+        argv = _overlap_argv(tmp_path, store_root, retained)
+        assert run_main(argv) == 35, store_root
+        lines = capsys.readouterr().out.splitlines()
+        assert len(lines) == 1, store_root
+        assert json.loads(lines[0])["reason_code"] == "SVC_STORE_RETAINED_OVERLAP", store_root
+    disjoint = _overlap_argv(tmp_path, str(tmp_path / "absent" / "store"), retained)
+    assert run_main(disjoint) == 35
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 1
+    assert json.loads(lines[0])["reason_code"] == "SVC_ARGUMENTS_REFUSED"
+    assert sorted(tmp_path.rglob("*")) == before
+
+
+def test_run_service_refuses_overlapping_store_and_retained_set(capsys, tmp_path) -> None:
+    _assert_overlap_refused(capsys, tmp_path)
+
+
+def test_overlap_refusal_is_load_bearing(capsys, tmp_path) -> None:
+    _entry_function("_store_retained_overlap")
+    _assert_load_bearing(
+        capsys,
+        "test_overlap_refusal_is_load_bearing",
+        lambda: _assert_overlap_refused(capsys, tmp_path),
+        "_store_retained_overlap",
+        lambda parsed: False,
+        owner=entry,
+    )

@@ -38,6 +38,7 @@ import os
 import re
 import shutil
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -726,6 +727,30 @@ def _retain_into(temp: Path, fetch: Fetch, base_manifest: dict) -> str:
     return set_digest(temp)
 
 
+# R69-15 (4), developer selection "8 tries, ~3.6 s max (Recommended)": the waits between the
+# eight attempts of the output rename. Only a PermissionError is retried (R69-14).
+RENAME_RETRY_WAITS_SECONDS: Final[tuple[float, ...]] = (0.05, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0)
+
+# Agent pick (not a ruling): the wait between rename attempts is this module-level seam, so a
+# test can record the waits without sleeping.
+_sleep: Callable[[float], None] = time.sleep
+
+
+def _rename_into_place(temp: Path, out: Path) -> None:
+    """Rename the complete temp sibling to `out` (R69-14). A PermissionError, on Windows typically
+    a scanner or indexer briefly holding a just-written file, is retried after each wait of
+    `RENAME_RETRY_WAITS_SECONDS`; the eighth attempt's PermissionError, and any other OSError at
+    once, propagates unchanged."""
+    for wait in RENAME_RETRY_WAITS_SECONDS:
+        try:
+            temp.rename(out)
+        except PermissionError:
+            _sleep(wait)
+        else:
+            return
+    temp.rename(out)
+
+
 def fetch_retained_set(fetch: Fetch, base_manifest: dict, out: Path) -> str:
     """Fetch and write one retained set at `out` through the temp sibling and one rename, and
     return its digest. On any exception the temp sibling is removed and nothing is left."""
@@ -741,7 +766,7 @@ def fetch_retained_set(fetch: Fetch, base_manifest: dict, out: Path) -> str:
     try:
         digest = _retain_into(temp, fetch, base_manifest)
         try:
-            temp.rename(out)
+            _rename_into_place(temp, out)
         except OSError as exc:
             raise FetchRefusedError(FETCH_OUTPUT_REFUSED, detail="rename") from exc
     finally:

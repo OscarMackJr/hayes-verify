@@ -281,3 +281,53 @@ to the seam. After 69-16 a new FROZEN is set and all six shards are re-run. Not 
 asked or recorded as agent picks: the retry count and the backoff values, the seam amendment wording, the
 commit-window admission of the 69-16 commits, and the suffix the b54ffa9d66 outputs are kept under. R69-07..R69-13
 stand.
+
+## R69-15 -- 69-16 terms: seam form, new-node count, 69-11 admission, retry bound (asked before planning 69-16; HEAD 1742f53d60)
+
+**Measured before asking (orchestrator, diagnostic only, not counted):** `src/hayes_verify/riskmvp_fetch.py` is absent
+from V66BASE `fdd84a4be9`. `tests/test_riskmvp_fetch.py` has no test of the rename path, so the injected-failure test
+is a new node. `tests/suite_shards.json` shard 6 has `collected` 3484 and `unsharded_collected` 9534, and the file is
+already in the Phase 69 seam. In 69-WREG-CLASSIFY, a node with no baseline that passes prints
+`INFO NO_BASELINE_PASS`, not a finding, but a shard whose effective nodes differ from its `--collected` figure is a
+`CLASS.collected` finding. A retry probe (`retry_probe.py` sha256 `a10b9788...2c95`, output `8bace7e2...3a49`, in the
+orchestrator's session scratchpad, src not edited) wrapped the rename in memory with PermissionError-only retries.
+2000 of 2000 fetches succeeded, in a scratchpad arm and a `.pytest-temp` arm. Attempts per rename were
+`{1: 1978, 2: 17, 3: 4, 4: 1}`, and the maximum total wait was 0.35 s.
+
+**Question (1) (verbatim):** "Gap plan 69-16 (R69-14) edits src/hayes_verify/riskmvp_fetch.py, which is not in the v6.6 base. CHECK66 admits a path outside the base only from the Phase 69 seam's '- new:' line, and tests/test_v66_gate_records.py PHASE_69_SEAM_NEW pins that line byte for byte. How should the file enter the seam?"
+
+**Options offered, in order:** `Same form as 69-15 (Recommended)`; `Ask me per item`.
+
+**Selected (verbatim):** "Same form as 69-15 (Recommended)" -- "Repeat R69-11 (1)+(2): append the path to the end of the '- new:' line in place, plus a new amendment paragraph citing R69-14 and this ruling, committed alone. Then edit that one PHASE_69_SEAM_NEW constant line, committed alone (red before, green after). No other rule byte changes and CHECK66 is unchanged."
+
+**Question (2) (verbatim):** "The injected-transient-failure test is a new node in tests/test_riskmvp_fetch.py (no test covers the rename today). That makes shard 6 collect 3485, not the 3484 pinned in 69-WREG-EXPECTED's '# COLLECTED' line, which 69-11 passes as --collected, so classify would flag CLASS.collected. The new passing node itself only prints an INFO NO_BASELINE_PASS line, not a finding. How should the count be handled?"
+
+**Options offered, in order:** `Dispatch figure (Recommended)`; `Re-pre-register`; `No new node`.
+
+**Selected (verbatim):** "Dispatch figure (Recommended)" -- "69-WREG-EXPECTED (C69-X) and the classifier (C69-K) stay byte-unchanged. 69-16 updates tests/suite_shards.json (shard-6 collected 3485, unsharded 9535; already in the seam). The 69-11 re-dispatch passes --collected 57,1534,1656,1498,1305,3485 and expects the one new node as NO_BASELINE_PASS INFO, plus any judge option needed, measured by the planner."
+
+**Question (3) (verbatim):** "After 69-16, what may the 69-11 re-run admit, and what re-run allowance does each shard get?"
+
+**Options offered, in order:** `69-16 commits, fresh D64-13 (Recommended)`; `Ask me at dispatch`.
+
+**Selected (verbatim):** "69-16 commits, fresh D64-13 (Recommended)" -- "69-11 admits exactly the 69-16 source/test commits after C69-K, in addition to C69-SG and C69-P (R69-11 (3)); any other source or test commit is a STOP. Every shard gets the ordinary single D64-13 re-run (KP/timeout only), with standby still disabled. The b54ffa9d66 outputs are kept, renamed .f3, and not counted."
+
+**Question (4) (verbatim):** "Retry values for the rename. I measured them with an in-memory wrapper and no src edit: with retries on PermissionError only, 2000/2000 fetches succeeded, needing at most 4 attempts and at most 0.35 s of waiting. Without retries, about 1.1% of fetches needed more than one attempt. Which bound?"
+
+**Options offered, in order:** `8 tries, ~3.6 s max (Recommended)`; `5 tries, ~0.75 s max`; `Planner's choice`.
+
+**Selected (verbatim):** "8 tries, ~3.6 s max (Recommended)" -- "Waits 0.05, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0 s between attempts, PermissionError only. After the last attempt it refuses FETCH_OUTPUT_REFUSED 'rename' exactly as today. This is about 10x headroom over the worst case measured."
+
+**Effect (only what the questions named):** 69-16 adds `src/hayes_verify/riskmvp_fetch.py` to the Phase 69 seam in
+the R69-11 (1)+(2) form. The `- new:` line is extended in place and an amendment paragraph cites R69-14 and R69-15,
+in a commit of its own. The `PHASE_69_SEAM_NEW` constant line is edited in a commit of its own. The rename at
+`riskmvp_fetch.py:744` retries on `PermissionError` only, with waits 0.05, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0 s (8 attempts).
+After the last attempt it refuses `FETCH_OUTPUT_REFUSED` with detail `rename`, as it does today. 69-16 updates
+`tests/suite_shards.json` to shard-6 `collected` 3485 and `unsharded_collected` 9535. 69-WREG-EXPECTED (C69-X) and
+69-WREG-CLASSIFY (C69-K) stay byte-unchanged. The 69-11 re-dispatch passes `--collected 57,1534,1656,1498,1305,3485`
+and expects the one new node as `INFO NO_BASELINE_PASS`, plus any judge option the planner measures as needed. 69-11
+admits exactly the 69-16 source and test commits after C69-K, in addition to C69-SG and C69-P. Any other source or
+test commit is a STOP. Every shard gets the ordinary single D64-13 re-run (KP and timeout triggers only), and standby
+stays disabled. The b54ffa9d66 outputs are kept, renamed `.f3`, and not counted. Not named here, and so asked or
+recorded as agent picks: the new test's name and design, and whether 69-16 needs a blocking per-file checkpoint.
+R69-07..R69-14 stand.

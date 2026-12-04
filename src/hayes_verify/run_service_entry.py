@@ -2126,10 +2126,11 @@ def main(argv: list[str] | None = None) -> int:
     Order: the arguments, then each path flag absolute and non-empty (exit 35, R43-15), then the
     store root and the retained set must not overlap either way (exit 35,
     SVC_STORE_RETAINED_OVERLAP, D71-02), the request and authorization files, the instant and
-    the commit (each exit 35), the pinned applicability file (exit 34), the five bound files (exit 34, R43-18), then `run` (0, 30-34,
-    or 35: 34 for applicability records refused before a run, R43-17 and R43-19, and 35 for a
-    fixture unreadable before a run, R43-03). An exception `run` raises is answered by one
-    envelope SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36, never a traceback (D48-03, CR43-07).
+    the commit (each exit 35), the pinned applicability file (exit 34), the five bound files
+    (exit 34, R43-18), then `run` (0, 30-34, or 35: 34 for applicability records refused before
+    a run, R43-17 and R43-19, and 35 for a fixture unreadable before a run, R43-03). An
+    exception `run` raises is answered by one envelope SVC_COMMAND_RAISED_UNEXPECTEDLY, exit 36,
+    never a traceback (D48-03, CR43-07).
     Every root is a `Path` of the given string, never resolved.
 
     The ledger is read with `store.read_consumed_ids` after the exit-34 checks and before `run`,

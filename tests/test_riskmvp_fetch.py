@@ -1955,3 +1955,111 @@ def test_a_blocked_cleanup_after_a_read_refusal_names_the_leftover(
 ) -> None:
     """Agent pick (not a ruling), Open Question 4: every refusal path names a leftover."""
     _assert_leftover_named_after_read_refusal(recorded_fetch, capsys, tmp_path)
+
+
+def _live_mutant(fn: Callable[..., object]) -> Callable[[Path], object]:
+    """`fn`, an in-memory mutant over a copy of the module's namespace, called with the
+    then-current module `shutil` and `_sleep` copied into that namespace copy (never into the
+    module), so a disarmed leg reaches the planned rmtree and the recording `_sleep`."""
+    namespace = fn.__globals__  # type: ignore[attr-defined]
+
+    def live(temp: Path) -> object:
+        namespace["shutil"] = riskmvp_fetch.shutil
+        namespace["_sleep"] = riskmvp_fetch._sleep
+        return fn(temp)
+
+    return live
+
+
+def _assert_temp_sibling_named(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, parent: Path
+) -> None:
+    """D70-04: an existing `<out>.partial` is refused before any request, with its path named,
+    and nothing is changed."""
+    out = _outs(parent, "partial") / "set"
+    partial = out.with_name(out.name + riskmvp_fetch.TEMP_SUFFIX)
+    partial.mkdir()
+    recorded.opener = double.RecordedOpener()
+    status, lines, err = _run(recorded, capsys, _argv_for(out))
+    requests = recorded.opener.requests  # type: ignore[attr-defined]
+    got = (status, lines, err, requests, _listing(out.parent))
+    refused = [
+        f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}",
+        f"detail: temp sibling exists: {partial}",
+    ]
+    expected = (riskmvp_fetch.EXIT_REFUSED, refused, "", [], [partial.name])
+    assert got == expected, f"temp sibling: got {got!r}"
+
+
+def test_the_cleanup_retry_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """D70-03: with the retry clause removed in memory (one cleanup attempt only), the retried
+    cleanup check is RED, naming the leftover and the single rmtree call."""
+    before = _module_sha256()
+    original = riskmvp_fetch._remove_temp
+    _assert_cleanup_retried(recorded_fetch, capsys, tmp_path / "armed")
+    mutant = _Mutant("_remove_temp", "(*RENAME_RETRY_WAITS_SECONDS, None)", "(None,)", ())
+    disarmed = _live_mutant(_disarmed(mutant))
+    with pytest.MonkeyPatch.context() as disarm:
+        disarm.setattr(riskmvp_fetch, "_remove_temp", disarmed, raising=True)
+        with pytest.raises(AssertionError) as red:
+            _assert_cleanup_retried(recorded_fetch, capsys, tmp_path / "disarmed")
+    with capsys.disabled():
+        print("RED", "_remove_temp", type(red.value).__name__)
+    assert _LAST_RMTREE[-1].calls == ["set" + riskmvp_fetch.TEMP_SUFFIX]
+    assert "leftover" in str(red.value)
+    assert riskmvp_fetch._remove_temp is original
+    _assert_cleanup_retried(recorded_fetch, capsys, tmp_path / "restored")
+    assert _module_sha256() == before
+
+
+def test_the_leftover_naming_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """D70-03 and the Open Question 4 agent pick (not a ruling): with `_with_leftover` disarmed
+    in memory, both the rename path and the read-refusal path are RED, each printing its
+    unchanged detail without the leftover."""
+    before = _module_sha256()
+    original = riskmvp_fetch._with_leftover
+    legs = (
+        (_assert_leftover_named_after_rename, "'detail: rename'"),
+        (_assert_leftover_named_after_read_refusal, f"'detail: {NOT_JSON}'"),
+    )
+    for helper, _shown in legs:
+        helper(recorded_fetch, capsys, tmp_path / "armed" / helper.__name__)
+    for number, (helper, shown) in enumerate(legs):
+        with pytest.MonkeyPatch.context() as disarm:
+            disarm.setattr(
+                riskmvp_fetch, "_with_leftover", lambda detail, _temp: detail, raising=True
+            )
+            with pytest.raises(AssertionError) as red:
+                helper(recorded_fetch, capsys, tmp_path / f"disarmed{number}")
+        with capsys.disabled():
+            print("RED", "_with_leftover", type(red.value).__name__)
+        assert shown in str(red.value), helper.__name__
+        assert riskmvp_fetch._with_leftover is original
+    for helper, _shown in legs:
+        helper(recorded_fetch, capsys, tmp_path / "restored" / helper.__name__)
+    assert _module_sha256() == before
+
+
+def test_the_temp_sibling_detail_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """D70-04: with the temp-sibling detail emptied in memory, the named refusal is RED."""
+    before = _module_sha256()
+    original = riskmvp_fetch._output_problem
+    _assert_temp_sibling_named(recorded_fetch, capsys, tmp_path / "armed")
+    mutant = _Mutant("_output_problem", 'f"temp sibling exists: {temp}"', '""', ())
+    disarmed = _disarmed(mutant)
+    with pytest.MonkeyPatch.context() as disarm:
+        disarm.setattr(riskmvp_fetch, "_output_problem", disarmed, raising=True)
+        with pytest.raises(AssertionError) as red:
+            _assert_temp_sibling_named(recorded_fetch, capsys, tmp_path / "disarmed")
+    with capsys.disabled():
+        print("RED", "_output_problem", type(red.value).__name__)
+    assert f"['refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}']" in str(red.value)
+    assert riskmvp_fetch._output_problem is original
+    _assert_temp_sibling_named(recorded_fetch, capsys, tmp_path / "restored")
+    assert _module_sha256() == before

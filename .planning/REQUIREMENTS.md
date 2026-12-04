@@ -122,22 +122,22 @@ only the part it names.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| RGOV-01 | TBD | Pending |
-| RFIX-01 | TBD | Pending |
-| RFIX-02 | TBD | Pending |
-| RFIX-03 | TBD | Pending |
-| RDEBT-01 | TBD | Pending |
-| RDEBT-02 | TBD | Pending |
-| RDEBT-03 | TBD | Pending |
-| RREG-01 | TBD | Pending |
-| RPKG-01 | TBD | Pending |
-| RGATE-01 | TBD | Pending |
-| RGATE-02 | TBD | Pending |
-| RGATE-03 | TBD | Pending |
-| RAMD-01 | TBD | Pending |
-| RRUN-01 | TBD | Pending |
-| RREC-01 | TBD | Pending |
-| RREC-02 | TBD | Pending |
+| RGOV-01 | Phase 70 | Pending |
+| RFIX-01 | Phase 70 | Pending |
+| RFIX-02 | Phase 70 | Pending |
+| RFIX-03 | Phase 70 | Pending |
+| RDEBT-01 | Phase 71 | Pending |
+| RDEBT-02 | Phase 71 | Pending |
+| RDEBT-03 | Phase 71 | Pending |
+| RREG-01 | Phase 72 | Pending |
+| RPKG-01 | Phase 72 | Pending |
+| RGATE-01 | Phase 73 | Pending |
+| RGATE-02 | Phase 73 | Pending |
+| RGATE-03 | Phase 73 | Pending |
+| RAMD-01 | Phase 73 | Pending |
+| RRUN-01 | Phase 74 | Pending |
+| RREC-01 | Phase 72 | Pending |
+| RREC-02 | Phase 74 | Pending |
 
 ---
 *Requirements defined: 2026-12-04 under the v6.7 start rulings Q1-Q7. The wording is the orchestrator's, presented

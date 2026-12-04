@@ -3,19 +3,20 @@ gsd_state_version: "1.0"
 milestone: v6.7
 milestone_name: RiskMVP One Live Run
 status: planning
-stopped_at: v6.7 RiskMVP One Live Run OPENED 2026-12-04 -- start rulings Q1-Q7 (.planning/v6.7-MILESTONE-START-RULINGS.md; Q1-Q6 fc5b22c89a): the one run; C8 fixes CR69-WR-01/03/04 first; debt CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651; amendment appended after the developer's committed 8091-B swap; full suite once before the gates; owner approval re-asked (C8); 16 requirements R-prefix; roadmap not yet created, phases from 70. Previously: v6.6 SHIPPED 2026-12-04 -- closed by hand on the instruction 'close v6.6 by hand' and rulings C1-C8 (.planning/v6.6-CLOSE-RULINGS.md, f85ff14c75 and 9c9c4ff436); audit tech_debt ffbfa50162; local annotated tag v6.6, not pushed; owner approval bc00f8ef1a and go/no-go 'Go' 24dbfe1c27, no run in v6.6; META-66, Nyquist, CR69-WR/IN and the audit's tech debt carried; C8: owner approval of the amended package re-asked at the run milestone, which must first fix CR69-WR-01/03/04; no milestone open. Previously: Phase 69 COMPLETE 2026-12-04 (/gsd-execute-phase 69, developer "continue uninterrupted"): 16/16 plans (gap plans 69-14..16); 69-16 rename retry (R69-14..16, SUMMARY f82ae03ab0 = FROZEN); 69-11 final suite 9535 nodes, KP 0, FINDINGS 1 = R69-07 GONE (R69-17 55312edd15), REAL_OK (C69-C f03b4a4b5a); owner "Approve the run package" bc00f8ef1a; go/no-go "Go" 24dbfe1c27; phase record fe49bf51a4; review b90e9c7421 0 critical, CR69-WR-01..04 + CR69-IN-01..07 carried to the next milestone (agent pick, X66-U1); 69-VERIFICATION.md passed 5/5 (32c23b0982). No run in v6.6; milestone v6.6 ends at the go/no-go record. Next: close v6.6 by hand (precedent), then a later milestone may open for the one run.
+stopped_at: v6.7 RiskMVP One Live Run OPENED 2026-12-04 -- start rulings Q1-Q7 (.planning/v6.7-MILESTONE-START-RULINGS.md; Q1-Q6 fc5b22c89a): the one run; C8 fixes CR69-WR-01/03/04 first; debt CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651; amendment appended after the developer's committed 8091-B swap; full suite once before the gates; owner approval re-asked (C8); 16 requirements R-prefix; roadmap phases 70-74 approved (Q8); next /gsd-discuss-phase 70 (precondition for RFIX-02: the developer commits the 8091-B CLAUDE.md swap). Previously: v6.6 SHIPPED 2026-12-04 -- closed by hand on the instruction 'close v6.6 by hand' and rulings C1-C8 (.planning/v6.6-CLOSE-RULINGS.md, f85ff14c75 and 9c9c4ff436); audit tech_debt ffbfa50162; local annotated tag v6.6, not pushed; owner approval bc00f8ef1a and go/no-go 'Go' 24dbfe1c27, no run in v6.6; META-66, Nyquist, CR69-WR/IN and the audit's tech debt carried; C8: owner approval of the amended package re-asked at the run milestone, which must first fix CR69-WR-01/03/04; no milestone open. Previously: Phase 69 COMPLETE 2026-12-04 (/gsd-execute-phase 69, developer "continue uninterrupted"): 16/16 plans (gap plans 69-14..16); 69-16 rename retry (R69-14..16, SUMMARY f82ae03ab0 = FROZEN); 69-11 final suite 9535 nodes, KP 0, FINDINGS 1 = R69-07 GONE (R69-17 55312edd15), REAL_OK (C69-C f03b4a4b5a); owner "Approve the run package" bc00f8ef1a; go/no-go "Go" 24dbfe1c27; phase record fe49bf51a4; review b90e9c7421 0 critical, CR69-WR-01..04 + CR69-IN-01..07 carried to the next milestone (agent pick, X66-U1); 69-VERIFICATION.md passed 5/5 (32c23b0982). No run in v6.6; milestone v6.6 ends at the go/no-go record. Next: close v6.6 by hand (precedent), then a later milestone may open for the one run.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-12-04
-last_activity_desc: v6.7 RiskMVP One Live Run opened (2026-12-04) -- requirements approved (Q7); roadmap next.
+last_activity_desc: v6.7 RiskMVP One Live Run opened (2026-12-04) -- roadmap phases 70-74 approved (Q8); next /gsd-discuss-phase 70.
 state_head: 3adfb1548385b8cb6d29f23ac8e0e44d9653d890
 progress:
-  total_phases: 0
+  total_phases: 5
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
   percent: 0
 # v6.7 opened 2026-12-04: progress derived by hand -- phase count not ruled, roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
+# 2026-12-04: v6.7 roadmap approved (Q8), phases 70-74 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # The v6.6 derivation below is history (shipped 6/6, 57/57).
 # v6.6 opened 2026-11-26: progress derived by hand -- phase count not ruled, roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
 # 2026-11-26: v6.6 roadmap approved (Q12), phases 65-69 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
@@ -387,9 +388,9 @@ START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 s
 
 ## Current Position
 
-Phase: Not started (defining requirements -> roadmap); v6.7 phases continue from 70
+Phase: 70 of 70-74 (Governance & C8 Fixes) -- not started
 Plan: —
-Status: v6.7 RiskMVP One Live Run opened 2026-12-04; requirements approved (Q7); roadmap next
+Status: v6.7 RiskMVP One Live Run opened 2026-12-04; roadmap phases 70-74 approved (Q8); next /gsd-discuss-phase 70
 Last activity: 2026-12-04 — Milestone v6.7 started (start rulings Q1-Q7)
 
 *Prior position (v6.6 close), retained as written:*

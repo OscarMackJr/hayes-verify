@@ -16,6 +16,7 @@
 - 🚧 **v6.4 — EMS 2.0.3 Decision Reader** — Phases 59–61 (in progress)
 - 🚧 **v6.5 — EMS 2.0.3 Wiring** — Phases 62–64 (in progress)
 - 🚧 **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (in progress)
+- 🚧 **v6.7 — RiskMVP One Live Run** — Phases 70–74 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -482,6 +483,52 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
   certification — the developer's ruling that the run package meets the charter's acceptance
   criterion, not a compliance conclusion about the target. See `REQUIREMENTS.md` § Future
   Requirements.
+
+### 🚧 v6.7 — RiskMVP One Live Run (Phases 70–74, in progress)
+
+**Milestone Goal:** The v6.6 C8 preconditions are closed on fixtures, the amended run package is put to the
+developer again for owner approval, the one-run CLAUDE.md amendment is adopted in the developer's wording and
+appended after the developer's own 8091-B base, and after the developer's go/no-go the developer runs the fetch
+and the run service once each against RiskMVP `42aa362c` with `!`; the consumption and the outcome are then
+recorded (Q1; C8). CR69-WR-01/03/04 are fixed first (C8), and the carried debt CR69-WR-02, CR69-IN-01..07 and
+WR66/IN66/IN67/CR651 is fixed before the gates (Q2).
+
+- The seam is recorded and checked before the first source edit (RGOV-01). Never edited: the
+  `demo1a_*`/`demo1b_*` modules and the DEMO-1A/1B chain, `.gitignore`, the v4.1 consumption record and audit
+  marker, the v6.6 gate records, and the first 8091 bytes of CLAUDE.md.
+- The 8091-B CLAUDE.md swap, with the `tests/demo3_run_request_draft.py` re-pin, is the developer's own commit,
+  made before the amendment-base fix (RFIX-02). No agent makes the swap. The amendment is appended after that
+  base, append-only, and the base is named by length and sha256 `0555b210…` (Q3).
+- The full governed six-shard suite runs once, after every fixture code change and the package amendment and
+  before the first gate, with its ground truth pre-registered; targeted tests run at each phase end (Q4).
+- Owner approval of the amended package, adoption of the amendment wording and the go/no-go are separate
+  blocking `checkpoint:human-verify` gates, asked through the orchestrator's own `AskUserQuestion`, recorded
+  verbatim, never auto-approved. The v6.6 approval (`bc00f8ef1a`) and Go (`24dbfe1c27`) do not carry over (C8).
+- Every phase before the go/no-go is fixture-only and contemplates no network access; CLAUDE.md § Scope governs
+  unamended until the adopted amendment is appended. The developer holds the credential and starts both `!`
+  commands; no agent does. No push, merge, dispatch, activation, promotion, target mutation or second run.
+
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6.7-MILESTONE-START-RULINGS.md` (Q1-Q7).
+
+- [ ] **Phase 70: Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check** -
+  The v6.7 seam is recorded and checked before any source edit; the fetch leaves no partial sibling after
+  exhausted retries, the `!` pair is refused when `--retained-set` is not the fetch's `--out`, and, once the
+  developer has committed the 8091-B swap, the amendment base is named by length and sha256
+  (RGOV-01, RFIX-01, RFIX-02, RFIX-03)
+- [ ] **Phase 71: Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651** - The gate-record tests
+  fail on a missing ruled record and cross-check selections, the seven CR69 Info items and the 28 older review
+  items are each fixed with a named test or edit, and any item that would leave the seam or touch a byte-pinned
+  file is ruled by the developer one at a time (RDEBT-01, RDEBT-02, RDEBT-03)
+- [ ] **Phase 72: Amended Package, Second-Run Refusal & Full Suite** - The run package is amended for the C8
+  fixes with no slot filled, a check refuses any fetch or run start once a v6.7 consumption record exists, and
+  the full governed suite runs once against the v6.6 final suite before any gate (RPKG-01, RREC-01, RREG-01)
+- [ ] **Phase 73: Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go** - The developer approves the
+  amended package, adopts the amendment wording and slot values, the adopted text is appended after the 8091-B
+  base under a test, and the developer performs the go/no-go; no run starts in the phase
+  (RGATE-01, RGATE-02, RAMD-01, RGATE-03)
+- [ ] **Phase 74: The One Run & Records -- Developer Run, Consumption and Outcome** - The developer runs the fetch
+  and then the run service once each with `!`, holding the credential; the consumption record and an outcome
+  record citing the sealed, unpromoted local package close the milestone (RRUN-01, RREC-02)
 
 ## Phase Details
 
@@ -3230,6 +3277,126 @@ Plans:
 - [x] 69-15-PLAN.md -- gap (R69-09..13): move the stale fetch-test terminal-record pin
 - [x] 69-16-PLAN.md -- gap (R69-14..16): PermissionError-only bounded retry on the fetch output rename
 
+### Phase 70: Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check
+**Goal**: `.planning/v6.7-DISPATCH-RULE.md` records the v6.7 seam for all 16 requirements, and a committed check
+holds every v6.7 plan to it, before the first source edit (Q1, Q3). The three C8 fixes are then made on fixtures:
+an exhausted fetch rename refuses and leaves no `<out>.partial` sibling, or names the leftover when cleanup is
+itself blocked (CR69-WR-01); the two `!` commands use distinct placeholders and the pair is refused when the
+run's `--retained-set` is not the fetch's `--out` (CR69-WR-04); and the amendment draft, walkthrough and package
+tests name the amendment base as the committed 8091-B CLAUDE.md by length and sha256 (CR69-WR-03).
+**Depends on**: Nothing (first phase of v6.7; follows Phase 69)
+**Precondition (developer step, recorded; not an agent task)**: before any RFIX-02 plan starts, the developer
+commits the pending 8091-B CLAUDE.md swap together with the `tests/demo3_run_request_draft.py` re-pin. The phase
+records the commit id and measures the committed `HEAD:CLAUDE.md` length (8091) and sha256
+(`0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2`) by bytes. No agent edits the first 8091
+bytes of CLAUDE.md or makes the swap; if the swap is not committed, RFIX-02 waits and the record says so.
+**Requirements**: RGOV-01, RFIX-01, RFIX-02, RFIX-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `.planning/v6.7-DISPATCH-RULE.md` states which existing files each v6.7 requirement may edit and the
+     never-edited set (`demo1a_*`/`demo1b_*`, the DEMO-1A/1B chain, `.gitignore`, the v4.1 consumption record
+     and audit marker, `69-CHECKPOINT-OWNER.md`, `69-CHECKPOINT-GONOGO.md`, the first 8091 bytes of CLAUDE.md).
+     A committed check asserts every v6.7 plan carries a permitted-paths section whose existing-file paths lie
+     inside the seam, with negative controls showing it refuses an out-of-seam path; `git log` shows it
+     committed before the first v6.7 source edit.
+  2. A named test shows the fetch refusing after exhausted rename retries with no `<out>.partial` sibling left,
+     and a second named test shows a blocked cleanup producing a refusal that names the leftover path; an
+     in-memory load-bearing leg shows the cleanup clause matters (RFIX-01).
+  3. A named test shows the `!` pair refused when the run's `--retained-set` differs from the fetch's `--out`,
+     the two commands use distinct placeholders for fetch output, store root and retained set, and an
+     in-memory load-bearing leg shows the check matters (RFIX-03).
+  4. The developer's swap commit is recorded with measured length and sha256; the amendment draft, walkthrough
+     and package tests name that base by length and sha256 rather than a bare offset, and a named test fails
+     when the committed first 8091 bytes of CLAUDE.md differ from `0555b210…` (RFIX-02).
+  5. No existing test changes outcome against the v6.6 final suite unless a Phase 70 plan names it; any other
+     change is put to the developer per test. Targeted tests run at phase end; no network access occurs.
+**Plans**: TBD
+
+### Phase 71: Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651
+**Goal**: The debt carried into v6.7 by Q2 is fixed on fixtures. The gate-record tests stop passing vacuously:
+they fail when a ruled record is missing and cross-check the owner-approval and go/no-go selections, and the
+v6.7 gate records (RGATE-01..03) get the same treatment (CR69-WR-02). CR69-IN-01..07 are each fixed, and the 28
+older items (WR66-01..11, IN66-01..03, IN67-01..05, CR651-W1/W2/I1..I3, CR651R2-W2/I1/I2, CR651R3-I1) are each
+fixed, with one named test or edit per item.
+**Depends on**: Phase 70
+**Requirements**: RDEBT-01, RDEBT-02, RDEBT-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Named tests show the v6.6 gate-record tests failing when `69-CHECKPOINT-OWNER.md` or
+     `69-CHECKPOINT-GONOGO.md` is absent (in memory, not by deleting the pinned records) and when the recorded
+     selections disagree; the v6.7 gate-record tests behave the same and are rehearsed over answered record
+     forms in memory before any gate is asked (RDEBT-01).
+  2. A written per-item table maps each of CR69-IN-01..07 to the named test or edit that fixes it, and each
+     named test exists in the tree (RDEBT-02).
+  3. A written per-item table maps all 28 RDEBT-03 items to a named test or edit, or to the developer's
+     verbatim per-item ruling where the fix would leave the seam or change a byte-pinned file; no such item is
+     fixed before its ruling (RDEBT-03).
+  4. No existing test changes outcome against the v6.6 final suite unless a Phase 71 plan names it; any other
+     change is put to the developer per test. Targeted tests run at phase end; no network access occurs.
+**Plans**: TBD
+
+### Phase 72: Amended Package, Second-Run Refusal & Full Suite
+**Goal**: The run package is amended for RFIX-02/03 (the request, the `RSA-` authorization draft, both `!`
+commands, the amendment draft and the walkthrough), with the phase ruling whether that is a new directory or an
+in-place edit of `docs/v66_run_package/`; nothing in it is applied and no slot is filled by an agent (Q1; C8).
+A fixture check refuses any fetch or run start once a v6.7 consumption record exists, and the consumption record
+is written when the first run starts, whatever its outcome (Q1). Then, with every v6.7 code change and the
+package amendment in place, the full governed six-shard suite runs once before any gate (Q4).
+**Depends on**: Phase 71
+**Requirements**: RPKG-01, RREC-01, RREG-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The package location (new directory or in-place) is recorded as a ruling; a committed check validates the
+     amended request and `RSA-` draft against their schemas and asserts that both `!` commands, the amendment
+     draft and the walkthrough reflect RFIX-02/03, with every owner-approval, authorization and window slot
+     left unfilled. CLAUDE.md is byte-unchanged in the phase.
+  2. A named test shows the fetch and the run service each refusing to start when a v6.7 consumption record
+     exists, and a named test shows the record written at first run start on a fixture whatever the outcome;
+     an in-memory load-bearing leg shows the refusal clause matters (RREC-01).
+  3. The suite's ground truth is pre-registered and committed before shard 1; the six shards run once in the
+     background with Kernel-Power reads, after the last v6.7 code change and the package amendment, as
+     `git log` order shows (RREG-01).
+  4. A written record compares the run with the v6.6 final suite; every outcome change is named by a v6.7 plan
+     or ruled per test by the developer, verbatim. No network access occurs.
+**Plans**: TBD
+
+### Phase 73: Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go
+**Goal**: The developer performs the gates in order, each a blocking `checkpoint:human-verify` asked through the
+orchestrator's own `AskUserQuestion`, recorded verbatim, never auto-approved, a partial ruling closing only what
+it names: owner approval of the amended package, asked again under C8 (RGATE-01); adoption of the amendment
+wording including the owner-approval and run-authorization slot values (RGATE-02); the adopted text appended to
+CLAUDE.md after the 8091-B base, append-only (RAMD-01); then the go/no-go (RGATE-03). No run starts in the phase.
+**Depends on**: Phase 72
+**Requirements**: RGATE-01, RGATE-02, RAMD-01, RGATE-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The owner-approval ruling and the amendment-wording ruling are each recorded verbatim in their own record,
+     with the question, the options offered and the relay path; neither is agent-authored, inferred, carried over
+     from v6.6 or auto-approved, and the RDEBT-01 gate-record tests pass over them (RGATE-01, RGATE-02).
+  2. CLAUDE.md is the 8091-B base followed by the RGATE-02 text; a named test asserts the first 8091 bytes keep
+     sha256 `0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2` and the appended bytes equal the
+     RGATE-02 ruling byte for byte, and `git show` of the commit shows an append only (RAMD-01).
+  3. The go/no-go is asked only after the append is committed and is recorded verbatim in its own record; the
+     record states whether a run is permitted, and a No-Go ends the milestone without a run (RGATE-03).
+  4. No fetch, run, network access, push, merge, dispatch or activation occurs in the phase, as the phase
+     record and the absence of a v6.7 consumption record show. Targeted tests run at phase end.
+**Plans**: TBD
+
+### Phase 74: The One Run & Records -- Developer Run, Consumption and Outcome
+**Goal**: Under the appended amendment and a recorded Go, the developer runs the agent-prepared fetch command and
+then the run service, once each, with `! <command>`, holding the read-only credential in the developer's own
+environment (RRUN-01). An outcome record then cites the sealed local package (not promoted), its terminal state
+and the consumption record (RREC-02). The authorization is consumed by the first run, whatever its outcome.
+**Depends on**: Phase 73 (a recorded Go and the committed amendment)
+**Requirements**: RRUN-01, RREC-02
+**Success Criteria** (the run is the developer's own act; the rest is checkable by written record or fixture test):
+  1. The developer, not an agent, ran the fetch and then the run service once each with `!`; the phase record
+     carries the exact commands as prepared, the developer's run transcript, and no credential. No agent held
+     the credential or started either command.
+  2. A v6.7 consumption record exists, written at the first run start, and the RREC-01 refusal check refuses
+     any further fetch or run start against it.
+  3. The outcome record cites the sealed local package by path and digest, its terminal state (whatever it
+     is, including a governed stop) and the consumption record; the package is not promoted.
+  4. No push, merge, workflow dispatch, binding activation, evidence promotion, target mutation or second run
+     occurs, as the phase record, `git log` and the single consumption record show.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -3308,6 +3475,11 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 67. Full 2.0.3 Re-pin -- Request, Profile & Ruled Outputs | v6.6 | 14/14 | Complete | 2026-12-01 |
 | 68. Fetch Command & Offline End to End | v6.6 | 5/5 | Complete | 2026-12-02 |
 | 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 16/16 | Complete | 2026-12-04 |
+| 70. Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check | v6.7 | 0/TBD | Not started | - |
+| 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 0/TBD | Not started | - |
+| 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 0/TBD | Not started | - |
+| 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 0/TBD | Not started | - |
+| 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

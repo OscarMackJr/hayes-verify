@@ -1473,8 +1473,10 @@ def test_a_test_only_seam_liar_stamp_is_refused_on_a_fresh_run(capsys, tmp_path:
             store_root, repository_root, applicability_records=_liar_seam_stamp_records()
         )
         assert envelope["terminal_state"] == "SEALED", envelope
+        disarmed_state = envelope["terminal_state"]
     with capsys.disabled():
-        print("\nRED test_a_test_only_seam_liar_stamp_is_refused_on_a_fresh_run AssertionError")
+        # CR71-WR-06 (R71-E4): print what the disarmed leg observed, never a constant RED line.
+        print(f"\nDISARMED liar_seam_stamp {disarmed_state}")
     store_root, repository_root = _case(tmp_path / "restored")
     envelope = _run(store_root, repository_root, applicability_records=_liar_seam_stamp_records())
     assert envelope["reason_code"] == "SVC_APPLICABILITY_NOT_BOUND", envelope

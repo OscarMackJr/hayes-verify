@@ -79,7 +79,8 @@ PHASE_69_SEAM_NEW: Final[str] = (
     "`docs/v66_run_package/RUN_PACKAGE.md`, "
     "`docs/v66_run_package/CLAUDE_MD_AMENDMENT_DRAFT.md`, "
     "`docs/v66_run_package/WALKTHROUGH.md`, `tests/test_v66_run_package.py`, "
-    "`tests/test_v66_gate_records.py`, `tests/test_riskmvp_fetch.py`"
+    "`tests/test_v66_gate_records.py`, `tests/test_riskmvp_fetch.py`, "
+    "`src/hayes_verify/riskmvp_fetch.py`"
 )
 
 TITLE_PREFIX: Final[str] = "# "

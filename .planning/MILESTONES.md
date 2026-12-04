@@ -1,5 +1,45 @@
 # Milestones
 
+## v6.6 EMS 2.0.3 Live Demo Readiness (Shipped: 2026-12-04)
+
+**Phases completed:** 6 phases (65, 65.1, 66, 67, 68, 69), 57 plans
+**Requirements:** 14/14 ticked (DGOV-01, DDEBT-01, DDEBT-02, DDEBT-03, DRED-01, DPIN-01, DPIN-02, DOUT-01, DFETCH-01, DE2E-01, DSYN-01, DPKG-01, DGATE-01, DREG-01)
+**Timeline:** 2026-11-26 → 2026-12-04, 306 commits from `v6.5` to 9c9c4ff436 (the close commit not counted); close commit: see tag v6.6 (local, annotated, not pushed)
+**Audit:** one round, `v6.6-MILESTONE-AUDIT.md` (audited at f85ff14c75, committed at ffbfa50162) — status `tech_debt`, no gaps; phases 6/6 complete (65 gaps_found 3/5, closed by 65.1 under R65-E1..E3 and R65-E4; 65.1 4/4, 66 4/4, 67 5/5, 68 5/5, 69 5/5); requirements 14/14 `[x]` and Complete (strict 3-source matrix 2/14 satisfied, 12/14 partial on SUMMARY metadata only, META-66); integration 9/9; flows 3/3; Nyquist partial; four items needing a ruling (AUD66-1..4), ruled C5-C8 (9c9c4ff436)
+
+**Delivered:** on fixtures only (start rulings Q1, Q2), the 2.0.3-wired run service is ready for one live demo run
+against RiskMVP `42aa362c`, and the milestone ended at the developer's go/no-go gate with no run. The carried debt was
+closed first: FINISH_SEAL refuses a miscited set (DDEBT-01), CR641-W1/W2 are closed (DDEBT-02/03), and the 15 reds
+were diagnosed and fixed or re-baselined one test at a time by the developer (DRED-01). The request and a new approved
+profile pin only EMS 2.0.3, the developer approved the new profile digest, and the v6.5 split is retired (DPIN-01/02).
+A separate read-only fetch command `riskmvp_fetch.py` is proven only against a recorded opener, and its retained set
+seals offline through the run service (DFETCH-01, DE2E-01). Controls 030, 052, 062 and 075 are labelled synthetic
+(DSYN-01); the run package `docs/v66_run_package/` is drafted with nothing applied (DPKG-01); every changed output was
+ruled per file (DOUT-01); the full governed suite ran as a baseline and once at the end (DREG-01; 9535 nodes, 10 red
+each ruled, FINDINGS 1 pre-registered). The developer answered owner approval "Approve the run package" (bc00f8ef1a)
+and go/no-go "Go" (24dbfe1c27) (DGATE-01). **No run occurred in v6.6**: no run, fetch, network access, push, merge,
+dispatch or activation. CLAUDE.md § Scope is unamended; the developer's uncommitted CLAUDE.md swap and the other
+modified tracked paths stay uncommitted.
+
+**Rulings:** start Q1-Q11 and the roadmap approval Q12 (238d6bab2b); phase rulings in each phase's records, among them
+R65-E1..E4, R65.1-E4..E11, R66-C01..C06/C09..C12, R66-E8, X66-U1, X67-23, CP1/CP2, R68-14, D69-04 and R69-01..R69-17;
+gates "Approve the run package" (bc00f8ef1a) and "Go" (24dbfe1c27). Close rulings (f85ff14c75): C1 `close v6.6 by
+hand`; C2 "Audit first (Recommended)"; C3 "Local annotated v6.6 tag (Recommended)"; C4 "Note in rulings only
+(Recommended)". Audit rulings (9c9c4ff436): C5 META-66 "Carry as debt (Recommended)"; C6 Nyquist "Carry as debt
+(Recommended)"; C7 CR69-IN-01..07 "Carry to next milestone (Recommended)"; C8 "Re-ask at run milestone
+(Recommended)".
+
+**Known gaps at close:** META-66 (C5; no SUMMARY changed), Nyquist frontmatter (C6; no VALIDATION file changed),
+CR69-IN-01..07 (C7) with CR69-WR-01..04 (agent pick under X66-U1), and the gate re-ask (C8: owner approval of the
+amended package is asked again at the run milestone, before any run). The 57 review items the audit lists, each with
+its covering ruling (WR66/IN66, IN67, the CR651 items, CR68-IN, CR65-IN, CR641-I, the Phase 67 re-verification Info
+items, CR69-WR, CR69-IN); the final suite is not green (10 ruled reds). The 14 audit-open items are listed in
+`v6.6-CLOSE-RULINGS.md` only (C4). Before any live run: CR69-WR-01, CR69-WR-03 (the "past byte 8091" amendment
+wording; the committed CLAUDE.md is 9477 B) and CR69-WR-04. Not decided at the close: the next milestone, and any run
+authorization. The full list is in the audit and the archive.
+
+**Archive:** `milestones/v6.6-ROADMAP.md`, `milestones/v6.6-REQUIREMENTS.md`; close and audit rulings `v6.6-CLOSE-RULINGS.md`; audit `v6.6-MILESTONE-AUDIT.md`. Next milestone: none open; a later milestone may open for the one run (Go, C8).
+
 ## v6.5 EMS 2.0.3 Wiring (Shipped: 2026-11-26)
 
 **Phases completed:** 4 phases (62, 63, 64, 64.1), 37 plans

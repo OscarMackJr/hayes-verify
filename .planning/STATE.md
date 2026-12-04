@@ -2,12 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v6.6
 milestone_name: EMS 2.0.3 Live Demo Readiness
-status: executing
-stopped_at: Phase 69 COMPLETE 2026-12-04 (/gsd-execute-phase 69, developer "continue uninterrupted"): 16/16 plans (gap plans 69-14..16); 69-16 rename retry (R69-14..16, SUMMARY f82ae03ab0 = FROZEN); 69-11 final suite 9535 nodes, KP 0, FINDINGS 1 = R69-07 GONE (R69-17 55312edd15), REAL_OK (C69-C f03b4a4b5a); owner "Approve the run package" bc00f8ef1a; go/no-go "Go" 24dbfe1c27; phase record fe49bf51a4; review b90e9c7421 0 critical, CR69-WR-01..04 + CR69-IN-01..07 carried to the next milestone (agent pick, X66-U1); 69-VERIFICATION.md passed 5/5 (32c23b0982). No run in v6.6; milestone v6.6 ends at the go/no-go record. Next: close v6.6 by hand (precedent), then a later milestone may open for the one run.
+status: milestone_complete
+stopped_at: v6.6 SHIPPED 2026-12-04 -- closed by hand on the instruction 'close v6.6 by hand' and rulings C1-C8 (.planning/v6.6-CLOSE-RULINGS.md, f85ff14c75 and 9c9c4ff436); audit tech_debt ffbfa50162; local annotated tag v6.6, not pushed; owner approval bc00f8ef1a and go/no-go 'Go' 24dbfe1c27, no run in v6.6; META-66, Nyquist, CR69-WR/IN and the audit's tech debt carried; C8: owner approval of the amended package re-asked at the run milestone, which must first fix CR69-WR-01/03/04; no milestone open. Previously: Phase 69 COMPLETE 2026-12-04 (/gsd-execute-phase 69, developer "continue uninterrupted"): 16/16 plans (gap plans 69-14..16); 69-16 rename retry (R69-14..16, SUMMARY f82ae03ab0 = FROZEN); 69-11 final suite 9535 nodes, KP 0, FINDINGS 1 = R69-07 GONE (R69-17 55312edd15), REAL_OK (C69-C f03b4a4b5a); owner "Approve the run package" bc00f8ef1a; go/no-go "Go" 24dbfe1c27; phase record fe49bf51a4; review b90e9c7421 0 critical, CR69-WR-01..04 + CR69-IN-01..07 carried to the next milestone (agent pick, X66-U1); 69-VERIFICATION.md passed 5/5 (32c23b0982). No run in v6.6; milestone v6.6 ends at the go/no-go record. Next: close v6.6 by hand (precedent), then a later milestone may open for the one run.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-12-04
-last_activity_desc: Phase 69 complete (16/16, verified 5/5; owner approved, go/no-go Go); next: close milestone v6.6.
+last_activity_desc: v6.6 EMS 2.0.3 Live Demo Readiness shipped (2026-12-04) -- closed by hand, local tag v6.6; no run in v6.6; no milestone open.
 state_head: 3adfb1548385b8cb6d29f23ac8e0e44d9653d890
 progress:
   total_phases: 6
@@ -37,6 +37,7 @@ progress:
 # 2026-12-02: 68-01..04 executed, gap plan 68-05 added (R68-14) and executed -> plans 41/41; Phase 68 Complete (5/5, ROADMAP Progress row; 68-VERIFICATION.md re-verification passed 5/5, 95d5fd1dd0) -> completed_phases 5 of 6, percent 5/6 = 83.
 # 2026-12-02: Phase 69 planned, 13 plans (69-01..13) -> plans 41/54; percent unchanged (phases).
 # 2026-12-04: 69-01..13 executed, gap plans 69-14 (R69-05/06), 69-15 (R69-09..13), 69-16 (R69-14..16) added and executed -> plans 57/57; Phase 69 Complete (16/16, ROADMAP Progress row; 69-VERIFICATION.md passed 5/5, 32c23b0982) -> completed_phases 6 of 6, percent 100.
+# 2026-12-04: v6.6 SHIPPED -- closed by hand (C1-C8; this close) -> status milestone_complete; phases 6/6, plans 57/57, percent 100 unchanged.
 # The v6.5 derivation below is history (shipped 4/4, 37/37).
 # v6.5 opened 2026-11-22: progress derived by hand -- phases 62-64 ruled at Q8 (3), roadmap not yet created, plans TBD -> total_phases 3, phases 0/3, plans 0/0, percent 0.
 # 2026-11-22: v6.5 roadmap approved (Q13), phases 62-64 (3), plans TBD -> total_phases 3, plans 0/0, percent 0.
@@ -383,6 +384,13 @@ phase first fits the full suite inside the 2-hour in-session limit. Rulings: `.p
 START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 shipped (tag v4.1).
 
 ## Current Position
+
+Phase: 69 of 65-69 (Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go) -- complete (16/16; 69-VERIFICATION.md passed 5/5, 32c23b0982); all six v6.6 phases complete
+Plan: 57 of 57 executed; owner approval "Approve the run package" bc00f8ef1a, go/no-go "Go" 24dbfe1c27; no run in v6.6; CR69 items carried (C7), owner approval re-asked at the run milestone (C8)
+Status: v6.6 SHIPPED 2026-12-04 (closed by hand, C1-C8; local tag v6.6); no milestone open
+Last activity: 2026-12-04 — v6.6 milestone audit (tech_debt), close and audit rulings C1-C8, closed by hand
+
+*Prior position (v6.6), retained as written; it predates the v6.6 execution and the v6.6 close:*
 
 Phase: 65 of 65-69 (Governance, Baseline & Carried Debt) -- planned
 Plan: 0 of 5 executed (65-03 orchestrator-run)

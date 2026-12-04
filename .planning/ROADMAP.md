@@ -3309,7 +3309,12 @@ bytes of CLAUDE.md or makes the swap; if the swap is not committed, RFIX-02 wait
      when the committed first 8091 bytes of CLAUDE.md differ from `0555b210…` (RFIX-02).
   5. No existing test changes outcome against the v6.6 final suite unless a Phase 70 plan names it; any other
      change is put to the developer per test. Targeted tests run at phase end; no network access occurs.
-**Plans**: TBD
+**Plans**: 4 plans (plan eb446d6853), 4 strictly sequential waves; research + validation fc327b9e64; plan-time rulings R70-01..R70-04 2f9a3d9c4a (70-PLAN-RULINGS.md); plan-checker round 1 ISSUES (1 blocker, 4 warnings), round 2 PASS; 40 threat rows audited every-row
+Plans:
+- [ ] 70-01-PLAN.md -- v6.7 dispatch rule + check (R70-01..04, D70-02), committed first and alone (RGOV-01)
+- [ ] 70-02-PLAN.md -- D70-01 re-pin of the 8 swap reds to 1673c996d8; three test files only, frozen modules byte-identical
+- [ ] 70-03-PLAN.md -- RFIX-01 fetch cleanup retry + named leftover (D70-03/04), RED/GREEN/load-bearing
+- [ ] 70-04-PLAN.md -- docs/v67_run_package/ + tests/test_v67_run_package.py + suite_shards.json (RFIX-02/03)
 
 ### Phase 71: Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651
 **Goal**: The debt carried into v6.7 by Q2 is fixed on fixtures. The gate-record tests stop passing vacuously:

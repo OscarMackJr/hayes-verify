@@ -983,6 +983,9 @@ def path_key(path: str) -> tuple[str, ...]:
         drive = drive[4:]
         if drive[:4].upper() == "UNC\\":
             drive = "\\\\" + drive[4:]
+        elif drive.upper() == "UNC" and len(rest) >= 2:
+            # CR71-WR-01: `\\.\UNC\host\share` parses with drive `\\.\UNC`, the share in `rest`.
+            drive, rest = "\\\\" + rest[0] + "\\" + rest[1], rest[2:]
     kept: list[str] = []
     for part in rest:
         if part == "..":

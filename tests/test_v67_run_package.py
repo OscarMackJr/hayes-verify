@@ -590,6 +590,8 @@ OVERLAP_TABLE: Final[tuple[tuple[str, str, bool], ...]] = (
     ("C:/s/./r", _R, True),
     ("C://s//r", _R, True),
     ("//?/UNC/host/share/r", "//host/share/r/retained", True),
+    ("//./UNC/host/share/r", "//host/share/r/retained", True),
+    ("\\\\.\\UNC\\host\\share\\r", "//host/share/r/retained", True),
     ("C:/", _R, True),
     ("C:/s/r..", _R, True),
     ("C:/s/ab", "C:/s/a/b", False),
@@ -628,7 +630,7 @@ def _assert_win32_rows_overlap() -> None:
 
 def test_the_overlap_normaliser_treats_win32_equivalent_spellings_as_one_directory() -> None:
     overlaps = _entry_function("paths_overlap")
-    assert len(OVERLAP_TABLE) == 20
+    assert len(OVERLAP_TABLE) == 22
     for store_root, retained, expected in OVERLAP_TABLE:
         assert overlaps(store_root, retained) is expected, (store_root, retained)
         assert overlaps(retained, store_root) is expected, (retained, store_root)

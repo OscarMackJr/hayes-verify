@@ -96,3 +96,26 @@ porcelain 266.
 - 71-09-SUMMARY.md is committed as written, recording the STOP; the fix and the green gate are recorded by 71-10.
 - No subagent stood between question and answer: the developer answered the orchestrator's own AskUserQuestion in
   the main session on 2026-12-04.
+
+## R71-E4 -- disposition of the Phase 71 code review (71-REVIEW.md, bddc774519)
+
+**Raised by:** the execute-phase code-review gate, scoped by `--files` to the 18 Phase 71 seam paths (diff base
+c416443f0d): 0 critical, 7 warnings (CR71-WR-01..07), 8 info (CR71-IN-01..08).
+
+**Orchestrator measurement (before asking):** CR71-WR-01 reproduced with `./.venv/Scripts/python.exe` on
+`run_service_entry.paths_overlap` against `//host/share/r/retained`: the store root `\\.\UNC\host\share\r` gives
+False, `\\?\UNC\host\share\r` gives True, `\\host\share\r` gives True. The other findings were read, not
+reproduced.
+
+**Question (verbatim):** "Phase 71's code review (71-REVIEW.md, bddc774519) found 0 critical, 7 warnings and 8 info. Two warnings are fail-open paths in code later phases depend on, and I reproduced the first myself. CR71-WR-01: run_service_entry's store/retained overlap refusal misses the `\\.\UNC\host\share` spelling (False, while `\\?\UNC\` gives True), although the docs say `\\.\` is handled; Phase 74's run depends on this check. CR71-WR-02: the v66/v67 gate-record Go-ordering rules fire only on the exact label "Go", but free-text selections are accepted, so a free-text Go next to a declining owner record passes; Phase 73 binds these helpers. The other five are partial-fix and test-quality issues: WR-03/04 the reader self-checks miss computed and aliased imports, WR-05 the routing sweep can't see an uncommitted module, WR-06 a leg prints RED with no AssertionError, WR-07 a chain row's ruling isn't bound to its commit. How should the warnings be handled?"
+
+**Selected:** "Gap-fix WR-01/02/06, carry rest".
+
+**Option text:** "(Recommended) Gap plan 71-11 fixes the two fail-open paths (with tests covering the `\\.\UNC` spelling and a free-text Go) and the false RED print, before Phase 71 closes. WR-03/04/05/07 and IN-01..08 are carried to Phase 72 as CR71 debt, as CR70 was carried to Phase 71."
+
+**Consequences (as the option states, nothing added):**
+- Gap plan 71-11 fixes CR71-WR-01 (with a test covering the `\\.\UNC` spelling), CR71-WR-02 (with a test covering a
+  free-text Go) and CR71-WR-06 (the false RED print), before Phase 71 closes.
+- CR71-WR-03, WR-04, WR-05, WR-07 and CR71-IN-01..08 are carried to Phase 72 as CR71 debt.
+- No subagent stood between question and answer: the developer answered the orchestrator's own AskUserQuestion in
+  the main session on 2026-12-04.

@@ -227,3 +227,18 @@ says no fix is required; optionally note in the AST test that `record` is pinned
 | CR651-I1 / CR651R2-W2 | R71-13 | fix I1; close R2-W2 |
 | IN67-04 | R71-14 | close per R67-05 |
 | CR651-I2 | R71-15 | fix: comment beside `EXACT_TYPE_SUBJECTS` |
+
+## R71-16 -- WR66-11
+
+**Asked after the planner, not with R71-01..15.** The planner found that research had classed WR66-11 in-seam by
+mistake (a D71-08 stale/wrong-fix item), so the orchestrator asked it after plan writing, before any dispatch.
+
+**Question (verbatim):** "WR66-11 (Phase 66 review): tests/test_demo1a_profile_boundaries.py is admitted to READER_NAMERS_TESTS, so a later `from hayes_verify import ems_v2_decision_reader` added to it would pass the not-wired gate silently. The review's fix 1 (an AST check in tests/test_ems_v2_decision_reader_purity.py) edits a file the R71-01 seam leaves out; its fix 2 (remove the token from the boundaries file) turns test_no_other_test_module_names_the_decision_reader red. Research classed it in-seam by mistake; the planner found this. Fix, carry or close?"
+
+**Selected:** "Fix in-seam self-check (Recommended)".
+
+**Option text:** "Plan 71-07 Task 3: add a self-check in tests/test_demo1a_profile_boundaries.py that refuses any Import/ImportFrom of the reader and any importlib/__import__ call naming it, with an in-memory plant. The seam and the purity file are unchanged."
+
+No free-text notes were given. The selection was made through the orchestrator's own AskUserQuestion in the main
+session on 2026-12-04, while the developer's instruction "continue unattended using recommendations" was in force. That
+instruction does not cover new rulings, so this one was asked.

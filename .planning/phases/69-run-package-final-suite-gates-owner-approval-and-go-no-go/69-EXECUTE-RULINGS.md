@@ -331,3 +331,32 @@ test commit is a STOP. Every shard gets the ordinary single D64-13 re-run (KP an
 stays disabled. The b54ffa9d66 outputs are kept, renamed `.f3`, and not counted. Not named here, and so asked or
 recorded as agent picks: the new test's name and design, and whether 69-16 needs a blocking per-file checkpoint.
 R69-07..R69-14 stand.
+
+## R69-16 -- 69-16 amendment supersession sentence and gate-constant form (asked after the 69-16 plan-check; plan uncommitted, sha256 ab04b796...3666; HEAD 43d621c092)
+
+**Measured before asking (orchestrator):** the plan-checker gave PASS with no BLOCKER. Its WARNING 1 said that the
+plan's EXACT `69-16-rule-amendment` holds agent-authored rule text that R69-15 did not name: "For this one path,
+R69-14 and R69-15 supersede the words 'no other path enters the seam' in the amendment above". The planner reported
+that, as one physical line, the new last line of `PHASE_69_SEAM_NEW` in `tests/test_v66_gate_records.py` would be 106
+columns, which fails ruff E501 and `tests/test_lint_line_length_regression.py`.
+
+**Question (1) (verbatim):** "Gap plan 69-16 passed the plan-checker with no blockers, but two points go beyond what R69-15 named. First, the amendment it appends to .planning/v6.6-DISPATCH-RULE.md says: \"For this one path, R69-14 and R69-15 supersede the words 'no other path enters the seam' in the amendment above\". The 69-15 amendment says no other path enters the Phase 69 seam, so adding src/hayes_verify/riskmvp_fetch.py needs that reconciliation, but your R69-15 (1) answer did not say it. Do you adopt that sentence?"
+
+**Options offered, in order:** `Adopt the sentence (Recommended)`; `Reword it`.
+
+**Selected (verbatim):** "Adopt the sentence (Recommended)" -- "The amendment is committed as drafted. The record states that you ruled the supersession here, as R69-16 (1), so the rule text cites a real ruling."
+
+**Question (2) (verbatim):** "R69-15 (1) said \"edit that one PHASE_69_SEAM_NEW constant line\" in tests/test_v66_gate_records.py. As one physical line, the new value would be 106 columns, which fails ruff E501 and tests/test_lint_line_length_regression.py. The plan therefore splits that last line into two physical lines (implicit string concatenation), and the constant's value is still exactly the new rule line. Accept the two-line form?"
+
+**Options offered, in order:** `Accept two lines (Recommended)`; `One line + lint carve-out`.
+
+**Selected (verbatim):** "Accept two lines (Recommended)" -- "One constant, one value, two physical lines, committed alone (red before, green after). Lint stays clean."
+
+**Effect (only what the questions named):**
+- (1) The EXACT `69-16-rule-amendment` is committed byte for byte as drafted. Its sentence attributes the supersession
+  to R69-14 and R69-15, and the developer adopted it here as R69-16 (1). This record is the ruling the sentence rests
+  on. The rule text is not reworded.
+- (2) `PHASE_69_SEAM_NEW` keeps one value, equal to the new `- new:` line. Its last line becomes two physical lines by
+  implicit string concatenation, and that change is committed alone (C69-SG2), red before and green after.
+
+The 69-16 dispatch carries R69-16 together with R69-14 and R69-15. R69-07..R69-15 stand.

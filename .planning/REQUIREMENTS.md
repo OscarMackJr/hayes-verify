@@ -50,13 +50,13 @@ anywhere in the tree at 2026-12-04.
 
 ### RDEBT — Carried debt
 
-- [ ] **RDEBT-01** (CR69-WR-02): the gate-record tests fail when a ruled record is missing, and they cross-check the
+- [x] **RDEBT-01** (CR69-WR-02): the gate-record tests fail when a ruled record is missing, and they cross-check the
   owner-approval and go/no-go selections. The v6.7 gate records (RGATE-01..03) get the same treatment. [Q2]
-- [ ] **RDEBT-02**: CR69-IN-01..07 are each fixed, with one named test or edit per item. [Q2]
-- [ ] **RDEBT-03**: WR66-01..11, IN66-01..03, IN67-01..05 and the 9 CR651 items (CR651-W1/W2/I1..I3,
+- [x] **RDEBT-02**: CR69-IN-01..07 are each fixed, with one named test or edit per item. [Q2]
+- [x] **RDEBT-03**: WR66-01..11, IN66-01..03, IN67-01..05 and the 9 CR651 items (CR651-W1/W2/I1..I3,
   CR651R2-W2/I1/I2, CR651R3-I1), 28 in all, are each fixed. An item whose fix would leave the seam or change a
   byte-pinned file is put to the developer one item at a time. [Q2]
-- [ ] **RDEBT-04** (added by D71-01): the Phase 70 review debt, CR70-WR-01..04 and CR70-IN-01..07, is fixed
+- [x] **RDEBT-04** (added by D71-01): the Phase 70 review debt, CR70-WR-01..04 and CR70-IN-01..07, is fixed
   with one named test or edit per item. WR-01 becomes a run-service refusal of an overlapping store root and
   retained set (D71-02), and WR-03 a whole-file CLAUDE.md pin held until Phase 73 (D71-03). An item whose fix
   would leave the seam or change a byte-pinned file is put to the developer one item at a time. [D71-01]
@@ -130,10 +130,10 @@ only the part it names.
 | RFIX-01 | Phase 70 | Complete |
 | RFIX-02 | Phase 70 | Complete |
 | RFIX-03 | Phase 70 | Complete |
-| RDEBT-01 | Phase 71 | Pending |
-| RDEBT-02 | Phase 71 | Pending |
-| RDEBT-03 | Phase 71 | Pending |
-| RDEBT-04 | Phase 71 | Pending |
+| RDEBT-01 | Phase 71 | Complete |
+| RDEBT-02 | Phase 71 | Complete |
+| RDEBT-03 | Phase 71 | Complete |
+| RDEBT-04 | Phase 71 | Complete |
 | RREG-01 | Phase 72 | Pending |
 | RPKG-01 | Phase 72 | Pending |
 | RGATE-01 | Phase 73 | Pending |

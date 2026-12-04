@@ -1722,3 +1722,73 @@ def test_the_fetch_transport_gates_are_load_bearing() -> None:
         assert tag in str(red.value), name
         assert getattr(riskmvp_fetch, attribute) is original
         check()
+
+
+# ---------------------------------------------------------------------------------------------
+# R69-14 / R69-15 (4): the output rename retries a PermissionError only, within the ruled waits
+# ---------------------------------------------------------------------------------------------
+
+# R69-15 (4) "8 tries, ~3.6 s max (Recommended)", typed once from the ruling record, never read
+# back from the module under test.
+RULED_RENAME_WAITS: Final[tuple[float, ...]] = (0.05, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0)
+
+
+def test_the_output_rename_retries_only_a_permission_error_within_the_ruled_waits(
+    recorded_fetch: _Recorded,
+    capsys: pytest.CaptureFixture,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """R69-14 and R69-15 (4): the final `set.partial -> set` rename is retried on a
+    PermissionError only, with the ruled waits between its eight attempts, and then refuses
+    FETCH_OUTPUT_REFUSED with detail `rename` as before; any other OSError is not retried. Each
+    leg plans the failures of the temp sibling's renames, and every wait is recorded through the
+    module's `_sleep` seam, so nothing sleeps for real."""
+    real_rename = Path.rename
+    failures: list[OSError] = []
+    attempts: list[str] = []
+    waits: list[float] = []
+
+    def planned_rename(self: Path, target: object) -> object:
+        if self.name.endswith(riskmvp_fetch.TEMP_SUFFIX):
+            attempts.append(self.name)
+            if failures:
+                raise failures.pop(0)
+        return real_rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", planned_rename)
+    monkeypatch.setattr(riskmvp_fetch, "_sleep", waits.append, raising=False)
+
+    def denied(count: int) -> list[OSError]:
+        return [PermissionError(13, "injected: access is denied") for _ in range(count)]
+
+    def leg(name: str, planned: list[OSError]) -> tuple[object, ...]:
+        failures[:] = planned
+        attempts.clear()
+        waits.clear()
+        recorded_fetch.opener = double.RecordedOpener()
+        out = _outs(tmp_path, name) / "set"
+        status, lines, err = _run(recorded_fetch, capsys, _argv_for(out))
+        return status, lines, err, _listing(out.parent), len(attempts), list(waits), len(failures)
+
+    def set_lines(name: str) -> list[str]:
+        return [
+            f"retained_set_directory: {tmp_path / name / 'set'}",
+            f"retained_set_sha256: {SET_SHA256}",
+        ]
+
+    refused = [f"refusal: {riskmvp_fetch.FETCH_OUTPUT_REFUSED}", "detail: rename"]
+    exit_ok, exit_refused = riskmvp_fetch.EXIT_OK, riskmvp_fetch.EXIT_REFUSED
+
+    assert leg("clean", []) == (exit_ok, set_lines("clean"), "", ["set"], 1, [], 0)
+    transient = leg("transient", denied(3))
+    assert transient == (exit_ok, set_lines("transient"), "", ["set"], 4, [0.05, 0.1, 0.2], 0)
+    assert _files_of(tmp_path / "transient" / "set") == _files_of(tmp_path / "clean" / "set")
+    permanent = leg("permanent", denied(20))
+    assert permanent == (exit_refused, refused, "", [], 8, list(RULED_RENAME_WAITS), 12)
+    other = leg("other", [OSError("injected: not a permission error")])
+    assert other == (exit_refused, refused, "", [], 1, [], 0)
+    mixed = leg("mixed", [*denied(1), OSError("injected: not a permission error")])
+    assert mixed == (exit_refused, refused, "", [], 2, [0.05], 0)
+    assert getattr(riskmvp_fetch, "RENAME_RETRY_WAITS_SECONDS", None) == RULED_RENAME_WAITS
+    assert sum(RULED_RENAME_WAITS) == pytest.approx(3.55)

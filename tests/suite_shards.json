@@ -345,6 +345,7 @@
         "tests/test_v66_gate_records.py",
         "tests/test_v66_ruled_reds.py",
         "tests/test_v66_run_package.py",
+        "tests/test_v67_consumption_record.py",
         "tests/test_v67_gate_records.py",
         "tests/test_v67_repin.py",
         "tests/test_v67_run_package.py",

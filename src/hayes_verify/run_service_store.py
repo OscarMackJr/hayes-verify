@@ -902,3 +902,79 @@ def read_consumed_ids(*, store_root: Path, repository_root: Path) -> frozenset[s
             raise StoreRefusedError(STORE_LEDGER_NOT_INTACT, detail=name)
         consumed.append(stem)
     return frozenset(consumed)
+
+
+# ---------------------------------------------------------------------------------------------
+# v6.7 repository consumption record (D72-01, D72-02, D72-04)
+# ---------------------------------------------------------------------------------------------
+
+V67_CONSUMPTION_RECORD_NAME: Final[str] = "v6.7-RISKMVP-CONSUMPTION.json"
+V67_CLOSE_MARKER_RELATIVE_PATHS: Final[tuple[str, ...]] = (
+    ".planning/v6.7-MILESTONE-AUDIT.md",
+    ".planning/milestones/v6.7-MILESTONE-AUDIT.md",
+)
+
+
+def v67_close_marker_exists(*, repository_root: Path) -> bool:
+    """True when either v6.7 close marker exists, or is a link, under the repository root.
+
+    D72-04: a new run start is refused after the v6.7 close; the marker is the milestone audit
+    file at `.planning/` or archived under `.planning/milestones/`, so no clock is read."""
+    root = Path(repository_root)
+    return any(
+        (root / relative).exists() or (root / relative).is_symlink()
+        for relative in V67_CLOSE_MARKER_RELATIVE_PATHS
+    )
+
+
+def v67_consumption_record_exists(*, repository_root: Path) -> bool:
+    """True when the v6.7 repository consumption record exists, or is a link (D72-01, D72-02).
+
+    The record at `<repository_root>/.planning/` is the repository-wide mark that the one v6.7
+    run was consumed; a fresh store root cannot hide it."""
+    path = Path(repository_root) / ".planning" / V67_CONSUMPTION_RECORD_NAME
+    return path.exists() or path.is_symlink()
+
+
+def publish_v67_consumption_record(data: bytes, *, repository_root: Path) -> None:
+    """Publish the v6.7 record once at `<repository_root>/.planning/` (D72-01, D72-02, D72-04).
+
+    The same exclusive publish as `_publish_exclusive` (mkstemp in the target directory, an
+    `os.write` loop, `os.fsync`, `os.close`, `os.link`), written separately and never routed
+    through it. The same bytes again return None (a resumed run of the same id); other bytes are
+    `STORE_RECORD_EXISTS` and the record keeps its first bytes. Any other failure is
+    `STORE_WRITE_FAILED`, and the temporary name is always removed."""
+    directory = Path(repository_root) / ".planning"
+    record_path = directory / V67_CONSUMPTION_RECORD_NAME
+    try:
+        fd, tmp_name = tempfile.mkstemp(
+            prefix=_TEMPORARY_PREFIX, suffix=_TEMPORARY_SUFFIX, dir=directory
+        )
+    except OSError as exc:
+        raise _write_failed("create a temporary file", exc) from exc
+    try:
+        try:
+            try:
+                view = memoryview(data)
+                while view:
+                    view = view[os.write(fd, view) :]
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError as exc:
+            raise _write_failed("write and fsync", exc) from exc
+        try:
+            os.link(tmp_name, record_path)
+        except FileExistsError as exc:
+            try:
+                existing = record_path.read_bytes()
+            except OSError as read_exc:
+                raise _write_failed("read the existing record", read_exc) from read_exc
+            if existing != data:
+                raise StoreRefusedError(
+                    STORE_RECORD_EXISTS, detail=V67_CONSUMPTION_RECORD_NAME
+                ) from exc
+        except OSError as exc:
+            raise _write_failed("publish", exc) from exc
+    finally:
+        _remove_temporary(tmp_name)

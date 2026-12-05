@@ -105,6 +105,10 @@ BANNED_CALLS: Final[frozenset[str]] = frozenset(
 )
 _UNLINK: Final[str] = "un" + "link"
 _REMOVE_TEMPORARY: Final[str] = "_remove_" + "temporary"
+# R72-E1, D72-01, 72-02: the two functions allowed to call `_remove_temporary`, once each.
+REMOVE_TEMPORARY_CALLERS: Final[frozenset[str]] = frozenset(
+    {"_publish_exclusive", "publish_v67_consumption_record"}
+)
 _OPEN: Final[str] = "op" + "en"
 # WR42-03: a name looked up by string through a namespace or `getattr` is judged by these parts.
 MUTATING_NAME_PARTS: Final[tuple[str, ...]] = (
@@ -999,14 +1003,18 @@ def record_mutation_problems(path: Path) -> list[str]:
             or argument.id != parameters[0]
         ):
             problems.append(f"{_UNLINK} argument is not the parameter")
-    if len(remove_calls) != 1:
+    callers = [_enclosing_function(call, parents) for call in remove_calls]
+    caller_names = [None if caller is None else caller.name for caller in callers]
+    if not remove_calls:
+        problems.append(f"{_REMOVE_TEMPORARY} call sites: 0")
+    elif len(remove_calls) > 1 and (
+        not all(name in REMOVE_TEMPORARY_CALLERS for name in caller_names)
+        or len(set(caller_names)) != len(caller_names)
+    ):
         problems.append(f"{_REMOVE_TEMPORARY} call sites: {len(remove_calls)}")
-    else:
-        call = remove_calls[0]
+    for call, caller in zip(remove_calls, callers):
         argument = call.args[0] if len(call.args) == 1 and not call.keywords else None
-        if not isinstance(argument, ast.Name) or not _bound_by_mkstemp(
-            argument.id, _enclosing_function(call, parents)
-        ):
+        if not isinstance(argument, ast.Name) or not _bound_by_mkstemp(argument.id, caller):
             problems.append(f"{_REMOVE_TEMPORARY} argument is not the mkstemp name")
     return problems
 

@@ -977,7 +977,8 @@ def _paths_absolute(parsed: object) -> bool:
 
 
 def path_key(path: str) -> tuple[str, ...]:
-    """The comparable form of one absolute Windows path: drive, then each part, lower-cased.
+    """The comparable form of one absolute Windows path: drive, then each part, upper-cased
+    (NTFS compares through its upcase table; CR71-IN-05, R72-07).
 
     D71-02 (CR70-WR-02): trailing dots and spaces are stripped from each part, a part that strips
     to empty is dropped, `..` pops the part before it, and one `\\\\?\\` or `\\\\.\\` prefix is
@@ -1003,7 +1004,7 @@ def path_key(path: str) -> tuple[str, ...]:
         stripped = part.rstrip(". ")
         if stripped:
             kept.append(stripped)
-    return (drive.lower(), *(name.lower() for name in kept))
+    return (drive.upper(), *(name.upper() for name in kept))
 
 
 def paths_overlap(first: str, second: str) -> bool:
@@ -1024,7 +1025,24 @@ def _store_retained_overlap(parsed: object) -> bool:
     """
     if type(parsed) is not dict or "retained_set" not in parsed:
         return False
-    return paths_overlap(parsed["store_root"], parsed["retained_set"])
+    return _roots_overlap(parsed["store_root"], parsed["retained_set"])
+
+
+def _roots_overlap(store_root: object, retained_set_directory: object) -> bool:
+    """True only when a retained set is given and it overlaps the store root either way.
+
+    D72-09 (CR71-IN-06): the one guard `main`, `run` and `replay` share. False when the retained
+    set is None or either value is neither `str` nor a `PureWindowsPath`. Lexical; nothing is
+    resolved on disk.
+    """
+    if retained_set_directory is None:
+        return False
+    if not all(
+        type(value) is str or isinstance(value, PureWindowsPath)
+        for value in (store_root, retained_set_directory)
+    ):
+        return False
+    return paths_overlap(str(store_root), str(retained_set_directory))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1883,9 +1901,14 @@ def run(
     consumed run is still answered (D72-02), a new start under any authorization id is refused
     with SVC_AUTHORIZATION_EXPIRED when a v6.7 close marker exists, else with
     SVC_CONSUMPTION_RECORD_EXISTS when the v6.7 record exists (exit 35, nothing written).
+
+    D72-09 (CR71-IN-06): directly after the instant check, a retained set that overlaps the store
+    root either way is SVC_STORE_RETAINED_OVERLAP (exit 35), nothing read or written.
     """
     if not request_contract.is_utc_instant(now):
         raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
+    if _roots_overlap(store_root, retained_set_directory):
+        return _envelope(reason_code=SVC_STORE_RETAINED_OVERLAP)
     if type(consumed_ids) is frozenset:
         # D48-06 (W1): a stale set cannot open a run for a spent authorization.
         try:
@@ -2042,7 +2065,12 @@ def replay(
     TypeError or ValueError from serialising the request or authorization, the demo3 refusal from
     `build_document`, and a ValueError from `terminal_record_for`. Any other exception raised
     inside `build_document` propagates (T-43-54).
+
+    D72-09 (CR71-IN-06): a retained set that overlaps the store root either way is
+    `(REPLAY_RECORDS_UNREADABLE,)` before anything is read.
     """
+    if _roots_overlap(store_root, retained_set_directory):
+        return (REPLAY_RECORDS_UNREADABLE,)
     roots = {"store_root": store_root, "repository_root": repository_root}
     try:
         manifest_bytes, events = store.read_run(run_id=run_id, **roots)
@@ -2187,7 +2215,8 @@ def main(argv: list[str] | None = None) -> int:
 
     Order: the arguments, then each path flag absolute and non-empty (exit 35, R43-15), then the
     store root and the retained set must not overlap either way (exit 35,
-    SVC_STORE_RETAINED_OVERLAP, D71-02), the request and authorization files, the instant and
+    SVC_STORE_RETAINED_OVERLAP, D71-02; through `_roots_overlap`, which `run` and `replay` share,
+    D72-09), the request and authorization files, the instant and
     the commit (each exit 35), the pinned applicability file (exit 34), the five bound files
     (exit 34, R43-18), then `run` (0, 30-34, or 35: 34 for applicability records refused before
     a run, R43-17 and R43-19, and 35 for a fixture unreadable before a run, R43-03). An

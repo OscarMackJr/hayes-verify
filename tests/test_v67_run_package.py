@@ -598,6 +598,8 @@ OVERLAP_TABLE: Final[tuple[tuple[str, str, bool], ...]] = (
     ("C:/s/rx", _R, False),
     ("D:/s/r", _R, False),
     ("C:/s/r-store", "C:/s/r-retained", False),
+    ("C:/s/\u017f", "C:/s/S/retained", True),
+    ("C:/s/\u0131", "C:/s/I/retained", True),
 )
 WIN32_SPELLING_ROWS: Final[tuple[str, ...]] = (
     "c:\\S\\R",
@@ -629,8 +631,10 @@ def _assert_win32_rows_overlap() -> None:
 
 
 def test_the_overlap_normaliser_treats_win32_equivalent_spellings_as_one_directory() -> None:
+    """R72-07 (CR71-IN-05): the last two rows fold as NTFS does, through upper case, so
+    U+017F is `S` and U+0131 is `I`; every earlier row keeps its answer."""
     overlaps = _entry_function("paths_overlap")
-    assert len(OVERLAP_TABLE) == 22
+    assert len(OVERLAP_TABLE) == 24
     for store_root, retained, expected in OVERLAP_TABLE:
         assert overlaps(store_root, retained) is expected, (store_root, retained)
         assert overlaps(retained, store_root) is expected, (retained, store_root)
@@ -704,6 +708,68 @@ def test_overlap_refusal_is_load_bearing(capsys, tmp_path) -> None:
         lambda parsed: False,
         owner=entry,
     )
+
+
+# --- D72-09 (CR71-IN-06): one shared guard for main, run and replay (plan 72-04) ---------------
+
+
+def _assert_run_overlap_refused(tmp_path: Path) -> None:
+    """`entry.run` refuses a store root equal to, a parent of or a child of the retained set:
+    SVC_STORE_RETAINED_OVERLAP, exit 35, and nothing is created under the case."""
+    from test_run_service_entry import _case, _run
+
+    store_root, repository_root = _case(tmp_path)
+    case = store_root.parent
+    before = sorted(case.rglob("*"))
+    for retained in (store_root / "retained", store_root, case):
+        envelope = _run(store_root, repository_root, retained_set_directory=retained)
+        assert envelope.get("reason_code") == "SVC_STORE_RETAINED_OVERLAP", (retained, envelope)
+        assert entry.exit_code_of(envelope) == 35, retained
+    assert sorted(case.rglob("*")) == before
+
+
+def _assert_replay_overlap_refused(tmp_path: Path) -> None:
+    """`entry.replay` of a sealed fixture-only run with an overlapping retained set answers
+    `(REPLAY_RECORDS_UNREADABLE,)` and reads nothing past the guard."""
+    from test_run_service_authorization import VALID_AUTHORIZATION, VALID_REQUEST
+    from test_run_service_entry import CLEAN_DIRECTORY, _case, _records, _run
+
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    assert envelope.get("terminal_state") == "SEALED", envelope
+    found = entry.replay(
+        envelope["run_id"],
+        request=json.loads(json.dumps(VALID_REQUEST)),
+        authorization=json.loads(json.dumps(VALID_AUTHORIZATION)),
+        applicability_records=_records(),
+        fixture_directory=CLEAN_DIRECTORY,
+        store_root=store_root,
+        repository_root=repository_root,
+        retained_set_directory=store_root / "x",
+    )
+    assert found == (entry.REPLAY_RECORDS_UNREADABLE,), found
+
+
+def test_run_refuses_overlapping_store_and_retained_set(tmp_path) -> None:
+    """D72-09 (CR71-IN-06, T-72-29): `run` itself refuses, not only `main`."""
+    _assert_run_overlap_refused(tmp_path)
+
+
+def test_replay_refuses_overlapping_store_and_retained_set(tmp_path) -> None:
+    """D72-09 (CR71-IN-06, T-72-30): `replay` itself refuses, reading nothing."""
+    _assert_replay_overlap_refused(tmp_path)
+
+
+def test_the_shared_overlap_guard_is_load_bearing_for_every_entry(capsys, tmp_path) -> None:
+    """D72-09 (T-72-31): `_roots_overlap` disarmed in memory turns each entry's refusal RED
+    with an AssertionError; restored, each refuses again."""
+    _entry_function("_roots_overlap")
+    for name, helper in (
+        ("overlap_main", lambda: _assert_overlap_refused(capsys, tmp_path)),
+        ("overlap_run", lambda: _assert_run_overlap_refused(tmp_path)),
+        ("overlap_replay", lambda: _assert_replay_overlap_refused(tmp_path)),
+    ):
+        _assert_load_bearing(capsys, name, helper, "_roots_overlap", lambda *_a: False, owner=entry)
 
 
 # --- D71-03, R71-09 and the not-asked package checks (plan 71-02) -------------------------------

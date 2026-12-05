@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "measured": true,
-  "unsharded_collected": 9672,
+  "unsharded_collected": 9713,
   "shards": [
     {
       "name": "shard-1",
@@ -130,7 +130,7 @@
         "tests/test_v62_closing_gate.py",
         "tests/test_v62_closing_packet.py"
       ],
-      "collected": 1663,
+      "collected": 1667,
       "seconds": 3074.73
     },
     {
@@ -243,7 +243,7 @@
         "tests/test_stream_git_object_provider.py",
         "tests/test_stream_identity_authority.py"
       ],
-      "collected": 1310,
+      "collected": 1311,
       "seconds": 3241.42
     },
     {
@@ -352,7 +352,7 @@
         "tests/test_v6_closing_gate.py",
         "tests/test_v6_closing_packet.py"
       ],
-      "collected": 3610,
+      "collected": 3646,
       "seconds": 2180.23
     }
   ]

@@ -531,3 +531,19 @@ R-SR-S3 "Carry + withdraw (Recommended)" supersede the fix dispositions and gap 
 there: CR72-CR-01/02 accepted, CR72-WR-01..04 and CR72-IN-01..08 carried to the post-demo cleanup milestone,
 gap drafts 72-11/72-12 withdrawn unexecuted to `withdrawn/`. R72-E1 and R72-01..10/R72-06a stand. 72-09/72-10
 run next, ordering unchanged (72-09 depends_on [72-08]); R-SR-S4: unnamed outcome changes ruled in one batch.
+
+## R72-E22 -- 72-09 Task 2 citation of new nodes no SUMMARY names (2026-12-05)
+
+Raised by: 72-09 Task 2 STOP "a new node no Phase 70-72 SUMMARY names" (dry run at 95c5c40200, nothing committed):
+181 new nodes, 108 named by a Phase 70-72 SUMMARY, 73 (37 functions) named only in a Phase 70-72 PLAN (70-01, 70-03,
+70-04, 71-01, 71-02, 71-04, 72-02, 72-08); none named nowhere. Precedent: 69-WREG-EXPECTED.txt cites 10 ACCEPTED nodes
+to PLAN files. Asked through the orchestrator's own AskUserQuestion, header "72-09 cite".
+
+Options: "Cite first PLAN (Recommended)", "Mark ASK_IF_RED".
+**Selection (verbatim):** "Cite first PLAN (Recommended)"
+
+Option text: "Fall back to the first Phase 70-72 PLAN naming the function, as v6.6 did. Expected to pass (ACCEPTED).
+72-09 re-runs from the start with that one rule added."
+
+Consequence: in 72-09 Task 2 an ACCEPTED node cites the first Phase 70-72 SUMMARY naming its function, else the first
+Phase 70-72 PLAN naming it; a node named in neither is still a STOP. 72-09-PLAN.md is not edited.

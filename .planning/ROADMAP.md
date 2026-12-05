@@ -3380,7 +3380,18 @@ package amendment in place, the full governed six-shard suite runs once before a
      `git log` order shows (RREG-01).
   4. A written record compares the run with the v6.6 final suite; every outcome change is named by a v6.7 plan
      or ruled per test by the developer, verbatim. No network access occurs.
-**Plans**: TBD
+**Plans**: 10 plans (planned at 105107e604, 10 strictly sequential waves; code review and any gap fixes run between 72-08 and 72-09 per D72-11); research 476f0f1c5c; plan-time rulings R72-01..10 6909fdb184 and R72-06a 001a37e344 (72-PLAN-RULINGS.md); seam appended 6909fdb184; validation 5fe88b5384; plan-checker round 1 PASS (0 blockers, 4 warnings, revised), round 2 PASS; 67 threat rows audited every-row
+Plans:
+- [ ] 72-01-PLAN.md -- measure the RREC-01 repo-record write on a scratch copy first; VERDICT PROCEED/STOP (RREC-01)
+- [ ] 72-02-PLAN.md -- run side: store check + exclusive publish, new-start refusal (R72-03), write at D44-02, legs (RREC-01)
+- [ ] 72-03-PLAN.md -- fetch refusal (D72-03/04), fixture redirect, v6.7 real-record sweep (RREC-01)
+- [ ] 72-04-PLAN.md -- D72-09 shared overlap guard main/run/replay; IN-05 .upper(); IN-01 leg (RPKG-01/RREG-01)
+- [ ] 72-05-PLAN.md -- CR71-WR-03/04/05 boundaries fixes, in-memory legs (RREG-01)
+- [ ] 72-06-PLAN.md -- IN-02, IN-08, IN-03 per R72-06a; IN-07 closed, no edit (RREG-01)
+- [ ] 72-07-PLAN.md -- regen harness WR-07 row binding (R72-01), IN-04 TableError (R72-02) (RREG-01)
+- [ ] 72-08-PLAN.md -- RSA-V67 drafts proven at HEAD (D72-05/06); consumption statements in the docs (D72-07) (RPKG-01)
+- [ ] 72-09-PLAN.md -- shard counts once; expected set + classifier committed before shard 1 (RREG-01)
+- [ ] 72-10-PLAN.md -- six background shards, Kernel-Power reads, 72-COMPARE.md last (RREG-01)
 
 ### Phase 73: Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go
 **Goal**: The developer performs the gates in order, each a blocking `checkpoint:human-verify` asked through the

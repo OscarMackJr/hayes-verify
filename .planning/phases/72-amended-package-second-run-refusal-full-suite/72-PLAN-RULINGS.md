@@ -171,3 +171,26 @@ crash matrix red (not yet measured), that is a STOP for a separate ruling. Which
 **Applied.** The seam was appended to `.planning/v6.7-DISPATCH-RULE.md` (12530 B to 13389 B, append-only, LF, as on
 the scratch copy). The dispatch check then reported `SELF-TEST 70/70` and `COVERAGE OK`, and its default run over the
 15 existing v6.7 plans reported `PROBLEMS 0`.
+
+## R72-06a -- CR71-IN-03, the P6 scope (follow-up to R72-06)
+
+**Why asked.** The planner measured, and the orchestrator re-checked, that in both ruled records
+(`67-CHECKPOINT-1-FILE-CHOICE.md`, `67-CHECKPOINT-2-DIGEST.md`) the single `**Source.**` paragraph sits at line 3,
+before the `## CPn --` heading at line 5. R72-06's question had not named this, so it was asked separately.
+
+**Question (verbatim):** "R72-06a (follow-up to R72-06, CR71-IN-03). R72-06 said 'scope P6 to its section', but I
+checked: in both ruled records (67-CHECKPOINT-1-FILE-CHOICE.md, 67-CHECKPOINT-2-DIGEST.md) the single '**Source.**'
+paragraph is at line 3, BEFORE the '## CPn --' heading at line 5. Scoping P6 literally to _section(lines, n) turns
+test_the_phase_67_profile_choice_and_digest_approval_are_recorded_verbatim red, and the records are never edited. The
+review's own fix said to scope it 'if section scoping is still intended'. The dead-parameter half of R72-06 is
+unaffected. How should P6 be scoped?"
+
+**Options offered, in order:**
+- `Scope P6 to the record preamble (Recommended)` -- "The Source paragraph must lie in the lines before the first
+  '## ' heading and be the only one there. A Source paragraph moved into or after the CP section fails P6. Every
+  existing test stays green."
+- `Scope P6 to the CP section literally` -- "The existing record test turns red. That needs a separate ruling on the
+  record or the test; 72-06 commits only the dead-parameter half and stops."
+- `Remove the dead parameter only` -- "P6 stays whole-record; IN-03's scope half is closed as accepted."
+
+**Option selected (verbatim):** "Scope P6 to the record preamble (Recommended)"

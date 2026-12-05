@@ -239,8 +239,11 @@ def _selected(section: list[str]) -> str | None:
     return None if line is None else line[len(S_PREFIX) :]
 
 
-def record_problems(record: str, packet: str, n: int, digest: str | None = None) -> list[str]:
-    """The seven 67-03 § Record form predicates; an empty list means the record is well formed."""
+def record_problems(record: str, packet: str, n: int) -> list[str]:
+    """The seven 67-03 § Record form predicates; an empty list means the record is well formed.
+    CR71-IN-03 (R72-06): the dead `digest` parameter is gone. P6 is scoped to the record
+    preamble per R72-06a: the one Source paragraph must lie in the lines before the first `## `
+    heading."""
     packet_section = _section(packet.split("\n"), n)
     packet_question = _one(packet_section, Q_PREFIX)
     packet_options = _one(packet_section, O_PREFIX)
@@ -262,14 +265,22 @@ def record_problems(record: str, packet: str, n: int, digest: str | None = None)
     if raw != NOT_RULED and (raw is None or raw[1:-1] not in labels or raw != f'"{raw[1:-1]}"'):
         problems.append("P4 the selection is not an offered label")
     starts = [index for index, line in enumerate(lines) if line.startswith(SOURCE_PREFIX)]
+    # CR71-IN-03 (R72-06a): the Source paragraph belongs to the preamble before the first `## `.
+    first_heading = next((i for i, line in enumerate(lines) if line.startswith("## ")), len(lines))
+    preamble = lines[:first_heading]
     paragraph: list[str] = []
     for line in lines[starts[0] :] if starts else []:
         if not line.strip():
             break
         paragraph.append(line)
-    if len(starts) != 1 or "AskUserQuestion" not in "\n".join(paragraph):
+    if (
+        len(starts) != 1
+        or starts[0] >= len(preamble)
+        or "AskUserQuestion" not in "\n".join(paragraph)
+    ):
         problems.append(
-            f"P6 the record has {len(starts)} Source paragraphs, or it lacks AskUserQuestion"
+            f"P6 the record has {len(starts)} Source paragraphs, the one is not in the preamble"
+            " before the first '## ', or it lacks AskUserQuestion"
         )
     if n == 2:
         # IN67-02: the shown digest is compared with the approved constant, not the argument.
@@ -289,8 +300,8 @@ def _cases() -> list[tuple[int, str, str, str | None, str]]:
 
 
 def test_the_phase_67_profile_choice_and_digest_approval_are_recorded_verbatim() -> None:
-    for n, record, packet, digest, selection in _cases():
-        assert record_problems(record, packet, n, digest) == [], n
+    for n, record, packet, _digest, selection in _cases():
+        assert record_problems(record, packet, n) == [], n
         assert _selected(_section(record.split("\n"), n)) == f'"{selection}"', n
         assert record.count(f'{S_PREFIX}"{selection}"') == 1, n
     cp2_record = _text(CP2_RECORD_PATH)
@@ -316,6 +327,11 @@ def _variants(n: int, record: str, packet: str, digest: str | None) -> dict[str,
             + " AskUserQuestion.\n",
             packet,
         ),
+        # CR71-IN-03 (R72-06a): the one Source paragraph leaves the preamble for after the section.
+        "source_after_section": (
+            record.replace(first_source + "\n", "", 1).rstrip("\n") + "\n\n" + first_source + "\n",
+            packet,
+        ),
     }
     if digest is not None:
         flipped = digest[:-1] + ("0" if digest[-1] != "0" else "1")
@@ -328,27 +344,39 @@ def _variants(n: int, record: str, packet: str, digest: str | None) -> dict[str,
     return variants
 
 
-def test_the_checkpoint_record_check_is_load_bearing() -> None:
+def test_the_checkpoint_record_check_is_load_bearing(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     counts: dict[str, int] = {}
+    moved: list[tuple[int, str, str]] = []
     for n, record, packet, digest, _selection in _cases():
-        assert record_problems(record, packet, n, digest) == [], n
+        assert record_problems(record, packet, n) == [], n
         for label, (variant, planted_packet) in _variants(n, record, packet, digest).items():
             assert (variant, planted_packet) != (record, packet), (n, label)
-            # The argument follows the planted packet, as the old vacuous comparison needed it to.
-            argument = _digest_shown(planted_packet) if label == "unapproved_digest" else digest
-            counts[f"CP{n}:{label}"] = len(record_problems(variant, planted_packet, n, argument))
+            counts[f"CP{n}:{label}"] = len(record_problems(variant, planted_packet, n))
+            if label == "source_after_section":
+                moved.append((n, variant, planted_packet))
     assert counts == {
         "CP1:not_ruled": 1,
         "CP1:label_not_offered": 1,
         "CP1:second_section": 1,
         "CP1:second_source": 1,
+        # CR71-IN-03 (R72-06a): a Source paragraph outside the preamble fails P6.
+        "CP1:source_after_section": 1,
         "CP2:not_ruled": 1,
         "CP2:label_not_offered": 1,
         "CP2:second_section": 1,
         "CP2:second_source": 1,
+        "CP2:source_after_section": 1,
         "CP2:digest_one_off": 1,
         "CP2:unapproved_digest": 1,
     }
+    assert [n for n, _variant, _packet in moved] == [1, 2]
+    for n, variant, planted_packet in moved:
+        with pytest.raises(AssertionError) as caught:
+            assert record_problems(variant, planted_packet, n) == [], n
+    with capsys.disabled():
+        print(f"RED p6_scope {caught.type.__name__}")
 
 
 def test_the_request_and_manifest_schemas_cite_the_2_0_3_pin() -> None:

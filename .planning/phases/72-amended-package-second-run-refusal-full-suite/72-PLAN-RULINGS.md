@@ -194,3 +194,39 @@ unaffected. How should P6 be scoped?"
 - `Remove the dead parameter only` -- "P6 stays whole-record; IN-03's scope half is closed as accepted."
 
 **Option selected (verbatim):** "Scope P6 to the record preamble (Recommended)"
+
+## R72-E1 -- RREC-01 write point after the 72-01 measurement (VERDICT STOP)
+
+**Why asked.** Plan 72-01 measured the D72-02 design on a scratch copy (C72-MEAS c6668d9ab2,
+`72-RREC-MEASURE.md`, last line `VERDICT STOP`): P1 RED_SET 318, of which 314 OUT_OF_SEAM
+(`tests/test_run_service_crash_matrix.py` 310, `tests/test_run_service_command.py` 1,
+`tests/test_run_service_duplicate.py` 1, `tests/test_run_service_single_use.py` 2) and 4 IN_SEAM_PIN
+(`tests/test_run_service_store_gates.py`, one `_remove_temporary` call-site pin). P3 (option B) RED_SET 1.
+72-02's dispatch precondition requires this ruling before dispatch. Asked by the orchestrator through
+AskUserQuestion on 2026-12-05.
+
+**Question (verbatim):** "Plan 72-01 measured where the v6.7 consumption record should be written, and the planned
+design fails the check. Writing the record at the run service's consumption point (D72-02) turns 318 existing
+run-service tests red. 314 of those are outside Phase 72's seam: 310 crash-matrix tests (the record shows up in the
+test repository's tree), 1 command test, 1 duplicate-check test and 2 single-use tests. Writing it from main()
+instead turns 1 test red. Writing it only for the v6.7 authorization id RSA-V67-RISKMVP-42AA362C turns 0 red outside
+the seam. Every option except C also needs 4 in-seam store-gate pin updates (an allowlist of the functions that may
+call _remove_temporary). Which option should plan 72-02 implement?"
+
+**Options offered, in order:**
+- `D: v6.7 id only (Recommended)` -- "Write the record at the D72-02 point only when the authorization id is
+  RSA-V67-RISKMVP-42AA362C. The refusal is unchanged and checks every id. 0 reds outside the seam, plus the 4
+  in-seam pins. This narrows RREC-01's write to the v6.7 run, which is the only run authorized."
+- `B: write from main()` -- "Move the write and the refusal into main(), before run(). 1 red outside the seam
+  (test_the_command_reads_the_consumption_ledger), which would need its own ruling. Callers that use run() directly
+  are neither recorded nor refused. This moves the D72-02 point."
+- `A: keep D72-02, edit tests` -- "Keep the planned design and edit 314 byte-pinned tests in 4 files, with one
+  ruling per file and a seam amendment. Highest churn."
+- `C: skip if .planning absent` -- "Skip the write when the .planning directory is absent. Same 318 reds as the
+  planned design, because every test repository has .planning. Research advises against it."
+
+**Option selected (verbatim):** "D: v6.7 id only (Recommended)"
+
+**Consequence.** The selection is not "proceed with P1 as measured", so per 72-02-PLAN.md section objective the
+orchestrator returns 72-02 to the planner for revision before dispatch. The ruling covers only the write condition
+and the 4 IN_SEAM_PIN updates it names; any further out-of-seam red found in the real tree is a new STOP.

@@ -15,6 +15,9 @@ immediately before CONSUMED (D44-02); CONSUMED, ACQUIRING and EVALUATING are app
 the final event. The terminal record is always published before the final event that cites its
 sha256 (D42-14). So in this phase BLOCKED always stops at AUTHORIZED and FAILED always at
 EVALUATING.
+For the v6.7 authorization id only, the store publishes the repository's v6.7 consumption record
+just before the ledger record, and a new start under any id is refused once that record or a
+v6.7 close marker exists (D72-01, D72-02, D72-04, R72-03, R72-E1).
 The SEALED terminal record is built, purely, before the package is published, so a builder refusal
 inside SEALED seals FAILED with no package beside the record (R43-16, CR43-03). The package's
 retained and corpus binding is checked before it is published too, so a binding refusal seals
@@ -207,6 +210,11 @@ SVC_APPLICABILITY_FILE_DIGEST_MISMATCH: Final[str] = "SVC_APPLICABILITY_FILE_DIG
 SVC_APPLICABILITY_FILE_NOT_BOUND: Final[str] = "SVC_APPLICABILITY_FILE_NOT_BOUND"
 SVC_ARGUMENTS_REFUSED: Final[str] = "SVC_ARGUMENTS_REFUSED"
 SVC_STORE_RETAINED_OVERLAP: Final[str] = "SVC_STORE_RETAINED_OVERLAP"
+# D72-04, D72-01, R72-03: a new start refused after the v6.7 close or the v6.7 record; envelope
+# only, exit 35. D72-05, R72-E1: the one authorization id whose run writes the v6.7 record.
+SVC_AUTHORIZATION_EXPIRED: Final[str] = "SVC_AUTHORIZATION_EXPIRED"
+SVC_CONSUMPTION_RECORD_EXISTS: Final[str] = "SVC_CONSUMPTION_RECORD_EXISTS"
+V67_RUN_AUTHORIZATION_ID: Final[str] = "RSA-V67-RISKMVP-42AA362C"
 _EXTENDED_PREFIXES: Final[tuple[str, str]] = ("\\\\?\\", "\\\\.\\")
 SVC_BOUND_FILE_DIGEST_MISMATCH: Final[str] = "SVC_BOUND_FILE_DIGEST_MISMATCH"
 # D48-03 (CR43-07): the envelope code of `main`'s guard; envelope-only, never a stop code.
@@ -1636,7 +1644,11 @@ def _run_opened(
     publish, escapes and is never re-coded SVC_RUN_RAISED_UNEXPECTEDLY. Before the publish, the
     package's retained and corpus binding is checked through `_pre_publish_problem`, and a
     difference raises into the existing SVC_FIXTURE_ASSEMBLY_REFUSED seal (D48-01, D48-02).
-    The post-acquisition predicates raise no demo3 refusal, so none of them reaches that seal."""
+    The post-acquisition predicates raise no demo3 refusal, so none of them reaches that seal.
+
+    D72-01, D72-02 (R72-E1): after the input checks pass and before the ledger record, a run under
+    the v6.7 authorization id, and no other, publishes the repository's v6.7 consumption record;
+    from there the run is consumed whatever its outcome (D72-04 and R72-03 refuse later starts)."""
     roots = {"store_root": store_root, "repository_root": repository_root}
     try:
         manifest_bytes, _events = store.read_run(run_id=run_id, **roots)
@@ -1661,6 +1673,10 @@ def _run_opened(
                 package=None,
                 now=now,
                 **roots,
+            )
+        if request["run_authorization_id"] == V67_RUN_AUTHORIZATION_ID:
+            store.publish_v67_consumption_record(
+                _v67_record_bytes(request, run_id, manifest_bytes), repository_root=repository_root
             )
         try:
             store.publish_consumption(
@@ -1803,6 +1819,33 @@ def _run_opened(
         )
 
 
+def _v67_start_refusal(repository_root: Path) -> str | None:
+    """D72-04 then D72-01 (R72-03): the v6.7 close marker first, then the v6.7 record; the
+    refusal code of a new start, or None when neither exists. Checked for every authorization
+    id (R72-E1); the store reads both, so this module reads no file for it."""
+    if store.v67_close_marker_exists(repository_root=repository_root):
+        return SVC_AUTHORIZATION_EXPIRED
+    if store.v67_consumption_record_exists(repository_root=repository_root):
+        return SVC_CONSUMPTION_RECORD_EXISTS
+    return None
+
+
+def _v67_record_bytes(request: object, run_id: str, manifest_bytes: bytes) -> bytes:
+    """The canonical v6.7 consumption record (D72-01): no time field and no path, so a resumed
+    run of the same id builds the same bytes and its publish is idempotent."""
+    return chain.record_bytes(
+        {
+            "record_kind": "V67_RISKMVP_CONSUMPTION",
+            "schema_version": 1,
+            "authorization_id": request["run_authorization_id"],
+            "run_id": run_id,
+            "manifest_sha256": chain.sha256_hex(manifest_bytes),
+            "target_repository": request["target_repository"],
+            "commit_sha": request["commit_sha"],
+        }
+    )
+
+
 def run(
     request: object,
     authorization: object,
@@ -1835,6 +1878,11 @@ def run(
     run opens; a refusal is `SVC_FIXTURE_MANIFEST_UNREADABLE` (exit 35, nothing written, R45 Q3),
     and its digest is bound in the manifest as `retained_set_sha256` (D45-04). A fixture-only
     run's fixture may carry no `fixture:retained/` alias: it is refused the same way (CR45-C1).
+
+    D72-04, D72-01, R72-03, R72-E1: after the existing-run probe, so a duplicate or resume of the
+    consumed run is still answered (D72-02), a new start under any authorization id is refused
+    with SVC_AUTHORIZATION_EXPIRED when a v6.7 close marker exists, else with
+    SVC_CONSUMPTION_RECORD_EXISTS when the v6.7 record exists (exit 35, nothing written).
     """
     if not request_contract.is_utc_instant(now):
         raise ValueError(f"{request_contract.SVC_CLOCK_INSTANT_INVALID}: now is not a Z instant")
@@ -1859,6 +1907,9 @@ def run(
     )
     if found is not None:
         return found
+    code = _v67_start_refusal(repository_root)
+    if code is not None:
+        return _envelope(reason_code=code)
     digest = globals()["_acceptance_digest"](fixture_directory)
     if digest is None:
         return _envelope(reason_code=terminal.SVC_FIXTURE_MANIFEST_UNREADABLE)
@@ -1946,6 +1997,8 @@ def exit_code_of(envelope: dict) -> int:
     if reason in (
         SVC_ARGUMENTS_REFUSED,
         SVC_STORE_RETAINED_OVERLAP,
+        SVC_AUTHORIZATION_EXPIRED,
+        SVC_CONSUMPTION_RECORD_EXISTS,
         terminal.SVC_FIXTURE_MANIFEST_UNREADABLE,
     ):
         return EXIT_ARGUMENTS_REFUSED

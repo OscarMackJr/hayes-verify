@@ -9,6 +9,15 @@ What this proves.
 * R72-E1 (developer selection "D: v6.7 id only (Recommended)"): the record's publish is the
   store's second `_remove_temporary` caller, and the store gate admits exactly the two named
   callers, each removing its own mkstemp name.
+* D72-02 / RREC-01: the run service writes the record at its D44-02 consumption point, after the
+  input checks and before the ledger record, whatever the run's outcome after that point; a start
+  refused before that point writes nothing. R72-E1: the write happens only for the v6.7
+  authorization id of D72-05; a run under any other id writes no record.
+* R72-03 / D72-04: once the record or a v6.7 close marker exists, a NEW start (no stored run for
+  its run id) is refused under every id, the close marker first (exit 35); a duplicate of the
+  consumed run is still answered from its stored files.
+* SC2: each refusal clause and the write are load-bearing: disarmed in memory, inside a
+  `pytest.MonkeyPatch.context()`, the matching helper raises AssertionError; restored, it holds.
 
 Every repository root here is a directory under `tmp_path`; the real repository root is never
 passed. Record and marker names are built from fragments.
@@ -20,17 +29,26 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import copy
+import json
 from pathlib import Path
 from typing import Final
 
 import pytest
 import test_run_service_store_gates as store_gates
+from test_run_service_authorization import (
+    OTHER_AUTHORIZATION_ID,
+    VALID_AUTHORIZATION,
+    VALID_REQUEST,
+)
+from test_run_service_entry import _case, _first_call_then, _mismatch_manifest, _run
 from test_run_service_store_gates import (
     _CLEAN_STORE,
     _REMOVE_TEMPORARY,
     record_mutation_problems,
 )
 
+import hayes_verify.run_service_entry as entry
 import hayes_verify.run_service_store as store
 
 RECORD_NAME: Final[str] = "v6.7-RISKMVP-" + "CONSUMPTION" + ".json"
@@ -199,3 +217,326 @@ def test_the_remove_temporary_allowlist_admits_only_the_two_named_callers(
 
     assert _problems_of(tmp_path, "clean", _CLEAN_STORE) == []
     assert record_mutation_problems(SRC_STORE) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2 (entry): new starts refused under every id; the record written for the v6.7 id only
+# ---------------------------------------------------------------------------------------------
+
+V67_ID_TEXT: Final[str] = "RSA-V67-" + "RISKMVP-42AA362C"
+RECORD_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "record_kind",
+        "schema_version",
+        "authorization_id",
+        "run_id",
+        "manifest_sha256",
+        "target_repository",
+        "commit_sha",
+    }
+)
+
+
+def _entry_name(name: str):
+    value = getattr(entry, name, None)
+    assert value is not None, f"entry.{name} is not defined"
+    return value
+
+
+def _v67_id() -> str:
+    value = getattr(entry, "V67_RUN_AUTHORIZATION_ID", None)
+    assert isinstance(value, str), "entry.V67_RUN_AUTHORIZATION_ID is not defined"
+    return value
+
+
+def _inputs_for(authorization_id: str) -> dict:
+    request = copy.deepcopy(VALID_REQUEST)
+    authorization = copy.deepcopy(VALID_AUTHORIZATION)
+    request["run_authorization_id"] = authorization_id
+    authorization["authorization_id"] = authorization_id
+    return {"request": request, "authorization": authorization}
+
+
+def _v67_inputs() -> dict:
+    return _inputs_for(_v67_id())
+
+
+def _record_path(repository_root: Path) -> Path:
+    return repository_root / ".planning" / RECORD_NAME
+
+
+def _plant_record(repository_root: Path) -> None:
+    publish = _store_function("publish_v67_consumption_record")
+    publish(b'{"planted":true}\n', repository_root=repository_root)
+    assert _record_path(repository_root).is_file()
+
+
+def _plant_marker(repository_root: Path, relative: str) -> None:
+    path = repository_root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"closed\n")
+
+
+def _store_listing(store_root: Path) -> list[str]:
+    return sorted(path.relative_to(store_root).as_posix() for path in store_root.rglob("*"))
+
+
+def _assert_refused(envelope: dict, code_name: str) -> None:
+    code = _entry_name(code_name)
+    assert envelope["reason_code"] == code, envelope
+    assert envelope["submission"] is None, envelope
+    assert envelope["run_id"] is None, envelope
+    assert entry.exit_code_of(envelope) == 35, envelope
+
+
+def _assert_new_start_refused(case: tuple[Path, Path], code_name: str, **inputs: object) -> None:
+    store_root, repository_root = case
+    before = _store_listing(store_root)
+    envelope = _run(store_root, repository_root, **inputs)
+    _assert_refused(envelope, code_name)
+    assert _store_listing(store_root) == before
+
+
+def _sealed_v67_run(tmp_path: Path) -> tuple[Path, Path, dict]:
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root, **_v67_inputs())
+    assert envelope["submission"] == "RUN_OPENED", envelope
+    assert envelope["terminal_state"] == "SEALED", envelope
+    return store_root, repository_root, envelope
+
+
+def _assert_record_of(repository_root: Path, envelope: dict, authorization_id: str) -> dict:
+    data = _record_path(repository_root).read_bytes()
+    record = json.loads(data)
+    assert set(record) == RECORD_KEYS, sorted(record)
+    assert record["record_kind"] == "V67_RISKMVP_CONSUMPTION"
+    assert record["schema_version"] == 1
+    assert record["run_id"] == envelope["run_id"]
+    assert record["authorization_id"] == authorization_id
+    assert record["target_repository"] == VALID_REQUEST["target_repository"]
+    assert record["commit_sha"] == VALID_REQUEST["commit_sha"]
+    assert len(record["manifest_sha256"]) == 64
+    assert sorted(path.name for path in (repository_root / ".planning").iterdir()) == [RECORD_NAME]
+    return record
+
+
+# The three load-bearing helpers: each passes armed and raises AssertionError disarmed.
+
+
+def _close_marker_refusal_holds(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    _plant_marker(case[1], MARKER_RELATIVE_PATHS[0])
+    _assert_new_start_refused(case, "SVC_AUTHORIZATION_EXPIRED")
+
+
+def _record_refusal_holds(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    _plant_record(case[1])
+    _assert_new_start_refused(case, "SVC_CONSUMPTION_RECORD_EXISTS")
+
+
+def _record_write_holds(tmp_path: Path) -> None:
+    _store_root, repository_root, envelope = _sealed_v67_run(tmp_path)
+    assert _record_path(repository_root).is_file(), "no record after a v6.7-id run"
+    _assert_record_of(repository_root, envelope, _v67_id())
+
+
+def _leg(name: str, holds, tmp_path: Path, attribute: str, replacement) -> None:
+    holds(tmp_path)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(store, attribute, replacement)
+        with pytest.raises(AssertionError) as caught:
+            holds(tmp_path)
+    print(f"RED {name} {type(caught.value).__name__}")
+    holds(tmp_path)
+
+
+def _never(**_keywords: object) -> bool:
+    return False
+
+
+def _no_write(_data: bytes, **_keywords: object) -> None:
+    return None
+
+
+# T-72-01 / RREC-01
+
+
+def test_run_refuses_a_new_start_when_the_record_exists(tmp_path: Path) -> None:
+    case = _case(tmp_path)
+    _plant_record(case[1])
+    _assert_new_start_refused(case, "SVC_CONSUMPTION_RECORD_EXISTS")
+    case = _case(tmp_path)
+    _plant_record(case[1])
+    _assert_new_start_refused(case, "SVC_CONSUMPTION_RECORD_EXISTS", **_v67_inputs())
+
+
+# D72-04
+
+
+@pytest.mark.parametrize("relative", MARKER_RELATIVE_PATHS, ids=["planning", "archived"])
+def test_run_refuses_a_new_start_after_the_v67_close(tmp_path: Path, relative: str) -> None:
+    case = _case(tmp_path)
+    _plant_marker(case[1], relative)
+    _assert_new_start_refused(case, "SVC_AUTHORIZATION_EXPIRED")
+    case = _case(tmp_path)
+    _plant_marker(case[1], relative)
+    _assert_new_start_refused(case, "SVC_AUTHORIZATION_EXPIRED", **_v67_inputs())
+
+
+def test_the_close_marker_is_checked_before_the_record(tmp_path: Path) -> None:
+    for relative in MARKER_RELATIVE_PATHS:
+        case = _case(tmp_path)
+        _plant_record(case[1])
+        _plant_marker(case[1], relative)
+        _assert_new_start_refused(case, "SVC_AUTHORIZATION_EXPIRED")
+
+
+# D72-02 / RREC-01: written at the consumption point, whatever the outcome
+
+
+def test_the_record_is_written_once_at_the_consumption_point_whatever_the_outcome(
+    tmp_path: Path,
+) -> None:
+    _store_root, repository_root, sealed = _sealed_v67_run(tmp_path)
+    _assert_record_of(repository_root, sealed, _v67_id())
+
+    def raising(**_arguments: object) -> object:
+        raise RuntimeError("planted failure after consumption")
+
+    store_root, repository_root = _case(tmp_path)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(entry, "_acquire_document", raising)
+        failed = _run(store_root, repository_root, **_v67_inputs())
+    assert failed["submission"] == "RUN_OPENED", failed
+    assert (failed["terminal_state"], failed["reason_code"]) == (
+        "FAILED",
+        "SVC_RUN_RAISED_UNEXPECTEDLY",
+    ), failed
+    _assert_record_of(repository_root, failed, _v67_id())
+
+
+# R72-E1 / T-72-63
+
+
+def test_the_record_is_written_for_the_v67_authorization_id(tmp_path: Path) -> None:
+    assert _v67_id() == V67_ID_TEXT
+    _store_root, repository_root, envelope = _sealed_v67_run(tmp_path)
+    record = _assert_record_of(repository_root, envelope, V67_ID_TEXT)
+    assert record["authorization_id"] == _v67_id()
+
+
+# R72-E1 / T-72-62
+
+
+def test_a_non_v67_id_writes_no_record_and_is_still_refused_once_the_record_exists(
+    tmp_path: Path,
+) -> None:
+    _v67_id()
+    store_root, repository_root = _case(tmp_path)
+    envelope = _run(store_root, repository_root)
+    assert envelope["submission"] == "RUN_OPENED", envelope
+    assert envelope["terminal_state"] == "SEALED", envelope
+    assert sorted((repository_root / ".planning").iterdir()) == []
+    _plant_record(repository_root)
+    _assert_new_start_refused(
+        (store_root, repository_root),
+        "SVC_CONSUMPTION_RECORD_EXISTS",
+        **_inputs_for(OTHER_AUTHORIZATION_ID),
+    )
+
+
+# D72-02: a start refused before the consumption point consumes nothing
+
+
+def test_a_start_refused_before_the_consumption_point_writes_no_record(tmp_path: Path) -> None:
+    store_root, repository_root = _case(tmp_path)
+    with pytest.MonkeyPatch.context() as patch:
+        _first_call_then(patch, _mismatch_manifest)
+        blocked = _run(store_root, repository_root, **_v67_inputs())
+    assert blocked["submission"] == "RUN_OPENED", blocked
+    assert (blocked["terminal_state"], blocked["reason_code"]) == (
+        "BLOCKED",
+        "SVC_FIXTURE_CORPUS_MISMATCH",
+    ), blocked
+    assert sorted((repository_root / ".planning").iterdir()) == []
+
+    store_root, repository_root = _case(tmp_path)
+    empty = tmp_path / "empty_fixture"
+    empty.mkdir()
+    refused = _run(store_root, repository_root, fixture_directory=empty, **_v67_inputs())
+    assert refused["reason_code"] == "SVC_FIXTURE_MANIFEST_UNREADABLE", refused
+    assert sorted((repository_root / ".planning").iterdir()) == []
+
+    # The refused start consumed nothing: the corrected start runs and writes the record.
+    sealed = _run(store_root, repository_root, **_v67_inputs())
+    assert sealed["terminal_state"] == "SEALED", sealed
+    _assert_record_of(repository_root, sealed, _v67_id())
+
+
+# R72-03: new starts only; the consumed run's duplicate is still answered
+
+
+def test_the_record_refuses_only_new_starts_and_a_duplicate_is_still_answered(
+    tmp_path: Path,
+) -> None:
+    store_root, repository_root, first = _sealed_v67_run(tmp_path)
+    record_bytes = _record_path(repository_root).read_bytes()
+    duplicate = _run(store_root, repository_root, **_v67_inputs())
+    assert duplicate["submission"] == "RUN_EXISTS", duplicate
+    assert duplicate["run_id"] == first["run_id"], duplicate
+    assert duplicate["terminal_state"] == "SEALED", duplicate
+    assert duplicate["reason_code"] is None, duplicate
+    assert duplicate["terminal_record_sha256"] == first["terminal_record_sha256"], duplicate
+    assert entry.exit_code_of(duplicate) == 0
+    _assert_new_start_refused((store_root, repository_root), "SVC_CONSUMPTION_RECORD_EXISTS")
+    assert _record_path(repository_root).read_bytes() == record_bytes
+
+
+# T-72-09
+
+
+def test_the_record_holds_no_absolute_path(tmp_path: Path) -> None:
+    store_root, repository_root, envelope = _sealed_v67_run(tmp_path)
+    _assert_record_of(repository_root, envelope, _v67_id())
+    text = _record_path(repository_root).read_bytes().decode("utf-8")
+    for root in (tmp_path, store_root, repository_root):
+        for spelling in {str(root), root.as_posix(), str(root).replace("\\", "\\\\")}:
+            assert spelling not in text, spelling
+    for value in json.loads(text).values():
+        if isinstance(value, str):
+            assert not value.startswith(("/", "\\")), value
+            assert not (len(value) > 1 and value[1] == ":"), value
+
+
+# SC2 / T-72-02: each refusal clause and the write are load-bearing, in memory
+
+
+def test_the_close_marker_refusal_is_load_bearing(tmp_path: Path) -> None:
+    _leg(
+        "test_the_close_marker_refusal_is_load_bearing",
+        _close_marker_refusal_holds,
+        tmp_path,
+        "v67_close_marker_exists",
+        _never,
+    )
+
+
+def test_the_record_refusal_is_load_bearing(tmp_path: Path) -> None:
+    _leg(
+        "test_the_record_refusal_is_load_bearing",
+        _record_refusal_holds,
+        tmp_path,
+        "v67_consumption_record_exists",
+        _never,
+    )
+
+
+def test_the_record_write_is_load_bearing(tmp_path: Path) -> None:
+    _leg(
+        "test_the_record_write_is_load_bearing",
+        _record_write_holds,
+        tmp_path,
+        "publish_v67_consumption_record",
+        _no_write,
+    )

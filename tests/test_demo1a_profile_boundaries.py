@@ -1090,7 +1090,12 @@ def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
 
     Phase 71 (WR66-09): the population is the tracked one F7a counts, `_routing_population()`,
     so an untracked working-tree module cannot move it
-    (`test_the_routing_population_ignores_an_untracked_module`)."""
+    (`test_the_routing_population_ignores_an_untracked_module`).
+
+    CR71-WR-05 (Phase 72): an uncommitted module is not in this population until it is
+    committed; `untracked_fallback_bypasses` is the second population that would surface it,
+    proven on stubs in `test_an_untracked_outcome_assigning_module_is_surfaced`; it is not run
+    over the real worktree, whose untracked files belong to unrelated work."""
     outside = _routing_population()
     assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
     assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 11
@@ -1133,6 +1138,74 @@ def test_the_routing_population_ignores_an_untracked_module(
     assert _routing_population() == expected
 
 
+def untracked_fallback_bypasses(
+    outside_glob: Callable[[], tuple[str, ...]] = _outside_glob_module_names,
+    tracked_names: Callable[[], frozenset[str]] = _tracked_module_names,
+    bypasses_of: Callable[[tuple[str, ...]], list[str]] | None = None,
+) -> list[str]:
+    """CR71-WR-05 (Phase 72, D72-08): the second population F8a's tracked filter leaves out --
+    the outside-glob modules not tracked at HEAD -- reduced to those `bypasses_of` reports as
+    assigning an outcome without the fallback, sorted. `bypasses_of` defaults to
+    `_fallback_bypasses` over `_MODULE_DIR`; all three are parameters, so a leg passes stubs.
+    It is proven on stubs only and is never asserted over the real worktree, whose untracked
+    files belong to unrelated work (CLAUDE.md, protected worktree)."""
+
+    def on_disk(names: tuple[str, ...]) -> list[str]:
+        return _fallback_bypasses(_MODULE_DIR, names)
+
+    reporter = on_disk if bypasses_of is None else bypasses_of
+    tracked = tracked_names()
+    untracked = tuple(name for name in outside_glob() if name not in tracked)
+    return sorted(reporter(untracked))
+
+
+def _assert_untracked_bypass_surfaced(
+    outside_glob: Callable[[], tuple[str, ...]],
+    tracked_names: Callable[[], frozenset[str]],
+    bypasses_of: Callable[[tuple[str, ...]], list[str]],
+    name: str = "zz_untracked.py",
+) -> None:
+    """`name` is planted into the outside-glob list and reported as a bypass by the stub; the
+    untracked population must surface it."""
+    assert name in outside_glob(), "the plant did not take"
+    surfaced = untracked_fallback_bypasses(outside_glob, tracked_names, bypasses_of)
+    assert name in surfaced, f"the untracked population does not surface {name}: {surfaced}"
+
+
+def test_an_untracked_outcome_assigning_module_is_surfaced(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """CR71-WR-05, T-72-36: an untracked outcome-assigning module that bypasses the fallback is
+    surfaced by `untracked_fallback_bypasses`, on stubs (a planted `zz_untracked.py` name and a
+    stub bypass reporter; no file is written and no real untracked file is read). An untracked
+    module the stub reports as routed gives nothing. With the untracked filter disarmed in
+    memory (every listed name counted as tracked) the check is red; restored, it is green."""
+    real = _outside_glob_module_names
+    real_tracked = _tracked_module_names()
+    plant = "zz_untracked.py"
+
+    def planted() -> tuple[str, ...]:
+        return real() + (plant,)
+
+    def tracked() -> frozenset[str]:
+        return real_tracked
+
+    def bypassing(names: tuple[str, ...]) -> list[str]:
+        return [name for name in names if name == plant]
+
+    def routed(names: tuple[str, ...]) -> list[str]:
+        return []
+
+    assert untracked_fallback_bypasses(planted, tracked, bypassing) == [plant]
+    assert untracked_fallback_bypasses(planted, tracked, routed) == []
+    _assert_untracked_bypass_surfaced(planted, tracked, bypassing)
+    with pytest.raises(AssertionError) as caught:
+        _assert_untracked_bypass_surfaced(planted, lambda: frozenset(planted()), bypassing)
+    with capsys.disabled():
+        print(f"RED untracked_population {type(caught.value).__name__}")
+    _assert_untracked_bypass_surfaced(planted, tracked, bypassing)
+
+
 def _decision_reader_source() -> str:
     """The decision reader's source text, read from disk (the module is never imported here)."""
     return (_MODULE_DIR / ("ems_v2_" + "decision_reader" + ".py")).read_text(encoding="utf-8")
@@ -1154,13 +1227,20 @@ def decision_reader_outcome_literals(source: str) -> list[str]:
 
 
 def decision_reader_collection_names(source: str) -> list[str]:
-    """WR66-10: the sorted names and attributes of `source` in `_OUTCOME_COLLECTION_NAMES`."""
+    """WR66-10: the sorted names and attributes of `source` in `_OUTCOME_COLLECTION_NAMES`.
+
+    CR71-WR-04 (Phase 72, D72-08): also every `import` / `from ... import` alias whose name or
+    `as` name is one of them, as `_assigns_an_outcome` already checks, so an aliased import
+    (`... import CONTROL_OUTCOMES as KNOWN`) is reported although no later use spells it."""
     found: set[str] = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Name) and node.id in _OUTCOME_COLLECTION_NAMES:
             found.add(node.id)
         elif isinstance(node, ast.Attribute) and node.attr in _OUTCOME_COLLECTION_NAMES:
             found.add(node.attr)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                found |= {alias.name, alias.asname} & _OUTCOME_COLLECTION_NAMES
     return sorted(found)
 
 
@@ -1189,38 +1269,86 @@ def test_the_decision_reader_outcome_pin_is_load_bearing(
 ) -> None:
     """WR66-10: a planted `PASS` literal and a planted `CONTROL_OUTCOMES` name each turn the pin
     red; with the literal scanner disarmed in memory the `PASS` plant passes, so the scanner is
-    what refuses; restored, the plant is red again and the real source green."""
+    what refuses; restored, the plant is red again and the real source green.
+
+    CR71-WR-04 (Phase 72, D72-08): an aliased import of an outcome collection
+    (`... import CONTROL_OUTCOMES as KNOWN`, every later use spelled `KNOWN`) is reported by the
+    collection scanner and turns the pin red; with the collection scanner disarmed in memory the
+    aliased plant passes, so the import-alias branch is what refuses; restored, it is red again."""
     real = _decision_reader_source()
     literal_plant = real + '\nx = "PASS"\n'
     collection_plant = real + "\ny = CONTROL_OUTCOMES\n"
+    alias_plant = real + "\nfrom hayes_verify.demo1a_contracts import CONTROL_OUTCOMES as KNOWN\n"
     _assert_reader_outcome_pin(real)
     assert decision_reader_outcome_literals(literal_plant) == ["NOT_APPLICABLE", "PASS"]
     assert decision_reader_collection_names(collection_plant) == ["CONTROL_OUTCOMES"]
+    assert decision_reader_collection_names(
+        "from hayes_verify.demo1a_contracts import CONTROL_OUTCOMES as KNOWN\nx = KNOWN\n"
+    ) == ["CONTROL_OUTCOMES"]
+    assert decision_reader_collection_names(alias_plant) == ["CONTROL_OUTCOMES"]
     with pytest.raises(AssertionError):
         _assert_reader_outcome_pin(literal_plant)
     with pytest.raises(AssertionError):
         _assert_reader_outcome_pin(collection_plant)
+    with pytest.raises(AssertionError) as alias_caught:
+        _assert_reader_outcome_pin(alias_plant)
     with capsys.disabled():
         print("RED reader_outcome_pin AssertionError")
+        print(f"RED reader_outcome_alias {type(alias_caught.value).__name__}")
     _assert_reader_outcome_pin(literal_plant, lambda _s: ["NOT_APPLICABLE"])
+    _assert_reader_outcome_pin(alias_plant, collections_of=lambda _s: [])
     with pytest.raises(AssertionError):
         _assert_reader_outcome_pin(literal_plant)
+    with pytest.raises(AssertionError):
+        _assert_reader_outcome_pin(alias_plant)
     _assert_reader_outcome_pin(real)
+
+
+# CR71-WR-03 (Phase 72): the callee names of a dynamic import, and the modules whose `as` alias
+# (or whose imported name) is treated as one. String constants only; nothing here is called.
+_DYNAMIC_IMPORT_CALLEES: Final[frozenset[str]] = frozenset(
+    {"__import__", "import_module", "spec_from_file_location", "run_path", "exec_module"}
+)
+_DYNAMIC_IMPORT_MODULES: Final[frozenset[str]] = frozenset(
+    {"importlib", "importlib.util", "runpy"}
+)
 
 
 def reader_import_problems(source: str) -> list[str]:
     """WR66-11 (R71-16): every import of the decision reader in `source`, one named problem each:
     an `Import` alias or an `ImportFrom` module (or module plus alias) whose dotted name ends in
-    the reader's module name, or a call to `importlib.import_module`, `import_module` or
-    `__import__` whose first argument is a string constant containing it. The module name is
-    built here, so this file gains no new contiguous token for the purity file's walk."""
+    the reader's module name. The module name is built here, so this file gains no new
+    contiguous token for the purity file's walk.
+
+    CR71-WR-03 (Phase 72, D72-08, the review's first alternative): every dynamic-import call,
+    whatever its argument -- a call whose callee is a name in `_DYNAMIC_IMPORT_CALLEES`, or a
+    name bound to one of them or to the `importlib`, `importlib.util` or `runpy` module by an
+    `import ... as` / `from ... import ... as` alias, or an attribute whose name is in
+    `_DYNAMIC_IMPORT_CALLEES`. A computed name (`"ems_v2_" + ...`, an f-string) or an aliased
+    callee is therefore no longer invisible. One problem per call node."""
     stem = "ems_v2_" + "decision_reader"
 
     def names_it(dotted: str) -> bool:
         return dotted.split(".")[-1] == stem
 
+    tree = ast.parse(source)
+    aliases: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            aliases.update(
+                alias.asname
+                for alias in node.names
+                if alias.asname and alias.name in _DYNAMIC_IMPORT_MODULES
+            )
+        elif isinstance(node, ast.ImportFrom):
+            aliases.update(
+                alias.asname or alias.name
+                for alias in node.names
+                if (node.module or "") in _DYNAMIC_IMPORT_MODULES
+                or alias.name in _DYNAMIC_IMPORT_CALLEES
+            )
     problems: list[str] = []
-    for node in ast.walk(ast.parse(source)):
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             problems.extend(
                 f"{node.lineno}: import {alias.name}"
@@ -1240,21 +1368,11 @@ def reader_import_problems(source: str) -> list[str]:
         elif isinstance(node, ast.Call):
             func = node.func
             dynamic = (
-                isinstance(func, ast.Name) and func.id in {"__import__", "import_module"}
-            ) or (
-                isinstance(func, ast.Attribute)
-                and func.attr == "import_module"
-                and isinstance(func.value, ast.Name)
-                and func.value.id == "importlib"
-            )
-            first = node.args[0] if node.args else None
-            if (
-                dynamic
-                and isinstance(first, ast.Constant)
-                and isinstance(first.value, str)
-                and stem in first.value
-            ):
-                problems.append(f"{node.lineno}: dynamic import {first.value}")
+                isinstance(func, ast.Name)
+                and (func.id in _DYNAMIC_IMPORT_CALLEES or func.id in aliases)
+            ) or (isinstance(func, ast.Attribute) and func.attr in _DYNAMIC_IMPORT_CALLEES)
+            if dynamic:
+                problems.append(f"{node.lineno}: dynamic import call {ast.unparse(func)}")
     return problems
 
 
@@ -1275,16 +1393,26 @@ def test_this_file_does_not_import_the_decision_reader() -> None:
 
 
 def test_the_reader_import_check_is_load_bearing(capsys: pytest.CaptureFixture[str]) -> None:
-    """WR66-11 (R71-16): four planted imports -- `ImportFrom`, `Import`,
-    `importlib.import_module` and `__import__` -- each give exactly one problem and each turns
-    the self-check red; with the scanner disarmed in memory a plant passes, so the scanner is
-    what refuses; restored, the plant is red again and this file green."""
+    """WR66-11 (R71-16): nine planted imports -- `ImportFrom`, `Import`,
+    `importlib.import_module` and `__import__`, and (CR71-WR-03, Phase 72, D72-08) a
+    `+`-concatenated name, an f-string name, an aliased importlib module, an aliased
+    `import_module` and `importlib.util.spec_from_file_location` -- each give exactly one
+    problem and each turns the self-check red; with the scanner disarmed in memory a plant
+    passes, so the scanner is what refuses; restored, the plant is red again and this file
+    green."""
     stem = "ems_v2_" + "decision_reader"
     plants = (
         f"from hayes_verify import {stem}\n",
         f"import hayes_verify.{stem}\n",
         f'import importlib\nM = importlib.import_module("hayes_verify.{stem}")\n',
         f'M = __import__("hayes_verify.{stem}")\n',
+        'import importlib\nM = importlib.import_module("hayes_verify.ems_v2_" + "decision_'
+        + 'reader")\n',
+        f'import importlib\nP = "{stem}"\nM = importlib.import_module(f"hayes_verify.{{P}}")\n',
+        'import importlib as il\nM = il.import_module("hayes_verify." + NAME)\n',
+        "from importlib import import_module as im\nM = im(NAME)\n",
+        "import importlib.util\n"
+        + 'S = importlib.util.spec_from_file_location("x", ROOT / (NAME + ".py"))\n',
     )
     own = Path(__file__).read_text(encoding="utf-8")
     _assert_no_reader_import(own)

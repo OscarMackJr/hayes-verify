@@ -1,0 +1,806 @@
+# 64-WREG-CLASSIFY -- plan 64-09 Task 1 (EV64-K): classify every node of the full governed six-shard run against the
+# pre-registered 64-WREG-EXPECTED.txt and the WGOV-01 baseline 62-WREG-BASELINE-RUN.txt (WREG-01, Q12, D64-11,
+# D64-13, D64-14; basis per the developer's rulings B1 "Baselined + no-baseline split (Recommended)" and B2 "Ask per
+# test, grouped by file (Recommended)", 64-SUITE-RULINGS.md, 371e166ac9). Agent-written by the delegated executor of
+# 64-09 Task 1 and committed alone before shard 1, so it cannot be tuned to the result. It rules on nothing: every
+# node it cannot explain is a FINDING for the developer.
+#
+# Plan 64-14 (64-REVIEW.md WR64-06, WR64-07): copied from 64-WREG-CLASSIFY.py.txt, which stays the classifier of the
+# 64-09 run (pre-registered at F 2fa5dfca9d, never edited); only the Kernel-Power read form (a KP text is READ only
+# with exactly one `read ok events <n>` line and n equal to its count of `Id : 506|507` lines), the per-shard KP
+# texts (`--shard-kp`), the re-run justification (CLASS.rerun_unjustified), the collected-count rule (`--collected`,
+# CLASS.collected), the sub-rule CLASS.kp_unread, their self-test cases and this usage differ. It rules on nothing.
+#
+# Plan 64.1-03 (D64.1-03, EV641-K): copied from 64-WREG-CLASSIFY-R2.py.txt, which is not edited; only
+# BASELINE_SHA256 (now 64.1-WREG-BASELINE-F.txt, the Phase 64 F run at node level, every shard file in a
+# `# command:` line so every node is compared node by node), EXPECTED_SHA256 and CARRIED_SHA256
+# (64.1-WREG-EXPECTED.txt; CARRIED is empty), the self-test's two real-input paths and the usage text differ.
+# It rules on nothing.
+#
+# Plan 65-02 (D65-08 step 2): copied from 64.1-WREG-CLASSIFY.py.txt, which is not edited; only EXPECTED_SHA256
+# (65-WREG-EXPECTED.txt), the self-test's two real-input paths, the usage text and this paragraph differ;
+# BASELINE_SHA256 and CARRIED_SHA256 are unchanged. It rules on nothing.
+#
+# Plan 69-10 (P69-A2): copied from 65-WREG-CLASSIFY.py.txt, which is not edited; only EXPECTED_SHA256, the
+# self-test's real-input paths, the usage text and this paragraph differ.
+#
+# Plan 72-09: copied from 69-WREG-CLASSIFY.py.txt, which is not edited; only EXPECTED_SHA256,
+# BASELINE_SHA256, the self-test's real-input paths, the usage text and this paragraph differ.
+#
+# Usage (never a bare interpreter, T-1-28):
+#   ./.venv/Scripts/python.exe -B <this file> --baseline <69-WREG-FINAL.txt> --expected <72-WREG-EXPECTED.txt>
+#       --shards <shard-1.txt> ... <shard-6.txt> --shard-kp <n>=<file> (once for each n in 1..6)
+#       --collected <a>,<b>,<c>,<d>,<e>,<f> [--rerun <n>=<file> --rerun-kp <n>=<file>] ...
+#   ./.venv/Scripts/python.exe -B <this file> --parse-check <pytest output> ...
+#   ./.venv/Scripts/python.exe -B <this file> --self-test
+# Exit: 0 for FINDINGS 0, 1 otherwise, 2 for a usage error. Every input has CR stripped first (63-06 N1, T-64-84).
+#
+# Output: one line per node, `CLASS <class> <node> <outcome>[ ## <note>]` or
+# `INFO ASK_IF_RED green <node> ## <history>`; `CLASS RERUN ...` and `INFO ...` lines; every finding is
+# `FINDING <text> [CLASS.<sid>]`; then `COUNTS ...`; the last line is `FINDINGS <n>`.
+#
+# Classes. A node named in the expected file takes its class from there: CARRIED, KEEPOLD and PRIOR must be red
+# (FAILED or ERROR); ACCEPTED and NAMED must be PASSED; ASK_IF_RED (D64-11) that is not PASSED is a finding carrying
+# its history, and PASSED is an INFO line. Any other node is BASELINED when its file is in a `# command:` line of runs
+# A/B/C (B1), compared with its baseline outcome (a node missing on either side differs), else NO_BASELINE_PASS
+# (info) or NO_BASELINE_RED (a finding with its Phase 55 status, put to the developer per B2). A no-baseline node that
+# is neither PASSED nor red (SKIPPED, XFAIL, XPASS) is a finding too: B1/B2 rule on neither, so it is not absorbed.
+#
+# Sub-rules, each gated by `_g(off, sid)`:
+#   CLASS.expected_pin     the expected file (CR stripped) does not hash to EXPECTED_SHA256, its CARRIED list does not
+#                          hash to CARRIED_SHA256, or it holds an unknown kind or a node twice
+#   CLASS.baseline_pin     the baseline (CR stripped) does not hash to BASELINE_SHA256 or does not parse
+#   CLASS.cut              a shard output whose last non-blank line is not pytest's summary line, with no --rerun
+#                          output that has one (that re-run then counts): the shard and every node in it are findings
+#   CLASS.summary_count    the outcome lines after the last `short test summary info` header disagree with the counts
+#                          of the summary line (the parser missed or invented a line)
+#   CLASS.duplicate        one node in two shards
+#   CLASS.carried / CLASS.keepold / CLASS.prior_green   a CARRIED / KEEPOLD / PRIOR node that is not red (a PRIOR
+#                          node's ruled reference is its red state, R62-B1 and S2; any change is put to the developer)
+#   CLASS.accepted / CLASS.named   an ACCEPTED / NAMED node that is not PASSED
+#   CLASS.ask_if_red       an ASK_IF_RED node that is not PASSED
+#   CLASS.absent           a node of the expected file that is in no shard
+#   CLASS.baselined        a BASELINED node whose outcome differs from the baseline (incl. absent from the run)
+#   CLASS.no_baseline_red  a red node with no node-level baseline (B2: asked per test)
+#   CLASS.no_baseline_other  a no-baseline node that is neither PASSED nor red
+#   CLASS.rerun            D64-13: a shard's CLEAN re-run counts instead of the shard; every node whose outcome differs
+#                          is shown both ways (`CLASS RERUN`). Clean: its --rerun-kp text is READ with 0 events (R2,
+#                          WR64-06), its output holds no `TimeoutExpired` and ends with the summary line
+#   CLASS.rerun_unclean    W-F: for a re-run that is not clean, every node whose outcome differs between the shard and
+#                          its re-run is a finding `not on a clean shard` with both outcomes; no third run; a node with
+#                          the same outcome in both is classified by the other sub-rules
+#   CLASS.kp_unread        R2 (WR64-06): a shard or re-run KP text that is not READ (no `read ok events <n>` line,
+#                          more than one, or n unequal to its `Id : 506|507` line count: an empty, failed or
+#                          Format-Table read) is one finding naming the shard; an UNREAD re-run KP is never clean
+#   CLASS.rerun_unjustified  R2 (WR64-06): a --rerun of a shard whose own KP text is READ with 0 events, whose output
+#                          holds no `TimeoutExpired` and ends with the summary line is one finding (D64-13 admits a
+#                          re-run only after standby, a timeout or a cut); the re-run is still classified as above
+#   CLASS.collected        R2 (WR64-07): each shard's effective node count (the shard, or its counted re-run) must
+#                          equal its `--collected` figure, and a summary body holding `deselected` or `no tests ran`
+#                          is a finding
+from __future__ import annotations
+
+import argparse
+import hashlib
+import re
+import sys
+from pathlib import Path
+
+EXPECTED_SHA256 = "2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444"
+CARRIED_SHA256 = "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+BASELINE_SHA256 = "0d66dff1b489b43d6b2bdfb67e8cd32bd54878f345c6550900b5fb463e62282c"
+SHARD_COUNT = 6
+
+SUBRULES = (
+    "CLASS.expected_pin", "CLASS.baseline_pin", "CLASS.cut", "CLASS.summary_count", "CLASS.duplicate",
+    "CLASS.carried", "CLASS.keepold", "CLASS.accepted", "CLASS.named", "CLASS.prior_green", "CLASS.ask_if_red",
+    "CLASS.absent", "CLASS.baselined", "CLASS.no_baseline_red", "CLASS.no_baseline_other", "CLASS.rerun",
+    "CLASS.rerun_unclean", "CLASS.kp_unread", "CLASS.rerun_unjustified", "CLASS.collected",
+)
+KINDS = ("CARRIED", "KEEPOLD", "ACCEPTED", "NAMED", "PRIOR", "ASK_IF_RED")
+KIND_SID = {"CARRIED": "CLASS.carried", "KEEPOLD": "CLASS.keepold", "PRIOR": "CLASS.prior_green",
+            "ACCEPTED": "CLASS.accepted", "NAMED": "CLASS.named", "ASK_IF_RED": "CLASS.ask_if_red"}
+OUTCOMES = ("PASSED", "FAILED", "ERROR", "SKIPPED", "XFAIL", "XPASS")
+RED = ("FAILED", "ERROR")
+# when one node has two report lines (a PASSED call with an ERROR teardown), the stronger word counts
+STRENGTH = {"PASSED": 0, "SKIPPED": 1, "XFAIL": 2, "XPASS": 3, "FAILED": 4, "ERROR": 5}
+HEADER_RE = re.compile(r"^=+ short test summary info =+$")
+SUMMARY_RE = re.compile(r"^=*\s*(?P<body>.*?) in (?P<sec>[0-9.]+)s(?: \(\d+:\d\d:\d\d\))?\s*=*$")
+ITEM_RE = re.compile(r"(\d+) ([a-z]+)")
+WORDS = {"passed": "PASSED", "failed": "FAILED", "error": "ERROR", "errors": "ERROR", "skipped": "SKIPPED",
+         "xfailed": "XFAIL", "xpassed": "XPASS"}
+UNCOUNTED = ("warning", "warnings", "deselected", "rerun", "reruns")
+FOLDED_RE = re.compile(r"\[(\d+)\] (.+?:\d+): .*")
+EVENT_RE = re.compile(r"^Id\s*:\s*(506|507)\s*$", re.MULTILINE)
+READ_RE = re.compile(r"^read ok events (\d+)$")
+
+
+def kp_state(text: str) -> tuple[bool, int]:
+    """R2 (WR64-06): (READ, n). READ only when the CR-stripped text holds exactly one `read ok events <n>` line and n
+    equals its number of `Id : 506|507` lines; an empty, failed or Format-Table read is UNREAD, never clean."""
+    t = norm(text)
+    marks = [m for m in (READ_RE.match(x) for x in t.split("\n")) if m]
+    if len(marks) != 1:
+        return False, 0
+    n = int(marks[0].group(1))
+    return n == len(EVENT_RE.findall(t)), n
+
+
+def summary_body(summary: str | None) -> str:
+    m = SUMMARY_RE.match(summary) if summary else None
+    return m.group("body") if m else ""
+
+
+def _g(off: frozenset, sid: str) -> bool:
+    return sid not in off
+
+
+def norm(text: str) -> str:
+    """Strip every CR first (63-06 N1, T-64-84)."""
+    return text.replace("\r", "")
+
+
+def _sha(names: list[str]) -> str:
+    return hashlib.sha256(("\n".join(names) + "\n").encode("utf-8")).hexdigest()
+
+
+def node_of(rest: str) -> str:
+    """The node id of an outcome line: up to the first ' - ' outside parameter brackets."""
+    depth = 0
+    for i, c in enumerate(rest):
+        if c == "[":
+            depth += 1
+        elif c == "]":
+            depth = max(0, depth - 1)
+        elif depth == 0 and rest.startswith(" - ", i):
+            return rest[:i]
+    return rest
+
+
+def file_of(node: str) -> str:
+    return node.split("::", 1)[0].split(" ", 1)[0]
+
+
+def parse_body(body: str) -> dict | None:
+    if body == "no tests ran":
+        return {}
+    out: dict[str, int] = {}
+    for item in body.split(", "):
+        m = ITEM_RE.fullmatch(item)
+        if not m:
+            return None
+        word = m.group(2)
+        if word in WORDS:
+            out[WORDS[word]] = out.get(WORDS[word], 0) + int(m.group(1))
+        elif word not in UNCOUNTED:
+            return None
+    return out
+
+
+def parse_output(text: str) -> dict:
+    """One pytest `-q -rA --no-fold-skipped --durations=0` output (CR stripped)."""
+    t = norm(text)
+    lines = t.split("\n")
+    nonblank = [x.strip() for x in lines if x.strip()]
+    summary = summary_counts = None
+    if nonblank:
+        m = SUMMARY_RE.match(nonblank[-1])
+        if m:
+            counts = parse_body(m.group("body"))
+            if counts is not None:
+                summary, summary_counts = nonblank[-1], counts
+    start = None
+    for i, x in enumerate(lines):
+        if HEADER_RE.match(x.strip()):
+            start = i + 1
+    nodes: dict[str, str] = {}
+    line_counts: dict[str, int] = {}
+    for x in (lines[start:] if start is not None else []):
+        word, _, rest = x.partition(" ")
+        if word not in OUTCOMES or not rest:
+            continue
+        n = 1
+        m = FOLDED_RE.fullmatch(rest) if word == "SKIPPED" else None
+        if m:
+            n, node = int(m.group(1)), m.group(2) + " (folded skip)"
+        else:
+            node = node_of(rest)
+        line_counts[word] = line_counts.get(word, 0) + n
+        prev = nodes.get(node)
+        if prev is None or STRENGTH[word] > STRENGTH[prev]:
+            nodes[node] = word
+    return {"nodes": nodes, "line_counts": line_counts, "summary": summary, "summary_counts": summary_counts,
+            "timeout": "TimeoutExpired" in t}
+
+
+def counts_agree(p: dict) -> bool:
+    want = {k: v for k, v in (p["summary_counts"] or {}).items() if v}
+    have = {k: v for k, v in p["line_counts"].items() if v}
+    return want == have
+
+
+def parse_baseline(text: str) -> dict:
+    files: set[str] = set()
+    nodes: dict[str, str] = {}
+    runs: dict[str, int] = {}
+    problems: list[str] = []
+    cur = None
+    lines = 0
+    for x in norm(text).split("\n"):
+        if x.startswith("# run: "):
+            cur = x[len("# run: "):].strip()
+            if cur in runs:
+                problems.append(f"duplicate run {cur}")
+            runs[cur] = 0
+            continue
+        if x.startswith("# command: "):
+            files |= {a for a in x.split(" ") if a.startswith("tests/") and a.endswith(".py")}
+            continue
+        if not x.strip() or x.startswith("#"):
+            continue
+        word, _, rest = x.partition(" ")
+        if word in OUTCOMES and rest and cur is not None:
+            node = node_of(rest)
+            if node in nodes:
+                problems.append(f"duplicate node {node}")
+            nodes[node] = word
+            runs[cur] += 1
+            lines += 1
+            continue
+        problems.append(f"stray line {x[:80]!r}")
+    if not runs or not nodes:
+        problems.append("no run or no node")
+    node_files = {file_of(n) for n in nodes}
+    if not node_files <= files:
+        problems.append(f"node files outside the command lines: {sorted(node_files - files)[:3]}")
+    return {"files": files, "node_files": node_files, "nodes": nodes, "runs": runs, "lines": lines,
+            "problems": problems}
+
+
+def parse_expected(text: str) -> dict:
+    exp: dict[str, tuple[str, str]] = {}
+    carried: list[str] = []
+    p55_failed: set[str] = set()
+    p55_files: set[str] = set()
+    bad: list[str] = []
+    for x in norm(text).split("\n"):
+        if not x or x.startswith("#"):
+            continue
+        kind, _, rest = x.partition(" ")
+        node, _, note = rest.partition(" ## ")
+        if kind in KINDS and node:
+            if node in exp:
+                bad.append(f"node twice: {node}")
+                continue
+            exp[node] = (kind, note)
+            if kind == "CARRIED":
+                carried.append(node)
+        elif kind == "P55_FAILED" and node:
+            p55_failed.add(node)
+        elif kind == "P55_FILE" and node:
+            p55_files.add(node)
+        else:
+            bad.append(f"unknown line: {x[:80]}")
+    return {"exp": exp, "carried": carried, "p55_failed": p55_failed, "p55_files": p55_files, "bad": bad}
+
+
+def classify(baseline_text: str, expected_text: str, shards: list[str], reruns: dict | None = None,
+             off: frozenset = frozenset(), expected_sha: str = EXPECTED_SHA256, carried_sha: str = CARRIED_SHA256,
+             baseline_sha: str = BASELINE_SHA256, *, shard_kp: dict[int, str], collected: list[int]) -> list[str]:
+    reruns = reruns or {}
+    out: list[str] = []
+
+    def finding(sid: str, text: str) -> None:
+        if _g(off, sid):
+            out.append(f"FINDING {text} [{sid}]")
+
+    e = parse_expected(expected_text)
+    exp = e["exp"]
+    if hashlib.sha256(norm(expected_text).encode("utf-8")).hexdigest() != expected_sha:
+        finding("CLASS.expected_pin", "the expected file does not hash to the pinned EXPECTED_SHA256")
+    if _sha(e["carried"]) != carried_sha:
+        finding("CLASS.expected_pin", "the expected file's CARRIED list does not hash to the pinned CARRIED_SHA256")
+    for b in e["bad"]:
+        finding("CLASS.expected_pin", f"expected file: {b}")
+    base = parse_baseline(baseline_text)
+    if hashlib.sha256(norm(baseline_text).encode("utf-8")).hexdigest() != baseline_sha:
+        finding("CLASS.baseline_pin", "the baseline does not hash to the pinned BASELINE_SHA256")
+    for p in base["problems"]:
+        finding("CLASS.baseline_pin", f"baseline: {p}")
+    out.append(f"INFO BASELINE files {len(base['files'])} node-files {len(base['node_files'])} nodes "
+               f"{len(base['nodes'])} lines {base['lines']} runs "
+               + " ".join(f"{k}={v}" for k, v in base["runs"].items()))
+    if len(collected) != len(shards):
+        finding("CLASS.collected", f"--collected holds {len(collected)} figures for {len(shards)} shards")
+
+    def selection_check(label: str, p: dict) -> None:
+        body = summary_body(p["summary"])
+        if "deselected" in body or "no tests ran" in body:
+            finding("CLASS.collected", f"{label} summary \"{p['summary']}\" deselects or runs no test")
+
+    effective: dict[str, tuple[str, int]] = {}
+    handled: set[str] = set()
+    for i, text in enumerate(shards, 1):
+        s = parse_output(text)
+        out.append(f"INFO SHARD shard-{i} nodes {len(s['nodes'])} summary "
+                   + (f'"{s["summary"]}"' if s["summary"] else "NONE"))
+        if s["summary"] is not None and not counts_agree(s):
+            finding("CLASS.summary_count", f"shard-{i} outcome lines {s['line_counts']} disagree with its summary "
+                                           f"line \"{s['summary']}\"")
+        selection_check(f"shard-{i}", s)
+        kp_read, kp_n = kp_state(shard_kp.get(i, ""))
+        out.append(f"INFO KP shard-{i} " + (f"READ events {kp_n}" if kp_read else "UNREAD"))
+        if not kp_read:
+            finding("CLASS.kp_unread", f"shard-{i} Kernel-Power text is not READ (no single `read ok events <n>` "
+                                       f"line equal to its Id 506/507 line count)")
+        r = None
+        if i in reruns:
+            r = parse_output(reruns[i][0])
+            kp = norm(reruns[i][1])
+            out.append(f"INFO SHARD shard-{i} re-run nodes {len(r['nodes'])} summary "
+                       + (f'"{r["summary"]}"' if r["summary"] else "NONE"))
+            if r["summary"] is not None and not counts_agree(r):
+                finding("CLASS.summary_count", f"shard-{i} re-run outcome lines {r['line_counts']} disagree with "
+                                               f"its summary line \"{r['summary']}\"")
+            selection_check(f"shard-{i} re-run", r)
+            rkp_read, rkp_n = kp_state(kp)
+            out.append(f"INFO KP shard-{i} re-run " + (f"READ events {rkp_n}" if rkp_read else "UNREAD"))
+            if not rkp_read:
+                finding("CLASS.kp_unread", f"shard-{i} re-run Kernel-Power text is not READ (no single "
+                                           f"`read ok events <n>` line equal to its Id 506/507 line count)")
+            if kp_read and kp_n == 0 and not s["timeout"] and s["summary"] is not None:
+                finding("CLASS.rerun_unjustified", f"shard-{i} was re-run although its own Kernel-Power read holds 0 "
+                                                   f"events, its output holds no TimeoutExpired and ends with the "
+                                                   f"summary line (D64-13)")
+        if r is None:
+            if s["summary"] is None and _g(off, "CLASS.cut"):
+                finding("CLASS.cut", f"shard-{i} has no pytest summary line and no re-run: CUT")
+                for n in sorted(s["nodes"]):
+                    finding("CLASS.cut", f"{n} {s['nodes'][n]} in CUT shard-{i}")
+                    handled.add(n)
+                continue
+            src = dict(s["nodes"])
+            counted = dict(src)
+        else:
+            reasons = []
+            if EVENT_RE.search(kp):
+                reasons.append("Kernel-Power 506/507 in the re-run window")
+            elif not rkp_read and _g(off, "CLASS.kp_unread"):
+                reasons.append("Kernel-Power read of the re-run window not READ")
+            if r["timeout"]:
+                reasons.append("TimeoutExpired in the re-run output")
+            if r["summary"] is None:
+                reasons.append("no pytest summary line in the re-run output")
+            clean = not reasons
+            out.append(f"INFO RERUN shard-{i} " + ("clean" if clean else "unclean (" + "; ".join(reasons) + ")"))
+            if s["summary"] is None and r["summary"] is None and _g(off, "CLASS.cut"):
+                finding("CLASS.cut", f"shard-{i} and its re-run have no pytest summary line: CUT")
+                for n in sorted(set(s["nodes"]) | set(r["nodes"])):
+                    finding("CLASS.cut", f"{n} in CUT shard-{i} and its re-run")
+                    handled.add(n)
+                continue
+            sn, rn = s["nodes"], r["nodes"]
+            diff = sorted(n for n in set(sn) | set(rn) if sn.get(n) != rn.get(n)
+                          and not (n not in sn and s["summary"] is None)
+                          and not (n not in rn and r["summary"] is None))
+            if clean:
+                if _g(off, "CLASS.rerun"):
+                    src = dict(rn)
+                    for n in diff:
+                        out.append(f"CLASS RERUN {n} shard-{i} {sn.get(n, 'ABSENT')} re-run {rn.get(n, 'ABSENT')} "
+                                   f"(counted by the clean re-run)")
+                else:
+                    src = dict(sn) if s["summary"] is not None else dict(rn)
+                counted = dict(src)
+            else:
+                src = dict(rn) if r["summary"] is not None else dict(sn)
+                counted = dict(src)
+                for n in diff:
+                    if _g(off, "CLASS.rerun_unclean"):
+                        finding("CLASS.rerun_unclean",
+                                f"{n} shard-{i} {sn.get(n, 'ABSENT')} re-run {rn.get(n, 'ABSENT')}: not on a clean "
+                                f"shard ({'; '.join(reasons)}); no third run")
+                        handled.add(n)
+                        src.pop(n, None)
+        if i <= len(collected):
+            out.append(f"INFO COLLECTED shard-{i} effective nodes {len(counted)} collected {collected[i - 1]}")
+            if len(counted) != collected[i - 1]:
+                finding("CLASS.collected", f"shard-{i} effective nodes {len(counted)} differ from its collected "
+                                           f"count {collected[i - 1]}")
+        for n, o in src.items():
+            if n in effective and _g(off, "CLASS.duplicate"):
+                finding("CLASS.duplicate", f"{n} in shard-{effective[n][1]} and shard-{i}")
+                continue
+            effective[n] = (o, i)
+
+    counts = {k: 0 for k in KINDS + ("BASELINED", "NO_BASELINE_PASS", "NO_BASELINE_RED", "NO_BASELINE_OTHER")}
+    for n in sorted(effective):
+        o, i = effective[n]
+        if n in exp:
+            kind, note = exp[n]
+            counts[kind] += 1
+            tail = f" ## {note}" if note else ""
+            if kind in ("CARRIED", "KEEPOLD", "PRIOR"):
+                if o in RED:
+                    out.append(f"CLASS {kind} {n} {o}{tail}")
+                else:
+                    finding(KIND_SID[kind], f"{kind} {n} is {o} (shard-{i}), expected red{tail}")
+            elif kind in ("ACCEPTED", "NAMED"):
+                if o == "PASSED":
+                    out.append(f"CLASS {kind} {n} {o}{tail}")
+                else:
+                    finding(KIND_SID[kind], f"{kind} {n} is {o} (shard-{i}), expected PASSED{tail}")
+            elif o == "PASSED":
+                out.append(f"INFO ASK_IF_RED green {n}{tail}")
+            else:
+                finding("CLASS.ask_if_red", f"ASK_IF_RED {n} is {o} (shard-{i}); history: {note}")
+        elif file_of(n) in base["files"]:
+            counts["BASELINED"] += 1
+            b = base["nodes"].get(n)
+            if b == o:
+                out.append(f"CLASS BASELINED {n} {o}")
+            else:
+                finding("CLASS.baselined", f"BASELINED {n} baseline {b or 'ABSENT'} -> run {o} (shard-{i})")
+        elif o == "PASSED":
+            counts["NO_BASELINE_PASS"] += 1
+            out.append(f"CLASS NO_BASELINE_PASS {n} {o}")
+        else:
+            if n in e["p55_failed"]:
+                status = "in the Phase 55 failed ids (v6.2)"
+            elif file_of(n) in e["p55_files"]:
+                status = "not failed at v6.2"
+            else:
+                status = "file absent at v6.2"
+            if o in RED:
+                counts["NO_BASELINE_RED"] += 1
+                finding("CLASS.no_baseline_red", f"NO_BASELINE_RED {n} {o} (shard-{i}); Phase 55: {status}")
+            else:
+                counts["NO_BASELINE_OTHER"] += 1
+                finding("CLASS.no_baseline_other", f"NO_BASELINE {n} {o} (shard-{i}), neither PASSED nor red; "
+                                                   f"Phase 55: {status}")
+    for n in sorted(exp):
+        if n not in effective and n not in handled:
+            finding("CLASS.absent", f"{exp[n][0]} {n} absent from the run")
+    for n in sorted(base["nodes"]):
+        if n not in effective and n not in handled and n not in exp:
+            finding("CLASS.baselined", f"BASELINED {n} baseline {base['nodes'][n]} -> run ABSENT")
+    out.append("COUNTS " + " ".join(f"{k}={v}" for k, v in counts.items()))
+    nf = sum(1 for x in out if x.startswith("FINDING "))
+    out.append(f"FINDINGS {nf}")
+    return out
+
+
+def sids(out: list[str]) -> list[str]:
+    return sorted(re.search(r"\[(CLASS\.[a-z_]+)\]$", x).group(1) for x in out if x.startswith("FINDING "))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Self-test. The synthetic shard outputs use lines copied from real `pytest -q -rA --no-fold-skipped --durations=0`
+# outputs of this repository (Phase 55 shard-6, 64-08 shards): the section headers, a progress line, a durations
+# line, the unfolded SKIPPED form, a FAILED line with a ` - ` message and a parameter id holding ` -`, and a decoy
+# outcome line inside the PASSES section that the parser must not read.
+REAL_PROGRESS = "........................................................................ [  2%]"
+REAL_FAILURES = "================================== FAILURES ==================================="
+REAL_TEST_HEAD = "_______ test_the_recorded_collected_counts_sum_and_clear_the_ast_floor ________"
+REAL_ASSERT = "E       AssertionError: assert ['shard count...63, not 9387'] == []"
+REAL_PASSES = "=================================== PASSES ===================================="
+REAL_CAPTURED = "------------------------------ Captured log call ------------------------------"
+REAL_DURATIONS = "============================== slowest durations =============================="
+REAL_SHORT = "=========================== short test summary info ==========================="
+REAL_MSG = " - AssertionError: assert ['shard count...63, not 9387'] == []"
+REAL_SKIP_MSG = " - Skipped: ac63778db896cd82e4d6407ebcae79092b678ab6 is a root commit for src/hayes_verify/cli.py"
+
+
+def shard_text(rows: list[tuple[str, str]], summary: str | None = "auto", extra: list[str] | None = None) -> str:
+    """A synthetic shard output in the real -rA form; rows are (outcome, node)."""
+    lines = [REAL_PROGRESS]
+    if any(o in RED for o, _ in rows):
+        lines += [REAL_FAILURES, REAL_TEST_HEAD, "", REAL_ASSERT, ""]
+    lines += [REAL_PASSES, "_________________ test_canary_harness_detects_deliberate_leak _________________",
+              REAL_CAPTURED, "PASSED tests/t_decoy.py::decoy_inside_captured_output", REAL_DURATIONS]
+    lines += [f"{0.5 + k:.2f}s call     {n}" for k, (_, n) in enumerate(rows)]
+    lines += extra or []
+    lines.append(REAL_SHORT)
+    for o, n in rows:
+        if o == "FAILED":
+            lines.append(f"FAILED {n}{REAL_MSG}")
+        elif o == "SKIPPED":
+            lines.append(f"SKIPPED {n}{REAL_SKIP_MSG}")
+        else:
+            lines.append(f"{o} {n}")
+    if summary == "auto":
+        c: dict[str, int] = {}
+        for o, _ in rows:
+            c[o] = c.get(o, 0) + 1
+        words = [("failed", "FAILED"), ("passed", "PASSED"), ("skipped", "SKIPPED"), ("error", "ERROR")]
+        body = ", ".join(f"{c[k]} {w}" for w, k in words if c.get(k))
+        summary = f"{body} in 23.31s"
+    if summary is not None:
+        lines.append(summary)
+    return "\n".join(lines) + "\n"
+
+
+def self_test() -> int:
+    hist_q1 = "red at f46c390cc9 (synthetic history)"
+    exp_lines = [
+        "# synthetic expected file", "CARRIED tests/t_a.py::c1", "KEEPOLD tests/t_a.py::k1 ## P01 \"Keep old\"",
+        "ACCEPTED tests/t_a.py::a1 ## W01", "NAMED tests/t_new.py::n1 ## N01", "PRIOR tests/t_b.py::p1 ## R62-B1",
+        f"ASK_IF_RED tests/t_d.py::q1 ## {hist_q1}", "P55_FAILED tests/t_c.py::x9", "P55_FILE tests/t_c.py",
+    ]
+    exp = "\n".join(exp_lines) + "\n"
+    cmd = "# command: ./.venv/Scripts/python.exe -m pytest -q -rA -p tests.aa4_suite_netblock"
+    base_lines = [
+        "# record: synthetic baseline", "# run: A", f"{cmd} tests/t_a.py tests/t_b.py", "# pytest_exit: 1",
+        "PASSED tests/t_a.py::c1", "PASSED tests/t_a.py::k1", "PASSED tests/t_a.py::a1", "FAILED tests/t_b.py::p1",
+        "PASSED tests/t_b.py::b1", "PASSED tests/t_b.py::b2[RSA -EC ]", "PASSED tests/t_b.py::b3",
+        "# final: 1 failed, 6 passed in 1.00s", "# run: C", f"{cmd} tests/t_d.py", "# pytest_exit: 0",
+        "PASSED tests/t_d.py::q1", "# final: 1 passed in 1.00s",
+    ]
+    baseline = "\n".join(base_lines) + "\n"
+    s1 = [("FAILED", "tests/t_a.py::c1"), ("FAILED", "tests/t_a.py::k1"), ("PASSED", "tests/t_a.py::a1"),
+          ("PASSED", "tests/t_new.py::n1"), ("FAILED", "tests/t_b.py::p1"), ("PASSED", "tests/t_d.py::q1"),
+          ("PASSED", "tests/t_b.py::b1"), ("PASSED", "tests/t_b.py::b2[RSA -EC ]"), ("PASSED", "tests/t_c.py::x1")]
+    s2 = [("FAILED", "tests/t_b.py::b3")]
+    s2r = [("PASSED", "tests/t_b.py::b3")]
+    s3 = [("PASSED", "tests/t_e.py::e1")]
+    kp_window = "window local 11/24/2026 22:00:00 .. 11/24/2026 22:30:00\n"
+    kp_clean = kp_window + "read ok events 0\n"
+    kp_507 = ("\nTimeCreated : 11/24/2026 10:00:00 PM\nId          : 507\nMessage     : The system is exiting Modern "
+              "Standby.\n")
+    kp_ev1 = kp_window + "read ok events 1\n" + kp_507
+    kp_table = (kp_window + "read ok events 1\n\nTimeCreated               Id Message\n-----------               -- "
+                "-------\n11/24/2026 10:00:00 PM   507 The system is exiting Modern Standby.\n")
+    pins = {"expected_sha": hashlib.sha256(exp.encode()).hexdigest(), "carried_sha": _sha(["tests/t_a.py::c1"]),
+            "baseline_sha": hashlib.sha256(baseline.encode()).hexdigest()}
+
+    def sub(rows, node, outcome):
+        return [(outcome if n == node else o, n) for o, n in rows]
+
+    def case(exp_t=exp, base_t=baseline, r1=s1, r2=s2, r3=s3, shard3=None, rerun2=(s2r, kp_clean), rerun3=None,
+             shard1=None, kp1=kp_clean, kp2=kp_ev1, kp3=kp_clean, collected=None):
+        shards = [shard1 if shard1 is not None else shard_text(r1), shard_text(r2),
+                  shard3 if shard3 is not None else shard_text(r3)]
+        reruns = {}
+        if rerun2 is not None:
+            reruns[2] = (rerun2[0] if isinstance(rerun2[0], str) else shard_text(rerun2[0]), rerun2[1])
+        if rerun3 is not None:
+            reruns[3] = rerun3
+        if collected is None:  # each case's own node counts, after any node-dropping mutant (the counted re-run's)
+            collected = []
+            for k, t in enumerate(shards, 1):
+                p = parse_output(reruns[k][0]) if k in reruns else None
+                if p is None or p["summary"] is None:
+                    p = parse_output(t)
+                collected.append(len(p["nodes"]))
+        return base_t, exp_t, shards, reruns, {1: kp1, 2: kp2, 3: kp3}, list(collected)
+
+    def run(c, off=frozenset()):
+        return classify(c[0], c[1], c[2], c[3], off, **pins, shard_kp=c[4], collected=c[5])
+
+    total = passed = 0
+    mutated: set[str] = set()
+    control = run(case())
+    total += 1
+    if control[-1] == "FINDINGS 0" and sids(control) == [] and "INFO ASK_IF_RED green tests/t_d.py::q1 ## " + \
+            hist_q1 in control and any(x.startswith("CLASS RERUN tests/t_b.py::b3 ") for x in control):
+        passed += 1
+        print("control OK FINDINGS 0")
+    else:
+        print("FAIL control", [x for x in control if x.startswith("FINDING")], control[-1])
+
+    def crlf(t: str) -> str:
+        return t.replace("\n", "\r\n")
+
+    c = case()
+    crlf_case = (crlf(c[0]), crlf(c[1]), [crlf(x) for x in c[2]], {k: (crlf(v[0]), crlf(v[1])) for k, v in
+                                                                    c[3].items()},
+                 {k: crlf(v) for k, v in c[4].items()}, c[5])
+    total += 1
+    crlf_out = run(crlf_case)
+    if crlf_out == control and crlf_out[-1] == "FINDINGS 0":
+        passed += 1
+        print("control-crlf OK (CRLF inputs classify identically to the LF form)")
+    else:
+        print("FAIL control-crlf", [x for x in crlf_out if x not in control][:5])
+
+    total += 1
+    cut_rerun = run(case(shard3=shard_text(s3, summary=None), rerun3=(shard_text(s3), kp_clean)))
+    if cut_rerun[-1] == "FINDINGS 0":
+        passed += 1
+        print("control-cut-rerun OK (a CUT shard with a complete clean re-run counts by the re-run)")
+    else:
+        print("FAIL control-cut-rerun", sids(cut_rerun))
+
+    total += 1
+    same_out = run(case(rerun2=(s2, kp_ev1)))
+    if sids(same_out) == ["CLASS.baselined"] and "not on a clean shard" not in "\n".join(same_out):
+        passed += 1
+        print("control-unclean-same OK (same outcome in shard and unclean re-run: classified by the other rules)")
+    else:
+        print("FAIL control-unclean-same", sids(same_out))
+
+    mutants = [
+        ("m01", "CLASS.expected_pin", lambda: case(exp_t=exp + "ACCEPTED tests/t_a.py::a1 ## W01\n"),
+         ["CLASS.expected_pin", "CLASS.expected_pin"], None, None),
+        ("m02", "CLASS.baseline_pin", lambda: case(base_t=baseline + "# note: one byte more\n"),
+         ["CLASS.baseline_pin"], None, None),
+        ("m03", "CLASS.cut", lambda: case(shard3=shard_text(s3, summary=None)), ["CLASS.cut", "CLASS.cut"], None,
+         "CUT"),
+        ("m04", "CLASS.summary_count", lambda: case(shard1=shard_text(s1, summary="3 failed, 7 passed in 23.31s")),
+         ["CLASS.summary_count"], None, None),
+        ("m05", "CLASS.duplicate", lambda: case(r3=s3 + [("PASSED", "tests/t_c.py::x1")]),
+         ["CLASS.duplicate"], None, None),
+        ("m06", "CLASS.carried", lambda: case(r1=sub(s1, "tests/t_a.py::c1", "PASSED")), ["CLASS.carried"], None,
+         None),
+        ("m07", "CLASS.keepold", lambda: case(r1=sub(s1, "tests/t_a.py::k1", "PASSED")), ["CLASS.keepold"], None,
+         None),
+        ("m08", "CLASS.accepted", lambda: case(r1=sub(s1, "tests/t_a.py::a1", "FAILED")), ["CLASS.accepted"], None,
+         None),
+        ("m09", "CLASS.named", lambda: case(r1=sub(s1, "tests/t_new.py::n1", "FAILED")), ["CLASS.named"], None,
+         None),
+        ("m10", "CLASS.prior_green", lambda: case(r1=sub(s1, "tests/t_b.py::p1", "PASSED")),
+         ["CLASS.prior_green"], None, None),
+        ("m11", "CLASS.ask_if_red", lambda: case(r1=sub(s1, "tests/t_d.py::q1", "FAILED")), ["CLASS.ask_if_red"],
+         None, "history: " + hist_q1),
+        ("m12", "CLASS.absent", lambda: case(r1=[x for x in s1 if x[1] != "tests/t_new.py::n1"]),
+         ["CLASS.absent"], None, None),
+        ("m13", "CLASS.baselined", lambda: case(r1=sub(s1, "tests/t_b.py::b2[RSA -EC ]", "FAILED")),
+         ["CLASS.baselined"], None, "baseline PASSED -> run FAILED"),
+        ("m14", "CLASS.no_baseline_red", lambda: case(r1=sub(s1, "tests/t_c.py::x1", "FAILED")),
+         ["CLASS.no_baseline_red"], None, "Phase 55: not failed at v6.2"),
+        ("m15", "CLASS.no_baseline_red", lambda: case(r3=sub(s3, "tests/t_e.py::e1", "FAILED")),
+         ["CLASS.no_baseline_red"], None, "Phase 55: file absent at v6.2"),
+        ("m16", "CLASS.no_baseline_other", lambda: case(r1=sub(s1, "tests/t_c.py::x1", "SKIPPED")),
+         ["CLASS.no_baseline_other"], None, None),
+        ("m17", "CLASS.rerun", lambda: case(), [], ["CLASS.baselined"], "shard-2 FAILED re-run PASSED"),
+        ("m18", "CLASS.rerun_unclean", lambda: case(rerun2=(s2r, kp_ev1)), ["CLASS.rerun_unclean"], [],
+         "not on a clean shard"),
+        ("m19", "CLASS.rerun_unclean",
+         lambda: case(rerun2=(shard_text(s2r, extra=["E   subprocess.TimeoutExpired: Command timed out"]),
+                              kp_clean)),
+         ["CLASS.rerun_unclean"], [], "not on a clean shard (TimeoutExpired in the re-run output)"),
+        # R2 (plan 64-14, WR64-06 / WR64-07): strict mutants of the three new sub-rules
+        ("mutant-kp-silent", "CLASS.kp_unread", lambda: case(kp1=kp_window), ["CLASS.kp_unread"], None,
+         "shard-1 Kernel-Power text is not READ"),
+        ("mutant-kp-table", "CLASS.kp_unread", lambda: case(kp3=kp_table), ["CLASS.kp_unread"], None,
+         "shard-3 Kernel-Power text is not READ"),
+        ("mutant-kp-rerun-silent", "CLASS.kp_unread", lambda: case(rerun2=(s2r, kp_window)),
+         ["CLASS.kp_unread", "CLASS.rerun_unclean"], [], "shard-2 re-run Kernel-Power text is not READ"),
+        ("mutant-rerun-unjustified", "CLASS.rerun_unjustified", lambda: case(kp2=kp_clean),
+         ["CLASS.rerun_unjustified"], None, "shard-2 was re-run although its own Kernel-Power read holds 0 events"),
+        ("mutant-collected-drop", "CLASS.collected",
+         lambda: case(r1=[x for x in s1 if x[1] != "tests/t_c.py::x1"], collected=case()[5]),
+         ["CLASS.collected"], None, "shard-1 effective nodes 8 differ from its collected count 9"),
+        ("mutant-no-tests-ran", "CLASS.collected", lambda: case(shard3=shard_text([], summary="no tests ran in 0.01s")),
+         ["CLASS.collected"], None, "deselects or runs no test"),
+        ("mutant-deselected", "CLASS.collected",
+         lambda: case(shard3=shard_text([("PASSED", f"tests/t_e.py::e{k}") for k in range(1, 6)],
+                                        summary="5 passed, 1 deselected in 1.00s")),
+         ["CLASS.collected"], None, "deselects or runs no test"),
+    ]
+    for name, sid, build, want, want_off, must in mutants:
+        total += 1
+        try:
+            cs = build()
+            armed_out = run(cs)
+            armed = sids(armed_out)
+            disarmed = sids(run(cs, frozenset({sid})))
+            restored = sids(run(cs))
+            exp_off = [x for x in want if x != sid] if want_off is None else want_off
+            hit = [x for x in armed_out if x.startswith("FINDING ") and x.endswith(f"[{sid}]")]
+            if sid == "CLASS.rerun":
+                hit = [x for x in armed_out if x.startswith("CLASS RERUN ")]
+            must_ok = must is None or (len(hit) == 1 and must in hit[0]) or (
+                sid == "CLASS.cut" and all("CUT" in h for h in hit))
+            ok = (armed == sorted(want) and disarmed == sorted(exp_off) and restored == sorted(want)
+                  and armed != disarmed and sid not in disarmed and must_ok)
+        except Exception as exc:  # noqa: BLE001 -- an exception is a FAIL, never a RED
+            print(f"FAIL {name} {sid} exception {exc!r}")
+            continue
+        if ok:
+            passed += 1
+            mutated.add(sid)
+            print(f"{name} {sid} armed={armed} disarmed={disarmed} restored={restored} OK")
+            for h in hit:
+                print(f"    {h}")
+        else:
+            print(f"FAIL {name} {sid} armed={armed} disarmed={disarmed} restored={restored} want={want} "
+                  f"want_off={exp_off} must_ok={must_ok}")
+
+    # real inputs, committed beside this file: the pins and the baseline parse
+    here = Path(__file__).resolve().parent
+    real_exp = here / "72-WREG-EXPECTED.txt"
+    real_base = here.parent / "69-run-package-final-suite-gates-owner-approval-and-go-no-go" / "69-WREG-FINAL.txt"
+    total += 1
+    try:
+        et = real_exp.read_bytes().decode("utf-8")
+        bt = real_base.read_bytes().decode("utf-8")
+        e = parse_expected(et)
+        b = parse_baseline(bt)
+        pin_ok = (hashlib.sha256(norm(et).encode()).hexdigest() == EXPECTED_SHA256 and _sha(e["carried"]) ==
+                  CARRIED_SHA256 and not e["bad"] and "\r" not in et
+                  and hashlib.sha256(norm(bt).encode()).hexdigest() == BASELINE_SHA256 and not b["problems"])
+        kinds: dict[str, int] = {}
+        for k, _ in e["exp"].values():
+            kinds[k] = kinds.get(k, 0) + 1
+        print(f"REAL-BASELINE files {len(b['files'])} node-files {len(b['node_files'])} nodes {len(b['nodes'])} "
+              f"lines {b['lines']} runs " + " ".join(f"{k}={v}" for k, v in b["runs"].items()))
+        print("REAL-EXPECTED " + " ".join(f"{k}={kinds.get(k, 0)}" for k in KINDS)
+              + f" P55_FAILED={len(e['p55_failed'])} P55_FILE={len(e['p55_files'])}")
+        if pin_ok:
+            passed += 1
+            print("REAL-PINS OK (expected, CARRIED and baseline sha256 equal the pins; 0 CR in the expected file)")
+        else:
+            print("FAIL REAL-PINS")
+    except OSError as exc:
+        print(f"FAIL REAL-PINS {exc!r}")
+    if mutated == set(SUBRULES):
+        print(f"COVERAGE OK sub-rules={len(SUBRULES)} mutated={len(mutated)}")
+    else:
+        print(f"COVERAGE FAIL missing {sorted(set(SUBRULES) - mutated)}")
+    print(f"SELF-TEST {passed}/{total}")
+    return 0 if passed == total and mutated == set(SUBRULES) else 1
+
+
+def _pairs(values: list[str], flag: str) -> dict[int, str]:
+    got: dict[int, str] = {}
+    for v in values or []:
+        k, sep, path = v.partition("=")
+        if not sep or not k.isdigit() or not 1 <= int(k) <= SHARD_COUNT or int(k) in got or not path:
+            raise SystemExit(f"usage: {flag} <n>=<file>, n in 1..{SHARD_COUNT}, once each (got {v!r})")
+        got[int(k)] = path
+    return got
+
+
+def read(p: str) -> str:
+    return Path(p).read_bytes().decode("utf-8", errors="replace")
+
+
+def main(argv: list[str]) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # node ids and notes print as UTF-8, never cp1252
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv and argv[0] == "--parse-check":
+        ok = True
+        for p in argv[1:]:
+            s = parse_output(read(p))
+            agree = s["summary"] is not None and counts_agree(s)
+            ok = ok and agree
+            print(f"PARSE {p} nodes {len(s['nodes'])} lines {sum(s['line_counts'].values())} summary "
+                  + (f'"{s["summary"]}"' if s["summary"] else "NONE") + f" counts-agree {'yes' if agree else 'no'}")
+        return 0 if ok and len(argv) > 1 else 1
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--baseline", required=True)
+    ap.add_argument("--expected", required=True)
+    ap.add_argument("--shards", nargs="+", required=True)
+    ap.add_argument("--rerun", action="append")
+    ap.add_argument("--rerun-kp", action="append")
+    ap.add_argument("--shard-kp", action="append", required=True)
+    ap.add_argument("--collected", required=True)
+    try:
+        a = ap.parse_args(argv)
+        reruns = _pairs(a.rerun, "--rerun")
+        kps = _pairs(a.rerun_kp, "--rerun-kp")
+        shard_kps = _pairs(a.shard_kp, "--shard-kp")
+    except SystemExit as exc:
+        print(exc if isinstance(exc.code, str) else "usage: see the header of this file")
+        return 2
+    parts = a.collected.split(",")
+    if len(parts) != SHARD_COUNT or not all(p.isdigit() for p in parts):
+        print(f"usage: --collected takes exactly {SHARD_COUNT} comma-separated non-negative integers")
+        return 2
+    if len(a.shards) != SHARD_COUNT or sorted(reruns) != sorted(kps) or sorted(shard_kps) != list(
+            range(1, SHARD_COUNT + 1)):
+        print(f"usage: exactly {SHARD_COUNT} --shards, one --shard-kp for each shard, and one --rerun-kp for each "
+              f"--rerun")
+        return 2
+    out = classify(read(a.baseline), read(a.expected), [read(p) for p in a.shards],
+                   {k: (read(reruns[k]), read(kps[k])) for k in reruns},
+                   shard_kp={k: read(v) for k, v in shard_kps.items()}, collected=[int(p) for p in parts])
+    for line in out:
+        print(line)
+    return 0 if out[-1] == "FINDINGS 0" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -230,3 +230,206 @@ call _remove_temporary). Which option should plan 72-02 implement?"
 **Consequence.** The selection is not "proceed with P1 as measured", so per 72-02-PLAN.md section objective the
 orchestrator returns 72-02 to the planner for revision before dispatch. The ruling covers only the write condition
 and the 4 IN_SEAM_PIN updates it names; any further out-of-seam red found in the real tree is a new STOP.
+
+## R72-E2 .. R72-E13 -- Phase 72 code review dispositions (72-REVIEW.md, 665129393b)
+
+**Why asked.** D72-11 runs the code review of plans 72-01..08 before the suite. 72-REVIEW.md (committed alone at
+665129393b) has 2 critical, 4 warning and 8 info findings. The orchestrator verified both critical findings against
+the code (run_service_entry.py: the refusal follows `_existing_run`, :1931-1935; the write at :1695 checks no marker;
+riskmvp_fetch.py:150-154 derives its own root). Asked by the orchestrator through its own AskUserQuestion on
+2026-12-05, in three calls; the Recommended option was listed first in each question. Each ruling covers only the
+finding its question named. The questions' three non-ASCII characters (a sharp s and an fi ligature in R72-E6, a
+section sign in R72-E11) are spelled out in words to keep this file ASCII; every other character is verbatim.
+
+### R72-E2 -- CR72-CR-01
+
+**Question (verbatim):** "CR72-CR-01 (critical): the v6.7 close-marker refusal is skipped for any run that already
+has a stored manifest. A v6.7 run opened before the close but not yet consumed can therefore resume after the v6.7
+milestone audit file exists. It then consumes, writes the record and seals; the reviewer proved this on temp roots.
+R72-03 ('new starts only') was asked about the consumption RECORD refusal only, not the close marker. How should the
+close-marker refusal apply?"
+
+**Options offered, in order:**
+- `At consumption too (Recommended)` -- "Also check the close marker at the consumption point in _run_opened, so a
+  resumed run that has not consumed is sealed BLOCKED (SVC_AUTHORIZATION_EXPIRED) after the close. Duplicate and
+  post-consumption answers keep working, which is what R72-03 protects. Named test plus in-memory leg."
+- `Every invocation` -- "Refuse every invocation once the close marker exists, including duplicate/resume answers
+  for an already consumed run. An interrupted run stays unsealed after the close."
+- `Leave as is` -- "Keep the close refusal for new starts only. A pre-close, unconsumed run may still consume after
+  the close. Record CR-01 as accepted."
+
+**Option selected (verbatim):** "At consumption too (Recommended)"
+
+### R72-E3 -- CR72-CR-02
+
+**Question (verbatim):** "CR72-CR-02 (critical): the run service's v6.7 record and close-marker checks use the
+caller-supplied --repository-root. Any other directory holding copies of the pinned files, plus a fresh
+--store-root, bypasses the second-run refusal and writes its own record there. The fetch instead derives its root
+from its own module location, as D72-01 intended. How should the run service bind its root?"
+
+**Options offered, in order:**
+- `Own root + v6.7 pin (Rec.)` -- "Derive the repository root from the module location, as the fetch does. Refuse a
+  new start if a record or close marker exists under either the argument root or the own root. For the v6.7 id,
+  also refuse unless --repository-root resolves to the own root, so the one recorded run can only write the fixed
+  file. Tests inject the own root in memory."
+- `Check both roots only` -- "Refuse if a record or marker exists under either root, but do not require the v6.7
+  run to use the own root. A v6.7 run started elsewhere would write its record outside the repository."
+- `Accept as is` -- "Rely on the command template's hard-coded --repository-root and the developer starting the one
+  run (start ruling Q4). Record CR-02 as accepted."
+
+**Option selected (verbatim):** "Own root + v6.7 pin (Rec.)"
+
+### R72-E4 -- CR72-WR-01..04
+
+**Question (verbatim):** "The Phase 72 review also has 4 warnings. CR72-WR-01: a v6.7 run that meets another run's
+record stays open forever, failing with STORE_RECORD_EXISTS (exit 33) and never sealed. CR72-WR-02: R72-03's resume
+side has no test. CR72-WR-03: the CR71-WR-05 fix is never applied to the real tree, so the blind spot is unchanged.
+CR72-WR-04: v6.7 sweep rule (d) recognises only the literal name REPO_ROOT, and its main coverage passes vacuously.
+How should they be handled?"
+
+**Options offered, in order:**
+- `Fix all 4 in gap plan (Rec.)` -- "Fix WR-01..04 in the same gap plan as the critical fixes, before the suite
+  (D72-11): WR-01 seals BLOCKED mirroring the R44-06 ledger-race branch; WR-02 adds the resume test and leg; WR-03
+  applies the check to untracked src/hayes_verify only; WR-04 widens rule (d) with plants."
+- `Fix WR-01/02, carry 03/04` -- "Fix the two run-service warnings now; carry WR-03 and WR-04 (test-sweep strength)
+  to a later phase as open debt."
+- `Ask per item` -- "Put each warning to you separately as fix / carry / close before the gap plan is written."
+
+**Option selected (verbatim):** "Fix all 4 in gap plan (Rec.)"
+
+### R72-E5 -- CR72-IN-01..08 disposition method
+
+**Question (verbatim):** "The review also has 8 Info items, CR72-IN-01..08. Examples: .upper() over-folds 102
+characters and fails closed; the allowlist only applies from 2 call sites; replay answers an overlap with
+RECORDS_UNREADABLE; the fetch's close-marker clause has no own leg and its root is not checked to be a repository;
+the package wording 'before any target read' is broader than the code; the sweep reads untracked files; and the
+draft comparisons mix the working tree with HEAD. All are listed in 72-REVIEW.md. How should they be handled?"
+
+**Options offered, in order:** `Ask per item at gap-plan time (Rec.)` -- "Same pattern as Phase 72 plan time
+(D72-08): each Info item is put to you as fix / carry / close before the gap plan is finalised."; `Carry all to
+Phase 73` -- "Record all 8 as carried debt; the gap plan covers only the critical and warning items."; `Fix all in
+the gap plan` -- "Fix every Info item in the gap plan alongside the criticals and warnings."
+
+**Option selected (verbatim):** "Ask per item at gap-plan time (Rec.)". Asked at once, R72-E6..E13 below.
+
+### R72-E6 -- CR72-IN-01
+
+**Question (verbatim):** "CR72-IN-01: path_key's new .upper() uses Python's full case mapping, so 102 BMP characters
+expand (e.g. 'strasse-with-sharp-s' matches 'STRASSE', 'fi-ligature-le' matches 'FILE'). NTFS folds one-to-one, so
+a legitimate store/retained pair can be refused as overlapping (fails closed, exit 35), and the test docstring's
+claim 'fold as NTFS does' is not established. The fix folds per character one-to-one and adds an sharp-s/SS row
+expected False. Fix, carry or close?" (The non-ASCII sharp s and fi ligature are spelled out here to keep this file
+ASCII.)
+
+**Options offered, in order:** `Fix (Recommended)` -- "One-to-one per-character upper fold, sharp-s/SS row expected
+False, docstring reworded. Small src + test change in the gap plan."; `Carry` -- "Leave open as debt; it fails
+closed."; `Close as accepted` -- "Accept over-folding as a fail-closed behaviour and record it closed."
+
+**Option selected (verbatim):** "Fix (Recommended)"
+
+### R72-E7 -- CR72-IN-02
+
+**Question (verbatim):** "CR72-IN-02: the R72-E1 _remove_temporary allowlist pin is enforced only at two or more
+call sites, so a lone call inside some other store function would be admitted. The fix checks every caller name
+against REMOVE_TEMPORARY_CALLERS whatever the count, and adds a single-stray plant. (The plan applied it only at 2+
+to keep the clean synthetic store green; the fix must keep that test green, e.g. by allowing the synthetic store's
+own caller there.) Fix, carry or close?"
+
+**Options offered, in order:** `Fix (Recommended)` -- "Check every caller name regardless of count, with a
+single-stray plant; keep test_the_no_delete_gate_passes_a_clean_synthetic_store green without editing its
+expectation. Any other gate red is a STOP."; `Carry` -- "Leave open as debt."; `Close as accepted` -- "The 2+ rule
+is what R72-E1's pin needed; record it closed."
+
+**Option selected (verbatim):** "Fix (Recommended)"
+
+### R72-E8 -- CR72-IN-03
+
+**Question (verbatim):** "CR72-IN-03: replay() answers an overlapping store/retained root with
+REPLAY_RECORDS_UNREADABLE (agent pick in 72-04), so a caller cannot tell an overlap from a corrupt store. A distinct
+REPLAY_ROOTS_OVERLAP code would change REPLAY_FINDING_CODES, which tests/test_run_service_replay.py pins and the v6
+packet counts (outside the seam). Fix, carry or close?"
+
+**Options offered, in order:** `Document the reuse (Rec.)` -- "Keep the code; document the reuse at
+REPLAY_FINDING_CODES and in the replay docstring, and correct the test docstring's 'reads nothing past the guard'
+claim. No pinned test changes."; `New REPLAY_ROOTS_OVERLAP code` -- "Add a distinct code; needs edits to the pinned
+replay test and v6 packet counts (seam amendment)."; `Carry` -- "Leave open as debt."
+
+**Option selected (verbatim):** "Document the reuse (Rec.)"
+
+### R72-E9 -- CR72-IN-04
+
+**Question (verbatim):** "CR72-IN-04: on the fetch side only the whole consumption check has a load-bearing leg. The
+close-marker clause has no leg of its own, and the fetch's dangling-symlink marker branch is untested. The fix adds
+an in-memory leg that disarms only the marker loop (patch V67_CLOSE_MARKER_PATHS to () in a MonkeyPatch.context)
+plus a dangling-link case. Fix, carry or close?"
+
+**Options offered, in order:** `Fix (Recommended)` -- "Add the per-clause in-memory leg and the dangling-link test in
+tests/test_riskmvp_fetch.py."; `Carry` -- "Leave open as debt."; `Close as accepted` -- "Behaviour tests already
+cover the clause; record it closed."
+
+**Option selected (verbatim):** "Fix (Recommended)"
+
+### R72-E10 -- CR72-IN-05
+
+**Question (verbatim):** "CR72-IN-05: the fetch derives its repository root as Path(__file__).resolve().parents[2].
+That is correct for the editable install (measured: C:\temp\standars\hayes-verify), but from a non-editable
+install it would be .venv/Lib, where no record or marker can exist, so the refusal would pass silently. Under the
+CR72-CR-02 ruling the run service will derive the same kind of own root. The fix refuses, with a distinct code, when
+<own root>/.planning is not a directory, on the fetch side and on the run service's new own-root check. Fix, carry or
+close?"
+
+**Options offered, in order:** `Fix both sides (Recommended)` -- "Fetch and run service both refuse with a distinct
+code when the derived own root has no .planning directory; named test and in-memory leg each."; `Fix fetch only` --
+"Add the check to the fetch; the run service's own-root check relies on its v6.7 pin to the argument root.";
+`Carry` -- "Leave open as debt; the editable install is the only supported layout."
+
+**Option selected (verbatim):** "Fix both sides (Recommended)"
+
+### R72-E11 -- CR72-IN-06
+
+**Question (verbatim):** "CR72-IN-06: RUN_PACKAGE.md section Consumption record and WALKTHROUGH step 6 say the record
+is written 'before any target read'. But before the consumption point, run() already hashes and checks the retained
+set, which is fetched target material. The record is written before ACQUISITION, which matches D72-02's D44-02
+point. The fix rewords to 'before acquisition' (or 'before the target material is evaluated') and updates the
+pinned RECORD_WRITE_STATEMENT in tests/test_v67_run_package.py. Fix, carry or close?"
+
+**Options offered, in order:** `Fix (Recommended)` -- "Reword both documents to 'before acquisition' and update the
+pinned statement in the same commit."; `Carry` -- "Leave the wording; fix at Phase 73 wording adoption.";
+`Close as accepted` -- "Accept the wording as is."
+
+**Option selected (verbatim):** "Fix (Recommended)"
+
+### R72-E12 -- CR72-IN-07
+
+**Question (verbatim):** "CR72-IN-07: the v6.7 real-record sweep parses every test file the recursive search finds,
+including the 13 untracked Wave 2D test files. A non-UTF-8 untracked file would raise UnicodeDecodeError, and a rule
+hit in unrelated untracked work would turn the sweep red on this machine only. The fix decodes strictly inside a
+try, reports a failure as rule (e), and names untracked files separately in the failure message. Fix, carry or
+close?"
+
+**Options offered, in order:** `Fix (Recommended)` -- "Strict decode in a try reported as rule (e); untracked
+offenders named as such in the message; the swept set itself is unchanged (still covers untracked files)."; `Sweep
+tracked files only` -- "Restrict the sweep to git ls-files; untracked test files are no longer swept."; `Carry` --
+"Leave open as debt."
+
+**Option selected (verbatim):** "Fix (Recommended)"
+
+### R72-E13 -- CR72-IN-08
+
+**Question (verbatim):** "CR72-IN-08: the draft proofs (test_the_v67_request_draft_is_proven_against_head and the
+authorization-draft test) read the v6.7 drafts from the working tree but the v6.6 drafts from HEAD. So the proof is
+line-ending sensitive and does not prove the COMMITTED draft, despite its name; CONTEXT's pattern says gate and
+package tests read committed blobs. The fix reads the v6.7 drafts through packet46.blob_at(REPO_ROOT, 'HEAD', ...),
+as _v66_text does. Fix, carry or close?"
+
+**Options offered, in order:** `Fix (Recommended)` -- "Read both sides from HEAD blobs; the test then proves the
+committed draft."; `Carry` -- "Leave open as debt."; `Close as accepted` -- "Working-tree read is acceptable; record
+it closed."
+
+**Option selected (verbatim):** "Fix (Recommended)"
+
+**Consequence.** Every finding is fixed (IN-03 by documentation) in orchestrator-written gap plan(s) before plans
+72-09/72-10 (D72-11). Orchestrator adjudication, an agent pick and not a ruling: 72-08's frozen-file diff exiting 1
+is caused only by the pre-existing Wave 2D working-tree edits under scripts/ (no commit since 262a85abba touches
+scripts/ or schemas/), so it was not a STOP. 72-03's subset cross-check (agent pick) was judged by the reviewer not
+to weaken the sweep; its side effect is CR72-IN-07.

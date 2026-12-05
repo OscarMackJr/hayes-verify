@@ -523,3 +523,11 @@ ruling covers only what its question named.
 - `Leave docs as they are` -- "Code-only; fix the wording at Phase 73's adoption."
 
 **Option selected (verbatim):** "Document in 72-12 (Rec.)"
+
+## R-SR-S1 .. R-SR-S4 -- v6.7 short route (2026-12-05, supersession pointer)
+
+Ruled verbatim in `.planning/v6.7-SHORT-ROUTE-PROPOSAL.md` (5219f1f4b5). R-SR-S2 "Accept, carry (Recommended)" and
+R-SR-S3 "Carry + withdraw (Recommended)" supersede the fix dispositions and gap rulings R72-E2..E21 as scoped
+there: CR72-CR-01/02 accepted, CR72-WR-01..04 and CR72-IN-01..08 carried to the post-demo cleanup milestone,
+gap drafts 72-11/72-12 withdrawn unexecuted to `withdrawn/`. R72-E1 and R72-01..10/R72-06a stand. 72-09/72-10
+run next, ordering unchanged (72-09 depends_on [72-08]); R-SR-S4: unnamed outcome changes ruled in one batch.

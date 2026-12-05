@@ -29,6 +29,10 @@ names it (`leftover <path>`), and a later fetch refuses it with `temp sibling ex
 (D70-04). Success prints `retained_set_directory: <out>` and
 `retained_set_sha256: <hex>`; a refusal prints `refusal: <CODE>` and, when it has one,
 `detail: <text>`.
+
+Consumption (D72-03, D72-04): the fetch may be repeated until the run starts; it refuses once the
+record exists, and after the v6.7 close (`FETCH_CONSUMPTION_RECORD_EXISTS`,
+`FETCH_AUTHORIZATION_EXPIRED`, the close marker checked first, before any request).
 """
 
 from __future__ import annotations
@@ -141,6 +145,20 @@ FETCH_READ_REFUSED: Final[str] = "FETCH_READ_REFUSED"
 FETCH_WORKFLOW_BLOB_COUNT: Final[str] = "FETCH_WORKFLOW_BLOB_COUNT"
 FETCH_FAILED: Final[str] = "FETCH_FAILED"
 FETCH_COMMIT_REFUSED: Final[str] = "FETCH_COMMIT_REFUSED"
+FETCH_AUTHORIZATION_EXPIRED: Final[str] = "FETCH_AUTHORIZATION_EXPIRED"
+FETCH_CONSUMPTION_RECORD_EXISTS: Final[str] = "FETCH_CONSUMPTION_RECORD_EXISTS"
+
+# D72-01 / D72-04 (plan 72-03). The repository root is derived from this module's own location
+# (the fetch takes no repository-root argument), so a fresh store root cannot bypass the check.
+# Agent pick (not a ruling): the names; the paths are the run service store's (72-02).
+REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+V67_CONSUMPTION_RECORD_PATH: Final[Path] = (
+    REPOSITORY_ROOT / ".planning" / "v6.7-RISKMVP-CONSUMPTION.json"
+)
+V67_CLOSE_MARKER_PATHS: Final[tuple[Path, Path]] = (
+    REPOSITORY_ROOT / ".planning" / "v6.7-MILESTONE-AUDIT.md",
+    REPOSITORY_ROOT / ".planning" / "milestones" / "v6.7-MILESTONE-AUDIT.md",
+)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -678,6 +696,21 @@ def _output_problem(out: Path) -> tuple[str, str] | None:
     return None
 
 
+def _consumption_problem() -> tuple[str, str] | None:
+    """`(code, detail)` once the v6.7 run has consumed or the v6.7 milestone has closed, else
+    None (D72-01, D72-03, D72-04). Either close marker, as a file or a link, comes first, then
+    the consumption record. Each detail names the file, never its absolute path. The module
+    globals are read at call time."""
+    for marker in V67_CLOSE_MARKER_PATHS:
+        if marker.exists() or marker.is_symlink():
+            return FETCH_AUTHORIZATION_EXPIRED, f"the v6.7 close marker exists: {marker.name}"
+    record = V67_CONSUMPTION_RECORD_PATH
+    if record.exists() or record.is_symlink():
+        detail = f"the v6.7 consumption record exists: {record.name}"
+        return FETCH_CONSUMPTION_RECORD_EXISTS, detail
+    return None
+
+
 def _write_new(path: Path, data: bytes) -> None:
     with path.open("xb") as handle:
         handle.write(data)
@@ -855,12 +888,18 @@ def _refuse(code: str, detail: str, status: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """The fetch command. Exit `EXIT_OK` with two lines, or a refusal line and its exit value."""
+    """The fetch command. Exit `EXIT_OK` with two lines, or a refusal line and its exit value.
+
+    The fetch may be repeated until the run starts; it refuses once the record exists, and after
+    the v6.7 close (D72-03, D72-04), checked after the arguments and before `--out`."""
     try:
         arguments = _parse_arguments(sys.argv[1:] if argv is None else list(argv))
         if arguments is None:
             return _refuse(FETCH_ARGUMENTS_REFUSED, "", EXIT_USAGE)
         out, fixture_directory = arguments
+        problem = _consumption_problem()
+        if problem is not None:
+            raise FetchRefusedError(problem[0], detail=problem[1])
         problem = _output_problem(out)
         if problem is not None:
             raise FetchRefusedError(problem[0], detail=problem[1])

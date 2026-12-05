@@ -127,11 +127,23 @@ class _Recorded:
         self.opener: object = double.RecordedOpener()
         self.clock: Callable[[], str] = double.fixed_clock
         self.armed = False
+        # D72-01 / D72-04 (plan 72-03): the redirected v6.7 record and close-marker paths.
+        self.record_path: Path = Path()
+        self.marker_paths: tuple[Path, ...] = ()
 
 
 @pytest.fixture
-def recorded_fetch(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Recorded]:
+def recorded_fetch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> Iterator[_Recorded]:
     recorded = _Recorded()
+    # Plan 72-03: the fetch's v6.7 guard paths point into a fresh temporary home, so no fetch
+    # test depends on, or can reach, the real `.planning/` record or close markers.
+    home = tmp_path_factory.mktemp("v67guard")
+    recorded.record_path = home / "record.json"
+    recorded.marker_paths = (home / "marker-a.md", home / "marker-b.md")
+    monkeypatch.setattr(riskmvp_fetch, "V67_CONSUMPTION_RECORD_PATH", recorded.record_path)
+    monkeypatch.setattr(riskmvp_fetch, "V67_CLOSE_MARKER_PATHS", recorded.marker_paths)
     real_make_fetch = riskmvp_fetch.make_fetch
 
     def _make_fetch(
@@ -2160,3 +2172,170 @@ def test_the_interrupted_leftover_print_is_load_bearing(
     assert riskmvp_fetch.sys is sys
     _assert_interrupt_names_a_blocked_leftover(recorded_fetch, capsys, tmp_path / "restored")
     assert _module_sha256() == before
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 72-03, RREC-01 (fetch side): the fetch may be repeated until the run starts (D72-03); it
+# refuses once the v6.7 consumption record exists (D72-01), and after the v6.7 close, the close
+# marker checked first (D72-04). Every path here is the fixture's redirected temporary one.
+# ---------------------------------------------------------------------------------------------
+
+
+def _guard_name(name: str) -> object:
+    """The fetch module's `name`, asserted defined so a missing name is an AssertionError."""
+    value = getattr(riskmvp_fetch, name, None)
+    assert value is not None, f"riskmvp_fetch.{name} is not defined"
+    return value
+
+
+def _guard_problem() -> object:
+    check = _guard_name("_consumption_problem")
+    assert callable(check), "riskmvp_fetch._consumption_problem is not callable"
+    return check()
+
+
+def _assert_guard_refused(
+    recorded: _Recorded,
+    capsys: pytest.CaptureFixture,
+    tmp_path: Path,
+    code_name: str,
+    detail: str,
+) -> None:
+    """A fetch is refused with `code_name` and `detail`, requests nothing and writes nothing."""
+    code = _guard_name(code_name)
+    parent = _outs(tmp_path)
+    requests_before = len(recorded.opener.requests)  # type: ignore[attr-defined]
+    status, lines, err = _run(recorded, capsys, _argv_for(parent / "set"))
+    assert lines == [f"refusal: {code}", f"detail: {detail}"], lines
+    assert (status, err) == (riskmvp_fetch.EXIT_REFUSED, "")
+    assert len(recorded.opener.requests) == requests_before  # type: ignore[attr-defined]
+    assert _listing(parent) == []
+
+
+def _assert_record_refused(
+    recorded: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """With a file at the redirected record path the fetch is refused, naming the file only."""
+    recorded.record_path.write_bytes(b"{}\n")
+    try:
+        _assert_guard_refused(
+            recorded,
+            capsys,
+            tmp_path,
+            "FETCH_CONSUMPTION_RECORD_EXISTS",
+            "the v6.7 consumption record exists: " + recorded.record_path.name,
+        )
+    finally:
+        recorded.record_path.unlink()
+
+
+# T-72-22 / T-72-27
+
+
+def test_fetch_refuses_when_the_v67_consumption_record_exists(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    _assert_record_refused(recorded_fetch, capsys, tmp_path / "first")
+    recorded_fetch.record_path.write_bytes(b"{}\n")
+    try:
+        status, lines, _err = _run(recorded_fetch, capsys, _argv_for(_outs(tmp_path) / "set"))
+    finally:
+        recorded_fetch.record_path.unlink()
+    assert status == riskmvp_fetch.EXIT_REFUSED
+    home = recorded_fetch.record_path.parent
+    for line in lines:
+        for spelling in {str(home), home.as_posix(), str(tmp_path), tmp_path.as_posix()}:
+            assert spelling not in line, line
+    assert recorded_fetch.opener.requests == []  # type: ignore[attr-defined]
+
+
+# T-72-23 / D72-04
+
+
+@pytest.mark.parametrize("slot", [0, 1], ids=["planning", "archived"])
+def test_fetch_refuses_after_the_v67_close(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path, slot: int
+) -> None:
+    marker = recorded_fetch.marker_paths[slot]
+    marker.write_bytes(b"closed\n")
+    _assert_guard_refused(
+        recorded_fetch,
+        capsys,
+        tmp_path,
+        "FETCH_AUTHORIZATION_EXPIRED",
+        "the v6.7 close marker exists: " + marker.name,
+    )
+    assert recorded_fetch.opener.requests == []  # type: ignore[attr-defined]
+
+
+def test_the_fetch_close_marker_is_checked_before_the_record(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    recorded_fetch.record_path.write_bytes(b"{}\n")
+    for slot, marker in enumerate(recorded_fetch.marker_paths):
+        marker.write_bytes(b"closed\n")
+        _assert_guard_refused(
+            recorded_fetch,
+            capsys,
+            tmp_path / f"slot{slot}",
+            "FETCH_AUTHORIZATION_EXPIRED",
+            "the v6.7 close marker exists: " + marker.name,
+        )
+        marker.unlink()
+    assert recorded_fetch.opener.requests == []  # type: ignore[attr-defined]
+
+
+# D72-03: repeatable until the run starts
+
+
+def test_the_fetch_may_be_repeated_while_no_record_exists(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    assert _guard_problem() is None
+    outs = [_outs(tmp_path, "first") / "set", _outs(tmp_path, "second") / "set"]
+    for out in outs:
+        status, lines, err = _run(recorded_fetch, capsys, _argv_for(out))
+        assert (status, err) == (riskmvp_fetch.EXIT_OK, ""), lines
+        assert lines == [f"retained_set_directory: {out}", f"retained_set_sha256: {SET_SHA256}"]
+    assert outs[0] != outs[1]
+    requests = recorded_fetch.opener.requests  # type: ignore[attr-defined]
+    assert len(requests) == 2 * len(SIX_RULED_URLS)
+    assert _guard_problem() is None
+
+
+# T-72-25
+
+
+def test_the_fixture_redirects_the_v67_guard_paths(recorded_fetch: _Recorded) -> None:
+    assert _guard_problem() is None
+    recorded_fetch.record_path.write_bytes(b"{}\n")
+    problem = _guard_problem()
+    recorded_fetch.record_path.unlink()
+    assert isinstance(problem, tuple), problem
+    assert problem[0] == _guard_name("FETCH_CONSUMPTION_RECORD_EXISTS")
+    assert _guard_problem() is None
+    for marker in recorded_fetch.marker_paths:
+        marker.write_bytes(b"closed\n")
+        problem = _guard_problem()
+        marker.unlink()
+        assert isinstance(problem, tuple), problem
+        assert problem[0] == _guard_name("FETCH_AUTHORIZATION_EXPIRED")
+    assert _guard_problem() is None
+
+
+# T-72-24 / SC2
+
+
+def test_the_fetch_consumption_refusal_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    _assert_record_refused(recorded_fetch, capsys, tmp_path / "armed")
+    original = _guard_name("_consumption_problem")
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(riskmvp_fetch, "_consumption_problem", lambda: None)
+        with pytest.raises(AssertionError) as caught:
+            _assert_record_refused(recorded_fetch, capsys, tmp_path / "disarmed")
+    with capsys.disabled():
+        print("RED", "fetch_consumption_refusal", type(caught.value).__name__)
+    assert _guard_name("_consumption_problem") is original
+    _assert_record_refused(recorded_fetch, capsys, tmp_path / "restored")

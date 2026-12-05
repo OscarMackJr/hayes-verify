@@ -18,6 +18,9 @@ What this proves.
   consumed run is still answered from its stored files.
 * SC2: each refusal clause and the write are load-bearing: disarmed in memory, inside a
   `pytest.MonkeyPatch.context()`, the matching helper raises AssertionError; restored, it holds.
+* Plan 72-03 (D72-01 agent pick): no other test file reaches the real v6.7 record or close
+  markers -- a sweep over every `.py` under `tests/` with five rules, each shown load-bearing by
+  passing the rule tuple without it; and the fetch and the run service name the same paths.
 
 Every repository root here is a directory under `tmp_path`; the real repository root is never
 passed. Record and marker names are built from fragments.
@@ -29,8 +32,11 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -50,6 +56,7 @@ from test_run_service_store_gates import (
 
 import hayes_verify.run_service_entry as entry
 import hayes_verify.run_service_store as store
+from hayes_verify import riskmvp_fetch
 
 RECORD_NAME: Final[str] = "v6.7-RISKMVP-" + "CONSUMPTION" + ".json"
 MARKER_NAME: Final[str] = "v6.7-MILESTONE-" + "AUDIT" + ".md"
@@ -540,3 +547,298 @@ def test_the_record_write_is_load_bearing(tmp_path: Path) -> None:
         "publish_v67_consumption_record",
         _no_write,
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 72-03 (D72-01 agent pick): the v6.7 real-record sweep. No test file but this one may name
+# the real record or close markers, read the fetch's real-path constants, publish the record, or
+# start a run against the real repository root. The rules are passed as a parameter, so each
+# leg drops a rule from the tuple it passes; nothing is patched.
+# ---------------------------------------------------------------------------------------------
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+SWEEP_HOME: Final[str] = "tests/" + Path(__file__).name
+V67_REACH_NEEDLES: Final[tuple[str, ...]] = (
+    "v6.7-RISKMVP-" + "CONSUMPTION",
+    "v6.7-MILESTONE-" + "AUDIT",
+)
+V67_REAL_PATH_ATTRIBUTES: Final[frozenset[str]] = frozenset(
+    {
+        "V67_CONSUMPTION_" + "RECORD_PATH",
+        "V67_CLOSE_" + "MARKER_PATHS",
+        "REPOSITORY_" + "ROOT",
+    }
+)
+FETCH_MODULE_NAME: Final[str] = "riskmvp_" + "fetch"
+PUBLISH_NAME: Final[str] = "publish_v67_" + "consumption_record"
+RUN_CALL_NAMES: Final[frozenset[str]] = frozenset({"run", "main", "replay", PUBLISH_NAME})
+REAL_ROOT_NAME: Final[str] = "REPO_" + "ROOT"
+
+Rule = Callable[..., list[str]]
+
+
+def _folded_text(node: ast.AST) -> str | None:
+    """A string constant, or a `+` of string constants folded into one, else None."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _folded_text(node.left), _folded_text(node.right)
+        if left is not None and right is not None:
+            return left + right
+    return None
+
+
+def _callee_name(node: ast.Call) -> str | None:
+    if isinstance(node.func, ast.Name):
+        return node.func.id
+    if isinstance(node.func, ast.Attribute):
+        return node.func.attr
+    return None
+
+
+def _fetch_bindings(tree: ast.AST) -> set[str]:
+    """Every name a source binds to the fetch module."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "hayes_verify":
+            names.update(
+                alias.asname or alias.name
+                for alias in node.names
+                if alias.name == FETCH_MODULE_NAME
+            )
+        if isinstance(node, ast.Import):
+            names.update(
+                alias.asname
+                for alias in node.names
+                if alias.name == "hayes_verify." + FETCH_MODULE_NAME and alias.asname
+            )
+    return names
+
+
+def _rule_a(tree_or_text: ast.AST | str, *, relative_name: str) -> list[str]:
+    """(a) a string constant, or a `+`-folded string, holding the real record or marker name."""
+    if isinstance(tree_or_text, str):
+        return []
+    folded_parents = {
+        id(child)
+        for node in ast.walk(tree_or_text)
+        if isinstance(node, ast.BinOp) and _folded_text(node) is not None
+        for child in (node.left, node.right)
+    }
+    problems: list[str] = []
+    for node in ast.walk(tree_or_text):
+        if id(node) in folded_parents:
+            continue
+        text = _folded_text(node)
+        if text is not None and any(needle in text for needle in V67_REACH_NEEDLES):
+            problems.append(f"(a) {relative_name} line {node.lineno}: a real v6.7 name")
+    return problems
+
+
+def _rule_b(tree_or_text: ast.AST | str, *, relative_name: str) -> list[str]:
+    """(b) a real-path constant of the fetch module read, by attribute or by import."""
+    if isinstance(tree_or_text, str):
+        return []
+    bindings = _fetch_bindings(tree_or_text)
+    problems: list[str] = []
+    for node in ast.walk(tree_or_text):
+        if isinstance(node, ast.Attribute) and node.attr in V67_REAL_PATH_ATTRIBUTES:
+            base = node.value
+            on_fetch = (isinstance(base, ast.Name) and base.id in bindings) or (
+                isinstance(base, ast.Attribute) and base.attr == FETCH_MODULE_NAME
+            )
+            if on_fetch:
+                problems.append(f"(b) {relative_name} line {node.lineno}: {node.attr} read")
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module == "hayes_verify." + FETCH_MODULE_NAME
+            and any(alias.name in V67_REAL_PATH_ATTRIBUTES for alias in node.names)
+        ):
+            problems.append(f"(b) {relative_name} line {node.lineno}: a real path imported")
+    return problems
+
+
+def _rule_c(tree_or_text: ast.AST | str, *, relative_name: str) -> list[str]:
+    """(c) a call of the store's v6.7 record publish."""
+    if isinstance(tree_or_text, str):
+        return []
+    return [
+        f"(c) {relative_name} line {node.lineno}: the v6.7 record published"
+        for node in ast.walk(tree_or_text)
+        if isinstance(node, ast.Call) and _callee_name(node) == PUBLISH_NAME
+    ]
+
+
+def _rule_d(tree_or_text: ast.AST | str, *, relative_name: str) -> list[str]:
+    """(d) a run, main, replay or publish call with `repository_root=` bound to REPO_ROOT."""
+    if isinstance(tree_or_text, str):
+        return []
+    problems: list[str] = []
+    for node in ast.walk(tree_or_text):
+        if not (isinstance(node, ast.Call) and _callee_name(node) in RUN_CALL_NAMES):
+            continue
+        for keyword in node.keywords:
+            value = keyword.value
+            real = (isinstance(value, ast.Name) and value.id == REAL_ROOT_NAME) or (
+                isinstance(value, ast.Attribute) and value.attr == REAL_ROOT_NAME
+            )
+            if keyword.arg == "repository_root" and real:
+                problems.append(f"(d) {relative_name} line {node.lineno}: the real root run")
+    return problems
+
+
+def _rule_e(tree_or_text: ast.AST | str, *, relative_name: str) -> list[str]:
+    """(e) unparseable source (fail closed)."""
+    if isinstance(tree_or_text, str):
+        return [f"(e) {relative_name}: unparseable"]
+    return []
+
+
+V67_RULES: Final[tuple[tuple[str, Rule], ...]] = (
+    ("a", _rule_a),
+    ("b", _rule_b),
+    ("c", _rule_c),
+    ("d", _rule_d),
+    ("e", _rule_e),
+)
+
+
+def v67_reach_problems(
+    sources: dict[str, str], rules: tuple[tuple[str, Rule], ...] = V67_RULES
+) -> dict[str, list[str]]:
+    """Every rule over every source but this file, keyed by its repository-relative name."""
+    offenders: dict[str, list[str]] = {}
+    for relative_name, text in sorted(sources.items()):
+        if relative_name == SWEEP_HOME:
+            continue
+        try:
+            tree_or_text: ast.AST | str = ast.parse(text)
+        except SyntaxError:
+            tree_or_text = text
+        problems = [
+            problem
+            for _rule_id, rule in rules
+            for problem in rule(tree_or_text, relative_name=relative_name)
+        ]
+        if problems:
+            offenders[relative_name] = problems
+    return offenders
+
+
+def _swept_names_by_rglob() -> set[str]:
+    return {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in (REPO_ROOT / "tests").rglob("*.py")
+        if path.is_file() and "__pycache__" not in path.parts
+    }
+
+
+def _tracked_test_names() -> set[str]:
+    listing = subprocess.run(
+        ["git", "ls-files", "-z", "--", "tests"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout.decode("utf-8")
+    return {name for name in listing.split("\0") if name.endswith(".py")}
+
+
+def test_no_test_writes_the_real_v67_record() -> None:
+    assert len(V67_RULES) == 5, V67_RULES
+    swept = _swept_names_by_rglob()
+    tracked = _tracked_test_names()
+    assert tracked, "vacuous listing"
+    missing = sorted(tracked - swept)
+    assert missing == [], f"tracked test sources the rglob did not find: {missing}"
+    assert SWEEP_HOME in swept
+    assert any(name.count("/") > 1 for name in swept), "the surface is not recursive"
+    sources = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in sorted(swept)}
+    assert v67_reach_problems(sources) == {}
+
+
+# Each plant is built in memory from fragments, and fires its own rule exactly once.
+V67_PLANTS: Final[tuple[tuple[str, str], ...]] = (
+    ("a", 'PLANTED = "v6.7-RISKMVP-" + "CONSUMPTION" + ".json"\n'),
+    (
+        "b",
+        "from hayes_verify import " + FETCH_MODULE_NAME + " as fetched\n"
+        "PLANTED = fetched." + "REPOSITORY_" + "ROOT\n",
+    ),
+    (
+        "c",
+        "import hayes_verify.run_service_store as planted_store\n"
+        "planted_store." + PUBLISH_NAME + "(b'', repository_root=planted_store)\n",
+    ),
+    ("d", "planted.run(repository_root=" + REAL_ROOT_NAME + ")\n"),
+    ("e", "def planted(:\n"),
+)
+PLANT_NAME: Final[str] = "tests/planted_v67_source.py"
+
+
+def _assert_plant_refused(plant: str, rules: tuple[tuple[str, Rule], ...]) -> list[str]:
+    problems = v67_reach_problems({PLANT_NAME: plant}, rules).get(PLANT_NAME, [])
+    assert len(problems) == 1, problems
+    return problems
+
+
+def test_each_v67_sweep_rule_is_load_bearing(capsys: pytest.CaptureFixture) -> None:
+    assert len(V67_RULES) == 5, V67_RULES
+    assert [rule_id for rule_id, _rule in V67_RULES] == [rule_id for rule_id, _ in V67_PLANTS]
+    for rule_id, plant in V67_PLANTS:
+        [problem] = _assert_plant_refused(plant, V67_RULES)
+        assert problem.startswith(f"({rule_id}) "), problem
+        without = tuple(pair for pair in V67_RULES if pair[0] != rule_id)
+        assert len(without) == 4
+        with pytest.raises(AssertionError) as caught:
+            _assert_plant_refused(plant, without)
+        with capsys.disabled():
+            print(f"RED v67_rule_{rule_id} {type(caught.value).__name__}")
+        [restored] = _assert_plant_refused(plant, V67_RULES)
+        assert restored == problem
+    # The other spellings each rule names also fire exactly once.
+    also = (
+        ("a", "PLANTED = " + repr(V67_REACH_NEEDLES[1]) + "\n"),
+        ("a", "PLANTED = " + repr(V67_REACH_NEEDLES[0] + ".x") + "\n"),
+        (
+            "b",
+            "import hayes_verify." + FETCH_MODULE_NAME + " as fetched\n"
+            "PLANTED = fetched." + "V67_CLOSE_" + "MARKER_PATHS\n",
+        ),
+        (
+            "b",
+            "from hayes_verify." + FETCH_MODULE_NAME + " import V67_CONSUMPTION_"
+            "RECORD_PATH\n",
+        ),
+        ("c", PUBLISH_NAME + "(b'', repository_root=root)\n"),
+        ("d", "entry.main([], repository_root=x." + REAL_ROOT_NAME + ")\n"),
+    )
+    for rule_id, plant in also:
+        [problem] = _assert_plant_refused(plant, V67_RULES)
+        assert problem.startswith(f"({rule_id}) "), (plant, problem)
+    # Clean shapes the rules must not report.
+    clean = (
+        "from hayes_verify import " + FETCH_MODULE_NAME + "\n"
+        + FETCH_MODULE_NAME + ".main([])\n",
+        "PLANTED = other." + "REPOSITORY_" + "ROOT\n",
+        "entry.run(repository_root=tmp_path)\n",
+    )
+    for plant in clean:
+        assert v67_reach_problems({PLANT_NAME: plant}, V67_RULES) == {}, plant
+    # This file is the sweep's home, and only it is skipped.
+    assert v67_reach_problems({SWEEP_HOME: V67_PLANTS[4][1]}, V67_RULES) == {}
+
+
+# T-72-26: the fetch (72-03) and the run service store (72-02) name the same record and markers.
+
+
+def test_the_fetch_and_the_run_service_name_the_same_record_and_markers() -> None:
+    root = riskmvp_fetch.REPOSITORY_ROOT
+    assert root == REPO_ROOT
+    record = riskmvp_fetch.V67_CONSUMPTION_RECORD_PATH.relative_to(root).as_posix()
+    markers = tuple(
+        path.relative_to(root).as_posix() for path in riskmvp_fetch.V67_CLOSE_MARKER_PATHS
+    )
+    assert record == ".planning/" + store.V67_CONSUMPTION_RECORD_NAME
+    assert record == ".planning/" + RECORD_NAME
+    assert markers == tuple(store.V67_CLOSE_MARKER_RELATIVE_PATHS)
+    assert markers == MARKER_RELATIVE_PATHS

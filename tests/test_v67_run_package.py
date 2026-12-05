@@ -40,6 +40,7 @@ from hayes_verify import demo3_control_collectors as collectors
 from hayes_verify import riskmvp_fetch as fetch
 from hayes_verify import run_service_entry as entry
 from hayes_verify import run_service_request as request_contract
+from hayes_verify import run_service_store as store
 from hayes_verify import run_service_terminal as terminal
 
 THIS = sys.modules[__name__]
@@ -1091,3 +1092,100 @@ def test_the_request_proof_is_load_bearing(capsys) -> None:
         with capsys.disabled():
             print(f"\nRED request_proof_{plant} {type(caught.value).__name__}")
     _assert_request_proved(request, blob)
+
+
+# --- RPKG-01 (D72-07): the package describes the consumption record (plan 72-08) -------------
+
+# The record path is read from the store's constant, never folded from literals (v6.7 sweep
+# rule (a)).
+RECORD_PATH_TEXT: Final[str] = ".planning/" + store.V67_CONSUMPTION_RECORD_NAME
+RECORD_WRITE_STATEMENT: Final[str] = (
+    f"The run service writes the consumption record `{RECORD_PATH_TEXT}` in this repository "
+    f"once, for a run under `{RSA_V67_ID}` only (R72-E1), at the run's consumption point, after "
+    "the input checks and before any target read, whatever the outcome; a start refused earlier "
+    "writes none."
+)
+RECORD_REFUSAL_STATEMENT: Final[str] = (
+    "Once the record exists, a new start is refused with "
+    f"`{entry.SVC_CONSUMPTION_RECORD_EXISTS}` (exit 35), while a resume of the same run is still "
+    "answered from its stored files (R72-03)."
+)
+CLOSE_REFUSAL_STATEMENT: Final[str] = (
+    "Once a v6.7 close marker exists, a new start is refused with "
+    f"`{entry.SVC_AUTHORIZATION_EXPIRED}` (exit 35)."
+)
+FETCH_STATEMENT: Final[str] = (
+    f"The fetch refuses with `{fetch.FETCH_CONSUMPTION_RECORD_EXISTS}` once the record exists and "
+    f"with `{fetch.FETCH_AUTHORIZATION_EXPIRED}` once a v6.7 close marker exists (exit "
+    f"{fetch.EXIT_REFUSED}); until the run starts, it may be repeated (D72-03)."
+)
+COMMITTED_STATEMENT: Final[str] = "The record is committed in Phase 74."
+CONSUMPTION_STATEMENTS: Final[tuple[str, ...]] = (
+    RECORD_WRITE_STATEMENT,
+    RECORD_REFUSAL_STATEMENT,
+    CLOSE_REFUSAL_STATEMENT,
+    FETCH_STATEMENT,
+    COMMITTED_STATEMENT,
+)
+CONSUMED_STATEMENT: Final[str] = (
+    "The first run start under this authorization writes the consumption record "
+    f"`{RECORD_PATH_TEXT}`; once it exists no new run starts and the fetch refuses."
+)
+EXPIRY_STATEMENT: Final[str] = (
+    "The authorization is consumed by the first run started under it, whatever its outcome, and "
+    "expires at the close of milestone v6.7, used or not."
+)
+FETCH_ONCE_STATEMENT: Final[str] = (
+    "The instruction is to run the fetch once (start ruling Q1); a repeat is allowed only until "
+    "the run starts."
+)
+STALE_PHASE_72: Final[str] = "in Phase 72"
+
+
+def consumption_statement_problems(name: str, text: str) -> list[str]:
+    """One problem per consumption statement `text` (named `name`) does not carry (D72-07)."""
+    flat = _flat(text)
+    return [
+        f"{name}: consumption statement {index} missing"
+        for index, statement in enumerate(CONSUMPTION_STATEMENTS)
+        if statement not in flat
+    ]
+
+
+def _assert_statements_present(name: str, text: str) -> None:
+    assert consumption_statement_problems(name, text) == []
+
+
+def test_the_package_describes_the_v67_consumption_record() -> None:
+    assert store.V67_CONSUMPTION_RECORD_NAME in RECORD_PATH_TEXT
+    assert fetch.EXIT_REFUSED == 3
+    for name in ("RUN_PACKAGE.md", "WALKTHROUGH.md"):
+        _assert_statements_present(name, _text(name))
+    assert FETCH_ONCE_STATEMENT in _flat(_text("WALKTHROUGH.md"))
+    amendment = _text("CLAUDE_MD_AMENDMENT_DRAFT.md")
+    flat = _flat(amendment)
+    assert CONSUMED_STATEMENT in flat
+    assert EXPIRY_STATEMENT in flat
+    assert "the milestone that adopts this amendment" not in flat
+    assert "RSA-" not in amendment
+    for name in ("RUN_PACKAGE.md", "WALKTHROUGH.md", "CLAUDE_MD_AMENDMENT_DRAFT.md"):
+        assert STALE_PHASE_72 not in _flat(_text(name)), name
+
+
+def test_each_consumption_statement_is_load_bearing(capsys) -> None:
+    for name in ("RUN_PACKAGE.md", "WALKTHROUGH.md"):
+        flat = _flat(_text(name))
+        _assert_statements_present(name, flat)
+        for index, statement in enumerate(CONSUMPTION_STATEMENTS):
+            assert flat.count(statement) >= 1, (name, index)
+            without = flat.replace(statement, "")
+            assert consumption_statement_problems(name, without) == [
+                f"{name}: consumption statement {index} missing"
+            ], (name, index)
+    flat = _flat(_text("RUN_PACKAGE.md"))
+    without_first = flat.replace(CONSUMPTION_STATEMENTS[0], "")
+    with pytest.raises(AssertionError) as caught:
+        _assert_statements_present("RUN_PACKAGE.md", without_first)
+    with capsys.disabled():
+        print(f"\nRED consumption_statements {type(caught.value).__name__}")
+    _assert_statements_present("RUN_PACKAGE.md", flat)

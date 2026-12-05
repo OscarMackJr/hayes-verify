@@ -6,8 +6,9 @@ committed base is 8091 bytes, sha256
 developer adopts (Phase 73, RAMD-01). Until then CLAUDE.md § Scope governs unamended.
 
 The owner approval and the run authorization below are unbound slots. No agent fills them; each is
-bound only to the developer's verbatim ruling. The run authorization id is set in Phase 72
-(RPKG-01); this draft names only its slot. No window value appears in this draft.
+bound only to the developer's verbatim ruling. The run authorization id is in
+`docs/v67_run_package/RUN_AUTHORIZATION_DRAFT.json` (RPKG-01); this draft names only its slot. No
+window value appears in this draft.
 
 ## Scope amendment -- one-run acceptance of RiskMVP at 42aa362c (draft)
 
@@ -21,8 +22,10 @@ developer's chosen absolute store root, separate from the retained-set parent.
 
 **Bounds.** No push, merge, workflow dispatch, binding activation, evidence promotion or target
 mutation. The authorization is consumed by the first run started under it, whatever its outcome, and
-expires at the close of the milestone that adopts this amendment, used or not. Everything else
-§ Scope forbids stays forbidden, including any second run.
+expires at the close of milestone v6.7, used or not. The first run start under this authorization
+writes the consumption record `.planning/v6.7-RISKMVP-CONSUMPTION.json`; once it exists no new run
+starts and the fetch refuses. Everything else § Scope forbids stays forbidden, including any
+second run.
 
 **Who starts it.** The developer runs the agent-prepared commands with `! <command>`, supplying the
 read-only credential in the developer's own environment. No agent holds the credential or starts

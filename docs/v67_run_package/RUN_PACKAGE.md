@@ -12,8 +12,9 @@ This package is a draft for the one v6.7 run. It authorizes no run and starts no
   statement.
 - `CLAUDE_MD_AMENDMENT_DRAFT.md` -- an agent draft of the one-run amendment, not adopted.
 - `WALKTHROUGH.md` -- the numbered steps of the run.
-- `RUN_REQUEST_DRAFT.json` and `RUN_AUTHORIZATION_DRAFT.json` are not in this directory yet. They
-  are added to this directory in Phase 72 (RPKG-01, D70-02).
+- `RUN_REQUEST_DRAFT.json` and `RUN_AUTHORIZATION_DRAFT.json` -- the request and authorization
+  drafts, in this directory under `RSA-V67-RISKMVP-42AA362C` (RPKG-01, D70-02), with their window
+  fields unfilled.
 
 ## Commands
 
@@ -39,13 +40,28 @@ developer with an absolute path, an instant or a commit.
 - Fill each `<...>` with a forward-slash absolute path, quoted if it holds a space.
 - Start both `!` lines from the repository root `C:/temp/standars/hayes-verify`, so that `./.venv/Scripts/python.exe` is this repository's interpreter (T-1-28).
 - `<ABS INPUTS DIR>` holds `RUN_REQUEST.json` and `RUN_AUTHORIZATION.json`, the developer's copies
-  of the two drafts added in Phase 72.
+  of the two drafts in this directory.
 - The first line is the fetch. It reads the read-only credential only from the developer's own
   environment variable `HAYES_FETCH_GITHUB_TOKEN`. No value of it appears in this package, in any
   command line or in any file of the repository.
 - The run takes no `retained_set_sha256` argument. It computes the retained-set digest itself and
   binds it in the run manifest. The `retained_set_sha256` the fetch prints is compared with the
   manifest binding afterwards, as a cross-check.
+
+## Consumption record (D72-07)
+
+- The run service writes the consumption record `.planning/v6.7-RISKMVP-CONSUMPTION.json` in this
+  repository once, for a run under `RSA-V67-RISKMVP-42AA362C` only (R72-E1), at the run's
+  consumption point, after the input checks and before any target read, whatever the outcome; a
+  start refused earlier writes none.
+- Once the record exists, a new start is refused with `SVC_CONSUMPTION_RECORD_EXISTS` (exit 35),
+  while a resume of the same run is still answered from its stored files (R72-03).
+- Once a v6.7 close marker exists, a new start is refused with `SVC_AUTHORIZATION_EXPIRED` (exit
+  35).
+- The fetch refuses with `FETCH_CONSUMPTION_RECORD_EXISTS` once the record exists and with
+  `FETCH_AUTHORIZATION_EXPIRED` once a v6.7 close marker exists (exit 3); until the run starts, it
+  may be repeated (D72-03).
+- The record is committed in Phase 74.
 
 ## Synthetic controls (DSYN-01)
 

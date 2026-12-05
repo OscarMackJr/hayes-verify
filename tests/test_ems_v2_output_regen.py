@@ -1404,6 +1404,9 @@ def _is_ruling_heading(ruling: str) -> bool:
 CHAIN_PROBLEM_SHAPES: Final[tuple[str, ...]] = (
     r"before X\d\d it is not its START_COMMIT_67 bytes",
     r"\d+ B sha256 [0-9a-f]{16} is not \d+ B sha256 [0-9a-f]{16}",
+    # CR71-WR-07 (R72-01): the two row-binding problems of row_binding_problems.
+    r"row (R[0-9]+(?:\.[0-9]+)?-E?[0-9]+) commit subject does not name \1",
+    r"row R[0-9]+(?:\.[0-9]+)?-E?[0-9]+ commit does not change \S+",
 )
 
 
@@ -1427,12 +1430,32 @@ def chain_shape_problems(problems: list[str], rows: tuple) -> list[str]:
     return found
 
 
-def admission_chain(expected: dict, rows: tuple) -> tuple[dict, list[str]]:
+def row_binding_problems(path: str, commit: str, ruling: str) -> list[str]:
+    """CR71-WR-07 (R72-01): one problem per clause binding a row to its ruling that fails: the
+    row's commit subject must name the ruling id (word-bounded, so a prefix of another id is
+    not a match), and the commit must change the row's path."""
+    subject = _git("log", "-1", "--format=%s", commit).stdout.decode("utf-8")
+    listed = _git("diff-tree", "--no-commit-id", "--name-only", "-r", commit)
+    changed = listed.stdout.decode("utf-8").splitlines()
+    named = r"(?<![\w.-])" + re.escape(ruling) + r"(?![\w.-])"
+    problems: list[str] = []
+    if re.search(named, subject) is None:
+        problems.append(f"{path}: row {ruling} commit subject does not name {ruling}")
+    if path not in changed:
+        problems.append(f"{path}: row {ruling} commit does not change {path}")
+    return problems
+
+
+def admission_chain(
+    expected: dict, rows: tuple, *, binding: object = row_binding_problems
+) -> tuple[dict, list[str]]:
     """D65.1-01: `expected` with each ruled row's bytes carried in, oldest row first, and one
     problem per row that has no full commit hash or ruling id, whose commit is not an ancestor of
     HEAD or whose ruling id is not a heading of its RULING_FILES file (CR651-W1), names a path
-    that is not a candidate, or whose parent bytes are not the bytes before it (the previous
-    row's, else the expected tree's). A path without a row keeps its expected bytes."""
+    that is not a candidate, is not bound to its ruling (`binding`: its commit subject names the
+    ruling id and its commit changes the path, CR71-WR-07, R72-01), or whose parent bytes are not
+    the bytes before it (the previous row's, else the expected tree's). A path without a row
+    keeps its expected bytes."""
     chained = dict(expected)
     previous: dict[str, bytes | None] = {}
     problems: list[str] = []
@@ -1451,6 +1474,10 @@ def admission_chain(expected: dict, rows: tuple) -> tuple[dict, list[str]]:
             continue
         if path not in expected:
             problems.append(f"{path}: row {ruling} names a path that is not a candidate")
+            continue
+        bound = binding(path, commit, ruling)
+        if bound:
+            problems.extend(bound)
             continue
         have = previous[path] if path in previous else expected[path]
         parent = _blob(f"{commit}~1", path)
@@ -2657,7 +2684,8 @@ def edits_table_69(raw: bytes) -> dict:
     overlay entry given its path; `overlay` [] when absent, R69-05); TableError unless version 1
     at START_COMMIT_69 with every question a `file` question of its own id's path, or for an
     overlay on a whole question; NoOpEdit for an edit, overlay entry or whole entry that changes
-    nothing; TableError for a malformed one (CR69-IN-06)."""
+    nothing; TableError for a malformed one (CR69-IN-06), and for a question that is not an
+    object or an edits/overlay that is not a list (CR71-IN-04, R72-02)."""
     try:
         document = json.loads(raw.decode("utf-8"))
         questions = dict(document["questions"])
@@ -2667,12 +2695,21 @@ def edits_table_69(raw: bytes) -> dict:
         raise TableError("the Phase 69 edits table is not version 1 at START_COMMIT_69")
     table: dict = {}
     for qid, question in questions.items():
+        if type(question) is not dict:
+            raise TableError(f"question {qid!r} is not an object")
         path = PATH_OF_69.get(qid)
         if path is None or question.get("path") != path or question.get("kind") != "file":
             raise TableError(f"question {qid!r} is not the Phase 69 file question of its path")
+        containers: dict[str, list] = {}
+        for name in ("edits", "overlay"):
+            value = question.get(name)
+            value = [] if value is None else value
+            if type(value) is not list:
+                raise TableError(f"question {qid!r} {name} is not a list")
+            containers[name] = value
         edits = [
             {**_entry_69(qid, "edit", edit, ("line", "old", "new")), "path": path}
-            for edit in question.get("edits") or []
+            for edit in containers["edits"]
         ]
         for edit in edits:
             if edit["new"] == edit["old"]:
@@ -2684,7 +2721,7 @@ def edits_table_69(raw: bytes) -> dict:
             raise NoOpEdit(f"{qid}: whole entry {path} has new_sha256 == old_sha256")
         overlay = [
             {**_entry_69(qid, "overlay", entry_, ("line", "old", "new")), "path": path}
-            for entry_ in question.get("overlay") or []
+            for entry_ in containers["overlay"]
         ]
         if overlay and whole is not None:
             raise TableError(f"question {qid!r} carries an overlay on a whole entry")
@@ -3558,6 +3595,38 @@ def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> No
     assert admission_chain(expected, ((CRASH, edc, "R65-98"),))[1] == [
         f"{CRASH}: row R65-98 is not a heading of any file of RULING_FILES"
     ]
+
+
+def _assert_unrelated_ruling_refused(expected: dict, **binding: object) -> None:
+    """CR71-WR-07 (R72-01): the CRASH row's real ancestor commit paired with the unrelated real
+    ruling of the ENTRY_SOURCES row is refused, by the subject clause alone."""
+    edc, unrelated = ADMISSION_CHAIN[0][1], ADMISSION_CHAIN[2][2]
+    assert admission_chain(expected, ((CRASH, edc, unrelated),), **binding)[1] == [
+        f"{CRASH}: row {unrelated} commit subject does not name {unrelated}"
+    ]
+
+
+def test_the_admission_row_binding_is_load_bearing(capsys: pytest.CaptureFixture[str]) -> None:
+    """CR71-WR-07 (R72-01): each ADMISSION_CHAIN row is bound to its ruling by its commit's
+    subject naming the ruling id (word-bounded, T-72-47) and its commit changing the row's path.
+    The three real rows pass; a real ancestor commit paired with an unrelated real ruling is
+    refused; armed green, disarmed (a stub passed as `binding`) AssertionError, restored green."""
+    expected = {path: _blob(f"{commit}~1", path) for path, commit, _r in ADMISSION_CHAIN}
+    _assert_unrelated_ruling_refused(expected)
+    for row in ADMISSION_CHAIN:
+        assert admission_chain(expected, (row,))[1] == [], row
+    with pytest.raises(AssertionError) as caught:
+        _assert_unrelated_ruling_refused(expected, binding=lambda *_a: [])
+    with capsys.disabled():
+        print(f"RED row_binding {caught.type.__name__}")
+    _assert_unrelated_ruling_refused(expected)
+    edc, sources, unrelated = ADMISSION_CHAIN[0][1], ADMISSION_CHAIN[2][1], ADMISSION_CHAIN[2][2]
+    assert admission_chain(expected, ((LEDGER, sources, unrelated),))[1] == [
+        f"{LEDGER}: row {unrelated} commit does not change {LEDGER}"
+    ]
+    for path, commit, ruling in ADMISSION_CHAIN:
+        assert row_binding_problems(path, commit, ruling) == [], (path, ruling)
+    assert row_binding_problems(CRASH, edc, ADMISSION_CHAIN[0][2][:-1]) != []
 
 
 def _assert_chain_shape_refuses(planted_sets: list[tuple[list[str], str]]) -> None:
@@ -5152,6 +5221,35 @@ def test_edits_table_69_reports_a_malformed_entry_as_table_error(
         question[where][0] = list(question[where][0].values())
     else:
         del question[where][0][change]
+    with pytest.raises(TableError, match=qid):
+        edits_table_69(json.dumps(document).encode("utf-8"))
+
+
+# CR71-IN-04 (R72-02): (question id, shape) over the committed Phase 69 table; the question itself
+# made a list, or its `edits`/`overlay` container made a non-list.
+_MALFORMED_QUESTIONS_69: Final[tuple[tuple[str, str], ...]] = (
+    ("Y02", "question"),
+    ("Y02", "edits"),
+    ("Y10", "overlay"),
+)
+
+
+@pytest.mark.parametrize(("qid", "shape"), _MALFORMED_QUESTIONS_69)
+def test_edits_table_69_reports_a_malformed_question_or_container_as_table_error(
+    qid: str, shape: str
+) -> None:
+    """CR71-IN-04 (R72-02): a question that is not an object, or an edits/overlay container that
+    is not a list, is a TableError naming its question, never an AttributeError or TypeError;
+    the committed table still parses to the same value."""
+    raw = _blob("HEAD", EDITS_TABLE_69)
+    assert raw is not None
+    document = json.loads(raw.decode("utf-8"))
+    assert edits_table_69(json.dumps(document).encode("utf-8")) == edits_table_69(raw)
+    if shape == "question":
+        document["questions"][qid] = []
+    else:
+        assert type(document["questions"][qid][shape]) is list, (qid, shape)
+        document["questions"][qid][shape] = 5
     with pytest.raises(TableError, match=qid):
         edits_table_69(json.dumps(document).encode("utf-8"))
 

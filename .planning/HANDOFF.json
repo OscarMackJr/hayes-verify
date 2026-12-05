@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-05",
+  "phase": "72",
+  "phase_name": "amended-package-second-run-refusal-full-suite",
+  "phase_dir": ".planning/phases/72-amended-package-second-run-refusal-full-suite",
+  "plan": 11,
+  "task": 0,
+  "total_tasks": 12,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": "72-01", "status": "done", "commit": "10d7254449", "note": "VERDICT STOP -> R72-E1 0311e4a9c1"},
+    {"id": "72-02", "status": "done", "commit": "4ad78b5847"},
+    {"id": "72-03", "status": "done", "commit": "e1490d65ae"},
+    {"id": "72-04", "status": "done", "commit": "29174c781c"},
+    {"id": "72-05", "status": "done", "commit": "1a0644efc3"},
+    {"id": "72-06", "status": "done", "commit": "5ab702835e"},
+    {"id": "72-07", "status": "done", "commit": "9286fe6f74"},
+    {"id": "72-08", "status": "done", "commit": "81e7f23f34"},
+    {"id": "review", "status": "done", "commit": "665129393b", "note": "72-REVIEW.md 2 CR / 4 WR / 8 IN; dispositions R72-E2..E13 8152f33b25; gap rulings R72-E14..E21 d2a74c3882"}
+  ],
+  "remaining_tasks": [
+    {"id": "72-11", "status": "planned_uncommitted", "note": "draft sha256 931566434f9ad0b167f0b2eb72cfa5ae01e61a747870384e6b1ab5afc36a5d34; RED_SET 7 all in-plan; dispatch check PROBLEMS 0; threat audit 13/0"},
+    {"id": "72-12", "status": "planned_uncommitted", "note": "draft sha256 881d1e03a992c7dfe0f4f202d800a499a0ca899de0e8dcf86bc92ae93e691ab1; depends on 72-11; PROBLEMS 0; threat audit 19/0"},
+    {"id": "72-09", "status": "not_started", "note": "move wave/depends_on after 72-12 first; gains 19 nodes from 72-11; dispatch needs review record 72-REVIEW.md 665129393b and LAST_CODE"},
+    {"id": "72-10", "status": "not_started"}
+  ],
+  "blockers": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {"decision": "R72-E1: record written only under RSA-V67-RISKMVP-42AA362C", "phase": "72"},
+    {"decision": "R72-E2..E13: every CR72 finding fixed; IN-03 documented", "phase": "72"},
+    {"decision": "R72-E14..E21: seal via pinned R44-06 site; own-root checks v6.7 id only; sink REPOSITORY_ROOT; docs in 72-12", "phase": "72"}
+  ],
+  "uncommitted_files": [
+    ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-11-PLAN.md",
+    ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-12-PLAN.md"
+  ],
+  "next_action": "Delete this file and the phase .continue-here.md in the resumption's first commit; run gsd-plan-checker over 72-11 and 72-12 (open Qs: SVC code carried in StoreRefusedError inside the handler; WR-01 leg disarms the publish, not the clause); commit both plans alone; edit 72-09/72-10 frontmatter so they run after 72-12; then /gsd-execute-phase 72.",
+  "context_notes": "Developer said 'continue unattended using recommendations' (2026-12-05): picks proceed as picks; STOPs/rulings still asked. Tracking (STATE/ROADMAP) is by hand at the phase close; no 72 plan is recorded in STATE yet. Porcelain baseline 266 (+2 untracked drafts = 268, +2 handoff files). The context-monitor hook rewrote STATE.md at 75% once; restored from HEAD bytes. Scratch: C:/Users/OMack/AppData/Local/Temp/claude/s/108095367919/scratchpad/p72."
+}

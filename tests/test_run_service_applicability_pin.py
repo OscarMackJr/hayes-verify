@@ -1397,23 +1397,27 @@ class _SubDict(dict):
     """CR651-I1's manifest plant: a dict subclass holding the same control ids."""
 
 
-def _manifest_plants(records: dict) -> tuple[dict, dict, dict]:
-    """The good manifest, a dict-subclass manifest, and a plain-dict manifest whose control ids
-    are a never-unequal list holding one extra id."""
+def _manifest_plants(records: dict) -> tuple[dict, dict, dict, dict]:
+    """The good manifest, a dict-subclass manifest, a plain-dict manifest whose control ids
+    are a never-unequal list holding one extra id, and (CR71-IN-01, R72-04) a plain-dict
+    manifest of the same length whose ids are liar-equal str subclasses of other text, so list
+    equality holds only through the liar `__eq__`."""
     ids = sorted(records)
     good = {"control_ids": list(ids)}
     subclass = _SubDict({"control_ids": list(ids)})
     never_unequal = {"control_ids": _NeverUnequalList([*ids, "EMS-CTRL-999"])}
-    return good, subclass, never_unequal
+    liar_ids = {"control_ids": [_LiarEqStr("X" + control_id) for control_id in ids]}
+    return good, subclass, never_unequal, liar_ids
 
 
 def _assert_manifest_plants_refused(bound) -> None:
     from test_run_service_entry import PINNED_RECORDS
 
-    good, subclass, never_unequal = _manifest_plants(PINNED_RECORDS)
+    good, subclass, never_unequal, liar_ids = _manifest_plants(PINNED_RECORDS)
     assert bound(PINNED_RECORDS, good, CLEAN_DIRECTORY) is True
     assert bound(PINNED_RECORDS, subclass, CLEAN_DIRECTORY) is False
     assert bound(PINNED_RECORDS, never_unequal, CLEAN_DIRECTORY) is False
+    assert bound(PINNED_RECORDS, liar_ids, CLEAN_DIRECTORY) is False
 
 
 def test_a_dict_subclass_or_never_unequal_manifest_is_refused() -> None:
@@ -1425,13 +1429,24 @@ def test_a_dict_subclass_or_never_unequal_manifest_is_refused() -> None:
 MANIFEST_LEGS: Final[tuple[tuple[str, tuple[tuple[str, str], ...]], ...]] = (
     ("manifest_type", (("type(manifest) is not dict", "not isinstance(manifest, dict)"),)),
     ("ids_type", (("type(ids) is not list", "False"),)),
+    ("control_id_type", (("type(control_id) is not str", "False"),)),
 )
 
 
+def test_a_liar_eq_control_id_manifest_is_refused() -> None:
+    """R72-04 (CR71-IN-01, T-72-33): a manifest of same-length liar-equal ids of other text
+    binds nothing."""
+    from test_run_service_entry import PINNED_RECORDS
+
+    liar_ids = _manifest_plants(PINNED_RECORDS)[3]
+    assert entry._applicability_bound(PINNED_RECORDS, liar_ids, CLEAN_DIRECTORY) is False
+
+
 def test_the_manifest_exact_type_checks_are_load_bearing(capsys) -> None:
-    """R71-13 (CR651-I1, T-71-09): the entry's own function is replaced in memory by a copy with
-    one manifest clause loosened; its plant is then bound, and the helper is RED with an
-    AssertionError. Restored, the real function refuses both plants again."""
+    """R71-13 (CR651-I1, T-71-09) and R72-04 (CR71-IN-01): the entry's own function is replaced
+    in memory by a copy with one of three manifest clauses (manifest type, ids type, control-id
+    type) loosened; its plant is then bound, and the helper is RED with an AssertionError.
+    Restored, the real function refuses every plant again."""
     _assert_manifest_plants_refused(entry._applicability_bound)
     for clause_id, replacements in MANIFEST_LEGS:
         loosened = _applicability_bound_loosened(clause_id, replacements)

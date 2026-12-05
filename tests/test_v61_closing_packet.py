@@ -51,33 +51,54 @@ def _pre_swap_sc4_exit(root=p.REPO_ROOT):
     )[0]
 
 
-def _pre_swap_scope_section(repository_root=p.REPO_ROOT):
-    """render_scope_section, cloned in memory with CLAUDE.md read at the pre-swap commit; the
-    module itself is never edited and p.blob_at / p.sc4_exit are never rebound (D70-01)."""
-    names = {
-        **_REAL_SCOPE_SECTION.__globals__,
-        "blob_at": _pre_swap_blob_at,
-        "sc4_exit": _pre_swap_sc4_exit,
-    }
-    clone = types.FunctionType(
+_SCOPE_REDIRECTS: Final[dict[str, object]] = {
+    "blob_at": _pre_swap_blob_at,
+    "sc4_exit": _pre_swap_sc4_exit,
+}
+
+
+def _pre_swap_scope_clone() -> types.FunctionType:
+    """render_scope_section, cloned in memory over `_SCOPE_REDIRECTS` with CLAUDE.md read at the
+    pre-swap commit; the module itself is never edited and p.blob_at / p.sc4_exit are never
+    rebound (D70-01)."""
+    return types.FunctionType(
         _REAL_SCOPE_SECTION.__code__,
-        names,
+        {**_REAL_SCOPE_SECTION.__globals__, **_SCOPE_REDIRECTS},
         "render_scope_section",
         _REAL_SCOPE_SECTION.__defaults__,
     )
-    return clone(repository_root)
 
 
-def test_the_scope_section_clone_redirects_the_names_the_real_function_reads() -> None:
-    """CR70-IN-03: the clone redirects exactly blob_at and sc4_exit, and nothing is rebound."""
-    assert {"blob_at", "sc4_exit"} <= set(_REAL_SCOPE_SECTION.__code__.co_names)
-    names = {
-        **_REAL_SCOPE_SECTION.__globals__,
-        "blob_at": _pre_swap_blob_at,
-        "sc4_exit": _pre_swap_sc4_exit,
-    }
+def _pre_swap_scope_section(repository_root=p.REPO_ROOT):
+    """render_scope_section, cloned in memory with CLAUDE.md read at the pre-swap commit; the
+    module itself is never edited and p.blob_at / p.sc4_exit are never rebound (D70-01)."""
+    return _pre_swap_scope_clone()(repository_root)
+
+
+def _assert_clone_redirects() -> None:
+    clone = _pre_swap_scope_clone()
     real = _REAL_SCOPE_SECTION.__globals__
-    assert {key for key in names if names[key] is not real[key]} == {"blob_at", "sc4_exit"}
+    changed = {key for key in clone.__globals__ if clone.__globals__[key] is not real.get(key)}
+    assert changed == {"blob_at", "sc4_exit"}
+    assert clone.__globals__["blob_at"] is _pre_swap_blob_at
+    assert clone.__globals__["sc4_exit"] is _pre_swap_sc4_exit
+
+
+def test_the_scope_section_clone_redirects_the_names_the_real_function_reads(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """CR70-IN-03: the clone redirects exactly blob_at and sc4_exit, and nothing is rebound.
+    CR71-IN-02 (R72-05): observes the clone actually built against an independently written
+    key set, so a redirect added to or dropped from `_SCOPE_REDIRECTS` turns it red."""
+    assert {"blob_at", "sc4_exit"} <= set(_REAL_SCOPE_SECTION.__code__.co_names)
+    _assert_clone_redirects()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(_SCOPE_REDIRECTS, "slice_quote", object())
+        with pytest.raises(AssertionError) as caught:
+            _assert_clone_redirects()
+        with capsys.disabled():
+            print(f"RED scope_redirects {caught.type.__name__}")
+    _assert_clone_redirects()
     assert p.render_scope_section is _pre_swap_scope_section
     assert p.blob_at is _REAL_BLOB_AT
 

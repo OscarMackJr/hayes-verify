@@ -4,13 +4,12 @@
   `69-CHECKPOINT-OWNER.md` (plan 69-12) and the go/no-go record `69-CHECKPOINT-GONOGO.md`
   (plan 69-13) are written only by the orchestrator from the developer's answer in its own
   AskUserQuestion. Each is present (an absent record fails, CR69-WR-02) and in the 69-09 record
-form: a
-  `# ` title, a `**Source.** ` paragraph naming the orchestrator's own AskUserQuestion, one `## `
-  section with the question and options lines equal to the pinned constants, a non-empty quoted
-  selection and a free-text line, each prefix exactly once, neither the other gate's question
-  nor an agent-pick or auto-approval marker. The two are separate files, and a go/no-go record
-  without an owner record fails. The check is load-bearing over in-memory answered forms of
-  every option and seven in-memory mutations; nothing is written to disk.
+  form: a `# ` title, a `**Source.** ` paragraph naming the orchestrator's own AskUserQuestion,
+  one `## ` section with the question and options lines equal to the pinned constants, a
+  non-empty quoted selection and a free-text line, each prefix exactly once, neither the other
+  gate's question nor an agent-pick or auto-approval marker. The two are separate files, and a
+  go/no-go record without an owner record fails. The check is load-bearing over in-memory
+  answered forms of every option and seven in-memory mutations; nothing is written to disk.
 * D69-03: GATE-02 (`docs/demo3/RUN_REQUEST_RULING_RECORD.json`) is byte-identical and still
   `NO_RUN_AUTHORIZED`.
 * R69-02 / SC5: the dispatch rule's Phase 69 seam equals the ruled one-line form, and every
@@ -24,6 +23,7 @@ are read as gate records; other Phase 69 ruling files are not gate records.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import subprocess
@@ -189,14 +189,27 @@ def gate_order_problems(owner: str | None, gonogo: str | None) -> list[str]:
     return problems
 
 
-def _order_without_o3(owner: str | None, gonogo: str | None) -> list[str]:
-    """The O1/O2-only body, kept as the disarmed form for the O3 load-bearing leg."""
-    problems: list[str] = []
-    if gonogo is not None and owner is None:
-        problems.append("O1 a go/no-go record without an owner record")
-    if owner is not None and gonogo is not None and owner == gonogo:
-        problems.append("O2 the owner and go/no-go records are one text")
-    return problems
+def _order_problems_without_o3() -> object:
+    """An exec'd copy of this file's own `gate_order_problems` with only the O3 append replaced
+    by `pass` (CR71-IN-02, R72-05; the R44-113 `_applicability_bound_loosened` mechanism), the
+    disarmed form for the O3 load-bearing leg; it cannot drift from the real O1/O2 body."""
+    text = Path(__file__).read_bytes().decode("utf-8")
+    found = [
+        node
+        for node in ast.parse(text).body
+        if isinstance(node, ast.FunctionDef) and node.name == "gate_order_problems"
+    ]
+    assert len(found) == 1, len(found)
+    original = ast.get_source_segment(text, found[0])
+    assert original is not None
+    old = "problems.append(O3_PROBLEM)"
+    assert original.count(old) == 1, original.count(old)
+    source = original.replace(old, "pass")
+    assert source != original
+    namespace = dict(vars(THIS))
+    copied = compile(source, "<72-06 O3-disarmed copy>", "exec")
+    exec(copied, namespace)  # noqa: S102 -- R44-113 copy
+    return namespace["gate_order_problems"]
 
 
 def _present(path: Path) -> str | None:
@@ -343,11 +356,11 @@ def test_the_go_needs_the_approving_owner_selection_is_load_bearing(
 
     _pairs()
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(THIS, "gate_order_problems", _order_without_o3)
-        with pytest.raises(AssertionError):
+        patch.setattr(THIS, "gate_order_problems", _order_problems_without_o3())
+        with pytest.raises(AssertionError) as caught:
             _pairs()
         with capsys.disabled():
-            print("RED O3 AssertionError")
+            print(f"RED O3 {caught.type.__name__}")
     _pairs()
 
 

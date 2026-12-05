@@ -1,0 +1,34 @@
+{
+  "commit_sha": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+  "control_ids": [
+    "EMS-CTRL-009",
+    "EMS-CTRL-010",
+    "EMS-CTRL-011",
+    "EMS-CTRL-012",
+    "EMS-CTRL-013",
+    "EMS-CTRL-014",
+    "EMS-CTRL-015",
+    "EMS-CTRL-017",
+    "EMS-CTRL-018",
+    "EMS-CTRL-019",
+    "EMS-CTRL-020",
+    "EMS-CTRL-021",
+    "EMS-CTRL-022",
+    "EMS-CTRL-030",
+    "EMS-CTRL-033",
+    "EMS-CTRL-039",
+    "EMS-CTRL-042",
+    "EMS-CTRL-052",
+    "EMS-CTRL-062",
+    "EMS-CTRL-075",
+    "EMS-CTRL-079"
+  ],
+  "ems_authority_pin": {
+    "ems_commit": "1544dc19ba235d732c832d1651895550ed5a265d",
+    "authority_path": "registry/archive_assessment_applicability_authority_v2.json",
+    "authority_blob": "e8637ed0aa94f616be1edcb96edb65a4d5a6843e"
+  },
+  "profile_digest": "7f1d625ff536af50a376e72013c3907198ceb7179fdebe1b7ac2d1f9152baa9c",
+  "run_authorization_id": "RSA-V67-RISKMVP-42AA362C",
+  "target_repository": "https://github.com/oscarmackjr-twg/RiskMVP"
+}

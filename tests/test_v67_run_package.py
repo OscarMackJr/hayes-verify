@@ -33,10 +33,13 @@ from typing import Final
 
 import pytest
 import v6_closing_packet as packet46
+from jsonschema import Draft202012Validator
+from test_v66_run_package import authorization_problems, derived_schema
 
 from hayes_verify import demo3_control_collectors as collectors
 from hayes_verify import riskmvp_fetch as fetch
 from hayes_verify import run_service_entry as entry
+from hayes_verify import run_service_request as request_contract
 from hayes_verify import run_service_terminal as terminal
 
 THIS = sys.modules[__name__]
@@ -958,3 +961,133 @@ def test_the_package_states_the_working_directory_and_path_spelling() -> None:
         flat = _flat(_text(name))
         assert PATH_SPELLING_SENTENCE in flat, name
         assert CWD_SENTENCE in flat, name
+
+
+# --- RPKG-01 (D72-05, D72-06): the two drafts, each copied value proven at HEAD (plan 72-08) ---
+
+RSA_V67_ID: Final[str] = "RSA-V67-RISKMVP-42AA362C"
+RSA_V66_ID: Final[str] = "RSA-V66-RISKMVP-42AA362C"
+PROFILE_PATH = "docs/run_service/RUN_SERVICE_APPROVED_PROFILE_2_0_3.json"
+REQUEST_DRAFT: Final[str] = "RUN_REQUEST_DRAFT.json"
+AUTHORIZATION_DRAFT: Final[str] = "RUN_AUTHORIZATION_DRAFT.json"
+REQUEST_SCHEMA_PATH: Final[Path] = REPO_ROOT / "schemas" / "run_service_request.schema.json"
+AUTH_SCHEMA_PATH: Final[Path] = REPO_ROOT / "schemas" / "run_service_authorization.schema.json"
+CONTROL_COUNT: Final[int] = 21
+
+
+def _draft_bytes(name: str) -> bytes | None:
+    """The committed-or-working draft bytes, or None when the draft is absent, so a missing
+    draft is an AssertionError in the test, never a FileNotFoundError."""
+    path = PACKAGE_DIR / name
+    return path.read_bytes() if path.is_file() else None
+
+
+def _draft(name: str) -> dict:
+    data = _draft_bytes(name)
+    assert data is not None, f"{name} is missing"
+    return json.loads(data.decode("utf-8"))
+
+
+def _v66_draft(name: str) -> dict:
+    return json.loads(_v66_text(name))
+
+
+def _schema(path: Path) -> dict:
+    return json.loads(path.read_bytes().decode("utf-8"))
+
+
+def _profile_blob() -> bytes:
+    return packet46.blob_at(REPO_ROOT, "HEAD", PROFILE_PATH)
+
+
+def request_proof_problems(request: dict, profile_blob: bytes) -> list[str]:
+    """Each copied request value that no longer matches the code at HEAD (D72-06), one problem
+    per clause. A value that fails is a STOP for the developer, never a silent update."""
+    problems = []
+    digest = request.get("profile_digest")
+    if digest != hashlib.sha256(profile_blob).hexdigest():
+        problems.append("profile_digest is not the sha256 of the HEAD profile blob")
+    if digest != request_contract.APPROVED_PROFILE_DIGEST:
+        problems.append("profile_digest is not APPROVED_PROFILE_DIGEST")
+    pin = request.get("ems_authority_pin")
+    pin = pin if isinstance(pin, dict) else {}
+    pin_values = (pin.get("ems_commit"), pin.get("authority_path"), pin.get("authority_blob"))
+    if pin_values != tuple(request_contract.EMS_PIN_2_0_3):
+        problems.append("ems_authority_pin is not EMS_PIN_2_0_3")
+    ids = request.get("control_ids")
+    if not isinstance(ids, list) or len(ids) != CONTROL_COUNT:
+        problems.append(f"control_ids are not {CONTROL_COUNT}")
+    if ids != list(request_contract.APPROVED_CONTROL_IDS):
+        problems.append("control_ids are not APPROVED_CONTROL_IDS")
+    if request.get("commit_sha") != fetch.COMMIT_SHA:
+        problems.append("commit_sha is not the fetch's COMMIT_SHA")
+    if request.get("target_repository") != _v66_draft(REQUEST_DRAFT)["target_repository"]:
+        problems.append("target_repository is not the v66 target")
+    if request.get("run_authorization_id") != RSA_V67_ID:
+        problems.append("run_authorization_id is not the v6.7 id")
+    errors = list(Draft202012Validator(_schema(REQUEST_SCHEMA_PATH)).iter_errors(request))
+    if errors:
+        problems.append(f"schema errors: {[error.message for error in errors]}")
+    if request_contract.check_request(request) is not None:
+        problems.append("check_request refuses the request")
+    if request_contract.check_profile_and_control_set(request) is not None:
+        problems.append("check_profile_and_control_set refuses the request")
+    return problems
+
+
+def _assert_request_proved(request: dict, profile_blob: bytes) -> None:
+    assert request_proof_problems(request, profile_blob) == []
+
+
+def _one_hex_off(digest: str) -> str:
+    return digest[:-1] + ("0" if digest[-1] != "0" else "1")
+
+
+def test_the_v67_request_draft_is_proven_against_head() -> None:
+    request = _draft(REQUEST_DRAFT)
+    _assert_request_proved(request, _profile_blob())
+    assert RSA_V67_ID == entry.V67_RUN_AUTHORIZATION_ID
+    v66 = _v66_draft(REQUEST_DRAFT)
+    assert v66["run_authorization_id"] == RSA_V66_ID
+    assert request == {**v66, "run_authorization_id": RSA_V67_ID}
+    v66_bytes = _v66_text(REQUEST_DRAFT).encode("utf-8")
+    assert v66_bytes.count(RSA_V66_ID.encode()) == 1
+    assert _draft_bytes(REQUEST_DRAFT) == v66_bytes.replace(
+        RSA_V66_ID.encode(), RSA_V67_ID.encode()
+    )
+
+
+def test_the_v67_authorization_draft_validates_under_the_derived_schema_only() -> None:
+    authorization = _draft(AUTHORIZATION_DRAFT)
+    original = _schema(AUTH_SCHEMA_PATH)
+    assert authorization_problems(authorization, original) == []
+    assert Draft202012Validator(derived_schema(original)).is_valid(authorization)
+    for name in WINDOW_NAMES:
+        assert name not in authorization, name
+    v66 = _v66_draft(AUTHORIZATION_DRAFT)
+    assert v66["authorization_id"] == RSA_V66_ID
+    assert authorization == {**v66, "authorization_id": RSA_V67_ID}
+    v66_bytes = _v66_text(AUTHORIZATION_DRAFT).encode("utf-8")
+    assert _draft_bytes(AUTHORIZATION_DRAFT) == v66_bytes.replace(
+        RSA_V66_ID.encode(), RSA_V67_ID.encode()
+    )
+
+
+def test_the_request_proof_is_load_bearing(capsys) -> None:
+    request = _draft(REQUEST_DRAFT)
+    blob = _profile_blob()
+    _assert_request_proved(request, blob)
+    pin = dict(request["ems_authority_pin"])
+    pin["ems_commit"] = "f" * 40
+    plants = (
+        ("digest", {**request, "profile_digest": _one_hex_off(request["profile_digest"])}),
+        ("control_ids", {**request, "control_ids": request["control_ids"][:20]}),
+        ("ems_commit", {**request, "ems_authority_pin": pin}),
+    )
+    for plant, planted in plants:
+        assert request_proof_problems(planted, blob) != [], plant
+        with pytest.raises(AssertionError) as caught:
+            _assert_request_proved(planted, blob)
+        with capsys.disabled():
+            print(f"\nRED request_proof_{plant} {type(caught.value).__name__}")
+    _assert_request_proved(request, blob)

@@ -433,3 +433,93 @@ it closed."
 is caused only by the pre-existing Wave 2D working-tree edits under scripts/ (no commit since 262a85abba touches
 scripts/ or schemas/), so it was not a STOP. 72-03's subset cross-check (agent pick) was judged by the reviewer not
 to weaken the sweep; its side effect is CR72-IN-07.
+
+## R72-E14 .. R72-E21 -- gap-plan rulings for 72-11/72-12 (first drafts uncommitted)
+
+**Why asked.** The first 72-11 draft (sha256 9228e7f5...) measured a STOP and open questions A-G; the first 72-12
+draft (9513dacd...) raised P2, P5, P6. Asked by the orchestrator through its own AskUserQuestion on 2026-12-05, in
+two calls, under the developer's 'continue unattended using recommendations' (rulings and STOPs are still asked).
+R72-E15 narrows R72-E3: the own-root checks apply to the v6.7 id only. R72-E14 returns 72-11 to the planner. Each
+ruling covers only what its question named.
+
+### R72-E14 -- Seal sites (72-11 STOP)
+
+**Question (verbatim):** "STOP from the 72-11 gap plan (CR72-CR-01 and WR-01 fixes). Sealing the run BLOCKED at the consumption point adds new _seal call sites in _run_opened. Measured on a scratch copy, that turns 13 tests red in tests/test_run_service_crash_matrix.py (outside the seam, and a regen byte-pin candidate): the seal-site pins, EXPECTED_SEAL_CALL_SITES and the seal-plant legs. It also turns 1 entry-gate test red (test_the_coded_seal_placement_rule_is_load_bearing). Neither R72-E2 nor R72-E4 named these. How should 72-11 proceed?"
+
+**Options offered, in order:**
+- `Redesign via pinned site (Rec.)` -- "Route both new BLOCKED outcomes through an already-pinned seal site (the R44-06 ledger-race branch), so no seal-site pin changes. 72-11 goes back to the planner and is re-measured; any remaining red outside the seam is a new STOP."
+- `Amend seam + regen ruling` -- "Keep the new seal sites; add the crash-matrix file to the Phase 72 seam and edit its 13 pinned nodes plus the entry gate through a regen byte-pin ruling."
+- `Drop the seal (fail open)` -- "Refuse with an envelope instead of sealing: no new seal site, but the run stays unsealed (WR-01's defect remains for that path)."
+
+**Option selected (verbatim):** "Redesign via pinned site (Rec.)"
+
+### R72-E15 -- Own-root scope (R72-E3 hazard)
+
+**Question (verbatim):** "Design hazard in R72-E3 (CR72-CR-02) as written. The run service would refuse ANY new start when the v6.7 record or a close marker exists under its OWN repository root, for every authorization id. Once the real record exists (Phase 74), or the v6.7 audit file exists at the close (it stays archived under .planning/milestones/ forever), every run-service test that starts a run on a temp root would be refused. That is most of the suite, much of it outside the seam, and it would stay red in all later milestones. How should the own-root checks be scoped?"
+
+**Options offered, in order:**
+- `v6.7 id only (Recommended)` -- "The own-root record/close-marker/.planning checks apply only when run_authorization_id is RSA-V67-RISKMVP-42AA362C (matching R72-E1's narrowing). The argument-root refusals stay for every id. Tests and later milestones are unaffected by the real record."
+- `Every id, tests inject` -- "Keep R72-E3 as written; every run-service test that starts a run must inject the own root in memory (large out-of-seam edit, needs a seam amendment)."
+- `Every id, accept reds` -- "Keep it as written and accept that the suite turns red once the record or close marker exists."
+
+**Option selected (verbatim):** "v6.7 id only (Recommended)"
+
+### R72-E16 -- Own-root source
+
+**Question (verbatim):** "R72-E3 said to derive the run service's own root 'from the module location, as the fetch does'. In the entry, __file__ fails test_the_new_modules_discover_nothing_from_file_cwd_or_environment, and resolve() breaks the D43-15 location pins (15 sites, 8 pairs). The store forbids __file__ as well. The 72-11 plan instead reads the existing aa4_run_record_sink.REPOSITORY_ROOT, which is already one of the 15 measured sites. Its only gate edit is adding one name to ENTRY_FIRST_PARTY in tests/test_run_service_entry_gates.py, which is in the seam. Accept this source and pin edit?"
+
+**Options offered, in order:**
+- `Use sink REPOSITORY_ROOT (Rec.)` -- "Read aa4_run_record_sink.REPOSITORY_ROOT at call time; add that module to ENTRY_FIRST_PARTY (one in-seam pin edit)."
+- `Ask for another design` -- "Return 72-11 to the planner for a different own-root source with no gate edit."
+
+**Option selected (verbatim):** "Use sink REPOSITORY_ROOT (Rec.)"
+
+### R72-E17 -- Seal code
+
+**Question (verbatim):** "R72-E2 said a resumed, unconsumed run is 'sealed BLOCKED (SVC_AUTHORIZATION_EXPIRED)' after the close. But a BLOCKED reason code must be in run_service_terminal.STATE_OF_CODE, which is outside the seam. The 72-11 plan instead seals with reason SVC_RESUME_AUTHORIZATION_REFUSED and cause SVC_AUTHORIZATION_EXPIRED. That is the same shape a resume refused for an expired authorization window already produces. Accept this shape?"
+
+**Options offered, in order:**
+- `Reason/cause shape (Rec.)` -- "Seal reason SVC_RESUME_AUTHORIZATION_REFUSED, cause SVC_AUTHORIZATION_EXPIRED; no change to run_service_terminal."
+- `Add to STATE_OF_CODE` -- "Make SVC_AUTHORIZATION_EXPIRED a BLOCKED reason in run_service_terminal (outside the seam; seam amendment)."
+
+**Option selected (verbatim):** "Reason/cause shape (Rec.)"
+
+### R72-E18 -- Consumption-point checks
+
+**Question (verbatim):** "72-11 also applies the v6.7 pin, the own-.planning check and the both-roots close-marker check at the consumption point, so a resumed v6.7 run started under another root cannot write its record elsewhere. Following your 'v6.7 id only' scoping, these consumption-point own-root checks would apply only to the v6.7 id; the argument-root close-marker check at consumption (R72-E2) stays for every id. Is that within R72-E2/E3, or should it be dropped?"
+
+**Options offered, in order:**
+- `Include, v6.7 id only (Rec.)` -- "Apply the own-root pin and own-root marker/.planning checks at the consumption point for the v6.7 id only; the argument-root close-marker check at consumption for every id."
+- `New starts only` -- "Keep own-root checks at the new-start refusal only; the consumption point checks only the argument-root close marker (R72-E2)."
+
+**Option selected (verbatim):** "Include, v6.7 id only (Rec.)"
+
+### R72-E19 -- WR-03 git listing
+
+**Question (verbatim):** "72-12's fix for CR72-WR-03 needs a git file listing (git ls-files --others) inside tests/test_demo1a_profile_boundaries.py. Because that file names demo1b_run, the v4.1 sweep's rule (l) bans subprocess in it. The plan routes the call through the existing helper v6_closing_packet._git_out instead, as tests/test_v61_closing_packet.py already does. Is calling git through that helper acceptable here?"
+
+**Options offered, in order:**
+- `Use _git_out helper (Rec.)` -- "Call the existing helper (precedent in test_v61_closing_packet); rule (l) is unchanged and still passes."
+- `Pass listing as parameter` -- "The real-tree check takes the untracked listing from a fixture defined in a file not under rule (l); more plumbing, no helper call in the boundaries file."
+
+**Option selected (verbatim):** "Use _git_out helper (Rec.)"
+
+### R72-E20 -- WR-03 scope
+
+**Question (verbatim):** "R72-E4 said WR-03 'applies the check to untracked src/hayes_verify only'. 72-12 limits it to top-level src/hayes_verify/*.py, which is the scope of the F8a routing sweep itself (_MODULE_DIR). Today that is 1 untracked module; 10 more untracked entries sit under evaluator_families/ and would be excluded. Top-level only, or include subpackages?"
+
+**Options offered, in order:**
+- `Top-level only (Rec.)` -- "Match the F8a sweep's own module scope; subpackages are not routed by that sweep."
+- `Include subpackages` -- "Also scan the untracked evaluator_families/ entries."
+
+**Option selected (verbatim):** "Top-level only (Rec.)"
+
+### R72-E21 -- Docs for the new codes
+
+**Question (verbatim):** "The gap plans add new refusal codes: FETCH_REPOSITORY_ROOT_REFUSED (fetch, exit 3), plus SVC_REPOSITORY_ROOT_NOT_OWN and SVC_OWN_ROOT_NOT_A_REPOSITORY (run service). The run service also gets the own-root binding for the v6.7 id and the BLOCKED seal at consumption. RUN_PACKAGE.md and WALKTHROUGH.md name refusal codes but none of these, and R72-E10/E3 named no document. Should 72-12 document them?"
+
+**Options offered, in order:**
+- `Document in 72-12 (Rec.)` -- "72-12 adds the new codes, the v6.7 own-root binding and the consumption-point seal to RUN_PACKAGE.md and WALKTHROUGH.md, with pinned statements in test_v67_run_package.py."
+- `Leave docs as they are` -- "Code-only; fix the wording at Phase 73's adoption."
+
+**Option selected (verbatim):** "Document in 72-12 (Rec.)"

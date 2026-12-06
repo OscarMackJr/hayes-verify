@@ -91,7 +91,7 @@ All windows are local time (EST), 2026-12-05.
 | 5 | 21:36:43 .. 22:04:26 | 1 | `1 failed, 1310 passed in 1662.01s (0:27:42)` | `read ok events 0` |
 | 6 | 22:04:43 .. 23:00:32 | 1 | `3 failed, 3642 passed, 1 skipped in 3347.65s (0:55:47)` | `read ok events 0` |
 
-- Counted total: 20 failed / 9692 passed / 1 skipped = 9713 nodes, in 13473.34 s.
+- Counted total: 11 failed / 9701 passed / 1 skipped = 9713 nodes, in 13473.34 s. (Corrected at the Phase 72 close per 72-VERIFICATION.md W-1; the committed figure read 20 failed / 9692 passed.)
 - Each KP file holds exactly one `read ok events` line. Every `.err` file is empty.
 
 ## Shard 3 overrun and the machine-wide slowdown

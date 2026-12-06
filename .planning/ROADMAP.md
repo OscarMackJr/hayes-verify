@@ -530,6 +530,10 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [ ] **Phase 74: The One Run & Records -- Developer Run, Consumption and Outcome** - The developer runs the fetch
   and then the run service once each with `!`, holding the credential; the consumption record and an outcome
   record citing the sealed, unpromoted local package close the milestone (RRUN-01, RREC-02)
+- [ ] **Phase 74.1: Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED)** - The
+  fetch selects the workflow blob the S033/S039/S042 slots need when the tree at 42aa362c lists two, under
+  a developer ruling amending R68-04 and a fixture leg with two workflow blobs; nothing is fetched or run,
+  the authorization stays unconsumed, and 74-02 then resumes with a fresh D74-02 binding (RRUN-01, enabling)
 
 ## Phase Details
 
@@ -3436,9 +3440,38 @@ and the consumption record (RREC-02). The authorization is consumed by the first
      occurs, as the phase record, `git log` and the single consumption record show.
 **Plans**: 3 plans (D74-07: prep / sitting / records); short route R-SR-S1: no research, pattern map or review; plan-checker round 1 ISSUES (0 blockers, 8 warnings, 5 info), W1-W8 + I1-I3/I5 revised by the planner as agent picks (detached launch so a `!` timeout cannot orphan the run; Git Bash and PowerShell 7 forms, chosen by a probe at the sitting), no second round (no blocker); 33 threat rows audited every-row, 0 problems
 Plans:
-- [ ] 74-01-PLAN.md -- prep: C:/temp/v67-run/{retained-parent,store,inputs}, draft copies, both prepared line forms + wrappers + preflight_check.py (sha256 in 74-PREP.md), fixture preflight; starts neither command (RRUN-01)
+- [x] 74-01-PLAN.md -- prep: C:/temp/v67-run/{retained-parent,store,inputs}, draft copies, both prepared line forms + wrappers + preflight_check.py (sha256 in 74-PREP.md), fixture preflight; starts neither command (RRUN-01)
 - [ ] 74-02-PLAN.md -- the sitting: shell + detachment probes, D74-02 binding, developer `!` fetch then `!` run, D74-03/D74-04 branches, orchestrator-only checkpoints (RRUN-01)
 - [ ] 74-03-PLAN.md -- records: consumption record committed alone, 74-OUTCOME.md + tests/test_v67_outcome_record.py, phase record with both logs, RRUN-01/RREC-02 ticked by hand, no close marker (RRUN-01, RREC-02)
+
+### Phase 74.1: Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED)
+**Goal**: Let the fetch retain the RiskMVP tree as it really is at
+`42aa362c76980a934fbaa470e603b48c7ef4b0b7`. Fetch attempt 4 of the 74-02 sitting reached the target
+and refused `FETCH_WORKFLOW_BLOB_COUNT` (`2 workflow blobs`): `workflow_blob_sha`
+(src/hayes_verify/riskmvp_fetch.py:545-561) requires exactly one `.github/workflows/*.ya?ml` blob (R68-04,
+"zero or several is a refusal"), and the synthetic fixture carries one, so no fixture test could see it.
+The phase amends R68-04 by a developer ruling so that the blob (or blobs) the S033, S039 and S042 workflow
+slots need is selected by a ruled rule, proven by a fixture leg with two workflow blobs. Nothing is fetched
+or run in the phase; the v6.7 authorization stays unconsumed and Phase 74 resumes 74-02 afterwards with a
+fresh D74-02 binding at the new HEAD (the next fetch is `attempt 5`).
+Inserted by the developer's ruling "Pause for a fix phase (agent rec.)" on 2026-12-06
+(74-CHECKPOINT-FETCH-REPEAT-4.md, c63cfc99df). That ruling covers only the pause and the insertion; how
+R68-04 is amended is ruled in this phase's own discussion.
+**Depends on**: Phase 74 plan 74-01 and the paused 74-02 sitting (c63cfc99df); Phase 74 resumes after it
+**Requirements**: RRUN-01 (enabling fix; no new requirement id unless one is ruled at discuss-phase)
+**Success Criteria** (drafted from the ruled option text, to be confirmed at discuss-phase; checkable by
+fixture test, code inspection, or written record):
+  1. `## Seam -- Phase 74.1` in `.planning/v6.7-DISPATCH-RULE.md` names every file the phase edits, recorded
+     and checked before any source edit (RGOV-01).
+  2. The R68-04 amendment is a developer ruling recorded verbatim; the fetch selects the workflow blob by the
+     ruled rule and still refuses zero matches and any case the ruling leaves ambiguous, before any blob is
+     requested.
+  3. A fixture leg whose tree lists two workflow blobs retains the set under the ruled rule, and a
+     load-bearing leg shows the one-blob rule refuses it; no existing test changes outcome unless a 74.1
+     plan names it.
+  4. No fetch, run, network access, push, merge, dispatch or activation occurs in the phase; no agent reads
+     the target; `.planning/v6.7-RISKMVP-CONSUMPTION.json` stays absent.
+**Plans**: TBD (/gsd-discuss-phase 74.1, then /gsd-plan-phase 74.1)
 
 ## Progress
 
@@ -3522,7 +3555,8 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 11/11 | Complete | 2026-12-04 |
 | 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 10/10 | Complete | 2026-12-05 |
 | 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 2/2 | Complete | 2026-12-06 |
-| 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/3 | Planned | - |
+| 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 1/3 | Paused at 74-02 (fix in 74.1) | - |
+| 74.1. Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED) | v6.7 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

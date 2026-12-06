@@ -3412,7 +3412,10 @@ CLAUDE.md after the 8091-B base, append-only (RAMD-01); then the go/no-go (RGATE
      record states whether a run is permitted, and a No-Go ends the milestone without a run (RGATE-03).
   4. No fetch, run, network access, push, merge, dispatch or activation occurs in the phase, as the phase
      record and the absence of a v6.7 consumption record show. Targeted tests run at phase end.
-**Plans**: TBD
+**Plans**: 2 plans (D73-03: one sitting, two plans); plan-time rulings R73-P1 (reword 2 places) and R73-P2 (seam) 53244072b8; plan-checker round 1 ISSUES (2 blockers, 6 warnings), round 2 ISSUES (1 blocker, a grep anchor, fixed line-neutrally by the orchestrator; R-SR-S1 allows no third round); 29 threat rows audited every-row
+Plans:
+- [ ] 73-01-PLAN.md -- gate packet (D73-04), RGATE-01..03 texts and derived amendment bound into tests/test_v67_gate_records.py, every branch rehearsed in memory; no record path (RGATE-01..03, RAMD-01)
+- [ ] 73-02-PLAN.md -- the sitting: RGATE-01, RGATE-02, CLAUDE.md append + RAMD-01 pin, RGATE-03, each committed alone; phase-end targeted tests (RGATE-01..03, RAMD-01)
 
 ### Phase 74: The One Run & Records -- Developer Run, Consumption and Outcome
 **Goal**: Under the appended amendment and a recorded Go, the developer runs the agent-prepared fetch command and
@@ -3514,7 +3517,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 70. Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check | v6.7 | 4/4 | Complete | 2026-12-04 |
 | 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 11/11 | Complete | 2026-12-04 |
 | 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 10/10 | Complete | 2026-12-05 |
-| 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 0/TBD | Not started | - |
+| 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 0/2 | Planned | - |
 | 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

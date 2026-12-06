@@ -146,3 +146,34 @@ forbids stays forbidden, including any second run.
 `! <command>`, supplying the read-only credential in the developer's own environment. No agent holds
 the credential or starts the run, and no run starts before the blocking go/no-go checkpoint is
 performed by the developer. Until then every v4.1 phase is fixture-only, as § Scope requires.
+
+## v6.7 scope amendment -- one-run acceptance of RiskMVP at 42aa362c
+
+Appended in Phase 73 of milestone v6.7, in the gate sitting of 2026-12-06, per the developer's
+RGATE-02 ruling "Adopt as shown" (`73-CHECKPOINT-WORDING.md` in
+`.planning/phases/73-gates-amendment-owner-approval-wording-append-go-no-go/`), after the owner
+approval recorded in `73-CHECKPOINT-OWNER.md` there (RGATE-01, asked again under the v6.6 close
+ruling C8). It is appended after the committed 8091-byte base of this file, sha256
+`0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2`; no byte of that base is
+edited. It applies to milestone v6.7 only. § Scope above is not edited; it stands for every other
+milestone, and for v6.7 in everything this amendment does not permit. No run starts under it
+before the developer's go/no-go (RGATE-03) is recorded as Go.
+
+**Permitted, exactly once.** One run against `https://github.com/oscarmackjr-twg/RiskMVP` at
+`42aa362c76980a934fbaa470e603b48c7ef4b0b7`, owner approval evidenced by the statement "Developer is the sole owner and committer; approval is the RGATE-01 ruling recorded in 73-CHECKPOINT-OWNER.md, dated 2026-12-06.",
+under the 2.0.3 approved profile (digest
+`7f1d625ff536af50a376e72013c3907198ceb7179fdebe1b7ac2d1f9152baa9c`, 21 controls) and the run
+authorization "RSA-V67-RISKMVP-42AA362C". Read-only GitHub API access to that repository only,
+by the fetch command of `docs/v67_run_package/RUN_PACKAGE.md`. One local run store under the
+developer's chosen absolute store root, separate from the retained-set parent.
+
+**Bounds.** No push, merge, workflow dispatch, binding activation, evidence promotion or target
+mutation. The authorization is consumed by the first run started under it, whatever its outcome, and
+expires at the close of milestone v6.7, used or not. The first run start under this authorization
+writes the consumption record `.planning/v6.7-RISKMVP-CONSUMPTION.json`; once it exists no new run
+starts and the fetch refuses. Everything else § Scope forbids stays forbidden, including any
+second run.
+
+**Who starts it.** The developer runs the agent-prepared commands with `! <command>`, supplying the
+read-only credential in the developer's own environment. No agent holds the credential or starts
+the run, and no run starts before the blocking go/no-go checkpoint is performed by the developer.

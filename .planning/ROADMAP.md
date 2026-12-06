@@ -530,7 +530,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [ ] **Phase 74: The One Run & Records -- Developer Run, Consumption and Outcome** - The developer runs the fetch
   and then the run service once each with `!`, holding the credential; the consumption record and an outcome
   record citing the sealed, unpromoted local package close the milestone (RRUN-01, RREC-02)
-- [ ] **Phase 74.1: Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED)** - The
+- [x] **Phase 74.1: Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED)** - The
   fetch selects the workflow blob the S033/S039/S042 slots need when the tree at 42aa362c lists two, under
   a developer ruling amending R68-04 and a fixture leg with two workflow blobs; nothing is fetched or run,
   the authorization stays unconsumed, and 74-02 then resumes with a fresh D74-02 binding (RRUN-01, enabling)
@@ -3471,7 +3471,7 @@ fixture test, code inspection, or written record):
      plan names it.
   4. No fetch, run, network access, push, merge, dispatch or activation occurs in the phase; no agent reads
      the target; `.planning/v6.7-RISKMVP-CONSUMPTION.json` stays absent.
-**Plans**: TBD (/gsd-discuss-phase 74.1, then /gsd-plan-phase 74.1)
+**Plans**: 1/1 plans complete (74.1-01; verified 4/4 e5434b1f02, 2026-12-06)
 
 ## Progress
 
@@ -3555,8 +3555,8 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 11/11 | Complete | 2026-12-04 |
 | 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 10/10 | Complete | 2026-12-05 |
 | 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 2/2 | Complete | 2026-12-06 |
-| 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 1/3 | Paused at 74-02 (fix in 74.1) | - |
-| 74.1. Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED) | v6.7 | 0/TBD | Not started | - |
+| 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 1/3 | Paused at 74-02; resumes with a fresh D74-02 binding (74.1 complete) | - |
+| 74.1. Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED) | v6.7 | 1/1 | Complete | 2026-12-06 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

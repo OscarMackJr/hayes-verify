@@ -1005,3 +1005,90 @@ def test_the_adopted_wording_is_the_proposed_template_bound() -> None:
     record = WORDING73_PATH.relative_to(REPO_ROOT).as_posix()
     text = packet46.blob_at(REPO_ROOT, "HEAD", record).decode("utf-8")
     assert wording_block(text) == bind_gate_date(AMENDMENT_TEMPLATE, ADOPTED_GATE_DATE)
+
+
+# --- the committed sitting (73-02 Task 5, D71-04, RDEBT-01) --------------------------------------
+
+ROUND73_PATHS: Final[tuple[Path, ...]] = (
+    PH73 / "73-CHECKPOINT-WORDING-ROUND1.md",
+    PH73 / "73-CHECKPOINT-WORDING-ROUND2.md",
+)
+BASE_LENGTH: Final[int] = 8091
+
+
+def _head_record(path: Path) -> str | None:
+    """The HEAD blob of `path`, decoded as UTF-8, or None when the path is absent at HEAD."""
+    relative = path.relative_to(REPO_ROOT).as_posix()
+    head = packet46.head_commit(REPO_ROOT)
+    code, _out = packet46._run_git(str(REPO_ROOT), "cat-file", "-e", f"{head}:{relative}")
+    if code != 0:
+        return None
+    return packet46.blob_at(REPO_ROOT, "HEAD", relative).decode("utf-8")
+
+
+def _committed_sitting() -> tuple[str | None, str | None, str | None, bytes, bytes, str | None]:
+    """The sitting args as committed: the three records, HEAD CLAUDE.md, the base, the append."""
+    head_claude = packet46.blob_at(REPO_ROOT, "HEAD", "CLAUDE.md")
+    append_commit = None
+    if len(head_claude) > BASE_LENGTH:
+        code, out = packet46._run_git(str(REPO_ROOT), "log", "-1", "--format=%H", "--", "CLAUDE.md")
+        assert code == 0
+        append_commit = out.decode("ascii").strip()
+    return (
+        _head_record(OWNER73_PATH),
+        _head_record(WORDING73_PATH),
+        _head_record(GONOGO73_PATH),
+        head_claude,
+        swap_blob(),
+        append_commit,
+    )
+
+
+def _codes(problems: list[str]) -> list[str]:
+    return [problem.split(" ")[0] for problem in problems]
+
+
+def test_the_committed_v67_gate_records_hold_one_sitting() -> None:
+    owner, wording, gonogo, head_claude, base, append_commit = _committed_sitting()
+    assert owner is not None
+    if append_commit is None:
+        assert gonogo is None
+        assert rgate_sitting_problems(owner, wording, gonogo, head_claude, base) == []
+    else:
+        assert (
+            rgate_sitting_problems(owner, wording, gonogo, head_claude, base, append_commit) == []
+        )
+
+
+def test_each_committed_wording_round_is_well_formed() -> None:
+    for path in ROUND73_PATHS:
+        text = _head_record(path)
+        if text is None:
+            continue
+        assert rgate_record_problems("RGATE-02", text) == [], path.name
+        assert _selected(text) not in _labels(RGATE_OPTIONS["RGATE-02"]), path.name
+
+
+def test_the_committed_sitting_fails_without_its_owner_record() -> None:
+    """RDEBT-01, in memory only: no file is deleted or edited."""
+    owner, wording, gonogo, head_claude, base, append_commit = _committed_sitting()
+    assert owner is not None
+    commit = append_commit or REHEARSAL_APPEND_COMMIT
+    absent = rgate_sitting_problems(None, wording, gonogo, head_claude, base, commit)
+    assert "P0" in _codes(absent)
+    selected_line = f'{S_PREFIX}"{_selected(owner)}"'
+    assert owner.count(selected_line) == 1
+    declined = owner.replace(selected_line, f'{S_PREFIX}"Do not approve"')
+    found = _codes(rgate_sitting_problems(declined, wording, gonogo, head_claude, base, commit))
+    if _is_go(gonogo):
+        assert "R2" in found, found
+    elif wording is not None or gonogo is not None:
+        assert "S1" in found, found
+    elif head_claude != base:
+        assert "S2" in found, found
+    if gonogo is not None:
+        asked_line = _first(gonogo.split("\n"), ASKED_AFTER_PREFIX)
+        assert asked_line is not None
+        early = gonogo.replace(asked_line, f"{ASKED_AFTER_PREFIX}{OTHER_COMMIT}")
+        found = _codes(rgate_sitting_problems(owner, wording, early, head_claude, base, commit))
+        assert "R4" in found, found

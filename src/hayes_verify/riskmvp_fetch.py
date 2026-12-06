@@ -20,10 +20,11 @@ is built, and before the token is read. The fetch may only narrow that allowlist
 it (D68-02).
 
 Output (R68-03, R68-04, D68-10, D68-11). The six reads of the ruled order (the repository, the
-commit, the tree, and the one workflow blob three times, once per workflow slot) are retained
-under a temp sibling `<out>.partial`, with the index and the materialised manifest in the exact
-layout the run service's retained-set verifier accepts; one rename then moves the complete set
-to `--out`. An existing `--out` is refused, and on any refusal the temp sibling is removed, the
+commit, the tree, and the one workflow blob, the one at `.github/workflows/ci.yml` (D74.1-01),
+three times, once per workflow slot) are retained under a temp sibling `<out>.partial`, with the
+index and the materialised manifest in the exact layout the run service's retained-set verifier
+accepts; one rename then moves the complete set to `--out`. An existing `--out` is refused, and
+on any refusal the temp sibling is removed, the
 removal retried over the rename waits (D70-03); if it is still present the refusal's detail
 names it (`leftover <path>`), and a later fetch refuses it with `temp sibling exists: <path>`
 (D70-04). Success prints `retained_set_directory: <out>` and
@@ -112,6 +113,9 @@ ORIGIN_RETAINED: Final[str] = "RETAINED_GITHUB_RESPONSE"
 ORIGIN_FIXTURE: Final[str] = "FIXTURE_SUPPLIED"
 RETAINED_SOURCE_PREFIX: Final[str] = "fixture:retained/"
 WORKFLOW_PATH_PATTERN: Final[str] = "\\.github/workflows/[^/]+\\.ya?ml"
+# D74.1-01 (74.1-DISCUSSION-LOG.md, "ci.yml by exact path") amends R68-04: the one blob at this
+# exact path serves all three slots; other workflow files are ignored.
+WORKFLOW_BLOB_PATH: Final[str] = ".github/workflows/ci.yml"
 
 # Response number, workflow slot, evidence record id (R45 Q4): the ci.yml blob serves each slot.
 BINDINGS: Final[tuple[tuple[str, str, str], ...]] = (
@@ -543,8 +547,9 @@ def read_blob(fetch: Fetch, *, blob_sha: str) -> Read:
 
 
 def workflow_blob_sha(tree_value: dict) -> str:
-    """The sha of the one workflow blob the tree lists; zero or several is a refusal (R68-04),
-    raised before any blob is requested."""
+    """The sha of the one blob at `WORKFLOW_BLOB_PATH`; zero or several such entries is a
+    refusal raised before any blob is requested (R68-04 as amended by D74.1-01). Other workflow
+    files are ignored."""
     entries = tree_value.get("tree") if isinstance(tree_value, dict) else None
     found = [
         entry["sha"]
@@ -554,10 +559,12 @@ def workflow_blob_sha(tree_value: dict) -> str:
         and isinstance(entry.get("sha"), str)
         and _FULL_SHA_RE.fullmatch(entry["sha"])
         and isinstance(entry.get("path"), str)
-        and re.fullmatch(WORKFLOW_PATH_PATTERN, entry["path"])
+        and entry["path"] == WORKFLOW_BLOB_PATH
     ]
     if len(found) != 1:
-        raise FetchRefusedError(FETCH_WORKFLOW_BLOB_COUNT, detail=f"{len(found)} workflow blobs")
+        raise FetchRefusedError(
+            FETCH_WORKFLOW_BLOB_COUNT, detail=f"{len(found)} blobs at {WORKFLOW_BLOB_PATH}"
+        )
     return found[0]
 
 

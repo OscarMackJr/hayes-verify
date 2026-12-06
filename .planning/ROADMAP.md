@@ -520,7 +520,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
   items are each fixed with a named test or edit, and any item that would leave the seam or touch a byte-pinned
   file is ruled by the developer one at a time (RDEBT-01, RDEBT-02, RDEBT-03); the Phase 70 review debt
   CR70-WR-01..04/IN-01..07 is folded in by D71-01 (RDEBT-04)
-- [ ] **Phase 72: Amended Package, Second-Run Refusal & Full Suite** - The run package is amended for the C8
+- [x] **Phase 72: Amended Package, Second-Run Refusal & Full Suite** - The run package is amended for the C8
   fixes with no slot filled, a check refuses any fetch or run start once a v6.7 consumption record exists, and
   the full governed suite runs once against the v6.6 final suite before any gate (RPKG-01, RREC-01, RREG-01)
 - [ ] **Phase 73: Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go** - The developer approves the
@@ -3380,18 +3380,18 @@ package amendment in place, the full governed six-shard suite runs once before a
      `git log` order shows (RREG-01).
   4. A written record compares the run with the v6.6 final suite; every outcome change is named by a v6.7 plan
      or ruled per test by the developer, verbatim. No network access occurs.
-**Plans**: 10 plans (planned at 105107e604, 10 strictly sequential waves; code review and any gap fixes run between 72-08 and 72-09 per D72-11); research 476f0f1c5c; plan-time rulings R72-01..10 6909fdb184 and R72-06a 001a37e344 (72-PLAN-RULINGS.md); seam appended 6909fdb184; validation 5fe88b5384; plan-checker round 1 PASS (0 blockers, 4 warnings, revised), round 2 PASS; 67 threat rows audited every-row
+**Plans**: 10 plans (planned at 105107e604, 10 strictly sequential waves; code review and any gap fixes run between 72-08 and 72-09 per D72-11); research 476f0f1c5c; plan-time rulings R72-01..10 6909fdb184 and R72-06a 001a37e344 (72-PLAN-RULINGS.md); seam appended 6909fdb184; validation 5fe88b5384; plan-checker round 1 PASS (0 blockers, 4 warnings, revised), round 2 PASS; 67 threat rows audited every-row; executed 2026-12-05 (72-01..72-10; gap drafts 72-11/72-12 withdrawn unexecuted by R-SR-S3, 95c5c40200), suite CLASS72 FINDINGS 3 = the 3 GONE renames (72-COMPARE.md 24e1d1722c, W-1 corrected 7b4fc6b12a), verified passed 4/4 4c6fa8de5d; review 72-REVIEW.md 665129393b: CR72-CR-01/02 accepted (R-SR-S2), CR72-WR-01..04/IN-01..08 carried to the post-demo cleanup milestone (R-SR-S3); shard-3 reshard carried (R72-E23); execute-time rulings R72-E1..E23 (72-PLAN-RULINGS.md), short route R-SR-S1..S4 5219f1f4b5
 Plans:
-- [ ] 72-01-PLAN.md -- measure the RREC-01 repo-record write on a scratch copy first; VERDICT PROCEED/STOP (RREC-01)
-- [ ] 72-02-PLAN.md -- run side: store check + exclusive publish, new-start refusal (R72-03), write at D44-02, legs (RREC-01)
-- [ ] 72-03-PLAN.md -- fetch refusal (D72-03/04), fixture redirect, v6.7 real-record sweep (RREC-01)
-- [ ] 72-04-PLAN.md -- D72-09 shared overlap guard main/run/replay; IN-05 .upper(); IN-01 leg (RPKG-01/RREG-01)
-- [ ] 72-05-PLAN.md -- CR71-WR-03/04/05 boundaries fixes, in-memory legs (RREG-01)
-- [ ] 72-06-PLAN.md -- IN-02, IN-08, IN-03 per R72-06a; IN-07 closed, no edit (RREG-01)
-- [ ] 72-07-PLAN.md -- regen harness WR-07 row binding (R72-01), IN-04 TableError (R72-02) (RREG-01)
-- [ ] 72-08-PLAN.md -- RSA-V67 drafts proven at HEAD (D72-05/06); consumption statements in the docs (D72-07) (RPKG-01)
-- [ ] 72-09-PLAN.md -- shard counts once; expected set + classifier committed before shard 1 (RREG-01)
-- [ ] 72-10-PLAN.md -- six background shards, Kernel-Power reads, 72-COMPARE.md last (RREG-01)
+- [x] 72-01-PLAN.md -- measure the RREC-01 repo-record write on a scratch copy first; VERDICT PROCEED/STOP (RREC-01)
+- [x] 72-02-PLAN.md -- run side: store check + exclusive publish, new-start refusal (R72-03), write at D44-02, legs (RREC-01)
+- [x] 72-03-PLAN.md -- fetch refusal (D72-03/04), fixture redirect, v6.7 real-record sweep (RREC-01)
+- [x] 72-04-PLAN.md -- D72-09 shared overlap guard main/run/replay; IN-05 .upper(); IN-01 leg (RPKG-01/RREG-01)
+- [x] 72-05-PLAN.md -- CR71-WR-03/04/05 boundaries fixes, in-memory legs (RREG-01)
+- [x] 72-06-PLAN.md -- IN-02, IN-08, IN-03 per R72-06a; IN-07 closed, no edit (RREG-01)
+- [x] 72-07-PLAN.md -- regen harness WR-07 row binding (R72-01), IN-04 TableError (R72-02) (RREG-01)
+- [x] 72-08-PLAN.md -- RSA-V67 drafts proven at HEAD (D72-05/06); consumption statements in the docs (D72-07) (RPKG-01)
+- [x] 72-09-PLAN.md -- shard counts once; expected set + classifier committed before shard 1 (RREG-01)
+- [x] 72-10-PLAN.md -- six background shards, Kernel-Power reads, 72-COMPARE.md last (RREG-01)
 
 ### Phase 73: Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go
 **Goal**: The developer performs the gates in order, each a blocking `checkpoint:human-verify` asked through the
@@ -3513,7 +3513,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 69. Run Package, Final Suite & Gates -- Owner Approval and Go/No-Go | v6.6 | 16/16 | Complete | 2026-12-04 |
 | 70. Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check | v6.7 | 4/4 | Complete | 2026-12-04 |
 | 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 11/11 | Complete | 2026-12-04 |
-| 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 0/TBD | Not started | - |
+| 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 10/10 | Complete | 2026-12-05 |
 | 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 0/TBD | Not started | - |
 | 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/TBD | Not started | - |
 

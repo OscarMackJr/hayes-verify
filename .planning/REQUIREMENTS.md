@@ -80,14 +80,14 @@ Each gate is a blocking `checkpoint:human-verify`. It is asked through the orche
 recorded verbatim. It is never auto-approved, and no agent records a ruling that was not given. A partial ruling closes
 only the part it names.
 
-- [ ] **RGATE-01**: owner approval of the amended package, asked again under C8. [Q1; C8]
-- [ ] **RGATE-02**: adoption of the amendment wording, including the owner-approval and run-authorization slot
+- [x] **RGATE-01**: owner approval of the amended package, asked again under C8. [Q1; C8]
+- [x] **RGATE-02**: adoption of the amendment wording, including the owner-approval and run-authorization slot
   values. [Q1, Q3]
-- [ ] **RGATE-03**: the go/no-go. No run starts before it is performed. [Q1]
+- [x] **RGATE-03**: the go/no-go. No run starts before it is performed. [Q1]
 
 ### RAMD — Amendment
 
-- [ ] **RAMD-01**: the adopted wording is appended to CLAUDE.md after the 8091-B base, append-only. A test asserts
+- [x] **RAMD-01**: the adopted wording is appended to CLAUDE.md after the 8091-B base, append-only. A test asserts
   that the first 8091 bytes keep sha256 `0555b210…` and that the appended text equals the RGATE-02 ruling byte for
   byte. [Q1, Q3]
 
@@ -136,10 +136,10 @@ only the part it names.
 | RDEBT-04 | Phase 71 | Complete |
 | RREG-01 | Phase 72 | Complete |
 | RPKG-01 | Phase 72 | Complete |
-| RGATE-01 | Phase 73 | Pending |
-| RGATE-02 | Phase 73 | Pending |
-| RGATE-03 | Phase 73 | Pending |
-| RAMD-01 | Phase 73 | Pending |
+| RGATE-01 | Phase 73 | Complete |
+| RGATE-02 | Phase 73 | Complete |
+| RGATE-03 | Phase 73 | Complete |
+| RAMD-01 | Phase 73 | Complete |
 | RRUN-01 | Phase 74 | Pending |
 | RREC-01 | Phase 72 | Complete |
 | RREC-02 | Phase 74 | Pending |

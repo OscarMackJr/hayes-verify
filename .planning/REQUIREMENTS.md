@@ -63,14 +63,14 @@ anywhere in the tree at 2026-12-04.
 
 ### RREG — Regression
 
-- [ ] **RREG-01**: the full governed six-shard suite runs once, after RFIX and RDEBT and before the gates. It runs in
+- [x] **RREG-01**: the full governed six-shard suite runs once, after RFIX and RDEBT and before the gates. It runs in
   the background with Kernel-Power reads, and its ground truth is pre-registered before dispatch. An existing test
   may change outcome against the v6.6 final suite only if a v6.7 plan names it. Any other change is put to the
   developer for each test. Targeted tests run at each phase end. [Q4]
 
 ### RPKG — Run package
 
-- [ ] **RPKG-01**: the run package is amended for RFIX-02/03: the request, the `RSA-` authorization draft, both `!`
+- [x] **RPKG-01**: the run package is amended for RFIX-02/03: the request, the `RSA-` authorization draft, both `!`
   commands, the amendment draft and the walkthrough. The phase rules whether this is a new directory or an in-place
   edit of `docs/v66_run_package/`. Nothing in it is applied, and no slot is filled by an agent. [Q1; C8]
 
@@ -99,7 +99,7 @@ only the part it names.
 
 ### RREC — Records
 
-- [ ] **RREC-01**: before the run, and on fixtures, a check refuses any fetch or run start once a v6.7 consumption
+- [x] **RREC-01**: before the run, and on fixtures, a check refuses any fetch or run start once a v6.7 consumption
   record exists, and a named test shows it. The consumption record is written when the first run starts, whatever its
   outcome. [Q1]
 - [ ] **RREC-02**: after the run, an outcome record cites the sealed local package (not promoted), its terminal state
@@ -134,14 +134,14 @@ only the part it names.
 | RDEBT-02 | Phase 71 | Complete |
 | RDEBT-03 | Phase 71 | Complete |
 | RDEBT-04 | Phase 71 | Complete |
-| RREG-01 | Phase 72 | Pending |
-| RPKG-01 | Phase 72 | Pending |
+| RREG-01 | Phase 72 | Complete |
+| RPKG-01 | Phase 72 | Complete |
 | RGATE-01 | Phase 73 | Pending |
 | RGATE-02 | Phase 73 | Pending |
 | RGATE-03 | Phase 73 | Pending |
 | RAMD-01 | Phase 73 | Pending |
 | RRUN-01 | Phase 74 | Pending |
-| RREC-01 | Phase 72 | Pending |
+| RREC-01 | Phase 72 | Complete |
 | RREC-02 | Phase 74 | Pending |
 
 ---

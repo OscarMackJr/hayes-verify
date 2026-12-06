@@ -4,10 +4,12 @@ What this proves. `hayes_verify.riskmvp_fetch` issues only the six ruled GET req
 another repository, commit, scheme, host or method before any request is built or the token is
 read (R68-01, D68-06 a), refuses a missing or malformed token before any opener call (D68-06 b),
 error replies and redirects with no partial set left (D68-06 c), a blob whose bytes do not hash
-to its sha with nothing written (D68-06 d), zero or several workflow blobs before any blob GET
-(R68-04), an existing `--out` (D68-10) and any argument shape but the two absolute flags
-(R68-03); reads its token once, in `main()`, from its own variable (D68-03, D68-09); prints the
-set path and its digest and never the token (D68-11); is a `python -m` module only (D68-12).
+to its sha with nothing written (D68-06 d), zero or several entries at
+`.github/workflows/ci.yml` before any blob GET, selecting the blob at that exact path and
+ignoring every other workflow file (R68-04 as amended by D74.1-01), an existing `--out`
+(D68-10) and any argument shape but the two absolute flags (R68-03); reads its token once, in
+`main()`, from its own variable (D68-03, D68-09); prints the set path and its digest and never
+the token (D68-11); is a `python -m` module only (D68-12).
 Its output is byte-identical to the stage-1 retained set and accepted unchanged by the run
 service's `--retained-set` flag (SC2), and that run seals offline with the pre-registered
 package, the indirect binding chain and the existing "not a live assessment" sentence (SC4,
@@ -87,6 +89,8 @@ PROFILE_DIGEST_2_0_3: Final[str] = (
 TOKEN: Final[str] = double.SYNTHETIC_CLASSIC_TOKEN
 NOT_LIVE: Final[str] = "It is not a live assessment."
 OTHER_COMMIT: Final[str] = "0" * 40
+# D74.1-01 (amends R68-04): the one workflow file whose blob serves all three slots.
+CI_YML_PATH: Final[str] = ".github/workflows/ci.yml"
 # The credential sweep's two token shapes.
 TOKEN_SHAPE_RE: Final[re.Pattern[str]] = re.compile(
     r"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{40,}"
@@ -279,15 +283,57 @@ def _corpus_without_workflow_blob() -> dict:
 
 
 def _corpus_with_two_workflow_blobs() -> dict:
+    """The real tree's shape: ci.yml plus validate.yml (D74.1-01). The validate.yml sha is
+    unrecorded, so a wrong selection would request an unrecorded URL."""
     corpus = double.deep_copy_corpus()
     _tree_entries(corpus).append(
         {
             "mode": "100644",
-            "path": ".github/workflows/second.yaml",
+            "path": ".github/workflows/validate.yml",
             "sha": "b4" * 20,
             "size": 1,
             "type": "blob",
         }
+    )
+    return corpus
+
+
+def _ci_yml_entry(entries: list) -> dict:
+    [entry] = [
+        item for item in entries if item["type"] == "blob" and item["path"] == CI_YML_PATH
+    ]
+    return entry
+
+
+def _corpus_with_only_validate_yml() -> dict:
+    """The one ci.yml blob entry renamed to validate.yml, its sha kept."""
+    corpus = double.deep_copy_corpus()
+    _ci_yml_entry(_tree_entries(corpus))["path"] = ".github/workflows/validate.yml"
+    return corpus
+
+
+def _corpus_with_near_miss_paths() -> dict:
+    """The ci.yml blob entry replaced by blob entries with its sha at near-miss paths, and a
+    tree entry at exactly `.github/workflows/ci.yml`."""
+    corpus = double.deep_copy_corpus()
+    entries = _tree_entries(corpus)
+    entry = _ci_yml_entry(entries)
+    entries.remove(entry)
+    for path in (
+        ".github/workflows/ci.yaml",
+        ".github/workflows/CI.yml",
+        "nested/.github/workflows/ci.yml",
+    ):
+        entries.append({**entry, "path": path})
+    entries.append({"mode": "040000", "path": CI_YML_PATH, "sha": "b6" * 20, "type": "tree"})
+    return corpus
+
+
+def _corpus_with_two_ci_yml_blobs() -> dict:
+    """One more blob entry at exactly `.github/workflows/ci.yml`."""
+    corpus = double.deep_copy_corpus()
+    _tree_entries(corpus).append(
+        {"mode": "100644", "path": CI_YML_PATH, "sha": "b5" * 20, "size": 1, "type": "blob"}
     )
     return corpus
 
@@ -567,22 +613,134 @@ def test_a_blob_not_matching_its_sha_is_refused_and_no_set_is_written(
 def test_zero_or_several_workflow_blobs_are_refused(
     recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
 ) -> None:
+    # D74.1-01 (amends R68-04): only blob entries at exactly `.github/workflows/ci.yml` count;
+    # validate.yml, near-miss paths and a tree entry at that path count as none.
     cases = (
-        ("zero", _corpus_without_workflow_blob(), "0 workflow blobs"),
-        ("two", _corpus_with_two_workflow_blobs(), "2 workflow blobs"),
+        ("zero", _corpus_without_workflow_blob(), 0),
+        ("validate_only", _corpus_with_only_validate_yml(), 0),
+        ("near_miss", _corpus_with_near_miss_paths(), 0),
+        ("two_ci_yml", _corpus_with_two_ci_yml_blobs(), 2),
     )
-    for name, corpus, detail in cases:
+    for name, corpus, count in cases:
         recorded_fetch.opener = double.RecordedOpener(corpus)
         parent = _outs(tmp_path, name)
         status, lines, _err = _run(recorded_fetch, capsys, _argv_for(parent / "set"))
         assert lines == [
             f"refusal: {riskmvp_fetch.FETCH_WORKFLOW_BLOB_COUNT}",
-            f"detail: {detail}",
+            f"detail: {count} blobs at {CI_YML_PATH}",
         ], name
         assert status == riskmvp_fetch.EXIT_REFUSED
         requested = [url for _method, url, _auth in recorded_fetch.opener.requests]
         assert requested == list(SIX_RULED_URLS[:3]), name
         assert _listing(parent) == [], name
+
+
+def test_a_tree_with_ci_yml_and_validate_yml_retains_the_ci_yml_blob_in_each_slot(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """D74.1-01: the real tree's shape (ci.yml plus validate.yml) is retained with the ci.yml
+    blob in all three slots, and the run side accepts the set unchanged."""
+    plain = _outs(tmp_path, "plain") / "set"
+    status, lines, err = _run(recorded_fetch, capsys, _argv_for(plain))
+    assert (status, err) == (riskmvp_fetch.EXIT_OK, ""), lines
+    corpus = _corpus_with_two_workflow_blobs()
+    recorded_fetch.opener = double.RecordedOpener(corpus)
+    out = _outs(tmp_path, "two") / "set"
+    status, lines, err = _run(recorded_fetch, capsys, _argv_for(out))
+    assert (status, err) == (riskmvp_fetch.EXIT_OK, ""), lines
+    assert recorded_fetch.opener.requests == [  # type: ignore[attr-defined]
+        ("GET", url, "Bearer " + TOKEN) for url in SIX_RULED_URLS
+    ]
+    ci_sha = _ci_yml_entry(_tree_entries(corpus))["sha"]
+    assert riskmvp_fetch.blob_url(blob_sha=ci_sha) == BLOB_URL
+    requested = [url for _method, url, _auth in recorded_fetch.opener.requests]
+    assert not [url for url in requested if "b4" * 20 in url]
+    plain_files, two_files = _files_of(plain), _files_of(out)
+    assert len(two_files) == 14
+    assert sorted(two_files) == sorted(plain_files)
+    for number in ("RESP-0004", "RESP-0005", "RESP-0006"):
+        names = [
+            name
+            for name in two_files
+            if name.startswith(f"{riskmvp_fetch.RETAINED_RESPONSES_DIRNAME}/{number}")
+        ]
+        assert len(names) >= 2, number
+        for name in names:
+            assert two_files[name] == plain_files[name], name
+    tree_names = [
+        name
+        for name in two_files
+        if name.startswith(f"{riskmvp_fetch.RETAINED_RESPONSES_DIRNAME}/RESP-0003")
+    ]
+    assert [name for name in tree_names if two_files[name] != plain_files[name]]
+    base = fixture_run.load_fixture(CLEAN_DIRECTORY)
+    assert retained.acceptance_problem(out, base, VALID_REQUEST) is None
+
+
+def test_the_workflow_blob_path_is_the_ruled_ci_yml() -> None:
+    """D74.1-01: the selected path is exactly `.github/workflows/ci.yml`, inside the run side's
+    workflow path pattern."""
+    assert getattr(riskmvp_fetch, "WORKFLOW_BLOB_PATH", None) == CI_YML_PATH
+    assert re.fullmatch(riskmvp_fetch.WORKFLOW_PATH_PATTERN, CI_YML_PATH) is not None
+    assert riskmvp_fetch.WORKFLOW_PATH_PATTERN == retained.WORKFLOW_PATH_PATTERN
+
+
+def test_the_ci_yml_selection_is_load_bearing(
+    recorded_fetch: _Recorded, capsys: pytest.CaptureFixture, tmp_path: Path
+) -> None:
+    """Disarm A restores the R68-04 one-blob pattern rule in memory: the two-file tree is then
+    refused. Disarm B drops the several-check: two ci.yml entries are then retained."""
+    runs = iter(range(1000))
+
+    def fetch_once(corpus: dict) -> tuple[int, list[str], list[str]]:
+        recorded_fetch.opener = double.RecordedOpener(corpus)
+        out = _outs(tmp_path, f"run{next(runs)}") / "set"
+        status, lines, _err = _run(recorded_fetch, capsys, _argv_for(out))
+        requested = [url for _method, url, _auth in recorded_fetch.opener.requests]
+        return status, lines, requested
+
+    refused_two = [
+        f"refusal: {riskmvp_fetch.FETCH_WORKFLOW_BLOB_COUNT}",
+        f"detail: 2 blobs at {CI_YML_PATH}",
+    ]
+
+    def assert_armed() -> None:
+        status, lines, _requested = fetch_once(_corpus_with_two_workflow_blobs())
+        assert status == riskmvp_fetch.EXIT_OK, lines
+        status, lines, requested = fetch_once(_corpus_with_two_ci_yml_blobs())
+        assert (status, lines) == (riskmvp_fetch.EXIT_REFUSED, refused_two)
+        assert requested == list(SIX_RULED_URLS[:3])
+
+    before = _module_sha256()
+    original = riskmvp_fetch.workflow_blob_sha
+    assert_armed()
+    one_blob_rule = _Mutant(
+        "workflow_blob_sha",
+        'entry["path"] == WORKFLOW_BLOB_PATH',
+        're.fullmatch(WORKFLOW_PATH_PATTERN, entry["path"])',
+        ("two_files",),
+    )
+    disarmed = _disarmed(one_blob_rule)
+    with pytest.MonkeyPatch.context() as disarm:
+        disarm.setattr(riskmvp_fetch, "workflow_blob_sha", disarmed)
+        status, lines, requested = fetch_once(_corpus_with_two_workflow_blobs())
+    assert (status, lines) == (riskmvp_fetch.EXIT_REFUSED, refused_two)
+    assert requested == list(SIX_RULED_URLS[:3])
+    with capsys.disabled():
+        print("RED workflow_blob_sha one_blob_rule", lines[0])
+    several_check = _Mutant(
+        "workflow_blob_sha", "if len(found) != 1:", "if not found:", ("two_ci_yml",)
+    )
+    disarmed = _disarmed(several_check)
+    with pytest.MonkeyPatch.context() as disarm:
+        disarm.setattr(riskmvp_fetch, "workflow_blob_sha", disarmed)
+        status, lines, _requested = fetch_once(_corpus_with_two_ci_yml_blobs())
+    assert status == riskmvp_fetch.EXIT_OK, lines
+    with capsys.disabled():
+        print("RED workflow_blob_sha several_check", status)
+    assert riskmvp_fetch.workflow_blob_sha is original
+    assert_armed()
+    assert _module_sha256() == before
 
 
 def test_the_token_is_read_only_in_main_from_the_named_variable() -> None:

@@ -147,6 +147,8 @@ ADOPT: Final[str] = "Adopt as shown"
 
 GATE_DATE_TOKEN: Final[str] = "<gate date>"
 REHEARSAL_DATE: Final[str] = "2000-01-01"
+# The bound gate date of the adopted wording (73-02, RGATE-01 answer date, D73-01).
+ADOPTED_GATE_DATE: Final[str] = "2026-12-06"
 DATE_RE: Final[re.Pattern[str]] = re.compile(r"\d{4}-\d{2}-\d{2}")
 ANSWER_DATE_RE: Final[re.Pattern[str]] = re.compile(r"answered on (\d{4}-\d{2}-\d{2})\.")
 WORDING_INDENT: Final[str] = "    "
@@ -995,3 +997,11 @@ def test_each_rgate_rule_is_load_bearing(rule: str, capsys: pytest.CaptureFixtur
             print(f"RED {rule} AssertionError")
     for case in cases:
         _assert_plant(case)
+
+
+def test_the_adopted_wording_is_the_proposed_template_bound() -> None:
+    """73-02, no edit round: the committed RGATE-02 record's wording block is the proposed
+    template with its gate-date tokens bound to ADOPTED_GATE_DATE; both read or derived here."""
+    record = WORDING73_PATH.relative_to(REPO_ROOT).as_posix()
+    text = packet46.blob_at(REPO_ROOT, "HEAD", record).decode("utf-8")
+    assert wording_block(text) == bind_gate_date(AMENDMENT_TEMPLATE, ADOPTED_GATE_DATE)

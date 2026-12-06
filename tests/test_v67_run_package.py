@@ -11,6 +11,8 @@
   separators normalised, lexically; nothing is resolved on disk (CR69-WR-04).
 * D70-02: the committed v66 package is read (never written) and fails the v67 checks.
 * Each refusal clause is load-bearing in memory: disarmed, its planted case is no longer refused.
+* D71-03 / RAMD-01: the whole-file 8091-byte CLAUDE.md pin was replaced in 73-02 by the
+  prefix+adopted-suffix pin, whose suffix is read from the committed RGATE-02 record.
 
 What this does not prove. Nothing here runs a fetch, a run or any network call, no credential is
 read, and the working-tree CLAUDE.md is never read (only committed blobs are).
@@ -178,20 +180,6 @@ def base_statement_problems(name: str, text: str) -> list[str]:
     if BARE_OFFSET in flat:
         problems.append(f"{name}: bare byte offset")
     return problems
-
-
-def claude_whole_file_problems(blob: bytes) -> list[str]:
-    """D71-03 / CR70-WR-03: until Phase 73 the committed CLAUDE.md is exactly the base, so bytes
-    appended before the ruled append are refused. The two literals are written, never derived."""
-    if len(blob) != CLAUDE_BASE_LENGTH:
-        return [f"CLAUDE.md: {len(blob)} bytes, D71-03 pins exactly 8091 until Phase 73"]
-    if _whole_sha256(blob) != CLAUDE_BASE_SHA256:
-        return ["CLAUDE.md: the sha256 is not the 8091-byte base"]
-    return []
-
-
-def _whole_sha256(blob: bytes) -> str:
-    return hashlib.sha256(blob).hexdigest()
 
 
 def pre_swap_copy_problems(path: str, source: str) -> list[str]:
@@ -784,35 +772,7 @@ def test_the_shared_overlap_guard_is_load_bearing_for_every_entry(capsys, tmp_pa
 
 
 # --- D71-03, R71-09 and the not-asked package checks (plan 71-02) -------------------------------
-
-
-def _assert_planted_whole_files_refused(base: bytes) -> None:
-    assert claude_whole_file_problems(base) == []
-    assert claude_whole_file_problems(base + b"x") == [
-        "CLAUDE.md: 8092 bytes, D71-03 pins exactly 8091 until Phase 73"
-    ]
-    flipped = base[:8090] + bytes([base[8090] ^ 0x01]) + base[8091:]
-    assert claude_whole_file_problems(flipped) == [
-        "CLAUDE.md: the sha256 is not the 8091-byte base"
-    ]
-
-
-def test_head_claude_md_is_the_8091_byte_base() -> None:
-    """Phase 73's RAMD-01 plan replaces this pin in the same plan that appends (D71-03); the
-    prefix test above stays. Until then any unruled append turns this red."""
-    assert claude_whole_file_problems(packet46.blob_at(REPO_ROOT, "HEAD", "CLAUDE.md")) == []
-
-
-def test_the_whole_file_claude_md_pin_is_load_bearing(capsys) -> None:
-    base = _swap_blob()
-    _assert_load_bearing(
-        capsys,
-        "test_the_whole_file_claude_md_pin_is_load_bearing",
-        lambda: _assert_planted_whole_files_refused(base),
-        "claude_whole_file_problems",
-        lambda _blob: [],
-    )
-
+# D71-03: the whole-file 8091-byte pin was replaced in 73-02 by the RAMD-01 pin below.
 
 # --- RAMD-01: the prefix + adopted-suffix pin, rehearsed in memory (plan 73-01, D73-02) ---------
 
@@ -868,6 +828,41 @@ def test_the_appended_claude_md_pin_is_load_bearing(capsys) -> None:
     _assert_load_bearing(
         capsys,
         "test_the_appended_claude_md_pin_is_load_bearing",
+        lambda: _assert_planted_appends_refused(base, suffix),
+        "claude_appended_problems",
+        lambda *_a: [],
+    )
+
+
+# --- RAMD-01 at HEAD: the base plus the adopted wording (plan 73-02, replaces D71-03) ----------
+
+WORDING73_RECORD = (
+    ".planning/phases/73-gates-amendment-owner-approval-wording-append-go-no-go/"
+    "73-CHECKPOINT-WORDING.md"
+)
+
+
+def _adopted_head_suffix() -> bytes | None:
+    """The suffix from the committed RGATE-02 record's wording block; never a literal."""
+    return adopted_suffix(packet46.blob_at(REPO_ROOT, "HEAD", WORDING73_RECORD).decode("utf-8"))
+
+
+def test_head_claude_md_is_the_base_followed_by_the_adopted_wording() -> None:
+    """RAMD-01 (D73-02): CLAUDE.md at HEAD is the 8091-byte base, one LF and the adopted
+    wording, byte for byte; replaces the D71-03 whole-file pin in the plan that appends."""
+    head = packet46.blob_at(REPO_ROOT, "HEAD", "CLAUDE.md")
+    suffix = _adopted_head_suffix()
+    assert suffix is not None
+    assert claude_appended_problems(head, suffix) == []
+
+
+def test_the_adopted_suffix_pin_is_load_bearing(capsys) -> None:
+    suffix = _adopted_head_suffix()
+    assert suffix is not None
+    base = _swap_blob()
+    _assert_load_bearing(
+        capsys,
+        "test_the_adopted_suffix_pin_is_load_bearing",
         lambda: _assert_planted_appends_refused(base, suffix),
         "claude_appended_problems",
         lambda *_a: [],

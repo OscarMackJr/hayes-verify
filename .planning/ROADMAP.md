@@ -3434,7 +3434,11 @@ and the consumption record (RREC-02). The authorization is consumed by the first
      is, including a governed stop) and the consumption record; the package is not promoted.
   4. No push, merge, workflow dispatch, binding activation, evidence promotion, target mutation or second run
      occurs, as the phase record, `git log` and the single consumption record show.
-**Plans**: TBD
+**Plans**: 3 plans (D74-07: prep / sitting / records); short route R-SR-S1: no research, pattern map or review; plan-checker round 1 ISSUES (0 blockers, 8 warnings, 5 info), W1-W8 + I1-I3/I5 revised by the planner as agent picks (detached launch so a `!` timeout cannot orphan the run; Git Bash and PowerShell 7 forms, chosen by a probe at the sitting), no second round (no blocker); 33 threat rows audited every-row, 0 problems
+Plans:
+- [ ] 74-01-PLAN.md -- prep: C:/temp/v67-run/{retained-parent,store,inputs}, draft copies, both prepared line forms + wrappers + preflight_check.py (sha256 in 74-PREP.md), fixture preflight; starts neither command (RRUN-01)
+- [ ] 74-02-PLAN.md -- the sitting: shell + detachment probes, D74-02 binding, developer `!` fetch then `!` run, D74-03/D74-04 branches, orchestrator-only checkpoints (RRUN-01)
+- [ ] 74-03-PLAN.md -- records: consumption record committed alone, 74-OUTCOME.md + tests/test_v67_outcome_record.py, phase record with both logs, RRUN-01/RREC-02 ticked by hand, no close marker (RRUN-01, RREC-02)
 
 ## Progress
 
@@ -3518,7 +3522,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 11/11 | Complete | 2026-12-04 |
 | 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 10/10 | Complete | 2026-12-05 |
 | 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 2/2 | Complete | 2026-12-06 |
-| 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/TBD | Not started | - |
+| 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/3 | Planned | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

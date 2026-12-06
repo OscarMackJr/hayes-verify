@@ -353,7 +353,7 @@
         "tests/test_v6_closing_packet.py"
       ],
       "collected": 3646,
-      "seconds": 2180.23
+      "seconds": 3347.65
     }
   ]
 }

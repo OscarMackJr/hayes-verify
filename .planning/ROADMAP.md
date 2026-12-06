@@ -523,7 +523,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [x] **Phase 72: Amended Package, Second-Run Refusal & Full Suite** - The run package is amended for the C8
   fixes with no slot filled, a check refuses any fetch or run start once a v6.7 consumption record exists, and
   the full governed suite runs once against the v6.6 final suite before any gate (RPKG-01, RREC-01, RREG-01)
-- [ ] **Phase 73: Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go** - The developer approves the
+- [x] **Phase 73: Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go** - The developer approves the
   amended package, adopts the amendment wording and slot values, the adopted text is appended after the 8091-B
   base under a test, and the developer performs the go/no-go; no run starts in the phase
   (RGATE-01, RGATE-02, RAMD-01, RGATE-03)
@@ -3517,7 +3517,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 70. Governance & C8 Fixes -- Dispatch Rule, Fetch Cleanup, Amendment Base, Retained-Set Check | v6.7 | 4/4 | Complete | 2026-12-04 |
 | 71. Carried Debt -- CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 | v6.7 | 11/11 | Complete | 2026-12-04 |
 | 72. Amended Package, Second-Run Refusal & Full Suite | v6.7 | 10/10 | Complete | 2026-12-05 |
-| 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 2/2 | Executed | - |
+| 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 2/2 | Complete | 2026-12-06 |
 | 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

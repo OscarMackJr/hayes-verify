@@ -35,6 +35,13 @@ import pytest
 import v6_closing_packet as packet46
 from jsonschema import Draft202012Validator
 from test_v66_run_package import authorization_problems, derived_schema
+from test_v67_gate_records import (
+    AMENDMENT_TEMPLATE,
+    REHEARSAL_DATE,
+    _rgate_answered,
+    bind_gate_date,
+    wording_block,
+)
 
 from hayes_verify import demo3_control_collectors as collectors
 from hayes_verify import riskmvp_fetch as fetch
@@ -804,6 +811,66 @@ def test_the_whole_file_claude_md_pin_is_load_bearing(capsys) -> None:
         lambda: _assert_planted_whole_files_refused(base),
         "claude_whole_file_problems",
         lambda _blob: [],
+    )
+
+
+# --- RAMD-01: the prefix + adopted-suffix pin, rehearsed in memory (plan 73-01, D73-02) ---------
+
+
+def claude_appended_problems(blob: bytes, suffix: bytes) -> list[str]:
+    """RAMD-01: CLAUDE.md is the named 8091-byte base followed by exactly `suffix` (the one LF
+    separator and the adopted wording). 73-02 replaces the D71-03 whole-file pin with this."""
+    if len(blob) < CLAUDE_BASE_LENGTH:
+        return [f"CLAUDE.md: {len(blob)} bytes, the base needs {CLAUDE_BASE_LENGTH}"]
+    if _prefix_sha256(blob) != CLAUDE_BASE_SHA256:
+        return [f"CLAUDE.md: the first {CLAUDE_BASE_LENGTH} bytes are not the named base"]
+    if blob[CLAUDE_BASE_LENGTH:] != suffix:
+        return ["CLAUDE.md: the bytes after the base are not the adopted wording"]
+    return []
+
+
+def adopted_suffix(record_text: str) -> bytes | None:
+    """The bytes appended after the base for an RGATE-02 record: one LF, then its block."""
+    block = wording_block(record_text)
+    return None if block is None else b"\n" + block.encode("utf-8")
+
+
+def _assert_planted_appends_refused(base: bytes, suffix: bytes) -> None:
+    whole = base + suffix
+    assert claude_appended_problems(whole, suffix) == []
+    for offset in (100, CLAUDE_BASE_LENGTH - 1):
+        flipped = whole[:offset] + bytes([whole[offset] ^ 0x01]) + whole[offset + 1 :]
+        assert claude_appended_problems(flipped, suffix) != [], offset
+    last = whole[:-1] + bytes([whole[-1] ^ 0x01])
+    assert claude_appended_problems(last, suffix) != []
+    assert claude_appended_problems(whole + b"\n", suffix) != []
+    assert claude_appended_problems(base + suffix[1:], suffix) != []
+    assert claude_appended_problems(base + suffix.replace(b"\n", b"\r\n"), suffix) != []
+    assert claude_appended_problems(base, suffix) != []
+
+
+def _rehearsal_suffix() -> bytes:
+    return b"\n" + bind_gate_date(AMENDMENT_TEMPLATE, REHEARSAL_DATE).encode("utf-8")
+
+
+def test_the_appended_claude_md_pin_refuses_every_plant_in_memory() -> None:
+    base = _swap_blob()
+    suffix = _rehearsal_suffix()
+    _assert_planted_appends_refused(base, suffix)
+    record = _rgate_answered("RGATE-02", "Adopt as shown", "none")
+    assert adopted_suffix(record) == suffix
+    assert adopted_suffix(record.split("\n\n    ", 1)[0]) is None
+
+
+def test_the_appended_claude_md_pin_is_load_bearing(capsys) -> None:
+    base = _swap_blob()
+    suffix = _rehearsal_suffix()
+    _assert_load_bearing(
+        capsys,
+        "test_the_appended_claude_md_pin_is_load_bearing",
+        lambda: _assert_planted_appends_refused(base, suffix),
+        "claude_appended_problems",
+        lambda *_a: [],
     )
 
 

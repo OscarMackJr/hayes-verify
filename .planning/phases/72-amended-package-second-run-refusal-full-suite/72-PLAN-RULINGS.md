@@ -547,3 +547,18 @@ Option text: "Fall back to the first Phase 70-72 PLAN naming the function, as v6
 
 Consequence: in 72-09 Task 2 an ACCEPTED node cites the first Phase 70-72 SUMMARY naming its function, else the first
 Phase 70-72 PLAN naming it; a node named in neither is still a STOP. 72-09-PLAN.md is not edited.
+
+## R72-E23 -- 72-10 shard seconds at or above 3600 (2026-12-06)
+
+Raised by: 72-10 STOP "any shard's seconds at or above 3600" (Task 3 rule, seen in Task 1; nothing committed; HEAD
+FROZEN 2e1403d439, porcelain 266). Shard 3: 4379.85 s first run (TimeoutExpired in
+tests/test_ems_v2_pin_copy.py::test_the_copy_and_pin_record_were_added_after_the_verify_record_and_its_test, a git
+cat-file call, not fetch/run_service code), 4242.12 s on the counted D64-13 re-run (that node PASSED). Every shard 1.2-1.8x
+slower than 69-11; KP events 0 for all seven reads; CLASS72 exit 1, FINDINGS 3 = the three GONE nodes. Asked through
+the orchestrator's own AskUserQuestion, header "72-10 secs".
+
+Options: "Accept run, carry reshard (Recommended)", "Reshard and re-run".
+**Selection (verbatim):** "Accept run, carry reshard (Recommended)"
+
+Option text: "Keep this run. Record shard 3's overrun and the slowdown in 72-COMPARE.md; reshard goes to the cleanup
+milestone. 72-10 commits the node record (both shard-3 runs listed), shard-6 seconds, SUMMARY, then 72-COMPARE.md."

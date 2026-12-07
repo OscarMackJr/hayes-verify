@@ -3526,7 +3526,11 @@ code exists (Q7, Q8).
   3. The developer's ruling on the table is recorded verbatim, with the question, the options and the relay path.
      It is not agent-authored or auto-approved, and a partial ruling closes only what it names. No renderer code is
      committed in the phase (D5SEM-02).
-**Plans**: TBD
+**Plans**: 4 plans, waves 1-4 in sequence (planned 4fd55f8ccc, 2026-12-06)
+- [ ] 75-01-PLAN.md -- dated disclosure record of the v6.7 evidence origin (14 synthetic / 2 target / 1 mixed / 4 placeholder, Q11) + tests/test_demo5_disclosure_record.py (D5DIS-01)
+- [ ] 75-02-PLAN.md -- draft semantics table JSON + generated Markdown + tests/test_demo5_semantics_draft.py completeness test (D5SEM-01)
+- [ ] 75-03-PLAN.md -- checkpoint questions, recorder and record rules, rehearsed in memory over answered forms; no record written (D5SEM-02)
+- [ ] 75-04-PLAN.md -- the blocking sitting: orchestrator-only AskUserQuestion per cluster + BULK + EXCL; record committed alone; phase stays open until every row is ruled (D5SEM-02)
 
 ### Phase 76: Results Contract -- Schema, Read Model & Labels
 **Goal**: The ruled table becomes data the report reads. The canonical results schema refuses extra and

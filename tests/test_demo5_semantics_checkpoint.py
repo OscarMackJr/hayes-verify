@@ -1545,3 +1545,50 @@ def test_the_committed_semantics_sittings_are_well_formed() -> None:
     for rel, text in zip(COMMITTED_SITTINGS, texts, strict=True):
         assert record_problems(text, git_draft_at, questions_at) == [], rel
     assert sitting_problems(texts, git_draft_at) == []
+
+
+def _all_ids(draft: dict) -> list[str]:
+    return [row["row_id"] for row in draft["rows"]] + _excl_ids(draft)
+
+
+def test_every_draft_row_is_ruled_in_the_committed_sittings() -> None:
+    final_draft = draft_mod.load_draft()
+    ruled, unruled = ruled_rows(final_draft, committed_sitting_texts(), git_draft_at)
+    assert unruled == []
+    assert sorted(ruled) == sorted(row["row_id"] for row in final_draft["rows"])
+
+
+def _excl_left_unruled(text: str) -> str:
+    """The same record with the EXCL selection replaced in memory by the unruled label."""
+    start = text.index("\n## EXCL -- ")
+    end = text.index("\n## ", start + 1)
+    adopt_label = options_for("EXCL", CURRENT_TEXTS)[0][0]
+    status = derive_status("EXCL", UNRULED_LABEL, None)
+    assert status == STATUS_UNRULED
+    section = _replace_once(
+        text[start:end], f'{SEL_PREFIX}"{adopt_label}"', f'{SEL_PREFIX}"{UNRULED_LABEL}"'
+    )
+    section = _replace_once(section, STATUS_PREFIX + STATUS_ADOPTED, STATUS_PREFIX + status)
+    return text[:start] + section + text[end:]
+
+
+def test_the_closure_check_is_load_bearing() -> None:
+    final_draft = draft_mod.load_draft()
+    texts = committed_sitting_texts()
+    assert ruled_rows(final_draft, texts, git_draft_at)[1] == []
+
+    dropped = ruled_rows(final_draft, texts[:-1], git_draft_at)[1]
+    assert dropped
+    if len(texts) == 1:
+        assert dropped == _all_ids(final_draft)
+
+    changed = json.loads(json.dumps(final_draft))
+    row = changed["rows"][0]
+    row["proposed_category"] = row["proposed_category"] + " (changed)"
+    assert ruled_rows(changed, texts, git_draft_at)[1] == [row["row_id"]]
+
+    excl_texts = texts[:-1] + [_excl_left_unruled(texts[-1])]
+    assert excl_texts[-1] != texts[-1]
+    assert ruled_rows(final_draft, excl_texts, git_draft_at)[1] == _excl_ids(final_draft)
+
+    assert ruled_rows(final_draft, texts, git_draft_at)[1] == []

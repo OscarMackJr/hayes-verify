@@ -1,5 +1,46 @@
 # Milestones
 
+## v6.7 RiskMVP One Live Run (Shipped: 2026-12-06)
+
+**Phases completed:** 6 phases (70, 71, 72, 73, 74, 74.1), 31 plans
+**Requirements:** 17/17 ticked (RGOV-01, RFIX-01, RFIX-02, RFIX-03, RDEBT-01, RDEBT-02, RDEBT-03, RDEBT-04, RREG-01, RPKG-01, RREC-01, RGATE-01, RGATE-02, RAMD-01, RGATE-03, RRUN-01, RREC-02)
+**Timeline:** 2026-12-04 → 2026-12-06, 178 commits from `v6.6` to 55fd8d4417 (the close commit not counted); close commit: see tag v6.7 (local, annotated, not pushed)
+**Audit:** one round, `v6.7-MILESTONE-AUDIT.md` (audited at 98bc23c1b0, committed at f21089eee2) — status `tech_debt`, no gaps; phases 6/6 passed (70 5/5, 71 5/5, 72 4/4, 73 4/4, 74.1 4/4, 74 4/4); requirements 17/17 `[x]` and Complete, 17/17 SATISFIED in a passed VERIFICATION (strict 3-source matrix 6/17 satisfied, 11/17 partial on SUMMARY metadata only, META-67); integration 9/9; flows 2/2; Nyquist partial; six items needing a ruling (AUD67-1..6), ruled C5-C8 (55fd8d4417)
+
+**Delivered:** the one run. The v6.6 C8 preconditions were fixed on fixtures first (RFIX-01..03: no partial set after
+exhausted rename retries, the amendment base named by length and sha256 `0555b210…` after the developer's own 8091-B
+swap e1d67fed21, the fetch `--out` checked against the run `--retained-set`), with the dispatch rule (RGOV-01) and the
+carried review debt (RDEBT-01..04, 47 disposition rows). Phase 72 added the second-run refusal and the consumption-record
+write (RREC-01), proved the amended package (RPKG-01) and ran the full suite once (RREG-01; 9713 nodes, FINDINGS 3 = the
+3 GONE renames). The developer then answered the gates in one sitting: owner approval "Approve the amended package"
+(a14a0cf532), wording "Adopt as shown" (f5da4c49c7), the amendment appended to CLAUDE.md append-only (369a302be9), and
+"Go" (8fd3c67eee). Fetch attempt 4 refused two workflow blobs, and the inserted Phase 74.1 selected `ci.yml` by exact
+path (D74.1-01, ec6ffce867). The developer's fetch attempt 5 exited 0, and **the one run, started by the developer at
+2026-12-06T23:52:55Z, SEALED** with exit 0 (run `SVC-51a57738…3833`, package sha256 `71d59427…52a1f9`, not promoted).
+The consumption record was committed alone (f71011899d) and the outcome record with its pinning test at 9adc0dde86.
+No push, merge, dispatch, activation, promotion, target mutation or second run.
+
+**Authorization:** `RSA-V67-RISKMVP-42AA362C` is consumed and expired; no second run is authorized. The audit file
+`v6.7-MILESTONE-AUDIT.md` is also the designed v6.7 close marker: while it exists, any new fetch or run start is refused
+as authorization-expired (`FETCH_AUTHORIZATION_EXPIRED` / `SVC_AUTHORIZATION_EXPIRED`).
+
+**Rulings:** start Q1-Q6 (fc5b22c89a), Q7 (797a317f04) and Q8 (1673c996d8); short route R-SR-S1..S4 (5219f1f4b5); phase
+rulings in each phase's records, among them R70-01..04, D71-01..03, R71-E1..E4, R72-E1..E23, R73-P1/P2, D74-01..09,
+FETCH-REPEAT-1..4 and D74.1-01/02; gates RGATE-01..03 as above. Close rulings (98bc23c1b0): C1 `close v6.7 by hand`; C2
+"Audit first (Recommended)"; C3 "Local annotated v6.7 tag (Recommended)"; C4 "Note in rulings only (Recommended)".
+Audit rulings (55fd8d4417): C5 AUD67-2 "Carry as debt (Recommended)"; C6 AUD67-1 "Carry as debt (Recommended)"; C7
+AUD67-3/4 "Carry both as debt (Recommended)"; C8 AUD67-5/6 "Note both, change nothing (Recommended)".
+
+**Known gaps at close** (to the post-demo cleanup milestone): CR72-CR-01/02 (S2) and CR72-WR-01..04 with
+CR72-IN-01..08 (S3); no CR70 or CR71 item is carried out of v6.7 (the audit lists them fixed or closed in Phases 71-72);
+AUD67-1, no Phase 74 seam (the dispatch check reports `PROBLEMS 7`; C6); AUD67-2, `tests/test_v67_outcome_record.py` is
+missing from `tests/suite_shards.json`, so `test_every_test_file_is_assigned_to_exactly_one_shard` is red at HEAD by
+ruling C5; AUD67-3 META-67 and AUD67-4 Nyquist frontmatter (C7); AUD67-5, the 71-09 disposition script reads `PROBLEMS
+1` on WR66-09, and AUD67-6, the placeholder `verified:` timestamp in 74-VERIFICATION.md (C8). Two items stay carried by earlier rulings: the shard-3 reshard (R72-E23), and META-66 with the v6.6 Nyquist frontmatter (v6.6 C5/C6). The 14 audit-open items,
+none from v6.7, are listed in `v6.7-CLOSE-RULINGS.md` only (C4). The full list is in the archive.
+
+**Archive:** `milestones/v6.7-ROADMAP.md`, `milestones/v6.7-REQUIREMENTS.md`; close and audit rulings `v6.7-CLOSE-RULINGS.md`; audit `v6.7-MILESTONE-AUDIT.md`; consumption record `v6.7-RISKMVP-CONSUMPTION.json`. Next milestone: none open.
+
 ## v6.6 EMS 2.0.3 Live Demo Readiness (Shipped: 2026-12-04)
 
 **Phases completed:** 6 phases (65, 65.1, 66, 67, 68, 69), 57 plans

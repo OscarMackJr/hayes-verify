@@ -3548,7 +3548,7 @@ placeholder labels.
   3. The read model's rows follow `manifest.control_ids` (reordered-package control), every source value
      round-trips verbatim over the measured-shape fixture, and an import-closure purity test passes (D5READ-01,
      D5READ-02).
-  4. The live label passes its three-case test and load-bearing leg. The fixture reproducing the v6.7 split (13
+  4. The live label passes its three-case test and load-bearing leg. The fixture reproducing the v6.7 split (14
      synthetic-only, 2 target-only, 1 mixed, 4 placeholders) yields the right origin label for each control. The
      placeholders cross-check against `synthetic_controls_label` (D5LABEL-01..03).
   5. `test_run_service_pins.py`, the crash-matrix tests, `tests/test_demo0_component_discovery.py` and

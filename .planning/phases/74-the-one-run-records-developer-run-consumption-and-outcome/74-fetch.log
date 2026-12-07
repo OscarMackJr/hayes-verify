@@ -1,0 +1,19 @@
+--- fetch attempt 1 start_utc=2026-12-06T20:41:09Z wrapper_winpid=43312
+refusal: FETCH_TOKEN_ABSENT
+exit_code=3
+--- fetch attempt 2 start_utc=2026-12-06T22:20:30Z wrapper_winpid=35120
+refusal: FETCH_TOKEN_REFUSED
+detail: token_provider() returned a value containing whitespace or a non-printable character
+exit_code=3
+--- fetch attempt 3 start_utc=2026-12-06T22:23:33Z wrapper_winpid=48540
+refusal: FETCH_TOKEN_REFUSED
+detail: token_provider() returned a value containing whitespace or a non-printable character
+exit_code=3
+--- fetch attempt 4 start_utc=2026-12-06T22:26:59Z wrapper_winpid=45144
+refusal: FETCH_WORKFLOW_BLOB_COUNT
+detail: 2 workflow blobs
+exit_code=3
+--- fetch attempt 5 start_utc=2026-12-06T23:51:51Z wrapper_winpid=47740
+retained_set_directory: C:\temp\v67-run\retained-parent\retained-riskmvp-42aa362c
+retained_set_sha256: aca80fe1f0b257fc995e3eee504015dd756c5ad543b25aa8fca691d41b7a3e5d
+exit_code=0

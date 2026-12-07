@@ -1,0 +1,3 @@
+--- run start 1 start_utc=2026-12-06T23:52:55Z wrapper_winpid=2520
+{"journal_entry": null, "package_sha256": "71d59427e7e058cd091328129c52c8e22dccb6f3dadf24a3a0284a120152a1f9", "reason_code": null, "record_kind": "RUN_SERVICE_RESULT_ENVELOPE", "run_id": "SVC-51a577381af2d289c0a60e92cab749a20bf829d540f308120c03f9f89a3d3833", "submission": "RUN_OPENED", "terminal_record_sha256": "f44373d54e36c2ed29974f895c290f1499bbbb06658527ce89186d9fcdcca204", "terminal_state": "SEALED"}
+exit_code=0

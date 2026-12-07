@@ -8,6 +8,7 @@
       "files": [
         "tests/test_demo0_summary_mutation_kills.py",
         "tests/test_demo5_disclosure_record.py",
+        "tests/test_demo5_semantics_checkpoint.py",
         "tests/test_demo5_semantics_draft.py",
         "tests/test_v67_outcome_record.py"
       ],

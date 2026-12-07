@@ -160,7 +160,7 @@ creates its check (CLAUDE.md threat-model rule).
 | D5SEM-02 | Phase 75 | Complete |
 | D5SEM-03 | Phase 76 | Pending |
 | D5SCH-01 | Phase 76 | Pending |
-| D5SCH-02 | Phase 76 | Pending |
+| D5SCH-02 | Phase 76 (schema clause); Phase 77 (Markdown clause, R76-P4) | Pending |
 | D5READ-01 | Phase 76 | Pending |
 | D5READ-02 | Phase 76 | Pending |
 | D5LABEL-01 | Phase 76 | Pending |

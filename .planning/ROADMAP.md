@@ -3570,6 +3570,8 @@ that re-resolves to its source.
   3. The limitations section always carries the four required statements (D5LIM-01).
   4. The redaction test passes, and a planted absolute path, store root and token shape are each caught. Two renders
      of the same inputs are byte-identical (D5RED-01, D5DET-01).
+  5. The rendered Markdown shows no percentage next to an outcome or category word, and a planted control is
+     caught (D5SCH-02, Markdown clause, carried from Phase 76 by ruling R76-P4, f4e4c33e8d).
 **Plans**: TBD
 
 ### Phase 78: The One Real Render

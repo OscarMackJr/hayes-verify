@@ -3553,7 +3553,13 @@ placeholder labels.
      placeholders cross-check against `synthetic_controls_label` (D5LABEL-01..03).
   5. `test_run_service_pins.py`, the crash-matrix tests, `tests/test_demo0_component_discovery.py` and
      `test_suite_shard_partition.py` pass with the new module and test files (D5GOV-01).
-**Plans**: TBD
+**Plans**: 6 plans, waves 1-6 in sequence (planned 2026-12-07; rulings R76-P1..P4 f4e4c33e8d)
+- [ ] 76-01-PLAN.md -- Phase 75 review debt CR-01, WR-01..06/08, IN-01..10 closed additively in the three Phase 75 test files (D5SEM-03, D5LABEL-02)
+- [ ] 76-02-PLAN.md -- WR-07 under a blocking developer ruling (autonomous: false, never auto-approved) (D5SEM-03)
+- [ ] 76-03-PLAN.md -- docs/demo5/SEMANTICS_TABLE.json + demo5_semantics lookup + purity and closure-pin tests; demo0 baseline (D5SEM-03, D5GOV-01)
+- [ ] 76-04-PLAN.md -- demo5_labels: run label (3 ruled cases, R76-P2), evidence origin (R76-P3), placeholders; measured-shape fixtures (D5LABEL-01..03, D5READ-02, D5GOV-01)
+- [ ] 76-05-PLAN.md -- docs/demo5/RESULTS.schema.json, closed oneOf variants, per-path extra-key and score-property plants (D5SCH-01, D5SCH-02 schema clause)
+- [ ] 76-06-PLAN.md -- demo5_read_model: rows in manifest order, verbatim round trip, self-validating, binding refusals (D5READ-01/02, D5LABEL-01..03, D5GOV-01)
 
 ### Phase 77: Markdown Report -- Citations, Limitations, Redaction, Determinism
 **Goal**: The Markdown report renders from the read model. It contains an executive summary (counts per ruled

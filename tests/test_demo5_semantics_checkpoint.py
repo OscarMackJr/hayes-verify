@@ -479,11 +479,17 @@ def print_question(cluster: str, draft_commit: str, questions_commit: str, out_p
 
 
 def derive_status(
-    cluster: str, selected: str, notes: str | None, texts: QuestionTexts = CURRENT_TEXTS
+    cluster: str,
+    selected: str,
+    notes: str | None,
+    texts: QuestionTexts = CURRENT_TEXTS,
+    *,
+    answer_type: str | None = None,
 ) -> str:
-    """D75-12, fail closed: only a clean adopt is adopted."""
+    """D75-12, fail closed: only a clean adopt is adopted; WR-07: any typed answer is an
+    amendment, even one whose text equals an offered label."""
     labels, _descriptions = options_for(cluster, texts)
-    if notes is not None:
+    if notes is not None or answer_type == "typed":
         return STATUS_AMENDMENT
     if selected == labels[0]:
         return STATUS_ADOPTED
@@ -634,7 +640,9 @@ def build_record(
     for entry in answers["asked"]:
         cluster = entry["cluster"]
         labels, descriptions = options_for(cluster, texts)
-        status = derive_status(cluster, entry["selected"], entry["notes"], texts)
+        status = derive_status(
+            cluster, entry["selected"], entry["notes"], texts, answer_type=entry["answer_type"]
+        )
         statuses[cluster] = status
         notes = "none" if entry["notes"] is None else f'"{escape(entry["notes"])}"'
         lines += [
@@ -877,8 +885,11 @@ def _rule_t1(text: str, draft_at: DraftAt, texts_at: TextsAt) -> list[str]:
         selected = _quoted(_one(section.lines, SEL_PREFIX))
         answer_type = _one(section.lines, TYPE_PREFIX)
         labels, _descriptions = options_for(section.cluster, texts)
-        expected = "option" if selected in labels else "typed"
-        if selected is None or answer_type != expected:
+        if (
+            selected is None
+            or answer_type not in ANSWER_TYPES
+            or (answer_type == "option" and selected not in labels)
+        ):
             problems.append(f"T1: {section.cluster} answer type {answer_type!r}")
     return problems
 
@@ -895,9 +906,12 @@ def _rule_u1(text: str, draft_at: DraftAt, texts_at: TextsAt) -> list[str]:
         selected = _quoted(_one(section.lines, SEL_PREFIX))
         well_formed, notes = _notes(_one(section.lines, NOTES_PREFIX))
         status = _one(section.lines, STATUS_PREFIX)
+        answer_type = _one(section.lines, TYPE_PREFIX)
         if selected is None or not well_formed:
             problems.append(f"U1: {section.cluster} selection or notes unreadable")
-        elif status != derive_status(section.cluster, selected, notes, texts):
+        elif status != derive_status(
+            section.cluster, selected, notes, texts, answer_type=answer_type
+        ):
             problems.append(f"U1: {section.cluster} status {status!r}")
     return problems
 
@@ -954,7 +968,8 @@ def _rule_n1(text: str, draft_at: DraftAt, texts_at: TextsAt) -> list[str]:
             continue
         selected = _quoted(_one(section.lines, SEL_PREFIX)) or ""
         _well_formed, notes = _notes(_one(section.lines, NOTES_PREFIX))
-        status = derive_status(section.cluster, selected, notes, texts)
+        answer_type = _one(section.lines, TYPE_PREFIX)
+        status = derive_status(section.cluster, selected, notes, texts, answer_type=answer_type)
         if status != STATUS_ADOPTED:
             unruled.append(section.cluster)
         if status == STATUS_AMENDMENT:
@@ -1507,7 +1522,7 @@ PLANTS: Final[dict[str, tuple[str, Callable[[str], str]]]] = {
     ),
     "T1": (
         "all_adopt",
-        lambda text: _replace_once(text, TYPE_PREFIX + "option", TYPE_PREFIX + "typed"),
+        lambda text: _replace_once(text, TYPE_PREFIX + "option", TYPE_PREFIX + "bogus"),
     ),
     "U1": (
         "all_unruled",
@@ -1644,7 +1659,9 @@ def _derived_answers(parsed: Parsed) -> list[DerivedAnswer]:
         answer_type = _one(section.lines, TYPE_PREFIX)
         status = None
         if selected is not None and well_formed:
-            status = derive_status(section.cluster, selected, notes, CURRENT_TEXTS)
+            status = derive_status(
+                section.cluster, selected, notes, CURRENT_TEXTS, answer_type=answer_type
+            )
         clean = (
             status == STATUS_ADOPTED
             and _one(section.lines, NOTES_PREFIX) == "none"
@@ -2023,3 +2040,28 @@ def test_each_record_rule_branch_is_load_bearing(branch: str) -> None:
     assert any(fragment in problem for problem in problems), problems
     blinded = tuple(pair for pair in RECORD_RULES if pair[0] != code)
     assert record_problems(planted, draft_at, TEXTS_AT, rules=blinded) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 76 plan 02: WR-07 (75-REVIEW.md), closed as ruled in 76-CHECKPOINT-WR07.md
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_typed_answer_equal_to_a_label_is_an_amendment() -> None:
+    """WR-07: a genuinely typed answer whose text equals an offered label is recorded truthfully
+    as `typed`, passes every rule, is an amendment, and rules no row."""
+    draft_at = _draft_at()
+    answers = _form("all_adopt")
+    assert answers["asked"][0]["cluster"] == "C1"
+    answers["asked"][0] = _entry("C1", "Adopt as drafted", typed=True)
+    record = _record(answers, draft_at)
+    assert _section_value(record, "C1", TYPE_PREFIX) == "typed"
+    assert _section_value(record, "C1", STATUS_PREFIX) == STATUS_AMENDMENT
+    assert record_problems(record, draft_at, TEXTS_AT) == []
+    draft = json.loads(draft_at(D_COMMIT)[0])
+    ruled, unruled = ruled_rows_in_order(draft, [record], draft_at)
+    assert unruled == _ids(draft, ("C1",))
+    assert not set(ruled) & set(_ids(draft, ("C1",)))
+    assert derive_status("C1", "Adopt as drafted", None, answer_type="typed") == STATUS_AMENDMENT
+    assert derive_status("C1", "Adopt as drafted", None, answer_type="option") == STATUS_ADOPTED
+    assert derive_status("C1", UNRULED_LABEL, None, answer_type="typed") == STATUS_AMENDMENT

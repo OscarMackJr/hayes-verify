@@ -37,7 +37,7 @@ REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 SRC: Final[Path] = REPO_ROOT / "src" / "hayes_verify"
 FIRST_PARTY: Final[str] = "hayes_verify"
 
-EXPECTED_MODULES: Final[tuple[str, ...]] = ("demo5_semantics",)
+EXPECTED_MODULES: Final[tuple[str, ...]] = ("demo5_semantics", "demo5_labels")
 
 ALLOWED_TOPS: Final[frozenset[str]] = frozenset(
     {
@@ -100,6 +100,46 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
         "tops": frozenset({"__future__", "json", "pathlib", "re", "typing"}),
         "first_party": frozenset({"hayes_verify.demo5_semantics"}),
         "dynamic": frozenset(),
+    },
+    "demo5_labels": {
+        "tops": frozenset(
+            {
+                "__future__",
+                "collections",
+                "datetime",
+                "errno",
+                "hashlib",
+                "hayes_verify",
+                "json",
+                "jsonschema",
+                "os",
+                "pathlib",
+                "re",
+                "referencing",
+                "tempfile",
+                "typing",
+            }
+        ),
+        "first_party": frozenset(
+            {
+                "hayes_verify",
+                "hayes_verify.aa4_run_record_sink",
+                "hayes_verify.demo1a_assessment_package_writer",
+                "hayes_verify.demo1a_contracts",
+                "hayes_verify.demo2_evidence_acquisition",
+                "hayes_verify.demo2_supplied_artifact_seam",
+                "hayes_verify.demo3_comparison_kinds",
+                "hayes_verify.demo3_control_collectors",
+                "hayes_verify.demo3_control_evaluators",
+                "hayes_verify.demo3_fixture_run",
+                "hayes_verify.demo5_labels",
+                "hayes_verify.run_service_chain",
+                "hayes_verify.run_service_lifecycle",
+                "hayes_verify.run_service_request",
+                "hayes_verify.run_service_retained",
+            }
+        ),
+        "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),
     },
 }
 CLOSURE_KINDS: Final[tuple[str, ...]] = ("tops", "first_party", "dynamic")

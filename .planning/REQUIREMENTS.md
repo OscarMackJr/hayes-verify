@@ -28,7 +28,7 @@ creates its check (CLAUDE.md threat-model rule).
 
 ### D5DIS — Disclosure
 
-- [ ] **D5DIS-01**: a dated disclosure record in the Phase 75 directory lists, for each of the 21 v6.7 controls, the
+- [x] **D5DIS-01**: a dated disclosure record in the Phase 75 directory lists, for each of the 21 v6.7 controls, the
   origin of its cited evidence:
   - target-fetched: 033 and 042;
   - mixed: 039;
@@ -45,10 +45,10 @@ creates its check (CLAUDE.md threat-model rule).
 
 ### D5SEM — Report semantics
 
-- [ ] **D5SEM-01**: a semantics table maps every outcome, condition-code, terminal-state and reason-code value that a
+- [x] **D5SEM-01**: a semantics table maps every outcome, condition-code, terminal-state and reason-code value that a
   run-service package can carry to exactly one report category, or to "no category" with a reason. It covers the
   values that are schema-legal but never emitted. The agent drafts the table; it is not a ruling. [Q8]
-- [ ] **D5SEM-02**: the developer rules on the table at a blocking `checkpoint:human-verify`, asked by the
+- [x] **D5SEM-02**: the developer rules on the table at a blocking `checkpoint:human-verify`, asked by the
   orchestrator and recorded verbatim. The checkpoint is never auto-approved, even under U1. A partial ruling closes
   only what it rules. No renderer code is committed before the ruling. [Q8; CLAUDE.md human checkpoints]
 - [ ] **D5SEM-03**: the ruled table is committed as a data file that the report reads.
@@ -155,9 +155,9 @@ creates its check (CLAUDE.md threat-model rule).
 
 | Requirement | Phase | Status |
 |---|---|---|
-| D5DIS-01 | Phase 75 | Pending |
-| D5SEM-01 | Phase 75 | Pending |
-| D5SEM-02 | Phase 75 | Pending |
+| D5DIS-01 | Phase 75 | Complete |
+| D5SEM-01 | Phase 75 | Complete |
+| D5SEM-02 | Phase 75 | Complete |
 | D5SEM-03 | Phase 76 | Pending |
 | D5SCH-01 | Phase 76 | Pending |
 | D5SCH-02 | Phase 76 | Pending |

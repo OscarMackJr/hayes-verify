@@ -84,7 +84,7 @@ passed.
 - `test_a_later_answer_revokes_an_earlier_adoption`: `E           AssertionError: All six as blocked` / `E           assert [] == ['R002', 'R00...R006', 'R007']`
 - `test_the_committed_sittings_list_matches_head`: `E       Failed: DID NOT RAISE <class 'ValueError'>`
 - `test_the_record_free_text_is_whitelisted`: `E           AssertionError: []` / `E           assert 0 == 1`
-- `test_unicode_line_separators_and_c1_controls_are_refused`: `E           AssertionError: 'a b'` / `E           assert []` / `E            +  where [] = uncarriable('a b')`
+- `test_unicode_line_separators_and_c1_controls_are_refused`: `E           AssertionError: 'a\u2028b'` / `E           assert []` / `E            +  where [] = uncarriable('a\u2028b')`
 - `test_an_unknown_answer_type_and_a_marker_word_are_refused_before_building`: `E       Failed: DID NOT RAISE <class 'test_demo5_semantics_checkpoint.RecordRefused'>`
 
 **Task 2** (each new function returning `[]` or `set()`, `V67_DERIVATION_INPUT_PATHSPECS = ()`, no `derive_origins`
@@ -139,7 +139,7 @@ guard). Raw output: `76-01-t2-red.txt` in SCRATCH, 10 failed, 19 passed.
 
 **1. [Rule 3 - Blocking] The Edit tool wrote raw U+2028/U+2029 for escape text**
 - **Found during:** Task 1, while writing the tests.
-- **Issue:** the Edit tool turned the source escapes ` ` and ` ` in two lines into raw characters. The
+- **Issue:** the Edit tool turned the source escapes `\u2028` and `\u2029` in two lines into raw characters. The
   PostToolUse sweep hook (`scripts/claude_hooks/sweep.py`) reported "raw U+2028 inserted".
 - **Fix:** the raw characters were replaced by their escape text with a byte-level `write_bytes` in the venv
   interpreter. The Task 1 RED was then re-run on the fixed text and gave the same 6 failures.
@@ -148,6 +148,14 @@ guard). Raw output: `76-01-t2-red.txt` in SCRATCH, 10 failed, 19 passed.
 **2. Order of the collect-only measurement.** The dispatch asked for N to be measured in Task 3 before any edit.
 The collect-only ran after the Task 1-2 edits. The before value 105 is reconstructed as described under Counts. It
 is not a direct measurement.
+
+**3. [Rule 1 - Bug] The SUMMARY itself carried raw line-separator characters**
+- **Found during:** the SUMMARY commit (`828d631a4f`, `docs(76-01): summary`).
+- **Issue:** the Write tool again turned the escape text in two SUMMARY lines (87 and 142) into raw U+2028/U+2029
+  characters, and the sweep hook reported it. This was seen only after the SUMMARY had been committed.
+- **Fix:** a byte-level replacement by escape text, committed forward as a separate
+  `docs(76-01): summary -- escape raw line separators` commit holding only this file. No git verb undid
+  `828d631a4f`.
 
 ### Denied commands
 

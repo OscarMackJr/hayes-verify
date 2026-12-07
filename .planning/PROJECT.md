@@ -16,6 +16,43 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
+## Current Milestone: v7.0 DEMO-5 Report Contract
+
+**Goal:** Build a canonical results schema and a deterministic Markdown report over the run-service package. A
+reviewer can trace every conclusion it shows to its source record. The report keeps the outcome categories distinct,
+labels where each result's evidence came from, and shows no percentage as compliance. It is proven on fixtures and
+by one read-only render of the real v6.7 run, kept outside the repository.
+
+**Authority.** The v7.0 start rulings (`.planning/v7.0-MILESTONE-START-RULINGS.md`):
+- Q1: version v7.0.
+- Q2 and Q10: fixtures plus one real render that reads the store and the retained set read-only.
+- Q3: every DEMO-5 output except review supplements.
+- Q4: the short-route done rule.
+- Q5: summary confirmed.
+- Q6: one codebase research (943146fd8e).
+- Q7: disclose the synthetic evidence of the v6.7 run and label evidence origin for each control.
+- Q8: the category mapping is ruled at a blocking checkpoint before any renderer code.
+- Q9: PASS is shown as "PASS (criterion matched)", never "compliant".
+- U1 ("continue unattended using recommendations"): agent picks P1-P4, and requirements and roadmap approved as
+  agent picks.
+
+CLAUDE.md § Scope governs in full: no run, fetch, network access, push, merge, dispatch, activation or evidence
+promotion.
+
+**Found at the opening (Q7).** In the sealed v6.7 package, 13 of the 21 controls cite only
+`fixture:synthetic` records. These are 9 of the 10 PASS results and all 5 HUMAN_REVIEW_REQUIRED results. Only 033,
+039 (mixed) and 042 cite RiskMVP material. The v6.7 records disclosed only the four placeholders. The run-service
+binding is a DEMO-8 readiness question.
+
+**Target features:**
+- **Disclosure and semantics:** a dated synthetic-evidence disclosure (D5DIS-01); the category table, drafted, ruled
+  at a checkpoint and then committed (D5SEM-01..03).
+- **Contract:** the results schema (D5SCH-01/02); the read model (D5READ-01/02); live, evidence-origin and placeholder
+  labels (D5LABEL-01..03); governance pins (D5GOV-01).
+- **Report:** sections (D5RPT-01), citations and evidence trace (D5TRACE-01/02), limitations (D5LIM-01), redaction
+  (D5RED-01) and determinism (D5DET-01).
+- **The one real render:** outside the repo, cited by hash (D5REAL-01).
+
 ## Current Milestone: v6.7 RiskMVP One Live Run
 
 **Goal:** Close the v6.6 C8 preconditions on fixtures, put the amended run package to the developer again for owner

@@ -1,151 +1,181 @@
-# Requirements: Hayes Verify — RiskMVP One Live Run
+# Requirements: Hayes Verify — DEMO-5 Report Contract
 
-**Defined:** 2026-12-04
-**Milestone:** v6.7 RiskMVP One Live Run
+**Defined:** 2026-12-06
+**Milestone:** v7.0 DEMO-5 Report Contract
 **Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 
-The v6.6 requirements are archived at `.planning/milestones/v6.6-REQUIREMENTS.md`.
+The v6.7 requirements are archived at `.planning/milestones/v6.7-REQUIREMENTS.md`.
 
 ## Where these come from
 
 | Source | What is drawn from it |
 |---|---|
-| v6.7 start rulings Q1-Q7, `.planning/v6.7-MILESTONE-START-RULINGS.md` (Q1-Q6 at fc5b22c89a; Q7 with this file) | **Binding.** The one run (Q1); debt CR69-WR-02, CR69-IN-01..07, WR66/IN66/IN67/CR651 (Q2); the amendment appended after the developer's 8091-B swap (Q3); the full suite once before go/no-go (Q4); summary confirmed (Q5); research skipped (Q6); requirements approved (Q7) |
-| v6.6 close ruling C8 (`9c9c4ff436`) | **Binding.** CR69-WR-01/03/04 are fixed first, and owner approval of the amended package is asked again before any run |
-| v6.6 records: archive, audit, close rulings C1-C8, `69-REVIEW.md`, `docs/v66_run_package/` | **Not edited**, except the package files RPKG-01 names, if the phase rules to edit them in place. The v6.6 owner approval (`bc00f8ef1a`) and Go (`24dbfe1c27`) stand for v6.6 and do not authorize the amended package |
-| CLAUDE.md § Scope | **Binding** until the adopted amendment is appended (RAMD-01). After that it is binding in everything the amendment does not permit |
+| v7.0 start rulings Q1-Q10, `.planning/v7.0-MILESTONE-START-RULINGS.md` (Q1-Q6 bb820eed7e; Q7-Q10, U1 and picks 672c308d98) | **Binding.** v7.0 (Q1); fixtures plus one real render outside the repo (Q2), reading the store and the retained set read-only (Q10); all DEMO-5 outputs except review supplements (Q3); the short-route done rule (Q4); synthetic-evidence disclosure and per-control origin labels (Q7); the six-category mapping ruled at a blocking checkpoint before any renderer code (Q8); "PASS (criterion matched)", never "compliant" (Q9) |
+| Demo roadmap § DEMO-5 (`EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md`) | The outputs and the exit criterion: every displayed conclusion traceable to its source and measure; outcome dimensions kept distinct; no coverage percentage shown as compliance |
+| `.planning/research/v7.0/RESEARCH.md` (943146fd8e) | Agent-written: vocabularies, traps and candidate checks. Not binding |
+| CLAUDE.md § Scope | **Binding in full.** No run, fetch, network access, push, merge, dispatch, activation or evidence promotion |
 
-**Each requirement implements a named ruling.** The ruling is cited in brackets at the end. Where a ruled option left a
-choice to the phase, the requirement says so and picks nothing further. Any existing test whose outcome changes
-against the v6.6 final suite is put to the developer for each test, never repaired silently.
+**Done rule (Q4).** v7.0 is done when every requirement below is verified. Each phase gets one review round.
+Findings that break no requirement are carried to a cleanup list, not fixed in v7.0.
 
-**Ids.** v6.7 ids carry an `R` prefix: RGOV, RFIX, RDEBT, RREG, RPKG, RGATE, RAMD, RRUN and RREC. None was used
-anywhere in the tree at 2026-12-04.
+**Ids.** v7.0 ids carry a `D5` prefix. None was used anywhere in the tree on 2026-12-06 (`git grep`).
 
-## v6.7 Requirements
+**Enforcement.** Every requirement names the check that enforces it. The plan that introduces a requirement also
+creates its check (CLAUDE.md threat-model rule).
 
-### RGOV — Governance
+## v7.0 Requirements
 
-- [x] **RGOV-01**: `.planning/v6.7-DISPATCH-RULE.md` records the v6.7 seam: which existing files each requirement may
-  edit, and the rule that an existing file is edited only when the plan that edits it lists it. A committed check
-  asserts that every v6.7 plan carries a permitted-paths section and that every existing-file path it lists is inside
-  the seam. These are never edited: the `demo1a_*`/`demo1b_*` modules and the DEMO-1A/1B chain, `.gitignore`, the
-  v4.1 consumption record and audit marker, the v6.6 gate records (`69-CHECKPOINT-OWNER.md`,
-  `69-CHECKPOINT-GONOGO.md`), and the first 8091 bytes of CLAUDE.md. [Q1, Q3]
+### D5DIS — Disclosure
 
-### RFIX — C8 fixes
+- [ ] **D5DIS-01**: a dated disclosure record in the Phase 75 directory lists, for each of the 21 v6.7 controls, the
+  origin of its cited evidence:
+  - target-fetched: 033 and 042;
+  - mixed: 039;
+  - synthetic fixture: the 13 controls Q7 names;
+  - supplied placeholder: 030, 052, 062 and 075.
 
-- [x] **RFIX-01** (CR69-WR-01): when the fetch's rename retries are exhausted, the command refuses and leaves no
-  `<out>.partial` sibling. If the cleanup is itself blocked, the refusal names the leftover path instead of hiding
-  it. A named test shows this, and an in-memory load-bearing leg shows the clause matters. [Q1; C8]
-- [x] **RFIX-02** (CR69-WR-03): the amendment draft, the walkthrough and the package tests name the amendment base
-  as the committed 8091-B CLAUDE.md by length and sha256
-  (`0555b210993a59cbdf2af2c248f449beafb569dac78bc742e3285ca30a7d3ee2`), not by a bare byte offset. The developer
-  commits the swap first, together with the `tests/demo3_run_request_draft.py` re-pin. No agent edits the first
-  8091 bytes. A test fails if the committed base differs. [Q3; C8]
-- [x] **RFIX-03** (CR69-WR-04): the two `!` commands use distinct placeholders for the fetch output, the store root
-  and the retained set. A check refuses the pair when the run's `--retained-set` is not the fetch's `--out`. A named
-  test and a load-bearing leg back it. [Q1; C8]
+  The record states that the PASS and HUMAN_REVIEW_REQUIRED results it lists describe the committed fixture, not
+  RiskMVP. 74-OUTCOME.md, the WALKTHROUGH and every v6.7 record stay byte-unchanged.
 
-### RDEBT — Carried debt
+  Enforced by a named test that:
+  - re-derives the synthetic-fixture list from the committed `tests/demo3_run_fixtures/clean/manifest.json`;
+  - checks it against the record;
+  - asserts `git diff --quiet` on the v6.7 records. [Q7]
 
-- [x] **RDEBT-01** (CR69-WR-02): the gate-record tests fail when a ruled record is missing, and they cross-check the
-  owner-approval and go/no-go selections. The v6.7 gate records (RGATE-01..03) get the same treatment. [Q2]
-- [x] **RDEBT-02**: CR69-IN-01..07 are each fixed, with one named test or edit per item. [Q2]
-- [x] **RDEBT-03**: WR66-01..11, IN66-01..03, IN67-01..05 and the 9 CR651 items (CR651-W1/W2/I1..I3,
-  CR651R2-W2/I1/I2, CR651R3-I1), 28 in all, are each fixed. An item whose fix would leave the seam or change a
-  byte-pinned file is put to the developer one item at a time. [Q2]
-- [x] **RDEBT-04** (added by D71-01): the Phase 70 review debt, CR70-WR-01..04 and CR70-IN-01..07, is fixed
-  with one named test or edit per item. WR-01 becomes a run-service refusal of an overlapping store root and
-  retained set (D71-02), and WR-03 a whole-file CLAUDE.md pin held until Phase 73 (D71-03). An item whose fix
-  would leave the seam or change a byte-pinned file is put to the developer one item at a time. [D71-01]
+### D5SEM — Report semantics
 
-### RREG — Regression
+- [ ] **D5SEM-01**: a semantics table maps every outcome, condition-code, terminal-state and reason-code value that a
+  run-service package can carry to exactly one report category, or to "no category" with a reason. It covers the
+  values that are schema-legal but never emitted. The agent drafts the table; it is not a ruling. [Q8]
+- [ ] **D5SEM-02**: the developer rules on the table at a blocking `checkpoint:human-verify`, asked by the
+  orchestrator and recorded verbatim. The checkpoint is never auto-approved, even under U1. A partial ruling closes
+  only what it rules. No renderer code is committed before the ruling. [Q8; CLAUDE.md human checkpoints]
+- [ ] **D5SEM-03**: the ruled table is committed as a data file that the report reads.
+  - A named test asserts that every value has exactly one category.
+  - A second test asserts that an unknown token is refused, not defaulted.
+  - The report's category names follow the ruling, and PASS is shown as "PASS (criterion matched)". A named sweep
+    asserts that no rendered output contains "compliant" (any case). [Q8, Q9]
 
-- [x] **RREG-01**: the full governed six-shard suite runs once, after RFIX and RDEBT and before the gates. It runs in
-  the background with Kernel-Power reads, and its ground truth is pre-registered before dispatch. An existing test
-  may change outcome against the v6.6 final suite only if a v6.7 plan names it. Any other change is put to the
-  developer for each test. Targeted tests run at each phase end. [Q4]
+### D5SCH — Results schema
 
-### RPKG — Run package
+- [ ] **D5SCH-01**: the canonical results JSON has a Draft 2020-12 schema with `additionalProperties: false` at every
+  object level. A named test enforces it, with a planted extra-property negative control. [Q3]
+- [ ] **D5SCH-02**: the schema admits no score, grade, percentage, ratio or coverage-as-compliance property, and the
+  rendered Markdown shows no percentage next to an outcome or category word. A named test enforces each, with a
+  planted control. [Q3; roadmap exit]
 
-- [x] **RPKG-01**: the run package is amended for RFIX-02/03: the request, the `RSA-` authorization draft, both `!`
-  commands, the amendment draft and the walkthrough. The phase rules whether this is a new directory or an in-place
-  edit of `docs/v66_run_package/`. Nothing in it is applied, and no slot is filled by an agent. [Q1; C8]
+### D5READ — Read model
 
-### RGATE — Gates
+- [ ] **D5READ-01**: the read model is a pure function of the run records:
+  - the package, manifest, terminal record and events;
+  - optionally, the retained set's materialised manifest and index, and the consumption record.
 
-Each gate is a blocking `checkpoint:human-verify`. It is asked through the orchestrator's own `AskUserQuestion` and
-recorded verbatim. It is never auto-approved, and no agent records a ruling that was not given. A partial ruling closes
-only the part it names.
+  Its rows follow `manifest.control_ids` in order. Enforced by a named test with a reordered-package negative
+  control, and an import-closure purity test (no clock, no network, no write). [Q2, Q10]
+- [ ] **D5READ-02**: every source value is carried verbatim: outcome, condition codes, unresolved_condition,
+  mismatch_detail, terminal_state, reason_code and cause_code. Enforced by a round-trip equality test over a fixture
+  whose shapes and values are measured from the real v6.7 package. [Q2]
 
-- [x] **RGATE-01**: owner approval of the amended package, asked again under C8. [Q1; C8]
-- [x] **RGATE-02**: adoption of the amendment wording, including the owner-approval and run-authorization slot
-  values. [Q1, Q3]
-- [x] **RGATE-03**: the go/no-go. No run starts before it is performed. [Q1]
+### D5LABEL — Labels
 
-### RAMD — Amendment
+- [ ] **D5LABEL-01**: the run-level live-or-fixture label is derived from `manifest.retained_set_sha256` and a match
+  against a consumption record, never from `fixture_statement`. `fixture_statement` and `known_limitations` are shown
+  verbatim as record text. Enforced by a named three-case test (null; non-null with no record; non-null with a
+  matching record) and a load-bearing leg. [Q7; pick P1]
+- [ ] **D5LABEL-02**: each control and each conclusion shows its evidence origin: target-fetched, synthetic fixture,
+  supplied placeholder or mixed. A result resting only on synthetic records is never presented as a finding about
+  the target. Enforced by a named test over a fixture that reproduces the v6.7 split (13 synthetic-only, 2
+  target-only, 1 mixed, 4 placeholders, 1 UNSUPPORTED by design). [Q7]
+- [ ] **D5LABEL-03**: the four supplied placeholders are labelled synthetic from the record data. A named test
+  cross-checks them against the terminal record's `synthetic_controls_label`. [Q7]
 
-- [x] **RAMD-01**: the adopted wording is appended to CLAUDE.md after the 8091-B base, append-only. A test asserts
-  that the first 8091 bytes keep sha256 `0555b210…` and that the appended text equals the RGATE-02 ruling byte for
-  byte. [Q1, Q3]
+### D5RPT — Report
 
-### RRUN — The run
+- [ ] **D5RPT-01**: the Markdown report contains:
+  - an executive summary, with counts per ruled category and per evidence origin and no percentages;
+  - a section for each ruled category;
+  - control detail, with the support and applicability dimensions;
+  - evidence and provenance links;
+  - limitations.
 
-- [x] **RRUN-01**: the developer runs the fetch command and then the run service, once each, with `! <command>`,
-  holding the read-only credential in the developer's own environment. No agent holds the credential or starts
-  either command. [Q1]
+  Enforced by a named test asserting each section's presence over every fixture render. Review supplements are out
+  (Q3). [Q3]
+- [ ] **D5TRACE-01**: every number or outcome in the report is a citation into a store-relative record and JSON
+  pointer that re-resolves to the printed value (the demo0_report `claim_mismatches` pattern). Enforced by a named
+  test returning `[]`, with a planted-drift negative control. [roadmap exit]
+- [ ] **D5TRACE-02**: every cited evidence record shows `evidence_record_id`, `content_sha256`, origin and source
+  class. When the retained set is supplied, its digest is re-verified. Enforced by a named test over the measured
+  fixture. [Q10]
+- [ ] **D5LIM-01**: the limitations section always states:
+  - the not-promoted statement;
+  - "artifact presence is not operating effectiveness";
+  - the synthetic-evidence counts;
+  - the keyless-chain limit.
 
-### RREC — Records
+  Enforced by a named presence test. [Q7]
+- [ ] **D5RED-01**: the rendered output contains no absolute path, no store root and no token shape. The token
+  patterns are imported from the existing sweep, not retyped. Enforced by a named test, with one planted control per
+  class. [Q3]
+- [ ] **D5DET-01**: export is deterministic: two renders of the same inputs are byte-identical, with no clock read and
+  no environment read. Enforced by a named double-render equality test. [Q3]
 
-- [x] **RREC-01**: before the run, and on fixtures, a check refuses any fetch or run start once a v6.7 consumption
-  record exists, and a named test shows it. The consumption record is written when the first run starts, whatever its
-  outcome. [Q1]
-- [x] **RREC-02**: after the run, an outcome record cites the sealed local package (not promoted), its terminal state
-  and the consumption record. No result is promoted. [Q1]
+### D5REAL — The one real render
+
+- [ ] **D5REAL-01**: one read-only render of the v6.7 store and retained set is written outside the repository. A
+  written record in the last phase cites the render's sha256 and the input digests. Its checks:
+  - the git porcelain count is equal before and after;
+  - no file under the store or the retained set changes (sha256 listing compared before and after);
+  - no store byte is copied into the repository;
+  - a named skip-when-absent test re-renders and compares the sha256 when the store is present. [Q2, Q10]
+
+### D5GOV — Governance
+
+- [ ] **D5GOV-01**: no new module carries a pinned prefix (`run_service_`, `aa4_`, `demo1a_`, `demo1b_`, `demo2_`,
+  `demo3_`) or the Phase 15 discovery tokens. Every new test file is assigned to a shard in `tests/suite_shards.json`
+  by the plan that creates it. Enforced by the existing `test_run_service_pins.py`, the crash-matrix tests,
+  `tests/test_demo0_component_discovery.py` and `test_suite_shard_partition.py`, each in the verify set of every
+  plan that adds a module or a test file. [picks P3, P4]
 
 ## Out of Scope
 
 | Item | Why |
 |---|---|
-| A second run, a re-fetch after the consumption record exists, or any run before RGATE-03 | Q1; CLAUDE.md human checkpoints |
-| Push, merge, workflow dispatch, binding activation, evidence promotion or target mutation | Q1; CLAUDE.md § Scope |
-| An agent holding the credential, or starting the fetch or the run | Q1; v4.1 precedent |
-| An agent editing the first 8091 bytes of CLAUDE.md, or making the developer's swap | Q3 |
-| Owner approval, amendment wording or a go/no-go inferred, carried over from v6.6, or recorded by an agent | C8; CLAUDE.md human checkpoints |
-| META-66 and the Nyquist frontmatter | Carried as debt (C5, C6) |
-| A live mode in any `run_service_*` module; any change to LIVE-04 or to the no-network gates | v6.6 Q5 |
-| Reusing or editing `demo1b_github_transport` or any `demo1a_*`/`demo1b_*` module | v6.6 Q5 |
-| Real artifacts for controls 030/052/062/075 (they stay labelled synthetic) | v6.6 Q6 |
-| Touching `.gitignore`, the v4.1 consumption record or audit marker, or the v6.6 gate records | Pinned paths |
-| The other modified tracked paths and the Wave 2D work | The developer's own, left uncommitted |
-| Any agent command or change in the `../ems` sibling tree | CLAUDE.md; v6.4 E1 |
+| Review supplements, dispositions and finding owners | DEMO-7 (Q3) |
+| The review console | DEMO-6 |
+| Any run, fetch, network access, push, merge, dispatch, activation or evidence promotion | CLAUDE.md § Scope |
+| Copying any store or retained-set byte into the repository, or committing the real render | Q2, Q10 |
+| Changing `fixture_statement`, `known_limitations` or any `run_service_*`/`demo3_*` module | pick P1; the sealed v6.7 record must still validate |
+| Editing 74-OUTCOME.md, the WALKTHROUGH or any other v6.7 record | Q7 (disclosure is appended, not edited in) |
+| Why the run service bound synthetic records for 13 controls | DEMO-8 readiness (Q7) |
+| Carried debt from v6.7 (CR72, AUD67-1..6) | The post-demo cleanup milestone |
+| The Wave 2D paths and the developer's other modified tracked paths | The developer's own, left uncommitted |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |---|---|---|
-| RGOV-01 | Phase 70 | Complete |
-| RFIX-01 | Phase 70 | Complete |
-| RFIX-02 | Phase 70 | Complete |
-| RFIX-03 | Phase 70 | Complete |
-| RDEBT-01 | Phase 71 | Complete |
-| RDEBT-02 | Phase 71 | Complete |
-| RDEBT-03 | Phase 71 | Complete |
-| RDEBT-04 | Phase 71 | Complete |
-| RREG-01 | Phase 72 | Complete |
-| RPKG-01 | Phase 72 | Complete |
-| RGATE-01 | Phase 73 | Complete |
-| RGATE-02 | Phase 73 | Complete |
-| RGATE-03 | Phase 73 | Complete |
-| RAMD-01 | Phase 73 | Complete |
-| RRUN-01 | Phase 74 | Complete |
-| RREC-01 | Phase 72 | Complete |
-| RREC-02 | Phase 74 | Complete |
+| D5DIS-01 | Phase 75 | Pending |
+| D5SEM-01 | Phase 75 | Pending |
+| D5SEM-02 | Phase 75 | Pending |
+| D5SEM-03 | Phase 76 | Pending |
+| D5SCH-01 | Phase 76 | Pending |
+| D5SCH-02 | Phase 76 | Pending |
+| D5READ-01 | Phase 76 | Pending |
+| D5READ-02 | Phase 76 | Pending |
+| D5LABEL-01 | Phase 76 | Pending |
+| D5LABEL-02 | Phase 76 | Pending |
+| D5LABEL-03 | Phase 76 | Pending |
+| D5GOV-01 | Phase 76 | Pending |
+| D5RPT-01 | Phase 77 | Pending |
+| D5TRACE-01 | Phase 77 | Pending |
+| D5TRACE-02 | Phase 77 | Pending |
+| D5LIM-01 | Phase 77 | Pending |
+| D5RED-01 | Phase 77 | Pending |
+| D5DET-01 | Phase 77 | Pending |
+| D5REAL-01 | Phase 78 | Pending |
 
 ---
-*Requirements defined: 2026-12-04 under the v6.7 start rulings Q1-Q7. The wording is the orchestrator's, presented
-to the developer for approval (Q7).*
-*RDEBT-04 added 2026-12-04 by the developer's Phase 71 discussion ruling D71-01
-(`.planning/phases/71-carried-debt-cr69-wr-02-cr69-in-01-07-wr66-in66-in67-cr651/71-CONTEXT.md`).*
+*Requirements defined: 2026-12-06 under the v7.0 start rulings Q1-Q10. The wording is the orchestrator's. It was
+approved as drafted as an agent pick under the developer's instruction U1 ("continue unattended using
+recommendations"), not by a developer ruling, and the developer can amend it.*

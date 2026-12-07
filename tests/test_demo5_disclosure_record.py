@@ -172,6 +172,8 @@ def derive_origins(manifest: dict, control_slots: dict, workflow_slots: tuple) -
             derived[control_id] = SUPPLIED_PLACEHOLDER
             continue
         slots = slots_of[control_id]
+        if not slots:
+            raise ValueError(f"control {control_id} has no slots")
         for slot in slots:
             if slot not in record_slots:
                 raise ValueError(f"control {control_id} slot {slot} is not in the manifest")
@@ -501,3 +503,274 @@ def test_the_disclosure_test_reads_only_in_repo_inputs() -> None:
     assert len(planted) == 2, planted
     planted_skip = foreign_read_problems("import pytest\npytest." + "skip" + "('planted')\n")
     assert len(planted_skip) == 1, planted_skip
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 76 plan 01: the Phase 75 review debt (75-REVIEW.md WR-02..06, IN-01, IN-02, IN-06, IN-10)
+# ---------------------------------------------------------------------------------------------
+
+RESEARCH_PATH: Final[Path] = REPO_ROOT / ".planning" / "research" / "v7.0" / "RESEARCH.md"
+
+# WR-02: the v6.7 outcome of each non-synthetic control, pinned to in-repo sources that are not
+# the disclosure record. `.planning/research/v7.0/RESEARCH.md` section 1.2 (Measured v6.7 values)
+# gives the FAIL row `ARTIFACT_NOT_OBSERVED (042)` and the five UNSUPPORTED codes
+# (OWNER_ISSUED_RECORD_ONLY 030 and 052, SHAPE_UNKNOWN 062, EMS_ISSUED_RECORD_ONLY 075,
+# CTRL_033_UNSUPPORTED_BY_DESIGN_RULED 033). `.planning/v7.0-MILESTONE-START-RULINGS.md` gives
+# the outcome line PASS 10, which is the nine synthetic PASS controls Q7 names plus 039.
+EXPECTED_NON_SYNTHETIC_OUTCOMES: Final[dict[str, str]] = {
+    "EMS-CTRL-030": "UNSUPPORTED",
+    "EMS-CTRL-033": "UNSUPPORTED",
+    "EMS-CTRL-039": "PASS",
+    "EMS-CTRL-042": "FAIL",
+    "EMS-CTRL-052": "UNSUPPORTED",
+    "EMS-CTRL-062": "UNSUPPORTED",
+    "EMS-CTRL-075": "UNSUPPORTED",
+}
+RESEARCH_FAIL_ROW: Final[str] = "ARTIFACT_NOT_OBSERVED (042)"
+
+# IN-02: the three inputs the derivation reads at HEAD, pinned byte-unchanged since the v6.7 close.
+V67_DERIVATION_INPUT_PATHSPECS: Final[tuple[str, ...]] = (
+    MANIFEST_PATH.relative_to(REPO_ROOT).as_posix(),
+    "src/hayes_verify/demo3_control_collectors.py",
+    "src/hayes_verify/run_service_retained.py",
+)
+
+SKIP_LIKE_NAMES: Final[frozenset[str]] = SKIP_NAMES | frozenset({"xfail", "exit"})
+DRIVE_ROOT_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z]:[\\/]")
+BACKSLASH_DRIVE: Final[str] = "C" + ":" + "\\"
+DOT_DOT_SEGMENT: Final[re.Pattern[str]] = re.compile(r"(?:^|[\\/])\.\.(?:[\\/]|$)")
+
+
+def non_synthetic_outcome_problems(record_text: str, research_text: str) -> list[str]:
+    """WR-02: each non-synthetic control's record outcome equals the pinned map, and the
+    research text still holds the FAIL row the map's 042 value comes from."""
+    rows, _duplicates = record_rows(record_text)
+    problems: list[str] = []
+    for control_id, expected in sorted(EXPECTED_NON_SYNTHETIC_OUTCOMES.items()):
+        if control_id not in rows:
+            problems.append(f"{control_id} has no row")
+        elif rows[control_id][0] != expected:
+            problems.append(f"{control_id} outcome {rows[control_id][0]} is not {expected}")
+    if RESEARCH_FAIL_ROW not in research_text:
+        problems.append(f"the research text does not hold {RESEARCH_FAIL_ROW!r}")
+    return problems
+
+
+def malformed_row_problems(record_text: str) -> list[str]:
+    """WR-03: every line that opens a control row must be a well-formed row."""
+    return [
+        f"malformed control row: {line!r}"
+        for line in record_text.splitlines()
+        if line.startswith("| EMS-CTRL-") and not ROW_PATTERN.fullmatch(line)
+    ]
+
+
+def close_marker_problems(run_git: RunGit) -> list[str]:
+    """WR-04: each close marker tracked at the v6.7 close commit is in the checked set."""
+    problems: list[str] = []
+    for relative in store.V67_CLOSE_MARKER_RELATIVE_PATHS:
+        _returncode, stdout = run_git(["ls-tree", "--name-only", V67_CLOSE_COMMIT, "--", relative])
+        if stdout.strip() and relative not in V67_MARKER_PATHSPECS:
+            problems.append(
+                f"close marker {relative} is tracked at {V67_CLOSE_COMMIT} but not checked"
+            )
+    return problems
+
+
+def skip_like_problems(source_text: str) -> list[str]:
+    """WR-06: a skip, skipif, importorskip, xfail or exit leg in a Python source."""
+    problems: list[str] = []
+    for node in ast.walk(ast.parse(source_text)):
+        if isinstance(node, ast.Attribute) and node.attr in SKIP_LIKE_NAMES:
+            problems.append(f"line {node.lineno}: a {node.attr} leg")
+        if isinstance(node, ast.Name) and node.id in SKIP_LIKE_NAMES:
+            problems.append(f"line {node.lineno}: a {node.id} leg")
+    return problems
+
+
+def drive_root_problems(source_text: str) -> list[str]:
+    """IN-10: a string constant naming a drive root (either slash) or a `..` path segment."""
+    problems: list[str] = []
+    for node in ast.walk(ast.parse(source_text)):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        value = node.value
+        if (
+            DRIVE_ROOT_PATTERN.match(value)
+            or BACKSLASH_DRIVE in value
+            or DOT_DOT_SEGMENT.search(value)
+        ):
+            problems.append(f"line {node.lineno}: a string names a drive root or a parent path")
+    return problems
+
+
+def _research_text() -> str:
+    return RESEARCH_PATH.read_text(encoding="utf-8")
+
+
+def _set_outcome(record_text: str, control_id: str, outcome: str) -> str:
+    row = _row_line(record_text, control_id)
+    current = row.split(" | ")[1]
+    return record_text.replace(row, row.replace(f"| {current} |", f"| {outcome} |", 1))
+
+
+def test_the_non_synthetic_outcomes_are_pinned_to_an_in_repo_source() -> None:
+    record = _record_text()
+    research = _research_text()
+    assert non_synthetic_outcome_problems(record, research) == []
+    swapped = _set_outcome(_set_outcome(record, "EMS-CTRL-039", "FAIL"), "EMS-CTRL-042", "PASS")
+    assert swapped != record
+    assert disclosure_problems(swapped, _derived(), _rulings_text()) == []
+    problems = non_synthetic_outcome_problems(swapped, research)
+    assert len(problems) == 2, problems
+    assert any("EMS-CTRL-039" in problem for problem in problems), problems
+    assert any("EMS-CTRL-042" in problem for problem in problems), problems
+    unsourced = research.replace(RESEARCH_FAIL_ROW, "")
+    assert unsourced != research
+    assert non_synthetic_outcome_problems(record, unsourced) != []
+
+
+def test_the_disclosure_record_has_no_malformed_control_row() -> None:
+    record = _record_text()
+    assert malformed_row_problems(record) == []
+    row_009 = _row_line(record, "EMS-CTRL-009")
+    for extra in (
+        "| EMS-CTRL-009 | PASS | target fetched | S009 |",
+        "| EMS-CTRL-009 | PASS | synthetic fixture | S009 | extra |",
+    ):
+        planted = record.replace(row_009, row_009 + "\n" + extra)
+        assert planted != record
+        assert record_rows(planted)[1] == []
+        problems = malformed_row_problems(planted)
+        assert len(problems) == 1 and repr(extra) in problems[0], problems
+
+
+def test_every_close_marker_tracked_at_the_v67_close_is_still_checked() -> None:
+    assert close_marker_problems(_git) == []
+    archived = [
+        relative
+        for relative in store.V67_CLOSE_MARKER_RELATIVE_PATHS
+        if relative not in V67_MARKER_PATHSPECS
+    ]
+    assert archived, "every close marker is already checked"
+
+    def archived_only(args: list[str]) -> tuple[int, str]:
+        if args[:3] == ["ls-tree", "--name-only", V67_CLOSE_COMMIT] and args[-1] in archived:
+            return 0, args[-1] + "\n"
+        return 0, ""
+
+    problems = close_marker_problems(archived_only)
+    assert len(problems) == len(archived), problems
+    assert all(any(relative in problem for problem in problems) for relative in archived)
+
+
+def _planted_sources() -> dict[str, str]:
+    return {
+        "xfail": "import pytest\n@pytest.mark." + "xfail" + "\ndef test_x():\n    pass\n",
+        "exit": "import pytest\ndef test_x():\n    pytest." + "exit" + "('planted')\n",
+    }
+
+
+def test_the_disclosure_tests_have_no_skip_like_leg() -> None:
+    for name in (
+        "test_demo5_disclosure_record.py",
+        "test_demo5_semantics_checkpoint.py",
+        "test_demo5_semantics_draft.py",
+    ):
+        source = (REPO_ROOT / "tests" / name).read_text(encoding="utf-8")
+        assert skip_like_problems(source) == [], name
+    for name, source in _planted_sources().items():
+        assert foreign_read_problems(source) == [], name
+        problems = skip_like_problems(source)
+        assert len(problems) == 1 and name in problems[0], problems
+
+
+def test_a_control_with_no_slots_is_refused() -> None:
+    planted = {**collectors.CONTROL_SLOTS, "EMS-CTRL-999": ()}
+    try:
+        derive_origins(_manifest(), planted, retained.WORKFLOW_SLOTS)
+    except ValueError as exc:
+        assert "EMS-CTRL-999" in str(exc) and "no slots" in str(exc)
+    else:
+        raise AssertionError("a control with no slots derived an origin")
+    assert len(_derived()) == 21
+
+
+def test_the_derivation_inputs_are_byte_unchanged_since_v67() -> None:
+    expected = {
+        MANIFEST_PATH.relative_to(REPO_ROOT).as_posix(),
+        "src/hayes_verify/demo3_control_collectors.py",
+        "src/hayes_verify/run_service_retained.py",
+    }
+    assert set(V67_DERIVATION_INPUT_PATHSPECS) == expected
+    assert v67_unchanged_problems(V67_DERIVATION_INPUT_PATHSPECS, _git) == []
+
+
+def _branch_mutations() -> dict[str, tuple[str, str, str]]:
+    """IN-06: (record text, rulings text, the expected message fragment) per planted branch."""
+    record = _record_text()
+    rulings = _rulings_text()
+    row_009 = _row_line(record, "EMS-CTRL-009")
+    assert OUTCOME_LINE in rulings
+    q7_lead = "PASS results for "
+    assert q7_lead in _normalised(rulings)
+    return {
+        "Q7 phrase broken": (
+            record,
+            rulings.replace("PASS results for", "PASS results about"),
+            "the Q7 question text",
+        ),
+        "outcome count off": (
+            _set_outcome(record, "EMS-CTRL-042", "PASS"),
+            rulings,
+            "outcome counts",
+        ),
+        "rulings outcome line removed": (
+            record,
+            rulings.replace(OUTCOME_LINE, ""),
+            "measured outcome line",
+        ),
+        "recorded reason not UNSUPPORTED": (
+            _set_outcome(record, "EMS-CTRL-030", "PASS"),
+            rulings,
+            "EMS-CTRL-030 has a recorded reason but is not UNSUPPORTED",
+        ),
+        "duplicate row": (
+            record.replace(row_009, row_009 + "\n" + row_009),
+            rulings,
+            "EMS-CTRL-009 has more than one row",
+        ),
+    }
+
+
+def test_each_disclosure_branch_is_load_bearing() -> None:
+    record = _record_text()
+    rulings = _rulings_text()
+    derived = _derived()
+    assert disclosure_problems(record, derived, rulings) == []
+    mutations = _branch_mutations()
+    assert len(mutations) == 5
+    for name, (mutated, mutated_rulings, expected) in mutations.items():
+        assert (mutated, mutated_rulings) != (record, rulings), name
+        problems = disclosure_problems(mutated, derived, mutated_rulings)
+        assert any(expected in problem for problem in problems), (name, problems)
+    duplicated = mutations["duplicate row"][0]
+    assert record_rows(duplicated)[1] == ["EMS-CTRL-009 has more than one row"]
+
+
+def _planted_root_sources() -> dict[str, str]:
+    back = "\\"
+    return {
+        "backslash drive": "PLANTED = " + repr("C" + ":" + back + "temp" + back + "v67-out") + "\n",
+        "lower-case drive": "PLANTED = " + repr("d" + ":" + "/x") + "\n",
+        "dot-dot segment": "PLANTED = " + repr("data/" + "." + "./outside") + "\n",
+    }
+
+
+def test_the_foreign_read_sweep_covers_backslash_and_drive_roots() -> None:
+    own_source = Path(__file__).read_text(encoding="utf-8")
+    assert drive_root_problems(own_source) == []
+    for name, source in _planted_root_sources().items():
+        assert foreign_read_problems(source) == [], name
+        problems = drive_root_problems(source)
+        assert len(problems) == 1, (name, problems)

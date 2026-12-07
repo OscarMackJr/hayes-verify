@@ -37,6 +37,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final
 
+from hayes_verify import demo3_comparison_kinds as kinds
+from hayes_verify import demo3_control_collectors as collectors
 from hayes_verify import demo3_control_evaluators as evaluators
 from hayes_verify import run_service_lifecycle as lifecycle
 from hayes_verify import run_service_terminal as terminal
@@ -714,3 +716,161 @@ def test_the_markdown_check_is_load_bearing() -> None:
     changed = copy.deepcopy(draft)
     changed["rows"][0]["reason"] += " (changed)"
     assert markdown_problems(committed, changed) != []
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 76 plan 01: the Phase 75 review debt (75-REVIEW.md WR-05, IN-07, IN-09)
+# ---------------------------------------------------------------------------------------------
+
+
+def derived_gate4_pairs(outcome_for_verdict: Any = None) -> set[tuple[str, str]]:
+    """WR-05: the Gate-4 (outcome, code) pairs, by calling the verdict map over every verdict and
+    one presence-only and one ordinary control (the first of each, sorted)."""
+    verdict_map = outcome_for_verdict or evaluators._outcome_for_verdict
+    controls = sorted(collectors.CONTROL_SLOTS)
+    presence = next(control for control in controls if evaluators._is_presence_only(control))
+    ordinary = next(control for control in controls if not evaluators._is_presence_only(control))
+    verdicts = (kinds.MATCH, kinds.MISMATCH, kinds.NOT_COMPARABLE)
+    return {
+        verdict_map(verdict, control) for verdict in verdicts for control in (presence, ordinary)
+    }
+
+
+AXIS_OF_FIELD: Final[dict[str, str]] = {
+    OUTCOME_FIELD: "control_outcome",
+    GAP_REASON_FIELD: "record_field",
+    STATE_FIELD: "run_state",
+    REASON_FIELD: "run_state",
+    STOPPED_FIELD: "run_state",
+    TRAILING_FIELD: "open_pattern",
+    ORIGIN_FIELD: "evidence_origin",
+}
+AXIS_OF_PREFIX: Final[dict[str, str]] = {
+    "evaluator_output.": "record_field",
+    "control_accounting.": "run_state",
+}
+OPEN_PATTERN_CLUSTER: Final[str] = "C8"
+
+
+def _expected_axis(row: dict) -> str | None:
+    field = row["field"]
+    if field == CAUSE_FIELD:
+        return "open_pattern" if row["cluster"] == OPEN_PATTERN_CLUSTER else "run_state"
+    if field in AXIS_OF_FIELD:
+        return AXIS_OF_FIELD[field]
+    for prefix, axis in AXIS_OF_PREFIX.items():
+        if field.startswith(prefix):
+            return axis
+    return None
+
+
+def _expected_outcome_emission(value: object) -> str | None:
+    emitted = (
+        evaluators.PASS,
+        evaluators.FAIL,
+        evaluators.HUMAN_REVIEW_REQUIRED,
+        evaluators.STOP_OUTCOME,
+    )
+    if value in emitted:
+        return "emitted"
+    if value in (evaluators.AUTHORITY_GAP, evaluators.NOT_APPLICABLE):
+        return SCHEMA_ONLY
+    return None
+
+
+def axis_emission_problems(draft: dict) -> list[str]:
+    """IN-07: each row's axis follows its field, and its emission follows its outcome value or
+    its open-pattern cluster."""
+    problems: list[str] = []
+    for row in draft["rows"]:
+        row_id = row["row_id"]
+        axis = _expected_axis(row)
+        if axis is None:
+            problems.append(f"axis: {row_id} field {row['field']!r} has no expected axis")
+        elif row["axis"] != axis:
+            problems.append(f"axis: {row_id} is {row['axis']!r}, its field gives {axis!r}")
+        if row["cluster"] == OPEN_PATTERN_CLUSTER:
+            emission = "open_pattern"
+        elif row["field"] == OUTCOME_FIELD:
+            emission = _expected_outcome_emission(row["value"])
+            if emission is None:
+                problems.append(f"emission: {row_id} outcome {row['value']!r} is unknown")
+                continue
+        else:
+            continue
+        if row["emission"] != emission:
+            problems.append(f"emission: {row_id} is {row['emission']!r}, expected {emission!r}")
+    return problems
+
+
+def cell_problems(draft: dict) -> list[str]:
+    """IN-09: no string value of a row or an exclusion holds a newline or a backtick."""
+    problems: list[str] = []
+    items = [(row["row_id"], row) for row in draft["rows"]]
+    items += [(entry["excl_id"], entry) for entry in draft["excluded_vocabularies"]]
+    for item_id, item in items:
+        for key, value in item.items():
+            if isinstance(value, str) and ("\n" in value or "`" in value):
+                problems.append(f"cell: {item_id} {key} holds a newline or a backtick")
+    return problems
+
+
+def _retyped_gate4_pairs() -> set[tuple[str, str]]:
+    return {
+        (getattr(evaluators, outcome), getattr(evaluators, code)) for outcome, code in GATE4_PAIRS
+    }
+
+
+def test_the_gate4_pairs_equal_the_verdict_map() -> None:
+    retyped = _retyped_gate4_pairs()
+    assert len(retyped) == len(GATE4_PAIRS) == 5
+    assert derived_gate4_pairs() == retyped
+
+    def changed_map(verdict: object, control_id: object) -> tuple[str, str]:
+        outcome, code = evaluators._outcome_for_verdict(verdict, control_id)
+        if code == evaluators.ARTIFACT_NOT_OBSERVED:
+            return (evaluators.HUMAN_REVIEW_REQUIRED, code)
+        return (outcome, code)
+
+    assert derived_gate4_pairs(changed_map) != retyped
+
+
+def _row(draft: dict, row_id: str) -> dict:
+    return _first(draft["rows"], lambda row: row["row_id"] == row_id)
+
+
+def test_each_row_axis_and_emission_follow_its_field() -> None:
+    base = load_draft()
+    assert axis_emission_problems(base) == []
+
+    def terminal_as_outcome(draft: dict) -> None:
+        row = _first(draft["rows"], lambda row: row["field"] == STATE_FIELD)
+        row["axis"] = "control_outcome"
+
+    def pass_as_schema_only(draft: dict) -> None:
+        row = _first(draft["rows"], lambda row: row["value"] == evaluators.PASS)
+        row["emission"] = SCHEMA_ONLY
+
+    for plant, prefix in ((terminal_as_outcome, "axis: "), (pass_as_schema_only, "emission: ")):
+        draft = copy.deepcopy(base)
+        plant(draft)
+        assert draft_problems(draft, REQUIRED) == [], plant.__name__
+        problems = axis_emission_problems(draft)
+        assert len(problems) == 1 and problems[0].startswith(prefix), (plant.__name__, problems)
+
+
+def test_no_draft_cell_breaks_the_markdown_table() -> None:
+    base = load_draft()
+    assert cell_problems(base) == []
+
+    def newline_in_reason(draft: dict) -> None:
+        draft["rows"][0]["reason"] += "\nsecond line"
+
+    def backtick_in_value(draft: dict) -> None:
+        draft["rows"][0]["value"] += "`"
+
+    for plant, field in ((newline_in_reason, "reason"), (backtick_in_value, "value")):
+        draft = copy.deepcopy(base)
+        plant(draft)
+        problems = cell_problems(draft)
+        assert len(problems) == 1 and f" {field} " in problems[0], (plant.__name__, problems)

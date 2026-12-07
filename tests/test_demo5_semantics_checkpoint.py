@@ -39,6 +39,8 @@ import functools
 import hashlib
 import json
 import re
+import subprocess
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final, NamedTuple
@@ -501,7 +503,16 @@ def uncarriable(text: str) -> list[str]:
         reasons.append("a code fence")
     if any(ord(char) < 0x20 and char not in "\n\r" for char in text):
         reasons.append("a control character")
+    if _separator_or_c1(text):
+        reasons.append("a line separator or C1 control")
     return reasons
+
+
+def _separator_or_c1(text: str) -> bool:
+    """IN-03: a Cc, Zl or Zp character the two checks above do not already refuse."""
+    return any(
+        ord(char) >= 0x20 and unicodedata.category(char) in ("Cc", "Zl", "Zp") for char in text
+    )
 
 
 def escape(text: str) -> str:
@@ -538,11 +549,23 @@ def _refuse_answers(answers: object) -> dict:
             raise RecordRefused(f"{entry['cluster']}: notes must be null or non-empty text")
         if not isinstance(entry["answer_type"], str):
             raise RecordRefused(f"{entry['cluster']}: answer_type is not text")
+        if entry["answer_type"] not in ANSWER_TYPES:
+            raise RecordRefused(
+                f"{entry['cluster']}: answer_type {entry['answer_type']!r} is not one of "
+                f"{ANSWER_TYPES}"
+            )
         for field in ("selected", "notes", "answer_type"):
             value = entry[field]
             if value is not None and uncarriable(value):
                 reasons = ", ".join(uncarriable(value))
                 raise RecordRefused(f"{entry['cluster']} {field} holds {reasons}")
+        for field in ("selected", "notes"):
+            value = entry[field]
+            if value is not None and any(marker in value.lower() for marker in MARKERS):
+                raise RecordRefused(
+                    f"{entry['cluster']} {field} holds a marker word; the record cannot carry "
+                    "it verbatim"
+                )
     for cluster in answers["not_asked"]:
         if not (isinstance(cluster, str) and is_known_cluster(cluster)):
             raise RecordRefused(f"unknown not-asked cluster {cluster!r}")
@@ -957,6 +980,8 @@ def _rule_g1(text: str, draft_at: DraftAt, texts_at: TextsAt) -> list[str]:
         problems.append("G1: a control character")
     if FENCE in text:
         problems.append("G1: a code fence")
+    if _separator_or_c1(text):
+        problems.append("G1: a line separator or C1 control")
     return problems
 
 
@@ -1592,3 +1617,409 @@ def test_the_closure_check_is_load_bearing() -> None:
     assert ruled_rows(final_draft, excl_texts, git_draft_at)[1] == _excl_ids(final_draft)
 
     assert ruled_rows(final_draft, texts, git_draft_at)[1] == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 76 plan 01: the Phase 75 review debt (75-REVIEW.md CR-01, WR-01, IN-03..IN-06, IN-08)
+# ---------------------------------------------------------------------------------------------
+
+F_COMMIT: Final[str] = "f" * 40
+
+
+class DerivedAnswer(NamedTuple):
+    cluster: str
+    status: str | None
+    clean_adopt: bool
+
+
+def _derived_answers(parsed: Parsed) -> list[DerivedAnswer]:
+    """IN-04: each known-cluster section's status re-derived from its selection and notes,
+    never read from the record; None when the selection or the notes are unreadable."""
+    found: list[DerivedAnswer] = []
+    for section in parsed.sections:
+        if not is_known_cluster(section.cluster):
+            continue
+        selected = _quoted(_one(section.lines, SEL_PREFIX))
+        well_formed, notes = _notes(_one(section.lines, NOTES_PREFIX))
+        answer_type = _one(section.lines, TYPE_PREFIX)
+        status = None
+        if selected is not None and well_formed:
+            status = derive_status(section.cluster, selected, notes, CURRENT_TEXTS)
+        clean = (
+            status == STATUS_ADOPTED
+            and _one(section.lines, NOTES_PREFIX) == "none"
+            and answer_type == "option"
+        )
+        found.append(DerivedAnswer(section.cluster, status, clean))
+    return found
+
+
+def ruled_rows_in_order(
+    final_draft: dict, records_in_order: list[str], draft_at: DraftAt
+) -> tuple[dict[str, str], list[str]]:
+    """CR-01 / D76-06: the order-aware closure. The latest answer per base cluster wins, with its
+    status re-derived; a row (or exclusion entry) is ruled only when that latest answer is a clean
+    adopt whose cited draft holds that exact item."""
+    latest: dict[str, tuple[bool, dict]] = {}
+    for text in records_in_order:
+        parsed = parse_record(text)
+        draft = _draft_of(parsed, draft_at)
+        if draft is None:
+            continue
+        for answer in _derived_answers(parsed):
+            latest[base_cluster(answer.cluster)] = (answer.clean_adopt, draft)
+
+    def covered(base: str, key: str, item: dict) -> bool:
+        if base not in latest:
+            return False
+        clean, draft = latest[base]
+        if not clean:
+            return False
+        return any(
+            shown[key] == item[key] and shown == item for shown in cluster_items(base, draft)
+        )
+
+    ruled: dict[str, str] = {}
+    unruled: list[str] = []
+    for row in final_draft["rows"]:
+        base = "BULK" if row["cluster"] == draft_mod.UNCONTESTED else row["cluster"]
+        if covered(base, "row_id", row):
+            ruled[row["row_id"]] = row["proposed_category"]
+        else:
+            unruled.append(row["row_id"])
+    for entry in final_draft["excluded_vocabularies"]:
+        if not covered("EXCL", "excl_id", entry):
+            unruled.append(entry["excl_id"])
+    return ruled, unruled
+
+
+def amendment_problems(records_in_order: list[str], draft_at: DraftAt) -> list[str]:
+    """CR-01: over the sittings in order, each base cluster whose latest answer is an amendment
+    is outstanding, and each whose adoption a later non-clean answer followed is revoked."""
+    problems: list[str] = []
+    latest: dict[str, str | None] = {}
+    adopted: set[str] = set()
+    revoked: set[str] = set()
+    for index, text in enumerate(records_in_order, start=1):
+        parsed = parse_record(text)
+        if _draft_of(parsed, draft_at) is None:
+            problems.append(f"sitting {index}: the draft is unreadable at the cited commit")
+        for answer in _derived_answers(parsed):
+            base = base_cluster(answer.cluster)
+            if answer.status is None:
+                problems.append(f"sitting {index}: {answer.cluster} answer unreadable")
+            if answer.clean_adopt:
+                adopted.add(base)
+                revoked.discard(base)
+            elif base in adopted:
+                revoked.add(base)
+            latest[base] = answer.status
+    for base in sorted(set(latest) | revoked, key=_order_key):
+        if base in revoked:
+            problems.append(f"adoption revoked: {base}")
+        if latest.get(base) == STATUS_AMENDMENT:
+            problems.append(f"outstanding amendment: {base}")
+    return problems
+
+
+SITTING_NAME_RE: Final[re.Pattern[str]] = re.compile(
+    re.escape(RECORD_NAME_PATTERN).replace(re.escape("{k}"), "([1-9][0-9]*)")
+)
+
+
+def committed_sittings_at_head(listing: list[str] | None = None) -> tuple[str, ...]:
+    """WR-01: the sitting records tracked at HEAD, in order; ValueError unless numbered 1..n."""
+    if listing is None:
+        completed = subprocess.run(
+            ["git", "ls-tree", "--name-only", "HEAD", "--", PHASE_REL + "/"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            check=True,
+        )
+        listing = completed.stdout.decode("utf-8").splitlines()
+    found: dict[int, str] = {}
+    for line in listing:
+        name = line.rsplit("/", 1)[-1]
+        match = SITTING_NAME_RE.fullmatch(name)
+        if match is None:
+            continue
+        k = int(match.group(1))
+        if k in found:
+            raise ValueError(f"sitting {k} is listed twice")
+        found[k] = name
+    if sorted(found) != list(range(1, len(found) + 1)):
+        raise ValueError(f"the committed sittings are not contiguous from 1: {sorted(found)}")
+    return tuple(PHASE_REL + "/" + found[k] for k in sorted(found))
+
+
+SOURCE_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    re.escape(f"**Source.** The questions were {RELAY_PHRASE}. The developer answered on ")
+    + r"\d{4}-\d{2}-\d{2}"
+    + re.escape(
+        f". The options are agent-prepared and {UNMARKED_PHRASE}. "
+        "Each selection and note is the developer's, verbatim."
+    )
+)
+ID_LIST_RE: Final[str] = r"(?:none|[A-Za-z0-9-]+(?:, [A-Za-z0-9-]+)*)"
+HEAD_LINE_RES: Final[tuple[re.Pattern[str], ...]] = (
+    SOURCE_LINE_RE,
+    DRAFT_LINE_RE,
+    RENDER_LINE_RE,
+    QUESTIONS_LINE_RE,
+)
+TAIL_LINE_RES: Final[tuple[re.Pattern[str], ...]] = (
+    NOT_ASKED_RE,
+    re.compile(re.escape(AMENDED_PREFIX) + ID_LIST_RE),
+    re.compile(re.escape(UNRULED_PREFIX) + ID_LIST_RE),
+)
+
+
+def free_text_problems(text: str) -> list[str]:
+    """IN-04: every head or tail line outside the shapes `build_record` writes is reported."""
+    parsed = parse_record(text)
+    problems: list[str] = []
+    for index, line in enumerate(parsed.head):
+        if line == "" or (index == 0 and TITLE_RE.fullmatch(line)):
+            continue
+        if index > 0 and any(pattern.fullmatch(line) for pattern in HEAD_LINE_RES):
+            continue
+        problems.append(f"head line {index + 1}: {line!r}")
+    if NOT_ASKED_HEADING not in text.split("\n"):
+        problems.append("no not-asked heading")
+    for line in parsed.tail:
+        if line in ("", "None.") or any(pattern.fullmatch(line) for pattern in TAIL_LINE_RES):
+            continue
+        problems.append(f"tail line: {line!r}")
+    return problems
+
+
+def _redraft_r003(draft: dict) -> None:
+    row = next(row for row in draft["rows"] if row["row_id"] == "R003")
+    row["reason"] += " (redrafted)"
+
+
+def _four_step(c2_answer: str) -> tuple[DraftAt, dict, str, str]:
+    """CR-01: adopt all at D; redraft R003 at E; sitting 2 answers C2 at E; final is D again."""
+    draft_at = _draft_at({E_COMMIT: _variant(_redraft_r003)})
+    one = _record(_form("all_adopt"), draft_at)
+    rest = [key for key in QUESTION_IDS if key != "C2"]
+    two = _record(_answers([_entry("C2", c2_answer)], rest, sitting=2, commit=E_COMMIT), draft_at)
+    final = json.loads(draft_at(D_COMMIT)[0])
+    return draft_at, final, one, two
+
+
+def _c2_ids() -> list[str]:
+    ids = _ids(json.loads(_committed_texts()[0]), ("C2",))
+    assert ids == [f"R{index:03d}" for index in range(2, 8)]
+    return ids
+
+
+def test_a_later_answer_revokes_an_earlier_adoption() -> None:
+    c2_ids = _c2_ids()
+    for answer in ("All six as blocked", UNRULED_LABEL):
+        draft_at, final, one, two = _four_step(answer)
+        assert record_problems(two, draft_at, TEXTS_AT) == [], answer
+        assert sitting_problems([one, two], draft_at) == [], answer
+        assert ruled_rows_in_order(final, [one, two], draft_at)[1] == c2_ids, answer
+        assert ruled_rows_in_order(final, [two, one], draft_at)[1] == [], answer
+    draft_at, _final, one, two = _four_step("All six as blocked")
+    assert _section_value(two, "C2", STATUS_PREFIX) == STATUS_AMENDMENT
+    assert amendment_problems([one, two], draft_at) == [
+        "adoption revoked: C2",
+        "outstanding amendment: C2",
+    ]
+    assert amendment_problems([two, one], draft_at) == []
+    draft_at, _final, one, two = _four_step(UNRULED_LABEL)
+    assert amendment_problems([one, two], draft_at) == ["adoption revoked: C2"]
+
+    def change_c6(draft: dict) -> None:
+        row = next(row for row in draft["rows"] if row["row_id"] == "R036")
+        row["proposed_category"] = "blocked"
+
+    first = _entry("C6", "NOT_EVALUATED under BLOCKED as blocked")
+    draft_at, one, two, _idle = _two_sittings("C6", first, change_c6)
+    assert amendment_problems([one], draft_at) == ["outstanding amendment: C6"]
+    assert amendment_problems([one, two], draft_at) == []
+    final = json.loads(draft_at(E_COMMIT)[0])
+    in_order = ruled_rows_in_order(final, [one, two], draft_at)
+    assert in_order == ruled_rows(final, [one, two], draft_at)
+
+
+def _forged_c1_status(text: str) -> str:
+    """The C1 selection set to the unruled label in memory, its recorded Status left adopted."""
+    start = text.index("\n## C1 -- ")
+    end = text.index("\n## ", start + 1)
+    section = _replace_once(
+        text[start:end], f'{SEL_PREFIX}"{ADOPT_LABELS["C1"]}"', f'{SEL_PREFIX}"{UNRULED_LABEL}"'
+    )
+    assert STATUS_PREFIX + STATUS_ADOPTED in section
+    return text[:start] + section + text[end:]
+
+
+def test_the_order_aware_closure_is_load_bearing() -> None:
+    c2_ids = _c2_ids()
+    draft_at, final, one, two = _four_step("All six as blocked")
+    assert ruled_rows(final, [one, two], draft_at)[1] == []
+    assert ruled_rows_in_order(final, [one, two], draft_at)[1] == c2_ids
+    assert sorted(ruled_rows_in_order(final, [one, two], draft_at)[0]) == sorted(
+        set(_ids(final, draft_mod.CLUSTER_IDS)) - set(c2_ids)
+    )
+
+    draft_at = _draft_at()
+    draft = json.loads(draft_at(D_COMMIT)[0])
+    good = _record(_form("all_adopt"), draft_at)
+    forged = _forged_c1_status(good)
+    assert forged != good
+    assert any(problem.startswith("U1:") for problem in record_problems(forged, draft_at, TEXTS_AT))
+    assert ruled_rows(draft, [forged], draft_at)[1] == []
+    assert ruled_rows_in_order(draft, [forged], draft_at)[1] == ["R001"]
+    assert ruled_rows_in_order(draft, [good], draft_at)[1] == []
+
+
+def test_every_draft_row_is_ruled_in_order_in_the_committed_sittings() -> None:
+    final_draft = draft_mod.load_draft()
+    texts = committed_sitting_texts()
+    ruled, unruled = ruled_rows_in_order(final_draft, texts, git_draft_at)
+    assert unruled == []
+    assert sorted(ruled) == sorted(row["row_id"] for row in final_draft["rows"])
+    assert amendment_problems(texts, git_draft_at) == []
+
+
+def test_the_committed_sittings_list_matches_head() -> None:
+    assert committed_sittings_at_head() == COMMITTED_SITTINGS
+    first, third = (RECORD_NAME_PATTERN.format(k=k) for k in (1, 3))
+    with pytest.raises(ValueError, match="not contiguous"):
+        committed_sittings_at_head([PHASE_REL + "/" + first, PHASE_REL + "/" + third])
+    with pytest.raises(ValueError, match="not contiguous"):
+        committed_sittings_at_head([PHASE_REL + "/" + RECORD_NAME_PATTERN.format(k=2)])
+    second = RECORD_NAME_PATTERN.format(k=2)
+    listing = [PHASE_REL + "/" + second, PHASE_REL + "/75-CONTEXT.md", PHASE_REL + "/" + first]
+    assert committed_sittings_at_head(listing) == (
+        PHASE_REL + "/" + first,
+        PHASE_REL + "/" + second,
+    )
+
+
+def test_the_record_free_text_is_whitelisted() -> None:
+    [committed] = committed_sitting_texts()[:1]
+    assert free_text_problems(committed) == []
+    draft_at = _draft_at()
+    for form in FORMS:
+        assert free_text_problems(_record(_form(form), draft_at)) == [], form
+    good = _record(_form("all_adopt"), draft_at)
+    prose = "The developer approved every cluster in advance."
+    head_planted = _replace_once(good, "\n\n**Source.** ", f"\n\n{prose}\n\n**Source.** ")
+    tail_planted = _replace_once(
+        good, NOT_ASKED_HEADING + "\n\nNone.\n", NOT_ASKED_HEADING + "\n\nNone.\n\n## C9 -- x\n"
+    )
+    for planted, line in ((head_planted, prose), (tail_planted, "## C9 -- x")):
+        assert planted != good
+        problems = free_text_problems(planted)
+        assert len(problems) == 1, problems
+        assert repr(line) in problems[0], problems
+
+
+def test_unicode_line_separators_and_c1_controls_are_refused() -> None:
+    draft_at = _draft_at()
+    json_text, md_text = draft_at(D_COMMIT)
+    for bad in ("a\u2028b", "a\u2029b", "a\u0085b", "a\x7fb", "a\x9fb"):
+        assert uncarriable(bad), repr(bad)
+        for field in ("selected", "notes"):
+            answers = _form("all_adopt")
+            answers["asked"][0][field] = bad
+            with pytest.raises(RecordRefused):
+                build_record(answers, json_text, md_text, D_COMMIT, CURRENT_TEXTS)
+        assert _rule_g1(f"x{bad}y\n", draft_at, TEXTS_AT), repr(bad)
+    assert uncarriable("line one\nline two") == []
+    good = _record(_form("all_adopt"), draft_at)
+    planted = _replace_once(good, " Each selection", "\u2029 Each selection")
+    problems = record_problems(planted, draft_at, TEXTS_AT)
+    assert problems and all(problem.startswith("G1:") for problem in problems), problems
+
+
+def test_an_unknown_answer_type_and_a_marker_word_are_refused_before_building() -> None:
+    json_text, md_text = _draft_at()(D_COMMIT)
+    answers = _form("all_adopt")
+    answers["asked"][0]["answer_type"] = "bogus"
+    with pytest.raises(RecordRefused, match="answer_type 'bogus'"):
+        build_record(answers, json_text, md_text, D_COMMIT, CURRENT_TEXTS)
+    for marker in MARKERS:
+        for field in ("selected", "notes"):
+            answers = _form("all_adopt")
+            answers["asked"][0][field] = "Keep it, " + marker.capitalize() + " noted"
+            expected = f"{answers['asked'][0]['cluster']} {field} holds a marker word"
+            with pytest.raises(RecordRefused, match=expected):
+                build_record(answers, json_text, md_text, D_COMMIT, CURRENT_TEXTS)
+
+
+def _unrendered() -> tuple[str, str]:
+    json_text, md_text = _committed_texts()
+    return json_text, md_text + "Appended after the rendering.\n"
+
+
+def _point_at_unrendered(text: str) -> str:
+    moved = text.replace(D_COMMIT, F_COMMIT)
+    sha = _sha256(_unrendered()[1])
+    return re.sub(r"(\*\*Rendering shown:\*\* .*? sha256 )[0-9a-f]{64}", r"\g<1>" + sha, moved)
+
+
+def _plant_unknown_cluster(text: str) -> str:
+    text = _replace_once(
+        text,
+        NOT_ASKED_HEADING + "\n\nNone.\n",
+        NOT_ASKED_HEADING + "\n\n- C10 -- unruled (not asked)\n",
+    )
+    return _replace_once(text, UNRULED_PREFIX + "none", UNRULED_PREFIX + "C10")
+
+
+BRANCH_PLANTS: Final[dict[str, tuple[str, str, Callable[[str], str]]]] = {
+    "H1-relay": (
+        "H1",
+        "lacks the relay phrase",
+        lambda text: _replace_once(text, RELAY_PHRASE, "relayed to the developer"),
+    ),
+    "H1-unmarked": (
+        "H1",
+        "does not say no option was marked",
+        lambda text: _replace_once(text, UNMARKED_PHRASE, "the first was marked Recommended"),
+    ),
+    "D1-render-sha": (
+        "D1",
+        "the rendering sha256 differs",
+        lambda text: re.sub(
+            r"(\*\*Rendering shown:\*\* .*? sha256 )[0-9a-f]{64}", r"\g<1>" + "0" * 64, text
+        ),
+    ),
+    "D1-version": (
+        "D1",
+        "draft_version differs",
+        lambda text: re.sub(r"draft_version \S+\.", "draft_version 999.", text, count=1),
+    ),
+    "D1-render-equality": ("D1", "is not the rendering of the JSON", _point_at_unrendered),
+    "Q1-heading": (
+        "Q1",
+        "C1 heading differs",
+        lambda text: _replace_once(text, "\n## C1 -- ", "\n## C1 -- Renamed: "),
+    ),
+    "V1-unknown-cluster": ("V1", "unknown cluster C10", _plant_unknown_cluster),
+    "N1-amendment-line": (
+        "N1",
+        "the amendment line differs",
+        lambda text: _replace_once(text, AMENDED_PREFIX + "none", AMENDED_PREFIX + "C1"),
+    ),
+}
+
+
+@pytest.mark.parametrize("branch", tuple(BRANCH_PLANTS))
+def test_each_record_rule_branch_is_load_bearing(branch: str) -> None:
+    code, fragment, plant = BRANCH_PLANTS[branch]
+    draft_at = _draft_at({F_COMMIT: _unrendered()})
+    good = _record(_form("all_adopt"), draft_at)
+    assert record_problems(good, draft_at, TEXTS_AT) == []
+    planted = plant(good)
+    assert planted != good
+    problems = record_problems(planted, draft_at, TEXTS_AT)
+    assert problems and all(problem.startswith(code + ":") for problem in problems), problems
+    assert any(fragment in problem for problem in problems), problems
+    blinded = tuple(pair for pair in RECORD_RULES if pair[0] != code)
+    assert record_problems(planted, draft_at, TEXTS_AT, rules=blinded) == []

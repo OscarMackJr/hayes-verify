@@ -32,7 +32,7 @@ creates its check (CLAUDE.md threat-model rule).
   origin of its cited evidence:
   - target-fetched: 033 and 042;
   - mixed: 039;
-  - synthetic fixture: the 13 controls Q7 names;
+  - synthetic fixture: the 14 controls Q7 names (corrected from 13 by Q11);
   - supplied placeholder: 030, 052, 062 and 075.
 
   The record states that the PASS and HUMAN_REVIEW_REQUIRED results it lists describe the committed fixture, not
@@ -85,8 +85,8 @@ creates its check (CLAUDE.md threat-model rule).
   matching record) and a load-bearing leg. [Q7; pick P1]
 - [ ] **D5LABEL-02**: each control and each conclusion shows its evidence origin: target-fetched, synthetic fixture,
   supplied placeholder or mixed. A result resting only on synthetic records is never presented as a finding about
-  the target. Enforced by a named test over a fixture that reproduces the v6.7 split (13 synthetic-only, 2
-  target-only, 1 mixed, 4 placeholders, 1 UNSUPPORTED by design). [Q7]
+  the target. Enforced by a named test over a fixture that reproduces the v6.7 split (14 synthetic-only, 2
+  target-only of which 033 is UNSUPPORTED by design, 1 mixed, 4 placeholders; corrected by Q11). [Q7, Q11]
 - [ ] **D5LABEL-03**: the four supplied placeholders are labelled synthetic from the record data. A named test
   cross-checks them against the terminal record's `synthetic_controls_label`. [Q7]
 

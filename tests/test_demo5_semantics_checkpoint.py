@@ -1525,3 +1525,23 @@ def test_each_record_rule_is_load_bearing(code: str) -> None:
     assert record_problems(planted, draft_at, TEXTS_AT, rules=blinded) == []
     restored = record_problems(planted, draft_at, TEXTS_AT, rules=RECORD_RULES)
     assert restored == problems
+
+
+# ---------------------------------------------------------------------------------------------
+# The committed sittings (C75-BIND-k), read as HEAD blobs
+# ---------------------------------------------------------------------------------------------
+
+COMMITTED_SITTINGS: Final[tuple[str, ...]] = (PHASE_REL + "/" + RECORD_NAME_PATTERN.format(k=1),)
+
+
+def committed_sitting_texts() -> list[str]:
+    """Each committed sitting record, in order, as its HEAD blob decoded as UTF-8."""
+    return [packet46.blob_at(REPO_ROOT, "HEAD", rel).decode("utf-8") for rel in COMMITTED_SITTINGS]
+
+
+def test_the_committed_semantics_sittings_are_well_formed() -> None:
+    texts = committed_sitting_texts()
+    assert len(texts) == len(COMMITTED_SITTINGS) >= 1
+    for rel, text in zip(COMMITTED_SITTINGS, texts, strict=True):
+        assert record_problems(text, git_draft_at, questions_at) == [], rel
+    assert sitting_problems(texts, git_draft_at) == []

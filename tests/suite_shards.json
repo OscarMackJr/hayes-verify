@@ -1,18 +1,20 @@
 {
   "manifest_version": 1,
   "measured": true,
-  "unsharded_collected": 9788,
+  "unsharded_collected": 9800,
   "shards": [
     {
       "name": "shard-1",
       "files": [
         "tests/test_demo0_summary_mutation_kills.py",
         "tests/test_demo5_disclosure_record.py",
+        "tests/test_demo5_purity.py",
         "tests/test_demo5_semantics_checkpoint.py",
         "tests/test_demo5_semantics_draft.py",
+        "tests/test_demo5_semantics_table.py",
         "tests/test_v67_outcome_record.py"
       ],
-      "collected": 132,
+      "collected": 144,
       "seconds": 2992.53
     },
     {

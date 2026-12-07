@@ -17,6 +17,7 @@
 - 🚧 **v6.5 — EMS 2.0.3 Wiring** — Phases 62–64 (in progress)
 - 🚧 **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (in progress)
 - 🚧 **v6.7 — RiskMVP One Live Run** — Phases 70–74 (in progress)
+- 🚧 **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -534,6 +535,42 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
   fetch selects the workflow blob the S033/S039/S042 slots need when the tree at 42aa362c lists two, under
   a developer ruling amending R68-04 and a fixture leg with two workflow blobs; nothing is fetched or run,
   the authorization stays unconsumed, and 74-02 then resumes with a fresh D74-02 binding (RRUN-01, enabling)
+
+### 🚧 v7.0 — DEMO-5 Report Contract (Phases 75–78, in progress)
+
+**Milestone Goal:** A canonical results schema and a deterministic Markdown report over the run-service package. A
+reviewer can trace every conclusion it shows to its source record. The report keeps the ruled outcome categories
+distinct, labels the evidence origin of each result, and shows no percentage as compliance. It is proven on fixtures
+whose shapes and values are measured from the real v6.7 package, and by one read-only render of the real v6.7 store
+and retained set, kept outside the repository (Q2, Q3, Q10).
+
+- The v6.7 run's synthetic evidence is disclosed first, in an appended record. 13 of its 21 controls cite only
+  `fixture:synthetic` records, and every v6.7 record stays byte-unchanged (Q7).
+- The six report categories are ruled by the developer at a blocking `checkpoint:human-verify` in Phase 75, before
+  any renderer code. The checkpoint is never auto-approved, not even under U1 (Q8). PASS is shown as "PASS
+  (criterion matched)", never "compliant" (Q9).
+- No new module carries a pinned prefix. Every new test file is assigned to a shard by the plan that creates it
+  (D5GOV-01).
+- The short route applies (Q4): one review round per phase; findings that break no requirement are carried.
+- CLAUDE.md § Scope governs in full: no run, fetch, network access, push, merge, dispatch, activation or evidence
+  promotion. No store or retained-set byte enters the repository.
+
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7.0-MILESTONE-START-RULINGS.md`
+(Q1-Q10, U1, picks P1-P4).
+
+- [ ] **Phase 75: Disclosure & Semantics Gate** - The v6.7 synthetic-evidence disclosure is appended under a test.
+  The category table is drafted over every reachable vocabulary value and ruled by the developer at a blocking
+  checkpoint (D5DIS-01, D5SEM-01, D5SEM-02)
+- [ ] **Phase 76: Results Contract -- Schema, Read Model & Labels** - The ruled table is committed as data, the
+  results schema refuses extra and score-shaped properties, and a pure read model carries every source value
+  verbatim with live, evidence-origin and placeholder labels (D5SEM-03, D5SCH-01, D5SCH-02, D5READ-01, D5READ-02,
+  D5LABEL-01, D5LABEL-02, D5LABEL-03, D5GOV-01)
+- [ ] **Phase 77: Markdown Report -- Citations, Limitations, Redaction, Determinism** - The report renders its
+  summary, category sections, control detail, evidence trace and limitations from the read model. Every printed
+  value re-resolves to its source, nothing sensitive is printed, and two renders are byte-identical (D5RPT-01,
+  D5TRACE-01, D5TRACE-02, D5LIM-01, D5RED-01, D5DET-01)
+- [ ] **Phase 78: The One Real Render** - The v6.7 store and retained set are rendered once, read-only, outside the
+  repository. A written record cites the render's and the inputs' sha256 (D5REAL-01)
 
 ## Phase Details
 
@@ -3473,6 +3510,77 @@ fixture test, code inspection, or written record):
      the target; `.planning/v6.7-RISKMVP-CONSUMPTION.json` stays absent.
 **Plans**: 1/1 plans complete (74.1-01; verified 4/4 e5434b1f02, 2026-12-06)
 
+### Phase 75: Disclosure & Semantics Gate
+**Goal**: The v6.7 synthetic-evidence finding is disclosed in an appended, dated record. A semantics table that maps
+every outcome, condition-code, terminal-state and reason-code value to one report category, or to "no category"
+with a reason, is drafted and then ruled by the developer at a blocking `checkpoint:human-verify` before any renderer
+code exists (Q7, Q8).
+**Depends on**: Nothing (first phase of v7.0)
+**Requirements**: D5DIS-01, D5SEM-01, D5SEM-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The disclosure record lists the evidence origin of each of the 21 v6.7 controls. A named test re-derives the
+     synthetic-fixture list from the committed `tests/demo3_run_fixtures/clean/manifest.json`, and `git diff --quiet`
+     holds on 74-OUTCOME.md, the WALKTHROUGH and the other v6.7 records (D5DIS-01).
+  2. The draft table covers every value in the research vocabulary inventory, including the schema-legal values
+     that are never emitted. Each value maps to exactly one category or to "no category" with a reason (D5SEM-01).
+  3. The developer's ruling on the table is recorded verbatim, with the question, the options and the relay path.
+     It is not agent-authored or auto-approved, and a partial ruling closes only what it names. No renderer code is
+     committed in the phase (D5SEM-02).
+**Plans**: TBD
+
+### Phase 76: Results Contract -- Schema, Read Model & Labels
+**Goal**: The ruled table becomes data the report reads. The canonical results schema refuses extra and
+score-shaped properties. A pure read model over the run records (package, manifest, terminal, events, and
+optionally the retained set and consumption record) carries every source value verbatim, in `manifest.control_ids`
+order. It derives the run-level label without `fixture_statement`, an evidence origin for each control, and the
+placeholder labels.
+**Depends on**: Phase 75 (the ruled table)
+**Requirements**: D5SEM-03, D5SCH-01, D5SCH-02, D5READ-01, D5READ-02, D5LABEL-01, D5LABEL-02, D5LABEL-03, D5GOV-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Named tests assert that every value has exactly one category, that an unknown token is refused, and that no
+     output contains "compliant" (D5SEM-03).
+  2. The schema has `additionalProperties: false` at every object level and no score-shaped property. Each rule
+     has a planted negative control (D5SCH-01, D5SCH-02).
+  3. The read model's rows follow `manifest.control_ids` (reordered-package control), every source value
+     round-trips verbatim over the measured-shape fixture, and an import-closure purity test passes (D5READ-01,
+     D5READ-02).
+  4. The live label passes its three-case test and load-bearing leg. The fixture reproducing the v6.7 split (13
+     synthetic-only, 2 target-only, 1 mixed, 4 placeholders) yields the right origin label for each control. The
+     placeholders cross-check against `synthetic_controls_label` (D5LABEL-01..03).
+  5. `test_run_service_pins.py`, the crash-matrix tests, `tests/test_demo0_component_discovery.py` and
+     `test_suite_shard_partition.py` pass with the new module and test files (D5GOV-01).
+**Plans**: TBD
+
+### Phase 77: Markdown Report -- Citations, Limitations, Redaction, Determinism
+**Goal**: The Markdown report renders from the read model. It contains an executive summary (counts per ruled
+category and per evidence origin, no percentages), one section per category, control detail with the support and
+applicability dimensions, the evidence and provenance trace, and limitations. Every printed value is a citation
+that re-resolves to its source.
+**Depends on**: Phase 76
+**Requirements**: D5RPT-01, D5TRACE-01, D5TRACE-02, D5LIM-01, D5RED-01, D5DET-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Every required section is present in every fixture render (D5RPT-01).
+  2. The citation checker returns `[]`, and a planted drift is caught. Every cited evidence record shows its id,
+     digest, origin and source class, and its digest is re-verified when the retained set is supplied (D5TRACE-01,
+     D5TRACE-02).
+  3. The limitations section always carries the four required statements (D5LIM-01).
+  4. The redaction test passes, and a planted absolute path, store root and token shape are each caught. Two renders
+     of the same inputs are byte-identical (D5RED-01, D5DET-01).
+**Plans**: TBD
+
+### Phase 78: The One Real Render
+**Goal**: The v6.7 store and retained set are rendered once, read-only and in place, to an output outside the
+repository. A written record cites the render's sha256 and the input digests (Q2, Q10).
+**Depends on**: Phase 77
+**Requirements**: D5REAL-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The git porcelain count is equal before and after, a sha256 listing of the store and retained set is unchanged,
+     and no store byte is in the repository.
+  2. The written record cites the render's sha256 and the input digests. A named skip-when-absent test re-renders
+     and matches that sha256 when the store is present.
+  3. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -3557,6 +3665,10 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 73. Gates & Amendment -- Owner Approval, Wording, Append, Go/No-Go | v6.7 | 2/2 | Complete | 2026-12-06 |
 | 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 3/3 | Complete | 2026-12-06 |
 | 74.1. Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED) | v6.7 | 1/1 | Complete | 2026-12-06 |
+| 75. Disclosure & Semantics Gate | v7.0 | 0/TBD | Not started | - |
+| 76. Results Contract -- Schema, Read Model & Labels | v7.0 | 0/TBD | Not started | - |
+| 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 0/TBD | Not started | - |
+| 78. The One Real Render | v7.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

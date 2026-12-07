@@ -1,0 +1,9 @@
+{
+  "authorization_id": "RSA-V67-RISKMVP-42AA362C",
+  "commit_sha": "42aa362c76980a934fbaa470e603b48c7ef4b0b7",
+  "manifest_sha256": "542bacd0ace6b70bf6db2e2555ac1601da37893e15c4481cc067321e05ce1f8b",
+  "record_kind": "V67_RISKMVP_CONSUMPTION",
+  "run_id": "SVC-51a577381af2d289c0a60e92cab749a20bf829d540f308120c03f9f89a3d3833",
+  "schema_version": 1,
+  "target_repository": "https://github.com/oscarmackjr-twg/RiskMVP"
+}

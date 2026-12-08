@@ -228,6 +228,19 @@ def placeholder_label_problems(
     return problems
 
 
+def placeholders_the_label_omits(
+    placeholders: tuple[str, ...] | list[str], synthetic_controls_label: str
+) -> list[str]:
+    """The sorted placeholder ids the label does not name (G76-03, 76-09 option-b)."""
+    named = set(re.findall(_CONTROL_ID_PATTERN, synthetic_controls_label))
+    return sorted(set(placeholders) - named)
+
+
+def fixture_manifest_bound(manifest: dict, fixture_manifest: dict) -> bool:
+    """True exactly when the fixture manifest is the corpus the run binds by digest."""
+    return fixture_run.fixture_corpus_sha256(fixture_manifest) == manifest["fixture_corpus_sha256"]
+
+
 def _origin_of(kinds: list[str]) -> str:
     """`kinds` holds "placeholder", "fetched" or "synthetic" for each cited record."""
     if all(kind == "placeholder" for kind in kinds):
@@ -375,7 +388,7 @@ def evidence_origins(
     retained_set: tuple[dict, dict] | None = None,
 ) -> dict[str, str]:
     """Each control's evidence origin, in the manifest's control order (D76-04, D76-17, G76-01)."""
-    if fixture_run.fixture_corpus_sha256(fixture_manifest) != manifest["fixture_corpus_sha256"]:
+    if not fixture_manifest_bound(manifest, fixture_manifest):
         raise LabelRefused(
             ORIGIN_FIXTURE_NOT_BOUND, "the fixture manifest is not the one the run binds"
         )

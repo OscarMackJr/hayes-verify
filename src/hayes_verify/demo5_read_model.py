@@ -47,6 +47,20 @@ Agent picks (not rulings), as 76-06-PLAN.md section objective states:
   present exactly when SEALED; the last event's state equal to the terminal state),
   READ_CONTROL_SET_DIFFERS, READ_ACCOUNTING_DISAGREES and READ_PLACEHOLDERS_DISAGREE. The event
   hash chain is not re-verified here; the store's seal checker remains its checker.
+* Fixture binding and placeholders in every terminal state (G76-03, selected "Fix both in the gap
+  plan (Recommended)", its WR-03 part). For every state, a fixture manifest whose corpus digest
+  is not the manifest's `fixture_corpus_sha256` is refused READ_RECORDS_NOT_BOUND, right after
+  the record binding (agent pick (not a ruling): that code, through
+  `demo5_labels.fixture_manifest_bound`, which `evidence_origins` also uses). The placeholders
+  are cross-checked against the terminal's synthetic controls label in every state, as ruled at
+  the 76-09 Task 1 checkpoint (record 76-CHECKPOINT-G03-PLACEHOLDERS.md, option id option-b),
+  selected verbatim "option-b (Recommended)": "Refuse an undisclosed placeholder in every state;
+  carry over-disclosure when nothing was evaluated". A SEALED run is refused
+  READ_PLACEHOLDERS_DISAGREE on any difference, both directions; a BLOCKED or FAILED run is
+  refused so only when a placeholder is one the label does not name, and a label naming a
+  control that is not a placeholder is carried. Out of scope, unruled: a BLOCKED run whose
+  fixture manifest is unreadable (sentinel digest) still fails at parsing, uncoded; a retained
+  set given for a non-SEALED run is still ignored.
 * A null control result (G76-03, selected "Fix both in the gap plan (Recommended)", its WR-01
   part): the accounting comparison reads a null result's outcome as None, so a control the run
   service writes with no result and no cited record reaches ORIGIN_NO_EVIDENCE_CITED (D76-04);
@@ -186,6 +200,31 @@ def _check_binding(
                     READ_ACCOUNTING_DISAGREES,
                     f"the accounting row of {row['control_id']} differs from the package",
                 )
+
+
+def _check_fixture_binding(manifest: dict, fixture: dict) -> None:
+    """READ_RECORDS_NOT_BOUND unless the fixture manifest is the corpus the run binds (G76-03)."""
+    if not labels.fixture_manifest_bound(manifest, fixture):
+        raise ReadModelRefused(
+            READ_RECORDS_NOT_BOUND, "the fixture manifest is not the one the run binds"
+        )
+
+
+def _check_placeholders(
+    placeholders: list[str], synthetic_controls_label: str, terminal_state: str
+) -> None:
+    """The placeholders against the terminal's label, in every state (G76-03, option-b)."""
+    if terminal_state == SEALED:
+        disagreements = labels.placeholder_label_problems(placeholders, synthetic_controls_label)
+    else:
+        disagreements = [
+            f"label omits placeholder {control}"
+            for control in labels.placeholders_the_label_omits(
+                placeholders, synthetic_controls_label
+            )
+        ]
+    if disagreements:
+        raise ReadModelRefused(READ_PLACEHOLDERS_DISAGREE, "; ".join(disagreements))
 
 
 def _package_outcome(output: dict) -> object:
@@ -332,6 +371,7 @@ def build_results(
     _check_binding(
         package_dict, package, manifest_dict, manifest_sha256, terminal_dict, event_dicts
     )
+    _check_fixture_binding(manifest_dict, fixture_dict)
 
     # 3. Run section.
     terminal_state = terminal_dict["terminal_state"]
@@ -342,12 +382,7 @@ def build_results(
     for row in terminal_dict["control_accounting"]:
         semantics.lookup(table, FIELD_ACCOUNTING_STATE, row["accounting_state"], terminal_state)
     placeholders = list(labels.placeholder_controls(fixture_dict))
-    if terminal_state == SEALED:
-        disagreements = labels.placeholder_label_problems(
-            placeholders, terminal_dict["synthetic_controls_label"]
-        )
-        if disagreements:
-            raise ReadModelRefused(READ_PLACEHOLDERS_DISAGREE, "; ".join(disagreements))
+    _check_placeholders(placeholders, terminal_dict["synthetic_controls_label"], terminal_state)
     run = {
         "run_id": manifest_dict["run_id"],
         "target_repository": manifest_dict["target_repository"],

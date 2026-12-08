@@ -1214,3 +1214,95 @@ def test_the_null_control_result_rule_is_load_bearing(
     restored = _raised_by(_build, cited)
     assert type(restored) is read_model.ReadModelRefused, repr(restored)
     assert restored.code == "READ_CONTROL_RESULT_ABSENT"
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 76-09 Task 2: the fixture manifest is bound and the placeholders are cross-checked in every
+# terminal state (G76-03 WR-03 part, selected "Fix both in the gap plan (Recommended)"; the
+# non-SEALED consequence ruled at the 76-09 Task 1 checkpoint, option-b).
+# ---------------------------------------------------------------------------------------------
+
+
+def _with_label(records: runs.RunRecords, dropped: str) -> runs.RunRecords:
+    """The terminal's synthetic_controls_label without `dropped`, rebound in memory."""
+    terminal = json.loads(records.terminal)
+    planted = copy.deepcopy(terminal)
+    assert dropped in planted["synthetic_controls_label"]
+    planted["synthetic_controls_label"] = planted["synthetic_controls_label"].replace(dropped, "")
+    assert planted != terminal
+    return _rebound(records, terminal=planted)
+
+
+def test_the_fixture_manifest_is_bound_in_every_terminal_state(
+    plain: runs.RunRecords, blocked: runs.RunRecords, failed: runs.RunRecords
+) -> None:
+    not_bound = read_model.READ_RECORDS_NOT_BOUND
+    clean = runs.CLEAN_MANIFEST_PATH.read_bytes()
+    assert clean != failed.fixture_manifest
+    assert _code_of(_build, failed, fixture_manifest=clean) == not_bound
+    assert blocked.fixture_manifest != failed.fixture_manifest
+    assert _code_of(_build, blocked, fixture_manifest=failed.fixture_manifest) == not_bound
+    assert plain.fixture_manifest != failed.fixture_manifest
+    assert _code_of(_build, plain, fixture_manifest=failed.fixture_manifest) == not_bound
+    for records in (plain, blocked, failed):
+        assert _build(records)["controls"]
+
+
+def test_the_fixture_binding_is_load_bearing(
+    failed: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clean = runs.CLEAN_MANIFEST_PATH.read_bytes()
+    assert clean != failed.fixture_manifest
+
+    def unbound(manifest: dict, fixture: dict) -> None:
+        return None
+
+    monkeypatch.setattr(read_model, "_check_fixture_binding", unbound)
+    disarmed = _build(failed, fixture_manifest=clean)
+    assert disarmed["run"]["terminal_state"] == "FAILED"
+    assert disarmed["run"]["placeholder_controls"] == PLACEHOLDERS
+    monkeypatch.undo()
+    code = _code_of(_build, failed, fixture_manifest=clean)
+    assert code == read_model.READ_RECORDS_NOT_BOUND
+
+
+def test_the_placeholders_are_cross_checked_in_every_terminal_state(
+    plain: runs.RunRecords,
+    blocked: runs.RunRecords,
+    failed: runs.RunRecords,
+    outputs: dict[str, dict],
+) -> None:
+    disagree = read_model.READ_PLACEHOLDERS_DISAGREE
+    # option-b: a label naming a control that is not a placeholder is carried when nothing was
+    # evaluated, so the legal FAILED run builds with its own placeholders.
+    assert outputs["failed"]["run"]["placeholder_controls"] == FAILED_PLACEHOLDERS
+    assert outputs["blocked"]["run"]["placeholder_controls"] == PLACEHOLDERS
+    # An undisclosed placeholder is refused in every state.
+    assert _code_of(_build, _with_label(blocked, "EMS-CTRL-030, ")) == disagree
+    assert _code_of(_build, _with_label(failed, "EMS-CTRL-052, ")) == disagree
+    assert _code_of(_build, _with_label(plain, "EMS-CTRL-030, ")) == disagree
+    # SEALED still refuses both directions: a label naming a non-placeholder too.
+    terminal = json.loads(plain.terminal)
+    extra = copy.deepcopy(terminal)
+    extra["synthetic_controls_label"] = extra["synthetic_controls_label"].replace(
+        "EMS-CTRL-030, ", "EMS-CTRL-030, EMS-CTRL-079, "
+    )
+    assert extra != terminal
+    assert _code_of(_build, _rebound(plain, terminal=extra)) == disagree
+
+
+def test_the_placeholder_cross_check_is_load_bearing(
+    blocked: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    planted = _with_label(blocked, "EMS-CTRL-030, ")
+
+    def unchecked(placeholders: list[str], label: str, terminal_state: str) -> None:
+        return None
+
+    monkeypatch.setattr(read_model, "_check_placeholders", unchecked)
+    disarmed = _build(planted)
+    assert disarmed["run"]["terminal_state"] == "BLOCKED"
+    assert disarmed["run"]["placeholder_controls"] == PLACEHOLDERS
+    assert "EMS-CTRL-030" not in disarmed["run"]["synthetic_controls_label"]
+    monkeypatch.undo()
+    assert _code_of(_build, planted) == read_model.READ_PLACEHOLDERS_DISAGREE

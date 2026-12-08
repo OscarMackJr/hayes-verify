@@ -1023,10 +1023,25 @@ def test_the_placeholders_agree_with_the_terminal_synthetic_controls_label(
     clean = json.loads(runs.CLEAN_MANIFEST_PATH.read_bytes())
     placeholders = labels.placeholder_controls(clean)
     assert placeholders == PLACEHOLDERS
-    for records in (plain, retained_replay, blocked, failed):
+    # 76-09, G76-03: each run against its own fixture manifest, never the clean corpus, so the
+    # failed run's disagreement (its corpus dropped EMS-CTRL-030's placeholder) is asserted.
+    expected_problems = {
+        "plain": [],
+        "retained": [],
+        "blocked": [],
+        "failed": ["label names non-placeholder EMS-CTRL-030"],
+    }
+    own_runs = {
+        "plain": plain,
+        "retained": retained_replay,
+        "blocked": blocked,
+        "failed": failed,
+    }
+    for name, records in own_runs.items():
         label = json.loads(records.terminal)["synthetic_controls_label"]
         assert label == terminal_module.SYNTHETIC_CONTROLS_LABEL
-        assert labels.placeholder_label_problems(placeholders, label) == []
+        own = labels.placeholder_controls(json.loads(records.fixture_manifest))
+        assert labels.placeholder_label_problems(own, label) == expected_problems[name], name
     shipped = terminal_module.SYNTHETIC_CONTROLS_LABEL
     without_030 = shipped.replace("EMS-CTRL-030, ", "")
     assert without_030 != shipped

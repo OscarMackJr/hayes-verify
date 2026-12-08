@@ -1,0 +1,351 @@
+"""The DEMO-5 read model: one run's records in, the canonical results out (Phase 76).
+
+D5READ-01: `build_results` is a pure function of the run records it is given as bytes (the
+package, the run manifest, the terminal record, the events, the bound fixture manifest, and
+optionally the retained set and a consumption record). Its rows follow `manifest.control_ids`,
+never the package's control order.
+
+D5READ-02: every source value is carried verbatim, never re-typed and never defaulted. Each carried
+token is resolved through `demo5_semantics.lookup` with no default (D5SEM-03), so a token the
+ruling never categorised stops the read model with code SEMANTICS_UNKNOWN_TOKEN.
+
+D76-04: a control citing no evidence record is refused (ORIGIN_NO_EVIDENCE_CITED, raised by
+`demo5_labels.evidence_origins` and never caught here); no row gets a default origin.
+
+D76-08: the output is validated against `docs/demo5/RESULTS.schema.json` before it is returned,
+and a failure is refused with code READ_OUTPUT_INVALID, so the read model fails closed.
+
+D76-09: the run label is `demo5_labels.run_label` over the manifest, its digest and the optional
+consumption record; `fixture_statement` and `known_limitations` are carried as record text and
+never decide it. The label words are spelled only in `demo5_labels` (D76-14).
+
+D76-17: each control's evidence origin is `demo5_labels.evidence_origins`; when the retained set
+is supplied it is checked there, and its refusals propagate unchanged.
+
+Agent picks (not rulings), as 76-06-PLAN.md section objective states:
+* Inputs as bytes, so the manifest digest is computed here and the terminal's digests are checked.
+  The bound fixture manifest is an input because `evidence_origins` needs it.
+* Category key: a control's category is the table row for ("control_result.outcome", outcome, q),
+  where q is `authority_gap_reason` for AUTHORITY_GAP, None for NOT_APPLICABLE, and otherwise the
+  first condition code; each further condition code resolves through the open trailing
+  applicability row. A NOT_EVALUATED control's category is its accounting row. The
+  `authority_gap_reason` of an AUTHORITY_GAP control is resolved as that category qualifier; on
+  any other outcome it is resolved through its own field rows.
+* Displays carried, not filled: a table display holding a placeholder such as `<reason_code>` is
+  carried as ruled; filling it is the renderer's job (Phase 77).
+* Binding refusals: READ_RECORDS_NOT_BOUND (run ids across the manifest, the terminal, the events
+  and the package when it carries one; the terminal's digests against the bytes given; a package
+  present exactly when SEALED; the last event's state equal to the terminal state),
+  READ_CONTROL_SET_DIFFERS, READ_ACCOUNTING_DISAGREES and READ_PLACEHOLDERS_DISAGREE. The event
+  hash chain is not re-verified here; the store's seal checker remains its checker.
+
+It reads its arguments, the results schema by `read_bytes`, and the semantics table through
+`demo5_semantics`. It reads no clock, no environment and no network, and it writes nothing.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Final
+
+from jsonschema import Draft202012Validator
+
+from hayes_verify import demo5_labels as labels
+from hayes_verify import demo5_semantics as semantics
+
+RECORD_KIND: Final[str] = "DEMO5_RESULTS"
+SCHEMA_VERSION: Final[int] = 1
+SCHEMA_PATH: Final[Path] = (
+    Path(__file__).resolve().parents[2] / "docs" / "demo5" / "RESULTS.schema.json"
+)
+
+# The semantics-table fields this module resolves.
+FIELD_OUTCOME: Final[str] = "control_result.outcome"
+FIELD_TRAILING_CODE: Final[str] = "rationale.condition_codes.trailing_applicability_code"
+FIELD_INPUT_PROBLEM: Final[str] = "evaluator_output.input_problem"
+FIELD_APPLICABILITY_SOURCE: Final[str] = "evaluator_output.applicability_source"
+FIELD_AUTHORITY_GAP_REASON: Final[str] = "control_result.authority_gap_reason"
+FIELD_ACCOUNTING_STATE: Final[str] = "control_accounting.accounting_state"
+FIELD_TERMINAL_STATE: Final[str] = "terminal.terminal_state"
+FIELD_REASON_CODE: Final[str] = "terminal.reason_code"
+FIELD_STOPPED_AT: Final[str] = "terminal.stopped_at"
+FIELD_CAUSE_CODE: Final[str] = "terminal.cause_code"
+FIELD_EVIDENCE_ORIGIN: Final[str] = "evidence_origin"
+
+SEALED: Final[str] = "SEALED"
+EVALUATED: Final[str] = "EVALUATED"
+AUTHORITY_GAP: Final[str] = "AUTHORITY_GAP"
+NOT_APPLICABLE: Final[str] = "NOT_APPLICABLE"
+
+READ_OUTPUT_INVALID: Final[str] = "READ_OUTPUT_INVALID"
+READ_RECORDS_NOT_BOUND: Final[str] = "READ_RECORDS_NOT_BOUND"
+READ_CONTROL_SET_DIFFERS: Final[str] = "READ_CONTROL_SET_DIFFERS"
+READ_ACCOUNTING_DISAGREES: Final[str] = "READ_ACCOUNTING_DISAGREES"
+READ_PLACEHOLDERS_DISAGREE: Final[str] = "READ_PLACEHOLDERS_DISAGREE"
+
+
+class ReadModelRefused(ValueError):
+    """A refused read. `code` names the rule; the message never carries a filesystem path."""
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+
+
+def _category_ref(row: dict) -> dict:
+    return {"row_id": row["row_id"], "category": row["category"], "display": row["display"]}
+
+
+def _parse_consumption(consumption: bytes | None) -> object:
+    """None stays None; bytes that are not JSON are passed on as they are, so they give case b."""
+    if consumption is None:
+        return None
+    try:
+        return json.loads(consumption)
+    except ValueError:
+        return consumption
+
+
+def results_problems(results: dict, schema: dict) -> list[str]:
+    """Every schema error of `results`, sorted, each prefixed by its JSON path."""
+    validator = Draft202012Validator(schema)
+    return sorted(f"{error.json_path}: {error.message}" for error in validator.iter_errors(results))
+
+
+def _check_binding(
+    package: dict | None,
+    package_bytes: bytes | None,
+    manifest: dict,
+    manifest_sha256: str,
+    terminal: dict,
+    events: list[tuple[str, dict]],
+) -> None:
+    run_ids = [("terminal", terminal.get("run_id"))]
+    run_ids.extend((f"event {name}", event.get("run_id")) for name, event in events)
+    if package is not None and "run_id" in package:
+        run_ids.append(("package", package["run_id"]))
+    for source, run_id in run_ids:
+        if run_id != manifest["run_id"]:
+            raise ReadModelRefused(
+                READ_RECORDS_NOT_BOUND, f"the {source} run id is not the manifest's"
+            )
+    if terminal["manifest_sha256"] != manifest_sha256:
+        raise ReadModelRefused(
+            READ_RECORDS_NOT_BOUND, "the terminal's manifest digest is not the manifest given"
+        )
+    package_sha256 = None if package_bytes is None else hashlib.sha256(package_bytes).hexdigest()
+    if terminal["package_sha256"] != package_sha256:
+        raise ReadModelRefused(
+            READ_RECORDS_NOT_BOUND, "the terminal's package digest is not the package given"
+        )
+    if (package is not None) != (terminal["terminal_state"] == SEALED):
+        raise ReadModelRefused(
+            READ_RECORDS_NOT_BOUND, "a package is given exactly when the run is SEALED"
+        )
+    if not events or events[-1][1].get("entered_state") != terminal["terminal_state"]:
+        raise ReadModelRefused(
+            READ_RECORDS_NOT_BOUND, "the last event's state is not the terminal state"
+        )
+    expected = list(manifest["control_ids"])
+    id_lists = [("accounting", [row["control_id"] for row in terminal["control_accounting"]])]
+    if package is not None:
+        id_lists.append(("package", [control["control_id"] for control in package["controls"]]))
+    for source, ids in id_lists:
+        if len(ids) != len(set(ids)) or set(ids) != set(expected) or len(ids) != len(expected):
+            raise ReadModelRefused(
+                READ_CONTROL_SET_DIFFERS, f"the {source} control ids are not the manifest's"
+            )
+    if package is not None:
+        controls = {control["control_id"]: control for control in package["controls"]}
+        for row in terminal["control_accounting"]:
+            output = controls[row["control_id"]]["evaluator_output"]
+            if (
+                row["outcome"] != output["control_result"]["outcome"]
+                or row["unresolved_condition"] != output["unresolved_condition"]
+            ):
+                raise ReadModelRefused(
+                    READ_ACCOUNTING_DISAGREES,
+                    f"the accounting row of {row['control_id']} differs from the package",
+                )
+
+
+def _category_qualifier(outcome: str, codes: list | None, gap_reason: object) -> object:
+    if outcome == AUTHORITY_GAP:
+        return gap_reason
+    if outcome == NOT_APPLICABLE:
+        return None
+    return codes[0] if codes else None
+
+
+def _evaluated_row(
+    table: dict,
+    control: dict,
+    accounting: dict,
+    terminal_state: str,
+    origin: str,
+) -> dict:
+    output = control["evaluator_output"]
+    result = output["control_result"]
+    outcome = result["outcome"]
+    codes = result["rationale"]["condition_codes"]
+    gap_reason = result["authority_gap_reason"]
+    qualifier = _category_qualifier(outcome, codes, gap_reason)
+    category = semantics.lookup(table, FIELD_OUTCOME, outcome, qualifier)
+    for code in (codes or [])[1:]:
+        semantics.lookup(table, FIELD_TRAILING_CODE, code, None)
+    semantics.lookup(table, FIELD_INPUT_PROBLEM, output["input_problem"], None)
+    semantics.lookup(table, FIELD_APPLICABILITY_SOURCE, output["applicability_source"], None)
+    if outcome != AUTHORITY_GAP:
+        semantics.lookup(table, FIELD_AUTHORITY_GAP_REASON, gap_reason, None)
+    semantics.lookup(table, FIELD_ACCOUNTING_STATE, accounting["accounting_state"], terminal_state)
+    origin_row = semantics.lookup(table, FIELD_EVIDENCE_ORIGIN, origin, None)
+    return {
+        "control_id": control["control_id"],
+        "outcome": outcome,
+        "outcome_display": semantics.outcome_display(outcome),
+        "condition_codes": codes,
+        "unresolved_condition": output["unresolved_condition"],
+        "mismatch_detail": output["mismatch_detail"],
+        "input_problem": output["input_problem"],
+        "applicability_source": output["applicability_source"],
+        "authority_gap_reason": gap_reason,
+        "accounting_reason_code": accounting["reason_code"],
+        "cited_records": control["cited_records"],
+        "category": _category_ref(category),
+        "accounting_state": accounting["accounting_state"],
+        "evidence_origin": origin,
+        "origin_display": origin_row["display"],
+    }
+
+
+def _not_evaluated_row(table: dict, accounting: dict, terminal_state: str) -> dict:
+    category = semantics.lookup(
+        table, FIELD_ACCOUNTING_STATE, accounting["accounting_state"], terminal_state
+    )
+    return {
+        "control_id": accounting["control_id"],
+        "outcome": accounting["outcome"],
+        "outcome_display": None,
+        "condition_codes": None,
+        "unresolved_condition": accounting["unresolved_condition"],
+        "mismatch_detail": None,
+        "input_problem": None,
+        "applicability_source": None,
+        "authority_gap_reason": None,
+        "accounting_reason_code": accounting["reason_code"],
+        "cited_records": [],
+        "category": _category_ref(category),
+        "accounting_state": accounting["accounting_state"],
+        "evidence_origin": None,
+        "origin_display": None,
+    }
+
+
+def build_results(
+    *,
+    package: bytes | None,
+    manifest: bytes,
+    terminal: bytes,
+    events: Sequence[tuple[str, bytes]],
+    fixture_manifest: bytes,
+    retained_set: tuple[bytes, bytes] | None = None,
+    consumption: bytes | None = None,
+    table: dict | None = None,
+    schema: dict | None = None,
+) -> dict:
+    """The canonical results of one run, schema-validated (D5READ-01, D5READ-02, D76-08)."""
+    # 1. Parse.
+    package_dict = None if package is None else json.loads(package)
+    manifest_dict = json.loads(manifest)
+    terminal_dict = json.loads(terminal)
+    event_dicts = [(name, json.loads(data)) for name, data in sorted(events)]
+    fixture_dict = json.loads(fixture_manifest)
+    consumption_value = _parse_consumption(consumption)
+    manifest_sha256 = hashlib.sha256(manifest).hexdigest()
+    table = semantics.load_table() if table is None else table
+    schema = json.loads(SCHEMA_PATH.read_bytes()) if schema is None else schema
+
+    # 2. Binding refusals.
+    _check_binding(
+        package_dict, package, manifest_dict, manifest_sha256, terminal_dict, event_dicts
+    )
+
+    # 3. Run section.
+    terminal_state = terminal_dict["terminal_state"]
+    run_state = semantics.lookup(table, FIELD_TERMINAL_STATE, terminal_state, None)
+    semantics.lookup(table, FIELD_REASON_CODE, terminal_dict["reason_code"], terminal_state)
+    semantics.lookup(table, FIELD_STOPPED_AT, terminal_dict["stopped_at"], terminal_state)
+    semantics.lookup(table, FIELD_CAUSE_CODE, terminal_dict["cause_code"], None)
+    for row in terminal_dict["control_accounting"]:
+        semantics.lookup(table, FIELD_ACCOUNTING_STATE, row["accounting_state"], terminal_state)
+    placeholders = list(labels.placeholder_controls(fixture_dict))
+    if terminal_state == SEALED:
+        disagreements = labels.placeholder_label_problems(
+            placeholders, terminal_dict["synthetic_controls_label"]
+        )
+        if disagreements:
+            raise ReadModelRefused(READ_PLACEHOLDERS_DISAGREE, "; ".join(disagreements))
+    run = {
+        "run_id": manifest_dict["run_id"],
+        "target_repository": manifest_dict["target_repository"],
+        "commit_sha": manifest_dict["commit_sha"],
+        "manifest_sha256": manifest_sha256,
+        "retained_set_sha256": manifest_dict["retained_set_sha256"],
+        "terminal_state": terminal_state,
+        "stopped_at": terminal_dict["stopped_at"],
+        "reason_code": terminal_dict["reason_code"],
+        "cause_code": terminal_dict["cause_code"],
+        "event_states": [event["entered_state"] for _, event in event_dicts],
+        "fixture_statement": None if package_dict is None else package_dict["fixture_statement"],
+        "known_limitations": terminal_dict["known_limitations"],
+        "synthetic_controls_label": terminal_dict["synthetic_controls_label"],
+        "run_label": labels.run_label(manifest_dict, manifest_sha256, consumption_value),
+        "run_state": _category_ref(run_state),
+        "placeholder_controls": placeholders,
+    }
+
+    # 4. Origins.
+    origins: dict[str, str] = {}
+    if terminal_state == SEALED and package_dict is not None:
+        retained_pair = None
+        if retained_set is not None:
+            retained_pair = (json.loads(retained_set[0]), json.loads(retained_set[1]))
+        origins = labels.evidence_origins(package_dict, manifest_dict, fixture_dict, retained_pair)
+
+    # 5. Rows, in the manifest's control order.
+    accounting_by_id = {row["control_id"]: row for row in terminal_dict["control_accounting"]}
+    controls_by_id = (
+        {}
+        if package_dict is None
+        else {control["control_id"]: control for control in package_dict["controls"]}
+    )
+    rows = []
+    for control_id in manifest_dict["control_ids"]:
+        accounting = accounting_by_id[control_id]
+        if accounting["accounting_state"] == EVALUATED:
+            rows.append(
+                _evaluated_row(
+                    table,
+                    controls_by_id[control_id],
+                    accounting,
+                    terminal_state,
+                    origins[control_id],
+                )
+            )
+        else:
+            rows.append(_not_evaluated_row(table, accounting, terminal_state))
+
+    # 6. Assemble and validate.
+    results = {
+        "record_kind": RECORD_KIND,
+        "schema_version": SCHEMA_VERSION,
+        "run": run,
+        "controls": rows,
+    }
+    problems = results_problems(results, schema)
+    if problems:
+        raise ReadModelRefused(READ_OUTPUT_INVALID, "; ".join(problems))
+    return results

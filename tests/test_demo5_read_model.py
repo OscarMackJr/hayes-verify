@@ -1,0 +1,918 @@
+"""Phase 76 plan 06: the DEMO-5 read model over the run records.
+
+What this proves.
+* D5READ-01: the rows follow `manifest.control_ids` for all four fixture runs, a reordered package
+  does not reorder them, a reordered manifest does, and the order rule is load-bearing.
+* D5READ-02: every carried source value round-trips verbatim, type-exact, and the round-trip check
+  reports each of five planted alterations.
+* D5SEM-03: every carried token resolves to its ruled table row; an unknown token stops the read
+  model with code SEMANTICS_UNKNOWN_TOKEN, a trailing condition code included.
+* D76-08 / D5SCH-01: every output validates against docs/demo5/RESULTS.schema.json, and a schema
+  failure is refused with code READ_OUTPUT_INVALID.
+* The binding refusals (checker warning 8): records not bound to one another, control sets that
+  differ from the manifest, and a SEALED accounting that disagrees with the package.
+* D76-04, D76-09..17, D5LABEL-01..03: through the read model, a control citing no evidence is
+  refused, the retained set is optional and checked when given, the three ruled run labels and
+  each control's evidence origin reach the results, and the placeholders cross-check.
+* SC1 and the read-model clause of D5SCH-02: no output spells the banned word or puts a
+  percentage beside an outcome. The rendered-Markdown clause is carried to Phase 77 (R76-P4).
+
+Every fixture comes from tests/demo5_run_fixtures.py (D76-15), built under `tmp_path_factory`.
+Nothing outside the repository is read, and nothing under the v6.7 run directory. Every plant is
+made in memory; the one written file is the synthetic case-c record under tmp_path (D76-18).
+
+Reproduction (never a bare interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo5_read_model.py
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Final
+
+import demo5_run_fixtures as runs
+import pytest
+from jsonschema import Draft202012Validator
+from test_demo1a_assessment_package_schema import _schema_object_nodes
+from test_demo5_results_schema import extra_key_problems, object_paths, percent_problems
+from test_demo5_semantics_table import banned_word_problems
+
+from hayes_verify import demo5_labels as labels
+from hayes_verify import demo5_read_model as read_model
+from hayes_verify import demo5_semantics as semantics
+from hayes_verify import run_service_retained as retained
+
+# ---------------------------------------------------------------------------------------------
+# Pre-registered figures (76-06-PLAN.md section Pre-registered figures; the blocked row was
+# pre-registered by the orchestrator before dispatch).
+# ---------------------------------------------------------------------------------------------
+
+
+def _ids(*numbers: str) -> list[str]:
+    return [f"EMS-CTRL-{number}" for number in numbers]
+
+
+ALL_CONTROLS: Final[list[str]] = _ids(
+    "009", "010", "011", "012", "013", "014", "015", "017", "018", "019", "020",
+    "021", "022", "030", "033", "039", "042", "052", "062", "075", "079",
+)  # fmt: skip
+PLAIN_ROWS: Final[dict[str, list[str]]] = {
+    "R059": _ids("009", "010", "012", "013", "014", "015", "018", "019", "022", "039"),
+    "R001": _ids("011", "017", "020", "021", "042", "079"),
+    "R055": _ids("030", "052"),
+    "R056": _ids("062"),
+    "R057": _ids("075"),
+    "R058": _ids("033"),
+}
+RETAINED_ROWS: Final[dict[str, list[str]]] = {
+    **PLAIN_ROWS,
+    "R001": _ids("011", "017", "020", "021", "079"),
+    "R061": _ids("042"),
+}
+FAILED_ROWS: Final[dict[str, list[str]]] = {"R037": ALL_CONTROLS}
+BLOCKED_ROWS: Final[dict[str, list[str]]] = {"R036": ALL_CONTROLS}
+SEALED_EVENTS: Final[list[str]] = [
+    "RECEIVED", "VALIDATED", "AUTHORIZED", "CONSUMED", "ACQUIRING", "EVALUATING", "SEALED",
+]  # fmt: skip
+FAILED_EVENTS: Final[list[str]] = [*SEALED_EVENTS[:-1], "FAILED"]
+PLACEHOLDERS: Final[list[str]] = _ids("030", "052", "062", "075")
+FAILED_PLACEHOLDERS: Final[list[str]] = _ids("052", "062", "075")
+# Run-level rows: (run_state, reason_code, stopped_at, cause_code, accounting_state).
+RUN_ROWS: Final[dict[str, tuple[str, str, str, str, str]]] = {
+    "plain": ("R014", "R028", "R035", "R068", "R067"),
+    "retained": ("R014", "R028", "R035", "R068", "R067"),
+    "failed": ("R016", "R023", "R034", "R042", "R037"),
+    "blocked": ("R015", "R020", "R031", "R068", "R036"),
+}
+PLAIN_UNRESOLVED: Final[list[str]] = _ids(
+    "011", "017", "020", "021", "030", "033", "042", "052", "062", "075", "079"
+)
+RETAINED_UNRESOLVED: Final[list[str]] = [
+    control for control in PLAIN_UNRESOLVED if control != "EMS-CTRL-042"
+]
+TWO_CITATIONS: Final[list[str]] = _ids("011", "022", "039")
+
+ROW_FIELDS: Final[tuple[str, ...]] = (
+    "outcome",
+    "condition_codes",
+    "unresolved_condition",
+    "mismatch_detail",
+    "input_problem",
+    "applicability_source",
+    "authority_gap_reason",
+    "cited_records",
+)
+RUN_TERMINAL_FIELDS: Final[tuple[str, ...]] = (
+    "terminal_state",
+    "reason_code",
+    "cause_code",
+    "stopped_at",
+    "known_limitations",
+    "synthetic_controls_label",
+)
+
+# ---------------------------------------------------------------------------------------------
+# Fixtures and helpers
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def plain(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
+    return runs.plain_run(tmp_path_factory.mktemp("read_plain"))
+
+
+@pytest.fixture(scope="module")
+def retained_replay(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
+    return runs.retained_run(tmp_path_factory.mktemp("read_retained"))
+
+
+@pytest.fixture(scope="module")
+def blocked(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
+    return runs.blocked_run(tmp_path_factory.mktemp("read_blocked"))
+
+
+@pytest.fixture(scope="module")
+def failed(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
+    return runs.failed_run(tmp_path_factory.mktemp("read_failed"))
+
+
+@pytest.fixture(scope="module")
+def all_runs(
+    plain: runs.RunRecords,
+    retained_replay: runs.RunRecords,
+    failed: runs.RunRecords,
+    blocked: runs.RunRecords,
+) -> dict[str, runs.RunRecords]:
+    return {"plain": plain, "retained": retained_replay, "failed": failed, "blocked": blocked}
+
+
+@pytest.fixture(scope="module")
+def outputs(all_runs: dict[str, runs.RunRecords]) -> dict[str, dict]:
+    return {name: _build(records) for name, records in all_runs.items()}
+
+
+def _build(records: runs.RunRecords, **overrides: object) -> dict:
+    arguments: dict = {
+        "package": records.package,
+        "manifest": records.manifest,
+        "terminal": records.terminal,
+        "events": records.events,
+        "fixture_manifest": records.fixture_manifest,
+        "retained_set": records.retained,
+    }
+    arguments.update(overrides)
+    return read_model.build_results(**arguments)
+
+
+def _dumps(value: object) -> bytes:
+    return json.dumps(value, indent=2).encode()
+
+
+def _rebound(
+    records: runs.RunRecords,
+    *,
+    package: dict | None = None,
+    manifest: dict | None = None,
+    terminal: dict | None = None,
+) -> runs.RunRecords:
+    """Planted dicts re-serialised, the terminal's digests rebound to the new bytes; no disk."""
+    terminal_dict = json.loads(records.terminal) if terminal is None else terminal
+    changes: dict = {}
+    if package is not None:
+        changes["package"] = _dumps(package)
+        terminal_dict["package_sha256"] = hashlib.sha256(changes["package"]).hexdigest()
+    if manifest is not None:
+        changes["manifest"] = _dumps(manifest)
+        terminal_dict["manifest_sha256"] = hashlib.sha256(changes["manifest"]).hexdigest()
+    changes["terminal"] = _dumps(terminal_dict)
+    return records._replace(**changes)
+
+
+def _package(records: runs.RunRecords) -> dict:
+    assert records.package is not None
+    return json.loads(records.package)
+
+
+def _control(package: dict, control_id: str) -> dict:
+    return next(control for control in package["controls"] if control["control_id"] == control_id)
+
+
+def _row(results: dict, control_id: str) -> dict:
+    return next(row for row in results["controls"] if row["control_id"] == control_id)
+
+
+def _code_of(call, *arguments, **keywords) -> str:
+    with pytest.raises(read_model.ReadModelRefused) as raised:
+        call(*arguments, **keywords)
+    return raised.value.code
+
+
+def order_problems(results: dict, manifest: dict) -> list[str]:
+    """Each place the rows depart from `manifest.control_ids`."""
+    ids = [row["control_id"] for row in results["controls"]]
+    expected = list(manifest["control_ids"])
+    problems: list[str] = []
+    if len(ids) != len(expected):
+        problems.append(f"{len(ids)} rows for {len(expected)} manifest controls")
+    for position, (got, want) in enumerate(zip(ids, expected)):
+        if got != want:
+            problems.append(f"row {position} is {got}, the manifest has {want}")
+    return problems
+
+
+def _same(got: object, source: object) -> bool:
+    return json.dumps(got, sort_keys=True) == json.dumps(source, sort_keys=True)
+
+
+def _source_row(control: dict) -> dict:
+    output = control["evaluator_output"]
+    result = output["control_result"]
+    return {
+        "outcome": result["outcome"],
+        "condition_codes": result["rationale"]["condition_codes"],
+        "unresolved_condition": output["unresolved_condition"],
+        "mismatch_detail": output["mismatch_detail"],
+        "input_problem": output["input_problem"],
+        "applicability_source": output["applicability_source"],
+        "authority_gap_reason": result["authority_gap_reason"],
+        "cited_records": control["cited_records"],
+    }
+
+
+def _not_evaluated_source(accounting: dict) -> dict:
+    return {
+        "outcome": accounting["outcome"],
+        "condition_codes": None,
+        "unresolved_condition": accounting["unresolved_condition"],
+        "mismatch_detail": None,
+        "input_problem": None,
+        "applicability_source": None,
+        "authority_gap_reason": None,
+        "cited_records": [],
+    }
+
+
+def round_trip_problems(results: dict, records: runs.RunRecords) -> list[str]:
+    """Each carried value that is not its source value, compared type-exact."""
+    terminal = json.loads(records.terminal)
+    package = None if records.package is None else json.loads(records.package)
+    problems: list[str] = []
+    run = results["run"]
+    for field in RUN_TERMINAL_FIELDS:
+        if not _same(run[field], terminal[field]):
+            problems.append(f"run {field} differs from the terminal")
+    statement = None if package is None else package["fixture_statement"]
+    if not _same(run["fixture_statement"], statement):
+        problems.append("run fixture_statement differs from the package")
+    accounting = {row["control_id"]: row for row in terminal["control_accounting"]}
+    controls = {} if package is None else {c["control_id"]: c for c in package["controls"]}
+    if sorted(row["control_id"] for row in results["controls"]) != sorted(accounting):
+        problems.append("the row ids are not the accounting ids")
+    for row in results["controls"]:
+        control_id = row["control_id"]
+        account = accounting.get(control_id)
+        if account is None:
+            continue
+        if control_id in controls and account["accounting_state"] == "EVALUATED":
+            source = _source_row(controls[control_id])
+        else:
+            source = _not_evaluated_source(account)
+        for field in ROW_FIELDS:
+            if not _same(row[field], source[field]):
+                problems.append(f"{control_id} {field} differs from its source")
+        if not _same(row["accounting_reason_code"], account["reason_code"]):
+            problems.append(f"{control_id} accounting_reason_code differs from its source")
+        if not _same(row["accounting_state"], account["accounting_state"]):
+            problems.append(f"{control_id} accounting_state differs from its source")
+    return problems
+
+
+def _rows_by_table_row(results: dict) -> dict[str, list[str]]:
+    grouped: dict[str, list[str]] = {}
+    for row in results["controls"]:
+        grouped.setdefault(row["category"]["row_id"], []).append(row["control_id"])
+    return grouped
+
+
+def _load_schema() -> dict:
+    return json.loads(read_model.SCHEMA_PATH.read_bytes())
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 1: rows, order, verbatim round trip, unknown-token stop, schema self-validation
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_read_model_reproduces_the_pre_registered_rows(
+    all_runs: dict[str, runs.RunRecords], outputs: dict[str, dict]
+) -> None:
+    expected_rows = {
+        "plain": PLAIN_ROWS,
+        "retained": RETAINED_ROWS,
+        "failed": FAILED_ROWS,
+        "blocked": BLOCKED_ROWS,
+    }
+    expected_placeholders = {
+        "plain": PLACEHOLDERS,
+        "retained": PLACEHOLDERS,
+        "failed": FAILED_PLACEHOLDERS,
+        "blocked": PLACEHOLDERS,
+    }
+    table = semantics.load_table()
+    for name, results in outputs.items():
+        grouped = _rows_by_table_row(results)
+        assert {key: sorted(value) for key, value in grouped.items()} == {
+            key: sorted(value) for key, value in expected_rows[name].items()
+        }, name
+        assert results["run"]["placeholder_controls"] == expected_placeholders[name], name
+        terminal = json.loads(all_runs[name].terminal)
+        state = terminal["terminal_state"]
+        run_state, reason, stopped, cause, accounting = RUN_ROWS[name]
+        assert results["run"]["run_state"]["row_id"] == run_state, name
+        found = (
+            semantics.lookup(table, "terminal.reason_code", terminal["reason_code"], state),
+            semantics.lookup(table, "terminal.stopped_at", terminal["stopped_at"], state),
+            semantics.lookup(table, "terminal.cause_code", terminal["cause_code"], None),
+        )
+        assert [row["row_id"] for row in found] == [reason, stopped, cause], name
+        accounting_rows = {
+            semantics.lookup(
+                table,
+                "control_accounting.accounting_state",
+                row["accounting_state"],
+                state,
+            )["row_id"]
+            for row in terminal["control_accounting"]
+        }
+        assert accounting_rows == {accounting}, name
+    assert outputs["plain"]["run"]["event_states"] == SEALED_EVENTS
+    assert outputs["retained"]["run"]["event_states"] == SEALED_EVENTS
+    assert outputs["failed"]["run"]["event_states"] == FAILED_EVENTS
+    blocked_events = outputs["blocked"]["run"]["event_states"]
+    assert len(blocked_events) == 4 and blocked_events[-1] == "BLOCKED", blocked_events
+    for name in ("failed", "blocked"):
+        terminal = json.loads(all_runs[name].terminal)
+        assert terminal["package_sha256"] is None and all_runs[name].package is None, name
+    for name in ("plain", "retained"):
+        terminal = json.loads(all_runs[name].terminal)
+        records = all_runs[name]
+        assert records.package is not None
+        assert terminal["package_sha256"] == hashlib.sha256(records.package).hexdigest()
+        assert terminal["manifest_sha256"] == hashlib.sha256(records.manifest).hexdigest()
+    for name, expected in (("plain", PLAIN_UNRESOLVED), ("retained", RETAINED_UNRESOLVED)):
+        results = outputs[name]
+        unresolved = [r["control_id"] for r in results["controls"] if r["unresolved_condition"]]
+        assert unresolved == expected, name
+        two = [r["control_id"] for r in results["controls"] if len(r["cited_records"]) == 2]
+        assert two == TWO_CITATIONS, name
+        for row in results["controls"]:
+            assert row["input_problem"] is None
+            assert row["applicability_source"] == "EMS_AUTHORITY"
+            assert row["authority_gap_reason"] is None
+            assert len(row["condition_codes"]) == 1
+
+
+def test_rows_follow_manifest_control_ids(
+    all_runs: dict[str, runs.RunRecords], outputs: dict[str, dict]
+) -> None:
+    for name, records in all_runs.items():
+        manifest = json.loads(records.manifest)
+        assert manifest["control_ids"] == ALL_CONTROLS, name
+        results = outputs[name]
+        assert [row["control_id"] for row in results["controls"]] == manifest["control_ids"]
+        assert order_problems(results, manifest) == [], name
+
+
+def test_a_reordered_package_does_not_reorder_the_rows(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords, outputs: dict[str, dict]
+) -> None:
+    for name, records in (("plain", plain), ("retained", retained_replay)):
+        package = _package(records)
+        reordered = copy.deepcopy(package)
+        reordered["controls"].reverse()
+        assert reordered != package, name
+        planted = _rebound(records, package=reordered)
+        assert planted.package != records.package, name
+        assert _build(planted) == outputs[name], name
+
+
+def test_the_rows_follow_a_reordered_manifest(plain: runs.RunRecords) -> None:
+    manifest = json.loads(plain.manifest)
+    rotated = copy.deepcopy(manifest)
+    rotated["control_ids"] = manifest["control_ids"][1:] + manifest["control_ids"][:1]
+    assert rotated["control_ids"] != manifest["control_ids"]
+    results = _build(_rebound(plain, manifest=rotated))
+    assert [row["control_id"] for row in results["controls"]] == rotated["control_ids"]
+    assert order_problems(results, rotated) == []
+    assert order_problems(results, manifest) != []
+
+
+def test_the_manifest_order_rule_is_load_bearing(
+    plain: runs.RunRecords, outputs: dict[str, dict]
+) -> None:
+    manifest = json.loads(plain.manifest)
+    results = outputs["plain"]
+    assert order_problems(results, manifest) == []
+
+    reversed_rows = copy.deepcopy(results)
+    reversed_rows["controls"].reverse()
+    assert reversed_rows != results
+    problems = order_problems(reversed_rows, manifest)
+    assert "row 0 is EMS-CTRL-079, the manifest has EMS-CTRL-009" in problems, problems
+
+    dropped = copy.deepcopy(results)
+    del dropped["controls"][5]
+    assert dropped != results
+    problems = order_problems(dropped, manifest)
+    assert "20 rows for 21 manifest controls" in problems, problems
+
+
+def test_every_source_value_round_trips_verbatim(
+    all_runs: dict[str, runs.RunRecords], outputs: dict[str, dict]
+) -> None:
+    for name, records in all_runs.items():
+        assert round_trip_problems(outputs[name], records) == [], name
+    mismatch = _row(outputs["retained"], "EMS-CTRL-042")["mismatch_detail"]
+    source = _control(_package(all_runs["retained"]), "EMS-CTRL-042")
+    assert mismatch is not None
+    assert mismatch == source["evaluator_output"]["mismatch_detail"]
+
+
+def test_the_round_trip_check_is_load_bearing(
+    all_runs: dict[str, runs.RunRecords], outputs: dict[str, dict]
+) -> None:
+    def planted(name: str, change) -> list[str]:
+        results = copy.deepcopy(outputs[name])
+        change(results)
+        assert results != outputs[name], name
+        return round_trip_problems(results, all_runs[name])
+
+    def truncate(results: dict) -> None:
+        detail = _row(results, "EMS-CTRL-042")["mismatch_detail"]
+        detail["observed"] = detail["observed"][:-1]
+
+    def second_code(results: dict) -> None:
+        _row(results, "EMS-CTRL-011")["condition_codes"].append("CRITERION_MATCHED")
+
+    def lowercase_cause(results: dict) -> None:
+        results["run"]["cause_code"] = results["run"]["cause_code"].lower()
+
+    def no_reason(results: dict) -> None:
+        results["run"]["reason_code"] = None
+
+    def digest_digit(results: dict) -> None:
+        cited = _row(results, "EMS-CTRL-009")["cited_records"][0]
+        digit = cited["content_sha256"][0]
+        cited["content_sha256"] = ("0" if digit != "0" else "1") + cited["content_sha256"][1:]
+
+    plants = {
+        "042 observed truncated": (
+            "retained",
+            truncate,
+            "EMS-CTRL-042 mismatch_detail differs from its source",
+        ),
+        "011 second code": (
+            "plain",
+            second_code,
+            "EMS-CTRL-011 condition_codes differs from its source",
+        ),
+        "cause lowercased": ("failed", lowercase_cause, "run cause_code differs from the terminal"),
+        "reason none": ("blocked", no_reason, "run reason_code differs from the terminal"),
+        "cited digit": (
+            "plain",
+            digest_digit,
+            "EMS-CTRL-009 cited_records differs from its source",
+        ),
+    }
+    for label, (name, change, needle) in plants.items():
+        assert planted(name, change) == [needle], label
+
+
+def test_every_output_validates_against_the_results_schema(outputs: dict[str, dict]) -> None:
+    validator = Draft202012Validator(_load_schema())
+    for name, results in outputs.items():
+        validator.validate(results)
+        assert read_model.results_problems(results, _load_schema()) == [], name
+        assert results["record_kind"] == read_model.RECORD_KIND
+        assert results["schema_version"] == 1
+
+
+def test_a_schema_failure_is_refused(plain: runs.RunRecords, outputs: dict[str, dict]) -> None:
+    schema = _load_schema()
+    tightened = copy.deepcopy(schema)
+    tightened["properties"]["run"]["properties"]["run_id"]["maxLength"] = 3
+    assert tightened != schema
+    assert _code_of(_build, plain, schema=tightened) == read_model.READ_OUTPUT_INVALID
+
+    results = outputs["plain"]
+    assert read_model.results_problems(results, schema) == []
+    on_run = copy.deepcopy(results)
+    on_run["run"]["note"] = "x"
+    on_row = copy.deepcopy(results)
+    on_row["controls"][0]["note"] = "x"
+    on_root = copy.deepcopy(results)
+    on_root["coverage_ratio"] = 0.5
+    expected_paths = {"on_run": "$.run: ", "on_row": "$.controls[0]: ", "on_root": "$: "}
+    for label, planted in (("on_run", on_run), ("on_row", on_row), ("on_root", on_root)):
+        assert planted != results, label
+        problems = read_model.results_problems(planted, schema)
+        assert problems, label
+        assert any(problem.startswith(expected_paths[label]) for problem in problems), problems
+
+
+def test_an_unknown_token_stops_the_read_model(plain: runs.RunRecords) -> None:
+    package = _package(plain)
+
+    unruled = copy.deepcopy(package)
+    codes = _control(unruled, "EMS-CTRL-009")["evaluator_output"]["control_result"]["rationale"]
+    codes["condition_codes"][0] = "NOT_A_RULED_CODE"
+    assert unruled != package
+    with pytest.raises(semantics.UnknownToken) as raised:
+        _build(_rebound(plain, package=unruled))
+    assert raised.type is semantics.UnknownToken
+    assert raised.value.code == semantics.UNKNOWN_TOKEN_CODE == "SEMANTICS_UNKNOWN_TOKEN"
+    assert raised.value.key == ("control_result.outcome", "PASS", "NOT_A_RULED_CODE")
+
+    trailing = copy.deepcopy(package)
+    rationale = _control(trailing, "EMS-CTRL-011")["evaluator_output"]["control_result"]
+    rationale["rationale"]["condition_codes"].append("lowercase_trailing_code")
+    assert trailing != package
+    with pytest.raises(semantics.UnknownToken) as raised:
+        _build(_rebound(plain, package=trailing))
+    assert raised.type is semantics.UnknownToken
+    assert raised.value.code == "SEMANTICS_UNKNOWN_TOKEN"
+    assert raised.value.key == (read_model.FIELD_TRAILING_CODE, "lowercase_trailing_code", None)
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: binding refusals (checker warning 8)
+# ---------------------------------------------------------------------------------------------
+
+
+def _one_character_changed(text: str) -> str:
+    last = text[-1]
+    return text[:-1] + ("0" if last != "0" else "1")
+
+
+def test_each_binding_refusal_fires(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords, failed: runs.RunRecords
+) -> None:
+    for records in (plain, retained_replay, failed):
+        assert _build(records)["controls"]
+
+    def terminal_with(records: runs.RunRecords, field: str) -> runs.RunRecords:
+        terminal = json.loads(records.terminal)
+        terminal[field] = _one_character_changed(terminal[field])
+        assert terminal != json.loads(records.terminal), field
+        return records._replace(terminal=_dumps(terminal))
+
+    not_bound = read_model.READ_RECORDS_NOT_BOUND
+    assert "run_id" in json.loads(plain.terminal)
+    assert _code_of(_build, terminal_with(plain, "manifest_sha256")) == not_bound
+    assert _code_of(_build, terminal_with(retained_replay, "package_sha256")) == not_bound
+    assert _code_of(_build, terminal_with(plain, "run_id")) == not_bound
+    assert failed.package is None and plain.package is not None
+    assert _code_of(_build, failed, package=plain.package) == not_bound
+    events = list(failed.events)
+    last_name, last_bytes = events[-1]
+    last_event = json.loads(last_bytes)
+    assert last_event["entered_state"] != "SEALED"
+    last_event["entered_state"] = "SEALED"
+    planted_events = (*events[:-1], (last_name, _dumps(last_event)))
+    assert planted_events != failed.events
+    assert _code_of(_build, failed, events=planted_events) == not_bound
+
+    differs = read_model.READ_CONTROL_SET_DIFFERS
+    package = _package(plain)
+    fewer = copy.deepcopy(package)
+    del fewer["controls"][3]
+    assert fewer != package
+    assert _code_of(_build, _rebound(plain, package=fewer)) == differs
+    terminal = json.loads(plain.terminal)
+    short = copy.deepcopy(terminal)
+    del short["control_accounting"][3]
+    assert short != terminal
+    assert _code_of(_build, plain._replace(terminal=_dumps(short))) == differs
+
+    disagrees = read_model.READ_ACCOUNTING_DISAGREES
+    failing = copy.deepcopy(terminal)
+    assert failing["control_accounting"][0]["outcome"] == "PASS"
+    failing["control_accounting"][0]["outcome"] = "FAIL"
+    assert failing != terminal
+    assert _code_of(_build, _rebound(plain, terminal=failing)) == disagrees
+    unresolved = copy.deepcopy(terminal)
+    row = next(r for r in unresolved["control_accounting"] if r["unresolved_condition"])
+    row["unresolved_condition"]["detail"] = row["unresolved_condition"]["detail"] + " planted"
+    assert unresolved != terminal
+    assert _code_of(_build, _rebound(plain, terminal=unresolved)) == disagrees
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 3: origins, labels, placeholders, output text and the per-path extra key
+# ---------------------------------------------------------------------------------------------
+
+TEST_AUTHORIZATION: Final[str] = "RSA-DEMO5-TEST-01"
+NOT_ABOUT_THE_TARGET: Final[str] = "not a finding about the target"
+SOURCE_PATH: Final[Path] = Path(read_model.__file__)
+
+
+def _label_code_of(call, *arguments, **keywords) -> str:
+    with pytest.raises(labels.LabelRefused) as raised:
+        call(*arguments, **keywords)
+    return raised.value.code
+
+
+def _authorized(records: runs.RunRecords, directory: Path) -> tuple[bytes, dict]:
+    consumption = runs.write_matching_record(records, directory, TEST_AUTHORIZATION)
+    return consumption, _build(records, consumption=consumption)
+
+
+def _origin_split(results: dict) -> dict[str, list[str]]:
+    split: dict[str, list[str]] = {}
+    for row in results["controls"]:
+        split.setdefault(row["evidence_origin"], []).append(row["control_id"])
+    return split
+
+
+def test_a_control_citing_no_evidence_is_refused_by_the_read_model(
+    retained_replay: runs.RunRecords,
+) -> None:
+    package = _package(retained_replay)
+    planted = copy.deepcopy(package)
+    _control(planted, "EMS-CTRL-009")["cited_records"] = []
+    assert planted != package
+    code = _label_code_of(_build, _rebound(retained_replay, package=planted))
+    assert code == labels.ORIGIN_NO_EVIDENCE_CITED == "ORIGIN_NO_EVIDENCE_CITED"
+
+
+def test_the_retained_set_is_optional_and_a_disagreement_is_refused(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords, outputs: dict[str, dict]
+) -> None:
+    assert retained_replay.retained is not None
+    without = _build(retained_replay, retained_set=None)
+    assert without["controls"] == outputs["retained"]["controls"]
+    assert [r["evidence_origin"] for r in without["controls"]] == [
+        r["evidence_origin"] for r in outputs["retained"]["controls"]
+    ]
+
+    materialised, index_bytes = retained_replay.retained
+    index = json.loads(index_bytes)
+    flipped = copy.deepcopy(index)
+    [entry] = [e for e in flipped["records"] if e["evidence_record_id"] == "EV-0018"]
+    entry["origin"] = retained.ORIGIN_RETAINED
+    assert flipped != index
+    code = _label_code_of(_build, retained_replay, retained_set=(materialised, _dumps(flipped)))
+    assert code == labels.ORIGIN_RETAINED_DISAGREES
+
+    code = _label_code_of(_build, plain, retained_set=retained_replay.retained)
+    assert code == labels.ORIGIN_RETAINED_WITHOUT_DIGEST
+
+
+def test_the_run_label_reaches_the_results_in_its_three_cases(
+    plain: runs.RunRecords,
+    retained_replay: runs.RunRecords,
+    outputs: dict[str, dict],
+    tmp_path: Path,
+) -> None:
+    fixture_label = outputs["plain"]["run"]["run_label"]
+    assert fixture_label["case"] == labels.RUN_CASE_FIXTURE
+    assert fixture_label["text"] == labels.RUN_LABEL_FIXTURE
+    assert fixture_label["authorization_id"] is None
+
+    unmatched = outputs["retained"]["run"]["run_label"]
+    assert unmatched["case"] == labels.RUN_CASE_UNMATCHED
+    assert unmatched["text"] == labels.RUN_LABEL_UNMATCHED
+    assert unmatched["authorization_id"] is None
+
+    consumption, authorized_results = _authorized(retained_replay, tmp_path)
+    record = json.loads(consumption)
+    authorized = authorized_results["run"]["run_label"]
+    assert authorized == {
+        "case": labels.RUN_CASE_AUTHORIZED,
+        "text": labels.RUN_LABEL_AUTHORIZED.format(
+            authorization=record["authorization_id"],
+            repository=record["target_repository"],
+            sha=record["commit_sha"],
+        ),
+        "authorization_id": record["authorization_id"],
+        "target_repository": record["target_repository"],
+        "commit_sha": record["commit_sha"],
+    }
+    assert record["authorization_id"] == TEST_AUTHORIZATION
+    assert not re.search(r"\blive\b", authorized["text"], re.IGNORECASE)
+
+    changed = dict(record)
+    changed["run_id"] = _one_character_changed(record["run_id"])
+    assert changed != record
+    path = tmp_path / "changed_record.json"
+    path.write_bytes(json.dumps(changed, sort_keys=True, indent=2).encode("utf-8"))
+    results = _build(retained_replay, consumption=path.read_bytes())
+    assert results["run"]["run_label"] == unmatched
+
+    for planted in (b"not json", b"[1, 2]"):
+        assert planted != consumption
+        results = _build(retained_replay, consumption=planted)
+        assert results["run"]["run_label"]["text"] == labels.RUN_LABEL_UNMATCHED, planted
+        assert results["run"]["run_label"] == unmatched, planted
+
+    plain_with_record = _build(plain, consumption=runs.write_matching_record(plain, tmp_path, "X"))
+    assert plain_with_record["run"]["run_label"] == fixture_label
+
+
+def test_fixture_text_is_carried_verbatim_and_never_decides_the_label(
+    plain: runs.RunRecords, outputs: dict[str, dict]
+) -> None:
+    package = _package(plain)
+    planted_package = copy.deepcopy(package)
+    planted_package["fixture_statement"] = labels.RUN_LABEL_UNMATCHED + " (planted statement)"
+    assert planted_package != package
+    terminal = json.loads(plain.terminal)
+    planted_terminal = copy.deepcopy(terminal)
+    planted_terminal["known_limitations"] = ["Planted limitation one.", "Planted limitation two."]
+    assert planted_terminal != terminal
+    results = _build(_rebound(plain, package=planted_package, terminal=planted_terminal))
+    run = results["run"]
+    assert run["fixture_statement"] == planted_package["fixture_statement"]
+    assert run["known_limitations"] == planted_terminal["known_limitations"]
+    assert run["run_label"] == outputs["plain"]["run"]["run_label"]
+    assert run["run_label"]["text"] == labels.RUN_LABEL_FIXTURE
+    assert outputs["plain"]["run"]["fixture_statement"] == package["fixture_statement"]
+
+
+def test_every_row_carries_its_evidence_origin(outputs: dict[str, dict]) -> None:
+    retained_split = _origin_split(outputs["retained"])
+    assert {origin: len(ids) for origin, ids in retained_split.items()} == {
+        labels.ORIGIN_SYNTHETIC: 14,
+        labels.ORIGIN_TARGET: 2,
+        labels.ORIGIN_MIXED: 1,
+        labels.ORIGIN_PLACEHOLDER: 4,
+    }
+    assert retained_split[labels.ORIGIN_TARGET] == _ids("033", "042")
+    assert retained_split[labels.ORIGIN_MIXED] == _ids("039")
+    assert retained_split[labels.ORIGIN_PLACEHOLDER] == PLACEHOLDERS
+
+    plain_split = _origin_split(outputs["plain"])
+    assert {origin: len(ids) for origin, ids in plain_split.items()} == {
+        labels.ORIGIN_SYNTHETIC: 17,
+        labels.ORIGIN_PLACEHOLDER: 4,
+    }
+    assert plain_split[labels.ORIGIN_PLACEHOLDER] == PLACEHOLDERS
+
+    for name in ("plain", "retained"):
+        for row in outputs[name]["controls"]:
+            assert row["accounting_state"] == "EVALUATED"
+            assert row["evidence_origin"] is not None, (name, row["control_id"])
+            assert row["origin_display"], (name, row["control_id"])
+            if row["evidence_origin"] in (labels.ORIGIN_SYNTHETIC, labels.ORIGIN_PLACEHOLDER):
+                assert NOT_ABOUT_THE_TARGET in row["origin_display"], (name, row["control_id"])
+    for name in ("failed", "blocked"):
+        for row in outputs[name]["controls"]:
+            assert row["accounting_state"] == "NOT_EVALUATED"
+            assert row["evidence_origin"] is None and row["origin_display"] is None
+
+
+def test_the_placeholders_reach_the_results_and_a_disagreement_is_refused(
+    plain: runs.RunRecords, outputs: dict[str, dict]
+) -> None:
+    assert outputs["plain"]["run"]["placeholder_controls"] == PLACEHOLDERS
+    assert outputs["retained"]["run"]["placeholder_controls"] == PLACEHOLDERS
+    assert outputs["failed"]["run"]["placeholder_controls"] == FAILED_PLACEHOLDERS
+
+    terminal = json.loads(plain.terminal)
+    planted = copy.deepcopy(terminal)
+    assert "EMS-CTRL-030, " in planted["synthetic_controls_label"]
+    planted["synthetic_controls_label"] = planted["synthetic_controls_label"].replace(
+        "EMS-CTRL-030, ", ""
+    )
+    assert planted != terminal
+    code = _code_of(_build, _rebound(plain, terminal=planted))
+    assert code == read_model.READ_PLACEHOLDERS_DISAGREE
+
+
+def _serialised(outputs: dict[str, dict]) -> dict[str, str]:
+    return {name: json.dumps(results, sort_keys=True) for name, results in outputs.items()}
+
+
+def test_no_results_output_spells_the_banned_word(outputs: dict[str, dict]) -> None:
+    texts = _serialised(outputs)
+    assert len(texts) == 4
+    assert banned_word_problems(texts) == []
+    planted = copy.deepcopy(outputs["plain"])
+    planted["run"]["fixture_statement"] = "criterion matched, " + "COMPL" + "IANT" + " in caps"
+    assert planted != outputs["plain"]
+    problems = banned_word_problems({**texts, "planted": json.dumps(planted)})
+    assert problems == ["planted: spells the banned word"]
+
+
+def test_no_percentage_sits_beside_an_outcome_in_the_results(outputs: dict[str, dict]) -> None:
+    texts = _serialised(outputs)
+    for name, text in texts.items():
+        assert percent_problems(text) == [], name
+    planted = copy.deepcopy(outputs["plain"])
+    planted["controls"][0]["outcome_display"] = "PASS 50%"
+    assert planted != outputs["plain"]
+    problems = percent_problems(json.dumps(planted))
+    assert any("percent after 'PASS'" in problem for problem in problems), problems
+    assert any("number percent '50%'" in problem for problem in problems), problems
+
+
+def test_an_extra_key_at_every_output_object_path_is_refused(
+    retained_replay: runs.RunRecords, outputs: dict[str, dict], tmp_path: Path
+) -> None:
+    schema = _load_schema()
+    _, authorized = _authorized(retained_replay, tmp_path)
+    assert authorized["run"]["run_label"]["case"] == labels.RUN_CASE_AUTHORIZED
+    instances = [outputs["plain"], authorized, outputs["failed"], outputs["blocked"]]
+    counts = [len(object_paths(instance)) for instance in instances]
+    assert all(count > 0 for count in counts), counts
+    assert len(_schema_object_nodes(schema)) > 0
+    assert extra_key_problems(schema, instances) == []
+
+
+def label_text_problems(source: str) -> list[str]:
+    """Each string constant of `source` spelling a ruled label text or the word live (D76-14)."""
+    fixed = (
+        labels.RUN_LABEL_FIXTURE,
+        labels.RUN_LABEL_UNMATCHED,
+        labels.RUN_LABEL_AUTHORIZED.split("{", 1)[0],
+    )
+    problems: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            problems.extend(
+                f"label text at line {node.lineno}" for text in fixed if text in node.value
+            )
+            if re.search(r"\blive\b", node.value, re.IGNORECASE):
+                problems.append(f"the word live at line {node.lineno}")
+    return problems
+
+
+def test_the_read_model_never_spells_a_label_text() -> None:
+    source = SOURCE_PATH.read_text(encoding="utf-8")
+    assert labels.RUN_LABEL_AUTHORIZED.split("{", 1)[0].strip()
+    assert label_text_problems(source) == []
+    planted = source + "\nPLANTED = " + repr(labels.RUN_LABEL_FIXTURE) + "\n"
+    assert planted != source
+    assert label_text_problems(planted) == [f"label text at line {planted.count(chr(10))}"]
+
+
+def store_read_problems(source: str) -> list[str]:
+    """A planning-record string, a run_service import, or a read other than the schema's."""
+    problems: list[str] = []
+    read_calls: list[ast.Call] = []
+    path_calls = 0
+    for node in ast.walk(ast.parse(source)):
+        is_text = isinstance(node, ast.Constant) and isinstance(node.value, str)
+        if is_text and ".planning" in node.value:  # type: ignore[attr-defined]
+            problems.append(f"planning string at line {node.lineno}")  # type: ignore[attr-defined]
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or ""] + [alias.name for alias in node.names]
+        else:
+            names = []
+        problems.extend(
+            f"run_service import {name}" for name in names if "run_service_" in name
+        )
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "read_bytes":
+                read_calls.append(node)
+            if isinstance(node.func, ast.Name) and node.func.id == "Path":
+                path_calls += 1
+    if len(read_calls) != 1:
+        problems.append(f"{len(read_calls)} read_bytes calls")
+    for call in read_calls:
+        receiver = call.func.value  # type: ignore[attr-defined]
+        if not (isinstance(receiver, ast.Name) and receiver.id == "SCHEMA_PATH"):
+            problems.append(f"read_bytes not on SCHEMA_PATH at line {call.lineno}")
+    if path_calls != 1:
+        problems.append(f"{path_calls} Path constructions")
+    return problems
+
+
+def test_the_read_model_reads_no_planning_record_and_no_store() -> None:
+    source = SOURCE_PATH.read_text(encoding="utf-8")
+    assert store_read_problems(source) == []
+
+    with_planning = source + "\nPLANTED = '.planning/x'\n"
+    assert with_planning != source
+    lines = with_planning.count("\n")
+    assert store_read_problems(with_planning) == [f"planning string at line {lines}"]
+
+    second_read = source + "\nPLANTED = Path('x').read_bytes()\n"
+    assert second_read != source
+    lines = second_read.count("\n")
+    assert store_read_problems(second_read) == [
+        "2 read_bytes calls",
+        f"read_bytes not on SCHEMA_PATH at line {lines}",
+        "2 Path constructions",
+    ]
+
+    store_import = source + "\nfrom hayes_verify import run_service_" + "store\n"
+    assert store_read_problems(store_import) == ["run_service import run_service_store"]

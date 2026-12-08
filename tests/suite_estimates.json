@@ -28,6 +28,11 @@
       "summary_line": "6 passed in 0.32s"
     },
     {
+      "path": "tests/test_demo5_read_model.py",
+      "seconds": 2.9,
+      "summary_line": "22 passed in 2.90s"
+    },
+    {
       "path": "tests/test_demo5_results_schema.py",
       "seconds": 0.84,
       "summary_line": "10 passed in 0.84s"

@@ -1055,3 +1055,107 @@ def test_the_placeholders_agree_with_the_terminal_synthetic_controls_label(
     assert labels.placeholder_label_problems(labels.placeholder_controls(reissued), shipped) == [
         "label names non-placeholder EMS-CTRL-052"
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# 76-10 Task 1: a cited digest of the wrong shape is refused (GR76-01, D5LABEL-02)
+# ---------------------------------------------------------------------------------------------
+
+# Plant markers: the upper-cased form of the entry's own digest, and the key deleted.
+UPPER_CASE: Final[object] = object()
+MISSING_KEY: Final[object] = object()
+# Ordered so the None plant runs first; its DID NOT RAISE is the recorded RED line.
+WRONG_SHAPE_PLANTS: Final[dict[str, object]] = {
+    "None": None,
+    "empty": "",
+    "int": 5,
+    "upper case": UPPER_CASE,
+    "missing key": MISSING_KEY,
+}
+
+
+def _with_cited_digest(package: dict, control_id: str, record_id: str, plant: object) -> dict:
+    """A deep copy of `package` with one cited entry's content_sha256 planted."""
+    planted = copy.deepcopy(package)
+    entry = _cited_entry(planted, control_id, record_id)
+    if plant is MISSING_KEY:
+        del entry["content_sha256"]
+    elif plant is UPPER_CASE:
+        entry["content_sha256"] = entry["content_sha256"].upper()
+    else:
+        entry["content_sha256"] = plant
+    assert planted != package, (control_id, record_id)
+    return planted
+
+
+def _refusal_of(call, *arguments) -> labels.LabelRefused:
+    with pytest.raises(labels.LabelRefused) as caught:
+        call(*arguments)
+    return caught.value
+
+
+def test_a_cited_digest_of_the_wrong_shape_is_refused(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords
+) -> None:
+    plain_package, plain_manifest, plain_fixture = _parts(plain)
+    assert plain_manifest["retained_set_sha256"] is None
+    planted_manifest = {**plain_manifest, "retained_set_sha256": PLANTED_DIGEST}
+    assert planted_manifest != plain_manifest
+    unplanted = labels.evidence_origins(plain_package, planted_manifest, plain_fixture)
+    assert unplanted["EMS-CTRL-033"] == labels.ORIGIN_SYNTHETIC
+    package, manifest, fixture_manifest = _parts(retained_replay)
+    retained_set = _retained_set(retained_replay)
+    for supplied in (None, retained_set):
+        unplanted_retained = labels.evidence_origins(package, manifest, fixture_manifest, supplied)
+        assert unplanted_retained["EMS-CTRL-033"] == labels.ORIGIN_TARGET, supplied is None
+    assert len(WRONG_SHAPE_PLANTS) == 5
+    for name, plant in WRONG_SHAPE_PLANTS.items():
+        on_plain = _with_cited_digest(plain_package, "EMS-CTRL-033", "EV-0017", plant)
+        on_retained = _with_cited_digest(package, "EMS-CTRL-033", "EV-0017", plant)
+        on_009 = _with_cited_digest(package, "EMS-CTRL-009", "EV-0001", plant)
+        fetched_paths = {
+            "plain, planted digest": (on_plain, planted_manifest, plain_fixture, None),
+            "retained, no set": (on_retained, manifest, fixture_manifest, None),
+            "retained, with set": (on_retained, manifest, fixture_manifest, retained_set),
+        }
+        # Agent pick (not a ruling), strict placement: also where no comparison would run.
+        strict_paths = {
+            "plain, null digest": (on_plain, plain_manifest, plain_fixture, None),
+            "retained, non-workflow 009": (on_009, manifest, fixture_manifest, None),
+        }
+        for path, arguments in {**fetched_paths, **strict_paths}.items():
+            refused = _refusal_of(labels.evidence_origins, *arguments)
+            assert refused.code == labels.ORIGIN_RECORD_UNKNOWN, (name, path)
+            record_id = "EV-0001" if path == "retained, non-workflow 009" else "EV-0017"
+            assert record_id in str(refused), (name, path)
+            assert "well-formed content digest" in str(refused), (name, path)
+
+
+def test_the_cited_digest_shape_rule_is_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package, manifest, fixture_manifest = _parts(plain)
+    planted_manifest = {**manifest, "retained_set_sha256": PLANTED_DIGEST}
+    assert planted_manifest != manifest
+    plants = {
+        name: _with_cited_digest(package, "EMS-CTRL-033", "EV-0017", plant)
+        for name, plant in WRONG_SHAPE_PLANTS.items()
+    }
+    assert len(plants) == 5
+    for name, planted in plants.items():
+        code = _code_of(labels.evidence_origins, planted, planted_manifest, fixture_manifest)
+        assert code == labels.ORIGIN_RECORD_UNKNOWN, name
+
+    def stand_in(value: object) -> bool:
+        return True
+
+    monkeypatch.setattr(labels, "_cited_digest_well_formed", stand_in)
+    for name, planted in plants.items():
+        disarmed = labels.evidence_origins(planted, planted_manifest, fixture_manifest)
+        assert disarmed["EMS-CTRL-033"] == labels.ORIGIN_TARGET, name
+    monkeypatch.undo()
+    for name, planted in plants.items():
+        code = _code_of(labels.evidence_origins, planted, planted_manifest, fixture_manifest)
+        assert code == labels.ORIGIN_RECORD_UNKNOWN, name
+    unplanted = labels.evidence_origins(package, planted_manifest, fixture_manifest)
+    assert unplanted["EMS-CTRL-033"] == labels.ORIGIN_SYNTHETIC

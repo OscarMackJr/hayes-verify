@@ -20,6 +20,8 @@ What this proves.
 Every fixture comes from tests/demo5_run_fixtures.py (D76-15), built under `tmp_path_factory`.
 Nothing outside the repository is read, and nothing under the v6.7 run directory. Every plant is
 made in memory; the one written file is the synthetic case-c record under tmp_path (D76-18).
+The R018/R019 pin drives two BLOCKED runs into tmp_path through test_run_service_entry._drive
+and reads the committed mismatch corpus (D76-15, in-repo).
 
 Reproduction (never a bare interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -38,10 +40,12 @@ from typing import Final
 
 import demo5_run_fixtures as runs
 import pytest
+from demo3_fixture_run_corpus import MISMATCH_DIRECTORY
 from jsonschema import Draft202012Validator
 from test_demo1a_assessment_package_schema import _schema_object_nodes
 from test_demo5_results_schema import extra_key_problems, object_paths, percent_problems
 from test_demo5_semantics_table import banned_word_problems
+from test_run_service_entry import _drive
 
 from hayes_verify import demo5_labels as labels
 from hayes_verify import demo5_read_model as read_model
@@ -1306,3 +1310,88 @@ def test_the_placeholder_cross_check_is_load_bearing(
     assert "EMS-CTRL-030" not in disarmed["run"]["synthetic_controls_label"]
     monkeypatch.undo()
     assert _code_of(_build, planted) == read_model.READ_PLACEHOLDERS_DISAGREE
+
+
+# ---------------------------------------------------------------------------------------------
+# 76-10 Task 1: a cited digest of the wrong shape is refused by the read model (GR76-01)
+# ---------------------------------------------------------------------------------------------
+
+# Plant markers (kept local, agent pick): the entry's own digest upper-cased, and the key deleted.
+UPPER_CASE: Final[object] = object()
+MISSING_KEY: Final[object] = object()
+WRONG_SHAPE_PLANTS: Final[dict[str, object]] = {
+    "None": None,
+    "empty": "",
+    "int": 5,
+    "upper case": UPPER_CASE,
+    "missing key": MISSING_KEY,
+}
+
+
+def _with_cited_digest(package: dict, control_id: str, record_id: str, plant: object) -> dict:
+    """A deep copy of `package` with one cited entry's content_sha256 planted."""
+    planted = copy.deepcopy(package)
+    cited = _control(planted, control_id)["cited_records"]
+    [entry] = [e for e in cited if e["evidence_record_id"] == record_id]
+    if plant is MISSING_KEY:
+        del entry["content_sha256"]
+    elif plant is UPPER_CASE:
+        entry["content_sha256"] = entry["content_sha256"].upper()
+    else:
+        entry["content_sha256"] = plant
+    assert planted != package, (control_id, record_id)
+    return planted
+
+
+def test_a_cited_digest_of_the_wrong_shape_is_refused_by_the_read_model(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords
+) -> None:
+    assert len(WRONG_SHAPE_PLANTS) == 5
+    for name, plant in WRONG_SHAPE_PLANTS.items():
+        for run_name, records in (("retained", retained_replay), ("plain", plain)):
+            planted = _with_cited_digest(_package(records), "EMS-CTRL-033", "EV-0017", plant)
+            rebound = _rebound(records, package=planted)
+            for retained_set in (records.retained, None):
+                where = (name, run_name, retained_set is None)
+                raised = _raised_by(_build, rebound, retained_set=retained_set)
+                assert type(raised) is labels.LabelRefused, (*where, type(raised).__name__)
+                assert raised.code == labels.ORIGIN_RECORD_UNKNOWN, where
+
+
+# ---------------------------------------------------------------------------------------------
+# 76-10 Task 2: a run BLOCKED on rows R018 / R019 binds the real corpus digest (GR76-02)
+# ---------------------------------------------------------------------------------------------
+
+BLOCKED_ON_FIXTURE: Final[tuple[tuple[str, str], ...]] = (
+    ("blocked_fixture_unreadable", "SVC_FIXTURE_MANIFEST_UNREADABLE"),
+    ("blocked_corpus_mismatch", "SVC_FIXTURE_CORPUS_MISMATCH"),
+)
+
+
+def test_a_run_blocked_on_its_fixture_corpus_is_refused_not_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clean = runs.CLEAN_MANIFEST_PATH.read_bytes()
+    other = (MISMATCH_DIRECTORY / "manifest.json").read_bytes()
+    assert other != clean
+    for case, reason_code in BLOCKED_ON_FIXTURE:
+        result = _drive(case, tmp_path, monkeypatch)
+        monkeypatch.undo()
+        records = runs._records(
+            result["envelope"], result["store_root"], result["repository_root"], clean, None
+        )
+        terminal = json.loads(records.terminal)
+        assert terminal["terminal_state"] == "BLOCKED", case
+        assert terminal["reason_code"] == reason_code, case
+        assert records.package is None, case
+        manifest = json.loads(records.manifest)
+        assert manifest["fixture_corpus_sha256"] != "0" * 64, case
+        assert labels.fixture_manifest_bound(manifest, json.loads(clean)), case
+        code = _code_of(_build, records, fixture_manifest=other)
+        assert code == read_model.READ_RECORDS_NOT_BOUND, case
+        # Contrast leg (agent pick): with the original corpus bytes the run builds.
+        results = _build(records)
+        assert results["run"]["terminal_state"] == "BLOCKED", case
+        assert results["run"]["reason_code"] == reason_code, case
+        assert results["run"]["run_state"]["row_id"] == "R015", case
+        assert results["run"]["placeholder_controls"] == PLACEHOLDERS, case

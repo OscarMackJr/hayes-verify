@@ -47,6 +47,13 @@ differing digest while the other two fail reads synthetic fixture, the safe dire
 refusal is added for it. The decision is per cited entry, on that entry's own digest, so two
 citations of one record are never merged (agent pick (not a ruling)).
 
+GR76-01, selected "Fix in a gap plan (Recommended)" (76-REVIEW-GAPS-RULINGS.md): a cited
+`content_sha256` that is not a 64-character lowercase hex string, or is absent, is refused
+`ORIGIN_RECORD_UNKNOWN` before any digest comparison, so no such value can read as replaced.
+Agent pick (not a ruling): the check runs on every cited entry and on every path, including where
+no comparison would run (a null `retained_set_sha256`, a non-workflow slot, the retained set's own
+derivation). It checks shape only, never whether a well-formed digest is the expected one.
+
 When the retained set is supplied (D76-17), its index and materialised manifest must be bound to
 the run, and the origins they imply must agree with the ones derived from the package's records,
 or the derivation is refused (`ORIGIN_RETAINED_DISAGREES`).
@@ -121,6 +128,7 @@ ORIGIN_RETAINED_NOT_BOUND: Final[str] = "ORIGIN_RETAINED_NOT_BOUND"
 ORIGIN_RETAINED_DISAGREES: Final[str] = "ORIGIN_RETAINED_DISAGREES"
 
 _CONTROL_ID_PATTERN: Final[str] = r"EMS-CTRL-\d{3}"
+_SHA256_HEX_PATTERN: Final[str] = r"[0-9a-f]{64}"
 
 
 class LabelRefused(ValueError):
@@ -310,14 +318,27 @@ def _replaced_by_retained_set(record: dict, cited_sha256: str) -> bool:
     return cited_sha256 != base
 
 
+def _cited_digest_well_formed(value: object) -> bool:
+    """GR76-01: True exactly for a 64-character lowercase hex sha256 and nothing else."""
+    return isinstance(value, str) and re.fullmatch(_SHA256_HEX_PATTERN, value) is not None
+
+
 def _cited_kind(entry: dict, kinds: dict[str, str], base_records: dict[str, dict] | None) -> str:
     """One cited entry's kind; a "fetched" slot counts only if its own digest was replaced."""
+    cited = entry.get("content_sha256")
+    # GR76-01: called by its module-global name at call time, so an in-memory disarm reaches it;
+    # it runs on every cited entry on every path, before any digest comparison.
+    if not _cited_digest_well_formed(cited):
+        raise LabelRefused(
+            ORIGIN_RECORD_UNKNOWN,
+            f"record {entry['evidence_record_id']} cites no well-formed content digest",
+        )
     kind = kinds[entry["evidence_record_id"]]
     if kind != "fetched" or base_records is None:
         return kind
     record = base_records[entry["evidence_record_id"]]
     # Called by its module-global name at call time, so an in-memory disarm reaches it.
-    if _replaced_by_retained_set(record, entry["content_sha256"]):
+    if _replaced_by_retained_set(record, cited):
         return "fetched"
     return "synthetic"
 

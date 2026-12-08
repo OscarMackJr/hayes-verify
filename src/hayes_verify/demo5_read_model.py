@@ -58,15 +58,23 @@ Agent picks (not rulings), as 76-06-PLAN.md section objective states:
   carry over-disclosure when nothing was evaluated". A SEALED run is refused
   READ_PLACEHOLDERS_DISAGREE on any difference, both directions; a BLOCKED or FAILED run is
   refused so only when a placeholder is one the label does not name, and a label naming a
-  control that is not a placeholder is carried. Out of scope, unruled: a BLOCKED run whose
-  fixture manifest is unreadable (sentinel digest) still fails at parsing, uncoded; a retained
-  set given for a non-SEALED run is still ignored.
+  control that is not a placeholder is carried. A BLOCKED run stopped on row R018 or R019 binds
+  the real corpus digest the run service read when it accepted the run (the 64-zero digest of
+  `run_service_entry._resume_drift` belongs to the fresh manifest a resume compares and is never
+  stored); by the time it stops, its corpus is unreadable or another corpus, so it is refused
+  READ_RECORDS_NOT_BOUND for any parseable fixture manifest other than the original corpus
+  bytes, and fails at parsing, uncoded, for bytes that do not parse (carried, not ruled). A
+  retained set given for a non-SEALED run is still ignored.
 * A null control result (G76-03, selected "Fix both in the gap plan (Recommended)", its WR-01
   part): the accounting comparison reads a null result's outcome as None, so a control the run
   service writes with no result and no cited record reaches ORIGIN_NO_EVIDENCE_CITED (D76-04);
   one that still cites records is refused READ_CONTROL_RESULT_ABSENT. Neither is an uncoded
   TypeError. Row R048 (input_problem EVIDENCE_BUNDLE_MALFORMED) stays unreachable through this
-  read model, as such a control is refused before its row is built.
+  read model, as such a control is refused before its row is built. Rows R018 and R019 (BLOCKED
+  on the fixture manifest or the corpus) are likewise unreachable through this read model unless
+  the caller kept the original corpus bytes; recorded under GR76-02, selected "Accept; correct the
+  record (Recommended)" (76-REVIEW-GAPS-RULINGS.md); pinned by
+  `tests/test_demo5_read_model.py::test_a_run_blocked_on_its_fixture_corpus_is_refused_not_bound`.
 
 It reads its arguments, the results schema by `read_bytes`, and the semantics table through
 `demo5_semantics`. It reads no clock, no environment and no network, and it writes nothing.

@@ -42,6 +42,7 @@ EXPECTED_MODULES: Final[tuple[str, ...]] = (
     "demo5_labels",
     "demo5_read_model",
     "demo5_citations",
+    "demo5_report",
 )
 
 ALLOWED_TOPS: Final[frozenset[str]] = frozenset(
@@ -68,6 +69,7 @@ ALLOWED_FIRST_PARTY: Final[frozenset[str]] = frozenset(
         "hayes_verify.demo3_fixture_run",
         "hayes_verify.run_service_request",
         "hayes_verify.demo5_citations",
+        "hayes_verify.demo5_report",
     }
 )
 WRITE_ATTRS: Final[frozenset[str]] = frozenset(
@@ -194,6 +196,50 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
         "tops": frozenset({"__future__", "collections", "json", "re", "typing"}),
         "first_party": frozenset({"hayes_verify.demo5_citations"}),
         "dynamic": frozenset(),
+    },
+    "demo5_report": {
+        "tops": frozenset(
+            {
+                "__future__",
+                "collections",
+                "datetime",
+                "errno",
+                "hashlib",
+                "hayes_verify",
+                "json",
+                "jsonschema",
+                "os",
+                "pathlib",
+                "re",
+                "referencing",
+                "tempfile",
+                "typing",
+            }
+        ),
+        "first_party": frozenset(
+            {
+                "hayes_verify",
+                "hayes_verify.aa4_run_record_sink",
+                "hayes_verify.demo1a_assessment_package_writer",
+                "hayes_verify.demo1a_contracts",
+                "hayes_verify.demo2_evidence_acquisition",
+                "hayes_verify.demo2_supplied_artifact_seam",
+                "hayes_verify.demo3_comparison_kinds",
+                "hayes_verify.demo3_control_collectors",
+                "hayes_verify.demo3_control_evaluators",
+                "hayes_verify.demo3_fixture_run",
+                "hayes_verify.demo5_citations",
+                "hayes_verify.demo5_labels",
+                "hayes_verify.demo5_read_model",
+                "hayes_verify.demo5_report",
+                "hayes_verify.demo5_semantics",
+                "hayes_verify.run_service_chain",
+                "hayes_verify.run_service_lifecycle",
+                "hayes_verify.run_service_request",
+                "hayes_verify.run_service_retained",
+            }
+        ),
+        "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),
     },
 }
 CLOSURE_KINDS: Final[tuple[str, ...]] = ("tops", "first_party", "dynamic")

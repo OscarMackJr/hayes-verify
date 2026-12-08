@@ -51,7 +51,7 @@ creates its check (CLAUDE.md threat-model rule).
 - [x] **D5SEM-02**: the developer rules on the table at a blocking `checkpoint:human-verify`, asked by the
   orchestrator and recorded verbatim. The checkpoint is never auto-approved, even under U1. A partial ruling closes
   only what it rules. No renderer code is committed before the ruling. [Q8; CLAUDE.md human checkpoints]
-- [ ] **D5SEM-03**: the ruled table is committed as a data file that the report reads.
+- [x] **D5SEM-03**: the ruled table is committed as a data file that the report reads.
   - A named test asserts that every value has exactly one category.
   - A second test asserts that an unknown token is refused, not defaulted.
   - The report's category names follow the ruling, and PASS is shown as "PASS (criterion matched)". A named sweep
@@ -59,7 +59,7 @@ creates its check (CLAUDE.md threat-model rule).
 
 ### D5SCH — Results schema
 
-- [ ] **D5SCH-01**: the canonical results JSON has a Draft 2020-12 schema with `additionalProperties: false` at every
+- [x] **D5SCH-01**: the canonical results JSON has a Draft 2020-12 schema with `additionalProperties: false` at every
   object level. A named test enforces it, with a planted extra-property negative control. [Q3]
 - [ ] **D5SCH-02**: the schema admits no score, grade, percentage, ratio or coverage-as-compliance property, and the
   rendered Markdown shows no percentage next to an outcome or category word. A named test enforces each, with a
@@ -67,27 +67,27 @@ creates its check (CLAUDE.md threat-model rule).
 
 ### D5READ — Read model
 
-- [ ] **D5READ-01**: the read model is a pure function of the run records:
+- [x] **D5READ-01**: the read model is a pure function of the run records:
   - the package, manifest, terminal record and events;
   - optionally, the retained set's materialised manifest and index, and the consumption record.
 
   Its rows follow `manifest.control_ids` in order. Enforced by a named test with a reordered-package negative
   control, and an import-closure purity test (no clock, no network, no write). [Q2, Q10]
-- [ ] **D5READ-02**: every source value is carried verbatim: outcome, condition codes, unresolved_condition,
+- [x] **D5READ-02**: every source value is carried verbatim: outcome, condition codes, unresolved_condition,
   mismatch_detail, terminal_state, reason_code and cause_code. Enforced by a round-trip equality test over a fixture
   whose shapes and values are measured from the real v6.7 package. [Q2]
 
 ### D5LABEL — Labels
 
-- [ ] **D5LABEL-01**: the run-level live-or-fixture label is derived from `manifest.retained_set_sha256` and a match
+- [x] **D5LABEL-01**: the run-level live-or-fixture label is derived from `manifest.retained_set_sha256` and a match
   against a consumption record, never from `fixture_statement`. `fixture_statement` and `known_limitations` are shown
   verbatim as record text. Enforced by a named three-case test (null; non-null with no record; non-null with a
   matching record) and a load-bearing leg. [Q7; pick P1]
-- [ ] **D5LABEL-02**: each control and each conclusion shows its evidence origin: target-fetched, synthetic fixture,
+- [x] **D5LABEL-02**: each control and each conclusion shows its evidence origin: target-fetched, synthetic fixture,
   supplied placeholder or mixed. A result resting only on synthetic records is never presented as a finding about
   the target. Enforced by a named test over a fixture that reproduces the v6.7 split (14 synthetic-only, 2
   target-only of which 033 is UNSUPPORTED by design, 1 mixed, 4 placeholders; corrected by Q11). [Q7, Q11]
-- [ ] **D5LABEL-03**: the four supplied placeholders are labelled synthetic from the record data. A named test
+- [x] **D5LABEL-03**: the four supplied placeholders are labelled synthetic from the record data. A named test
   cross-checks them against the terminal record's `synthetic_controls_label`. [Q7]
 
 ### D5RPT — Report
@@ -131,7 +131,7 @@ creates its check (CLAUDE.md threat-model rule).
 
 ### D5GOV — Governance
 
-- [ ] **D5GOV-01**: no new module carries a pinned prefix (`run_service_`, `aa4_`, `demo1a_`, `demo1b_`, `demo2_`,
+- [x] **D5GOV-01**: no new module carries a pinned prefix (`run_service_`, `aa4_`, `demo1a_`, `demo1b_`, `demo2_`,
   `demo3_`) or the Phase 15 discovery tokens. Every new test file is assigned to a shard in `tests/suite_shards.json`
   by the plan that creates it. Enforced by the existing `test_run_service_pins.py`, the crash-matrix tests,
   `tests/test_demo0_component_discovery.py` and `test_suite_shard_partition.py`, each in the verify set of every
@@ -158,15 +158,15 @@ creates its check (CLAUDE.md threat-model rule).
 | D5DIS-01 | Phase 75 | Complete |
 | D5SEM-01 | Phase 75 | Complete |
 | D5SEM-02 | Phase 75 | Complete |
-| D5SEM-03 | Phase 76 | Pending |
-| D5SCH-01 | Phase 76 | Pending |
+| D5SEM-03 | Phase 76 | Complete |
+| D5SCH-01 | Phase 76 | Complete |
 | D5SCH-02 | Phase 76 (schema clause); Phase 77 (Markdown clause, R76-P4) | Pending |
-| D5READ-01 | Phase 76 | Pending |
-| D5READ-02 | Phase 76 | Pending |
-| D5LABEL-01 | Phase 76 | Pending |
-| D5LABEL-02 | Phase 76 | Pending |
-| D5LABEL-03 | Phase 76 | Pending |
-| D5GOV-01 | Phase 76 | Pending |
+| D5READ-01 | Phase 76 | Complete |
+| D5READ-02 | Phase 76 | Complete |
+| D5LABEL-01 | Phase 76 | Complete |
+| D5LABEL-02 | Phase 76 | Complete |
+| D5LABEL-03 | Phase 76 | Complete |
+| D5GOV-01 | Phase 76 | Complete |
 | D5RPT-01 | Phase 77 | Pending |
 | D5TRACE-01 | Phase 77 | Pending |
 | D5TRACE-02 | Phase 77 | Pending |

@@ -561,7 +561,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 75: Disclosure & Semantics Gate** - The v6.7 synthetic-evidence disclosure is appended under a test.
   The category table is drafted over every reachable vocabulary value and ruled by the developer at a blocking
   checkpoint (D5DIS-01, D5SEM-01, D5SEM-02)
-- [ ] **Phase 76: Results Contract -- Schema, Read Model & Labels** - The ruled table is committed as data, the
+- [x] **Phase 76: Results Contract -- Schema, Read Model & Labels** - The ruled table is committed as data, the
   results schema refuses extra and score-shaped properties, and a pure read model carries every source value
   verbatim with live, evidence-origin and placeholder labels (D5SEM-03, D5SCH-01, D5SCH-02, D5READ-01, D5READ-02,
   D5LABEL-01, D5LABEL-02, D5LABEL-03, D5GOV-01)
@@ -3554,16 +3554,16 @@ placeholder labels.
   5. `test_run_service_pins.py`, the crash-matrix tests, `tests/test_demo0_component_discovery.py` and
      `test_suite_shard_partition.py` pass with the new module and test files (D5GOV-01).
 **Plans**: 10 plans, waves 1-6 in sequence (planned 2026-12-07; rulings R76-P1..P4 f4e4c33e8d); gap plans 76-07..09, waves 7-9 in sequence (gap rulings G76-01..04 08741136e8; plan-checker round 1 PASS, 3 warnings fixed inline as agent picks; 37 threat rows audited every-row, 0 problems); gap plan 76-10, wave 10 (gap-review rulings GR76-01..03 a3a482ceb0 on 76-REVIEW-GAPS.md 3608a94590; plan-checker round 1 PASS, 6 warnings and 2 info fixed inline as agent picks; 16 threat rows audited every-row, 0 problems)
-- [ ] 76-01-PLAN.md -- Phase 75 review debt CR-01, WR-01..06/08, IN-01..10 closed additively in the three Phase 75 test files (D5SEM-03, D5LABEL-02)
-- [ ] 76-02-PLAN.md -- WR-07 under a blocking developer ruling (autonomous: false, never auto-approved) (D5SEM-03)
-- [ ] 76-03-PLAN.md -- docs/demo5/SEMANTICS_TABLE.json + demo5_semantics lookup + purity and closure-pin tests; demo0 baseline (D5SEM-03, D5GOV-01)
-- [ ] 76-04-PLAN.md -- demo5_labels: run label (3 ruled cases, R76-P2), evidence origin (R76-P3), placeholders; measured-shape fixtures (D5LABEL-01..03, D5READ-02, D5GOV-01)
-- [ ] 76-05-PLAN.md -- docs/demo5/RESULTS.schema.json, closed oneOf variants, per-path extra-key and score-property plants (D5SCH-01, D5SCH-02 schema clause)
-- [ ] 76-06-PLAN.md -- demo5_read_model: rows in manifest order, verbatim round trip, self-validating, binding refusals (D5READ-01/02, D5LABEL-01..03, D5GOV-01)
-- [ ] 76-07-PLAN.md -- gap: evidence origin per record by digest; consumption record kind, version and id shape (G76-01, G76-04; D5LABEL-01/02)
-- [ ] 76-08-PLAN.md -- gap: every condition code resolves to its own ruled row; null control_result refused by code (G76-02, G76-03 WR-01; D5SEM-03)
-- [ ] 76-09-PLAN.md -- gap: fixture manifest bound and placeholders cross-checked in every terminal state, under a blocking developer ruling (G76-03 WR-03; autonomous: false; D5LABEL-03, D5READ-01)
-- [ ] 76-10-PLAN.md -- gap: a cited digest of the wrong shape refused by code; R018/R019 BLOCKED runs recorded as unreadable through the read model (GR76-01, GR76-02; D5LABEL-02, D5READ-01)
+- [x] 76-01-PLAN.md -- Phase 75 review debt CR-01, WR-01..06/08, IN-01..10 closed additively in the three Phase 75 test files (D5SEM-03, D5LABEL-02)
+- [x] 76-02-PLAN.md -- WR-07 under a blocking developer ruling (autonomous: false, never auto-approved) (D5SEM-03)
+- [x] 76-03-PLAN.md -- docs/demo5/SEMANTICS_TABLE.json + demo5_semantics lookup + purity and closure-pin tests; demo0 baseline (D5SEM-03, D5GOV-01)
+- [x] 76-04-PLAN.md -- demo5_labels: run label (3 ruled cases, R76-P2), evidence origin (R76-P3), placeholders; measured-shape fixtures (D5LABEL-01..03, D5READ-02, D5GOV-01)
+- [x] 76-05-PLAN.md -- docs/demo5/RESULTS.schema.json, closed oneOf variants, per-path extra-key and score-property plants (D5SCH-01, D5SCH-02 schema clause)
+- [x] 76-06-PLAN.md -- demo5_read_model: rows in manifest order, verbatim round trip, self-validating, binding refusals (D5READ-01/02, D5LABEL-01..03, D5GOV-01)
+- [x] 76-07-PLAN.md -- gap: evidence origin per record by digest; consumption record kind, version and id shape (G76-01, G76-04; D5LABEL-01/02)
+- [x] 76-08-PLAN.md -- gap: every condition code resolves to its own ruled row; null control_result refused by code (G76-02, G76-03 WR-01; D5SEM-03)
+- [x] 76-09-PLAN.md -- gap: fixture manifest bound and placeholders cross-checked in every terminal state, under a blocking developer ruling (G76-03 WR-03; autonomous: false; D5LABEL-03, D5READ-01)
+- [x] 76-10-PLAN.md -- gap: a cited digest of the wrong shape refused by code; R018/R019 BLOCKED runs recorded as unreadable through the read model (GR76-01, GR76-02; D5LABEL-02, D5READ-01)
 
 ### Phase 77: Markdown Report -- Citations, Limitations, Redaction, Determinism
 **Goal**: The Markdown report renders from the read model. It contains an executive summary (counts per ruled
@@ -3682,7 +3682,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 74. The One Run & Records -- Developer Run, Consumption and Outcome | v6.7 | 3/3 | Complete | 2026-12-06 |
 | 74.1. Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED) | v6.7 | 1/1 | Complete | 2026-12-06 |
 | 75. Disclosure & Semantics Gate | v7.0 | 4/4 | Complete | 2026-12-07 |
-| 76. Results Contract -- Schema, Read Model & Labels | v7.0 | 0/TBD | Not started | - |
+| 76. Results Contract -- Schema, Read Model & Labels | v7.0 | 10/10 | Complete | 2026-12-08 |
 | 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 0/TBD | Not started | - |
 | 78. The One Real Render | v7.0 | 0/TBD | Not started | - |
 

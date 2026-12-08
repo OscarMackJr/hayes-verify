@@ -27,10 +27,19 @@ Agent picks (not rulings), as 76-06-PLAN.md section objective states:
   The bound fixture manifest is an input because `evidence_origins` needs it.
 * Category key: a control's category is the table row for ("control_result.outcome", outcome, q),
   where q is `authority_gap_reason` for AUTHORITY_GAP, None for NOT_APPLICABLE, and otherwise the
-  first condition code; each further condition code resolves through the open trailing
-  applicability row. A NOT_EVALUATED control's category is its accounting row. The
+  first condition code. A NOT_EVALUATED control's category is its accounting row. The
   `authority_gap_reason` of an AUTHORITY_GAP control is resolved as that category qualifier; on
   any other outcome it is resolved through its own field rows.
+* Condition codes (G76-02, selected "Every code exact; R043 only for unruled trailing
+  (Recommended)"): every condition code resolves to its own ruled ("control_result.outcome",
+  outcome, code) row. The first code of an AUTHORITY_GAP or NOT_APPLICABLE control is looked up so
+  too. A trailing code with a row for this outcome resolves to it; a trailing code ruled only for
+  other outcomes is refused SEMANTICS_UNKNOWN_TOKEN with the key that has no row; only a trailing
+  code with no "control_result.outcome" row at all resolves through the open trailing
+  applicability row (R043), which still refuses a code its pattern rejects. Agent picks (not
+  rulings): "ruled for a different outcome" counts only "control_result.outcome" rows whose
+  qualifier is the code; the refusal is `demo5_semantics.UnknownToken`, its reason naming the
+  outcomes the code is ruled for.
 * Displays carried, not filled: a table display holding a placeholder such as `<reason_code>` is
   carried as ruled; filling it is the renderer's job (Phase 77).
 * Binding refusals: READ_RECORDS_NOT_BOUND (run ids across the manifest, the terminal, the events
@@ -38,6 +47,12 @@ Agent picks (not rulings), as 76-06-PLAN.md section objective states:
   present exactly when SEALED; the last event's state equal to the terminal state),
   READ_CONTROL_SET_DIFFERS, READ_ACCOUNTING_DISAGREES and READ_PLACEHOLDERS_DISAGREE. The event
   hash chain is not re-verified here; the store's seal checker remains its checker.
+* A null control result (G76-03, selected "Fix both in the gap plan (Recommended)", its WR-01
+  part): the accounting comparison reads a null result's outcome as None, so a control the run
+  service writes with no result and no cited record reaches ORIGIN_NO_EVIDENCE_CITED (D76-04);
+  one that still cites records is refused READ_CONTROL_RESULT_ABSENT. Neither is an uncoded
+  TypeError. Row R048 (input_problem EVIDENCE_BUNDLE_MALFORMED) stays unreachable through this
+  read model, as such a control is refused before its row is built.
 
 It reads its arguments, the results schema by `read_bytes`, and the semantics table through
 `demo5_semantics`. It reads no clock, no environment and no network, and it writes nothing.
@@ -85,6 +100,7 @@ READ_RECORDS_NOT_BOUND: Final[str] = "READ_RECORDS_NOT_BOUND"
 READ_CONTROL_SET_DIFFERS: Final[str] = "READ_CONTROL_SET_DIFFERS"
 READ_ACCOUNTING_DISAGREES: Final[str] = "READ_ACCOUNTING_DISAGREES"
 READ_PLACEHOLDERS_DISAGREE: Final[str] = "READ_PLACEHOLDERS_DISAGREE"
+READ_CONTROL_RESULT_ABSENT: Final[str] = "READ_CONTROL_RESULT_ABSENT"
 
 
 class ReadModelRefused(ValueError):
@@ -163,13 +179,31 @@ def _check_binding(
         for row in terminal["control_accounting"]:
             output = controls[row["control_id"]]["evaluator_output"]
             if (
-                row["outcome"] != output["control_result"]["outcome"]
+                row["outcome"] != _package_outcome(output)
                 or row["unresolved_condition"] != output["unresolved_condition"]
             ):
                 raise ReadModelRefused(
                     READ_ACCOUNTING_DISAGREES,
                     f"the accounting row of {row['control_id']} differs from the package",
                 )
+
+
+def _package_outcome(output: dict) -> object:
+    """The package outcome of one evaluator output; None when its control result is null."""
+    result = output["control_result"]
+    if result is None:
+        return None
+    return result["outcome"]
+
+
+def _require_control_result(control: dict) -> dict:
+    """The control's result, or READ_CONTROL_RESULT_ABSENT (G76-03, WR-01 part)."""
+    result = control["evaluator_output"]["control_result"]
+    if result is None:
+        raise ReadModelRefused(
+            READ_CONTROL_RESULT_ABSENT, f"control {control['control_id']} has no control result"
+        )
+    return result
 
 
 def _category_qualifier(outcome: str, codes: list | None, gap_reason: object) -> object:
@@ -180,6 +214,33 @@ def _category_qualifier(outcome: str, codes: list | None, gap_reason: object) ->
     return codes[0] if codes else None
 
 
+def _ruled_outcomes_of(table: dict, code: str) -> frozenset[str]:
+    """The outcome of every "control_result.outcome" row whose qualifier is `code`."""
+    return frozenset(
+        row["value"]
+        for row in table["rows"]
+        if row["field"] == FIELD_OUTCOME and row["qualifier"] == code
+    )
+
+
+def _resolve_condition_codes(table: dict, outcome: str, codes: list | None) -> None:
+    """Each condition code against its own ruled row (G76-02); R043 only for codes ruled nowhere."""
+    if not codes:
+        return
+    if outcome in (AUTHORITY_GAP, NOT_APPLICABLE):
+        semantics.lookup(table, FIELD_OUTCOME, outcome, codes[0])
+    for code in codes[1:]:
+        ruled = _ruled_outcomes_of(table, code)
+        if outcome in ruled:
+            semantics.lookup(table, FIELD_OUTCOME, outcome, code)
+        elif ruled:
+            raise semantics.UnknownToken(
+                (FIELD_OUTCOME, outcome, code), f"ruled only for outcome(s) {sorted(ruled)}"
+            )
+        else:
+            semantics.lookup(table, FIELD_TRAILING_CODE, code, None)
+
+
 def _evaluated_row(
     table: dict,
     control: dict,
@@ -187,15 +248,14 @@ def _evaluated_row(
     terminal_state: str,
     origin: str,
 ) -> dict:
+    result = _require_control_result(control)
     output = control["evaluator_output"]
-    result = output["control_result"]
     outcome = result["outcome"]
     codes = result["rationale"]["condition_codes"]
     gap_reason = result["authority_gap_reason"]
     qualifier = _category_qualifier(outcome, codes, gap_reason)
     category = semantics.lookup(table, FIELD_OUTCOME, outcome, qualifier)
-    for code in (codes or [])[1:]:
-        semantics.lookup(table, FIELD_TRAILING_CODE, code, None)
+    _resolve_condition_codes(table, outcome, codes)
     semantics.lookup(table, FIELD_INPUT_PROBLEM, output["input_problem"], None)
     semantics.lookup(table, FIELD_APPLICABILITY_SOURCE, output["applicability_source"], None)
     if outcome != AUTHORITY_GAP:

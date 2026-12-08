@@ -973,3 +973,244 @@ def test_the_read_model_reads_no_planning_record_and_no_store() -> None:
 
     store_import = source + "\nfrom hayes_verify import run_service_" + "store\n"
     assert store_read_problems(store_import) == ["run_service import run_service_store"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 76-08 Task 1: every condition code resolves to its own ruled row (G76-02, D5SEM-03).
+# G76-02 selected "Every code exact; R043 only for unruled trailing (Recommended)".
+# ---------------------------------------------------------------------------------------------
+
+
+def _with_result(
+    records: runs.RunRecords,
+    control_id: str,
+    outcome: str,
+    codes: list[str],
+    gap_reason: str | None = None,
+) -> runs.RunRecords:
+    """One control's outcome, gap reason and condition codes planted, its accounting row kept
+    in step, both digests rebound; the plant is asserted to differ from its original."""
+    package = _package(records)
+    planted = copy.deepcopy(package)
+    result = _control(planted, control_id)["evaluator_output"]["control_result"]
+    result["outcome"] = outcome
+    result["authority_gap_reason"] = gap_reason
+    result["rationale"]["condition_codes"] = list(codes)
+    assert planted != package, (control_id, outcome, codes)
+    terminal = json.loads(records.terminal)
+    row = next(r for r in terminal["control_accounting"] if r["control_id"] == control_id)
+    row["outcome"] = outcome
+    return _rebound(records, package=planted, terminal=terminal)
+
+
+def _unknown_key_of(call, *arguments, **keywords) -> tuple:
+    with pytest.raises(semantics.UnknownToken) as raised:
+        call(*arguments, **keywords)
+    assert raised.type is semantics.UnknownToken
+    assert raised.value.code == "SEMANTICS_UNKNOWN_TOKEN"
+    return raised.value.key
+
+
+def _g76_02_refusal_plants(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords
+) -> list[tuple[str, runs.RunRecords, tuple]]:
+    outcome_field = read_model.FIELD_OUTCOME
+    unruled = "UNRULED_FIRST_CODE"
+    return [
+        (
+            "PASS+EVIDENCE_TAMPERED",
+            _with_result(plain, "EMS-CTRL-009", "PASS", ["CRITERION_MATCHED", "EVIDENCE_TAMPERED"]),
+            (outcome_field, "PASS", "EVIDENCE_TAMPERED"),
+        ),
+        (
+            "FAIL+CRITERION_MATCHED",
+            _with_result(
+                retained_replay,
+                "EMS-CTRL-042",
+                "FAIL",
+                ["ARTIFACT_NOT_OBSERVED", "CRITERION_MATCHED"],
+            ),
+            (outcome_field, "FAIL", "CRITERION_MATCHED"),
+        ),
+        (
+            "UNSUPPORTED+CRITERION_MATCHED",
+            _with_result(
+                plain, "EMS-CTRL-033", "UNSUPPORTED", ["EVALUATOR_NOT_INVOKED", "CRITERION_MATCHED"]
+            ),
+            (outcome_field, "UNSUPPORTED", "CRITERION_MATCHED"),
+        ),
+        (
+            "AUTHORITY_GAP unruled first",
+            _with_result(
+                plain, "EMS-CTRL-009", "AUTHORITY_GAP", [unruled], "EVIDENCE_AUTHORITY_MISSING"
+            ),
+            (outcome_field, "AUTHORITY_GAP", unruled),
+        ),
+        (
+            "AUTHORITY_GAP unruled first and second",
+            _with_result(
+                plain,
+                "EMS-CTRL-009",
+                "AUTHORITY_GAP",
+                [unruled, "ANOTHER_ONE"],
+                "EVIDENCE_AUTHORITY_MISSING",
+            ),
+            (outcome_field, "AUTHORITY_GAP", unruled),
+        ),
+        (
+            "NOT_APPLICABLE unruled first",
+            _with_result(plain, "EMS-CTRL-009", "NOT_APPLICABLE", [unruled]),
+            (outcome_field, "NOT_APPLICABLE", unruled),
+        ),
+    ]
+
+
+def test_each_condition_code_resolves_to_its_own_ruled_row(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords
+) -> None:
+    for name, records, key in _g76_02_refusal_plants(plain, retained_replay):
+        assert _unknown_key_of(_build, records) == key, name
+
+    positives = [
+        (
+            _with_result(plain, "EMS-CTRL-009", "AUTHORITY_GAP", [], "EVIDENCE_AUTHORITY_MISSING"),
+            "EMS-CTRL-009",
+            [],
+            "R008",
+        ),
+        (_with_result(plain, "EMS-CTRL-009", "NOT_APPLICABLE", []), "EMS-CTRL-009", [], "R011"),
+        (
+            _with_result(
+                plain,
+                "EMS-CTRL-033",
+                "UNSUPPORTED",
+                ["EVALUATOR_NOT_INVOKED", "EMS_NOT_APPLICABLE_RULE_ABSENT"],
+            ),
+            "EMS-CTRL-033",
+            ["EVALUATOR_NOT_INVOKED", "EMS_NOT_APPLICABLE_RULE_ABSENT"],
+            "R047",
+        ),
+        (
+            _with_result(
+                plain, "EMS-CTRL-033", "UNSUPPORTED", ["EVALUATOR_NOT_INVOKED", "EVIDENCE_MISSING"]
+            ),
+            "EMS-CTRL-033",
+            ["EVALUATOR_NOT_INVOKED", "EVIDENCE_MISSING"],
+            "R047",
+        ),
+    ]
+    for records, control_id, codes, row_id in positives:
+        row = _row(_build(records), control_id)
+        assert row["category"]["row_id"] == row_id, (control_id, codes)
+        assert row["condition_codes"] == codes, (control_id, codes)
+    table = semantics.load_table()
+    assert read_model._ruled_outcomes_of(table, "EVIDENCE_MISSING") == {"UNSUPPORTED"}
+    assert read_model._ruled_outcomes_of(table, "EMS_NOT_APPLICABLE_RULE_ABSENT") == set()
+    assert read_model._ruled_outcomes_of(table, "CRITERION_MATCHED") == {"PASS"}
+
+
+def test_an_unruled_trailing_code_resolves_through_r043_as_ruled(plain: runs.RunRecords) -> None:
+    """G76-02 as worded: a well-formed trailing code with no control_result.outcome row on any
+    outcome resolves through R043 and builds, after any first code. R043's own reason text speaks
+    only of the Gate-1 applicability code. This pins the as-worded reach as an observation for the
+    developer, not a ruling: a later ruling that narrows R043 turns this test red."""
+    codes = ["CRITERION_MATCHED", "WELL_FORMED_UNRULED"]
+    table = semantics.load_table()
+    assert read_model._ruled_outcomes_of(table, "WELL_FORMED_UNRULED") == set()
+    row = _row(_build(_with_result(plain, "EMS-CTRL-009", "PASS", codes)), "EMS-CTRL-009")
+    assert row["category"]["row_id"] == "R059"
+    assert row["condition_codes"] == codes
+
+
+def test_the_condition_code_rule_is_load_bearing(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def pre_gap(table: dict, outcome: str, codes: list | None) -> None:
+        """WR-02 as reviewed: every trailing code through R043; no first-code lookup."""
+        for code in (codes or [])[1:]:
+            semantics.lookup(table, read_model.FIELD_TRAILING_CODE, code, None)
+
+    chosen = {
+        "PASS+EVIDENCE_TAMPERED",
+        "AUTHORITY_GAP unruled first",
+        "NOT_APPLICABLE unruled first",
+    }
+    plants = [
+        plant for plant in _g76_02_refusal_plants(plain, retained_replay) if plant[0] in chosen
+    ]
+    assert len(plants) == 3
+
+    monkeypatch.setattr(read_model, "_resolve_condition_codes", pre_gap)
+    for name, records, _key in plants:
+        assert _build(records)["controls"], name
+
+    monkeypatch.undo()
+    for name, records, key in plants:
+        assert _unknown_key_of(_build, records) == key, name
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 76-08 Task 2: a null control_result is refused by code (G76-03 WR-01 part, D76-04).
+# G76-03 selected "Fix both in the gap plan (Recommended)".
+# ---------------------------------------------------------------------------------------------
+
+
+def _null_result(records: runs.RunRecords, *, keep_cited: bool) -> runs.RunRecords:
+    package = _package(records)
+    planted = copy.deepcopy(package)
+    control = _control(planted, "EMS-CTRL-009")
+    control["evaluator_output"]["control_result"] = None
+    if not keep_cited:
+        control["cited_records"] = []
+    assert planted != package
+    terminal = json.loads(records.terminal)
+    row = next(r for r in terminal["control_accounting"] if r["control_id"] == "EMS-CTRL-009")
+    assert row["outcome"] is not None
+    row["outcome"] = None
+    return _rebound(records, package=planted, terminal=terminal)
+
+
+def _raised_by(call, *arguments, **keywords) -> Exception:
+    with pytest.raises(Exception) as raised:
+        call(*arguments, **keywords)
+    return raised.value
+
+
+def test_a_null_control_result_is_refused_by_code(plain: runs.RunRecords) -> None:
+    no_cited = _raised_by(_build, _null_result(plain, keep_cited=False))
+    assert type(no_cited) is labels.LabelRefused, repr(no_cited)
+    assert no_cited.code == labels.ORIGIN_NO_EVIDENCE_CITED == "ORIGIN_NO_EVIDENCE_CITED"
+
+    cited = _raised_by(_build, _null_result(plain, keep_cited=True))
+    assert type(cited) is read_model.ReadModelRefused, repr(cited)
+    assert cited.code == "READ_CONTROL_RESULT_ABSENT"
+    assert read_model.READ_CONTROL_RESULT_ABSENT == "READ_CONTROL_RESULT_ABSENT"
+
+
+def test_the_null_control_result_rule_is_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    no_cited = _null_result(plain, keep_cited=False)
+    cited = _null_result(plain, keep_cited=True)
+
+    def indexed_outcome(output: dict) -> object:
+        return output["control_result"]["outcome"]
+
+    monkeypatch.setattr(read_model, "_package_outcome", indexed_outcome)
+    disarmed = _raised_by(_build, no_cited)
+    assert type(disarmed) is TypeError, repr(disarmed)
+    monkeypatch.undo()
+    restored = _raised_by(_build, no_cited)
+    assert type(restored) is labels.LabelRefused, repr(restored)
+    assert restored.code == "ORIGIN_NO_EVIDENCE_CITED"
+
+    def unchecked_result(control: dict) -> dict:
+        return control["evaluator_output"]["control_result"]
+
+    monkeypatch.setattr(read_model, "_require_control_result", unchecked_result)
+    disarmed = _raised_by(_build, cited)
+    assert type(disarmed) is TypeError, repr(disarmed)
+    monkeypatch.undo()
+    restored = _raised_by(_build, cited)
+    assert type(restored) is read_model.ReadModelRefused, repr(restored)
+    assert restored.code == "READ_CONTROL_RESULT_ABSENT"

@@ -3553,7 +3553,7 @@ placeholder labels.
      placeholders cross-check against `synthetic_controls_label` (D5LABEL-01..03).
   5. `test_run_service_pins.py`, the crash-matrix tests, `tests/test_demo0_component_discovery.py` and
      `test_suite_shard_partition.py` pass with the new module and test files (D5GOV-01).
-**Plans**: 9 plans, waves 1-6 in sequence (planned 2026-12-07; rulings R76-P1..P4 f4e4c33e8d); gap plans 76-07..09, waves 7-9 in sequence (gap rulings G76-01..04 08741136e8; plan-checker round 1 PASS, 3 warnings fixed inline as agent picks; 37 threat rows audited every-row, 0 problems)
+**Plans**: 10 plans, waves 1-6 in sequence (planned 2026-12-07; rulings R76-P1..P4 f4e4c33e8d); gap plans 76-07..09, waves 7-9 in sequence (gap rulings G76-01..04 08741136e8; plan-checker round 1 PASS, 3 warnings fixed inline as agent picks; 37 threat rows audited every-row, 0 problems); gap plan 76-10, wave 10 (gap-review rulings GR76-01..03 a3a482ceb0 on 76-REVIEW-GAPS.md 3608a94590; plan-checker round 1 PASS, 6 warnings and 2 info fixed inline as agent picks; 16 threat rows audited every-row, 0 problems)
 - [ ] 76-01-PLAN.md -- Phase 75 review debt CR-01, WR-01..06/08, IN-01..10 closed additively in the three Phase 75 test files (D5SEM-03, D5LABEL-02)
 - [ ] 76-02-PLAN.md -- WR-07 under a blocking developer ruling (autonomous: false, never auto-approved) (D5SEM-03)
 - [ ] 76-03-PLAN.md -- docs/demo5/SEMANTICS_TABLE.json + demo5_semantics lookup + purity and closure-pin tests; demo0 baseline (D5SEM-03, D5GOV-01)
@@ -3563,6 +3563,7 @@ placeholder labels.
 - [ ] 76-07-PLAN.md -- gap: evidence origin per record by digest; consumption record kind, version and id shape (G76-01, G76-04; D5LABEL-01/02)
 - [ ] 76-08-PLAN.md -- gap: every condition code resolves to its own ruled row; null control_result refused by code (G76-02, G76-03 WR-01; D5SEM-03)
 - [ ] 76-09-PLAN.md -- gap: fixture manifest bound and placeholders cross-checked in every terminal state, under a blocking developer ruling (G76-03 WR-03; autonomous: false; D5LABEL-03, D5READ-01)
+- [ ] 76-10-PLAN.md -- gap: a cited digest of the wrong shape refused by code; R018/R019 BLOCKED runs recorded as unreadable through the read model (GR76-01, GR76-02; D5LABEL-02, D5READ-01)
 
 ### Phase 77: Markdown Report -- Citations, Limitations, Redaction, Determinism
 **Goal**: The Markdown report renders from the read model. It contains an executive summary (counts per ruled

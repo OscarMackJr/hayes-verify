@@ -143,6 +143,11 @@ def failed(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
 
 
 @pytest.fixture(scope="module")
+def partial_replay(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
+    return runs.partial_retained_run(tmp_path_factory.mktemp("read_partial"))
+
+
+@pytest.fixture(scope="module")
 def all_runs(
     plain: runs.RunRecords,
     retained_replay: runs.RunRecords,
@@ -725,6 +730,30 @@ def test_the_run_label_reaches_the_results_in_its_three_cases(
     assert plain_with_record["run"]["run_label"] == fixture_label
 
 
+def test_a_malformed_consumption_record_gives_case_b_through_the_read_model(
+    retained_replay: runs.RunRecords, outputs: dict[str, dict], tmp_path: Path
+) -> None:
+    """76-07, G76-04: WR-04's record (another kind and version, an injected id) reads case b."""
+    consumption = runs.write_matching_record(retained_replay, tmp_path, TEST_AUTHORIZATION)
+    record = json.loads(consumption)
+    authorized = _build(retained_replay, consumption=consumption)["run"]["run_label"]
+    assert authorized["case"] == labels.RUN_CASE_AUTHORIZED
+    planted = {
+        **record,
+        "record_kind": "ANYTHING",
+        "schema_version": 999,
+        "authorization_id": "X\n\n# Authorized live assessment",
+    }
+    assert planted != record
+    path = tmp_path / "wr04_record.json"
+    path.write_bytes(json.dumps(planted, sort_keys=True, indent=2).encode("utf-8"))
+    label = _build(retained_replay, consumption=path.read_bytes())["run"]["run_label"]
+    assert label == outputs["retained"]["run"]["run_label"]
+    assert label["case"] == labels.RUN_CASE_UNMATCHED
+    assert label["text"] == labels.RUN_LABEL_UNMATCHED
+    assert "#" not in label["text"] and "\n" not in label["text"]
+
+
 def test_fixture_text_is_carried_verbatim_and_never_decides_the_label(
     plain: runs.RunRecords, outputs: dict[str, dict]
 ) -> None:
@@ -775,6 +804,34 @@ def test_every_row_carries_its_evidence_origin(outputs: dict[str, dict]) -> None
         for row in outputs[name]["controls"]:
             assert row["accounting_state"] == "NOT_EVALUATED"
             assert row["evidence_origin"] is None and row["origin_display"] is None
+
+
+def test_a_partial_retained_set_builds_with_and_without_the_set(
+    partial_replay: runs.RunRecords,
+) -> None:
+    """76-07, G76-01: a set serving only S039 builds, and 033 and 042 stay synthetic fixture."""
+    assert partial_replay.retained is not None
+    with_set = _build(partial_replay)
+    without = _build(partial_replay, retained_set=None)
+    assert without["controls"] == with_set["controls"]
+    for control_id in _ids("033", "042"):
+        row = _row(with_set, control_id)
+        assert row["evidence_origin"] == labels.ORIGIN_SYNTHETIC, control_id
+        assert NOT_ABOUT_THE_TARGET in row["origin_display"], control_id
+    assert _row(with_set, "EMS-CTRL-039")["evidence_origin"] == labels.ORIGIN_MIXED
+    split = _origin_split(with_set)
+    assert {origin: len(ids) for origin, ids in split.items()} == {
+        labels.ORIGIN_SYNTHETIC: 16,
+        labels.ORIGIN_MIXED: 1,
+        labels.ORIGIN_PLACEHOLDER: 4,
+    }
+    grouped = _rows_by_table_row(with_set)
+    assert {key: sorted(value) for key, value in grouped.items()} == {
+        key: sorted(value) for key, value in PLAIN_ROWS.items()
+    }
+    assert with_set["run"]["run_state"]["row_id"] == "R014"
+    assert with_set["run"]["run_label"]["case"] == labels.RUN_CASE_UNMATCHED
+    assert without["run"]["run_label"] == with_set["run"]["run_label"]
 
 
 def test_the_placeholders_reach_the_results_and_a_disagreement_is_refused(

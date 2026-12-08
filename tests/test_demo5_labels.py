@@ -133,6 +133,11 @@ def failed(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
     return runs.failed_run(tmp_path_factory.mktemp("demo5_failed"))
 
 
+@pytest.fixture(scope="module")
+def partial_replay(tmp_path_factory: pytest.TempPathFactory) -> runs.RunRecords:
+    return runs.partial_retained_run(tmp_path_factory.mktemp("demo5_partial"))
+
+
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -302,6 +307,62 @@ SYNTHETIC_ONLY: Final[tuple[str, ...]] = tuple(
         "079",
     )
 )
+
+
+# 76-07 (G76-01): the workflow-slot citations whose digests decide 033, 039 and 042.
+TARGET_CITATIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("EMS-CTRL-033", "EV-0017"),
+    ("EMS-CTRL-042", "EV-0020"),
+)
+WORKFLOW_CITATIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("EMS-CTRL-033", "EV-0017"),
+    ("EMS-CTRL-039", "EV-0018"),
+    ("EMS-CTRL-039", "EV-0019"),
+    ("EMS-CTRL-042", "EV-0020"),
+)
+# Pre-registered figures (76-07-PLAN.md): whether each cited digest differs from the base record's.
+PARTIAL_DIFFERS: Final[tuple[bool, ...]] = (False, False, True, False)
+FULL_DIFFERS: Final[tuple[bool, ...]] = (True, False, True, True)
+PARTIAL_SYNTHETIC: Final[tuple[str, ...]] = tuple(sorted(SYNTHETIC_ONLY + TARGET_ONLY))
+
+
+def _cited_entry(package: dict, control_id: str, record_id: str) -> dict:
+    [control] = [c for c in package["controls"] if c["control_id"] == control_id]
+    [entry] = [e for e in control["cited_records"] if e["evidence_record_id"] == record_id]
+    return entry
+
+
+def _base_digest(fixture_manifest: dict, record_id: str) -> str:
+    [record] = [r for r in fixture_manifest["records"] if r["evidence_record_id"] == record_id]
+    return _sha256(record["content_text"].encode("utf-8"))
+
+
+def _digest_differs(records: runs.RunRecords) -> tuple[bool, ...]:
+    package, _manifest, fixture_manifest = _parts(records)
+    return tuple(
+        _cited_entry(package, control_id, record_id)["content_sha256"]
+        != _base_digest(fixture_manifest, record_id)
+        for control_id, record_id in WORKFLOW_CITATIONS
+    )
+
+
+def _index_retained_ids(records: runs.RunRecords) -> set[str]:
+    """The record ids the retained index lists as retained; empty for a run without a set."""
+    if records.retained is None:
+        return set()
+    index = json.loads(records.retained[1])
+    return {
+        entry["evidence_record_id"]
+        for entry in index["records"]
+        if entry["origin"] == retained.ORIGIN_RETAINED
+    }
+
+
+def _by_origin(origins: dict[str, str]) -> dict[str, tuple[str, ...]]:
+    return {
+        origin: tuple(sorted(c for c, o in origins.items() if o == origin))
+        for origin in set(origins.values())
+    }
 
 
 def _parts(records: runs.RunRecords) -> tuple[dict, dict, dict]:
@@ -549,7 +610,7 @@ def test_the_measured_shape_fixture_reproduces_the_v67_origin_split(
 
 
 def test_no_synthetic_only_result_is_presented_as_about_the_target(
-    plain: runs.RunRecords, retained_replay: runs.RunRecords
+    plain: runs.RunRecords, retained_replay: runs.RunRecords, partial_replay: runs.RunRecords
 ) -> None:
     table = demo5_semantics.load_table()
     values = {row["value"] for row in table["rows"] if row["field"] == "evidence_origin"}
@@ -568,6 +629,28 @@ def test_no_synthetic_only_result_is_presented_as_about_the_target(
                 assert "not a finding about the target" in display, (control_id, origin)
                 seen += 1
     assert seen == 21 + 18
+    # G76-01 (76-07): the target-fetched direction. A control none of whose cited records the
+    # retained index lists as retained is never target-fetched or mixed, over the plain, the full
+    # retained and the S039-only runs, with and without the set where one exists. The retained
+    # ids come from the index, never from the digest rule under test.
+    checked = 0
+    for records in (plain, retained_replay, partial_replay):
+        retained_ids = _index_retained_ids(records)
+        package, manifest, fixture_manifest = _parts(records)
+        sets = [None] if records.retained is None else [None, _retained_set(records)]
+        for retained_set in sets:
+            origins = labels.evidence_origins(package, manifest, fixture_manifest, retained_set)
+            for control in package["controls"]:
+                cited = {entry["evidence_record_id"] for entry in control["cited_records"]}
+                if cited & retained_ids:
+                    continue
+                origin = origins[control["control_id"]]
+                assert origin not in (labels.ORIGIN_TARGET, labels.ORIGIN_MIXED), (
+                    control["control_id"],
+                    origin,
+                )
+                checked += 1
+    assert checked == 21 + 2 * 18 + 2 * 20
 
 
 def test_a_control_citing_no_evidence_is_refused(retained_replay: runs.RunRecords) -> None:
@@ -732,11 +815,203 @@ def test_the_phase_75_origin_rule_contrast(
         assert phase_75[control_id] == "target-fetched", control_id
         assert phase_76[control_id] == "synthetic fixture", control_id
         assert retained_76[control_id] == "target-fetched", control_id
+    # 76-07 named change 1 (G76-01): a planted digest alone no longer flips 033 and 042, because
+    # their cited digests are the base fixture's; changed cited digests plus the planted digest
+    # do, and the same changed digests under the null digest do not (R76-P3 kept).
     planted = {**plain_manifest, "retained_set_sha256": PLANTED_DIGEST}
     assert planted["retained_set_sha256"] is not None
-    flipped = labels.evidence_origins(plain_package, planted, plain_fixture)
+    digest_only = labels.evidence_origins(plain_package, planted, plain_fixture)
+    for control_id in TARGET_ONLY:
+        assert digest_only[control_id] == "synthetic fixture", control_id
+    changed_package = copy.deepcopy(plain_package)
+    for control_id, record_id in TARGET_CITATIONS:
+        entry = _cited_entry(changed_package, control_id, record_id)
+        original = entry["content_sha256"]
+        entry["content_sha256"] = _one_character_changed(original)
+        assert entry["content_sha256"] != original, control_id
+    assert changed_package != plain_package
+    flipped = labels.evidence_origins(changed_package, planted, plain_fixture)
     for control_id in TARGET_ONLY:
         assert flipped[control_id] == "target-fetched", control_id
+    nulled = labels.evidence_origins(changed_package, plain_manifest, plain_fixture)
+    assert plain_manifest["retained_set_sha256"] is None
+    for control_id in TARGET_ONLY:
+        assert nulled[control_id] == "synthetic fixture", control_id
+
+
+# ---------------------------------------------------------------------------------------------
+# 76-07 Task 1: evidence origin per record, by digest (G76-01, amends D76-17)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_partial_retained_set_labels_only_the_records_it_replaced(
+    retained_replay: runs.RunRecords, partial_replay: runs.RunRecords
+) -> None:
+    terminal_record = json.loads(partial_replay.terminal)
+    assert (terminal_record["terminal_state"], terminal_record["reason_code"]) == ("SEALED", None)
+    assert sorted(_index_retained_ids(partial_replay)) == ["EV-0019"]
+    assert _digest_differs(partial_replay) == PARTIAL_DIFFERS
+    assert _digest_differs(retained_replay) == FULL_DIFFERS
+    package, manifest, fixture_manifest = _parts(partial_replay)
+    assert manifest["retained_set_sha256"] is not None
+    for retained_set in (None, _retained_set(partial_replay)):
+        origins = labels.evidence_origins(package, manifest, fixture_manifest, retained_set)
+        assert list(origins) == manifest["control_ids"]
+        assert origins["EMS-CTRL-033"] == labels.ORIGIN_SYNTHETIC, retained_set is None
+        assert origins["EMS-CTRL-042"] == labels.ORIGIN_SYNTHETIC, retained_set is None
+        assert origins["EMS-CTRL-039"] == labels.ORIGIN_MIXED, retained_set is None
+        assert _by_origin(origins) == {
+            labels.ORIGIN_SYNTHETIC: PARTIAL_SYNTHETIC,
+            labels.ORIGIN_MIXED: MIXED_CONTROLS,
+            labels.ORIGIN_PLACEHOLDER: PLACEHOLDERS,
+        }
+        assert len(PARTIAL_SYNTHETIC) == 16
+        assert labels.ORIGIN_TARGET not in origins.values()
+    # Plant: EV-0017's cited digest on the full retained package set to the base record's.
+    full_package, full_manifest, full_fixture = _parts(retained_replay)
+    unplanted = labels.evidence_origins(full_package, full_manifest, full_fixture)
+    assert unplanted["EMS-CTRL-033"] == labels.ORIGIN_TARGET
+    planted = copy.deepcopy(full_package)
+    entry = _cited_entry(planted, "EMS-CTRL-033", "EV-0017")
+    base = _base_digest(full_fixture, "EV-0017")
+    assert entry["content_sha256"] != base
+    entry["content_sha256"] = base
+    assert planted != full_package
+    replanted = labels.evidence_origins(planted, full_manifest, full_fixture)
+    assert replanted["EMS-CTRL-033"] == labels.ORIGIN_SYNTHETIC
+
+
+def test_the_per_record_origin_rule_is_load_bearing(
+    partial_replay: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package, manifest, fixture_manifest = _parts(partial_replay)
+    retained_set = _retained_set(partial_replay)
+    armed = labels.evidence_origins(package, manifest, fixture_manifest)
+    assert [armed[c] for c in TARGET_ONLY] == [labels.ORIGIN_SYNTHETIC] * 2
+
+    def stand_in(record: dict, cited_sha256: str) -> bool:
+        return True
+
+    monkeypatch.setattr(labels, "_replaced_by_retained_set", stand_in)
+    disarmed = labels.evidence_origins(package, manifest, fixture_manifest)
+    assert [disarmed[c] for c in TARGET_ONLY] == [labels.ORIGIN_TARGET] * 2
+    code = _code_of(labels.evidence_origins, package, manifest, fixture_manifest, retained_set)
+    assert code == labels.ORIGIN_RETAINED_DISAGREES
+    monkeypatch.undo()
+    restored = labels.evidence_origins(package, manifest, fixture_manifest)
+    assert [restored[c] for c in TARGET_ONLY] == [labels.ORIGIN_SYNTHETIC] * 2
+    with_set = labels.evidence_origins(package, manifest, fixture_manifest, retained_set)
+    assert with_set == restored
+
+
+# ---------------------------------------------------------------------------------------------
+# 76-07 Task 2: consumption-record kind, version and id shape (G76-04, amends R76-P2)
+# ---------------------------------------------------------------------------------------------
+
+# WR-04's reproduction: Markdown, newlines and the word live in the authorization id.
+WR04_AUTHORIZATION: Final[str] = "X\n\n# Authorized live assessment"
+KIND_VERSION_ID_PLANTS: Final[dict[str, tuple[str, object]]] = {
+    "record_kind ANYTHING": ("record_kind", "ANYTHING"),
+    "record_kind of the old synthetic records": (
+        "record_kind",
+        "DEMO5_SYNTHETIC_AUTHORIZATION_RECORD",
+    ),
+    "schema_version 999": ("schema_version", 999),
+    "schema_version 2": ("schema_version", 2),
+    "authorization_id WR-04": ("authorization_id", WR04_AUTHORIZATION),
+    "authorization_id trailing newline": ("authorization_id", "RSA-DEMO5-TEST-01\n"),
+    "authorization_id with the word live": ("authorization_id", "RSA-DEMO5-LIVE-01"),
+    "authorization_id with Markdown": ("authorization_id", "RSA-DEMO5-*TEST*"),
+    "authorization_id lower case": ("authorization_id", "rsa-demo5-test-01"),
+}
+
+
+def _accept(*_arguments: object) -> bool:
+    return True
+
+
+def test_a_record_of_another_kind_version_or_id_shape_gives_case_b(
+    retained_replay: runs.RunRecords, tmp_path: Path
+) -> None:
+    record = _matching(retained_replay, tmp_path)
+    manifest = json.loads(retained_replay.manifest)
+    authorized = _label(retained_replay, record)
+    assert authorized["case"] == labels.RUN_CASE_AUTHORIZED
+    assert authorized["text"] == labels.RUN_LABEL_AUTHORIZED.format(
+        authorization=record["authorization_id"],
+        repository=record["target_repository"],
+        sha=record["commit_sha"],
+    )
+    other = {**record, "authorization_id": "RSA-DEMO5-TEST-02"}
+    assert _label(retained_replay, other)["case"] == labels.RUN_CASE_AUTHORIZED
+    assert len(KIND_VERSION_ID_PLANTS) == 9
+    for number, (name, (key, value)) in enumerate(KIND_VERSION_ID_PLANTS.items()):
+        assert record[key] != value, name
+        planted = _written(tmp_path, f"plant_{number}.json", {**record, key: value})
+        assert planted != record, name
+        assert planted[key] == value, name
+        assert _unmatched(_label(retained_replay, planted)), name
+        changed_commit = _one_character_changed(manifest["commit_sha"])
+        contradicting = _written(
+            tmp_path, f"plant_{number}_commit.json", {**planted, "commit_sha": changed_commit}
+        )
+        assert contradicting != planted, name
+        assert _unmatched(_label(retained_replay, contradicting)), name
+
+
+def test_the_consumption_well_formedness_rule_is_load_bearing(
+    retained_replay: runs.RunRecords, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    record = _matching(retained_replay, tmp_path)
+    wr04 = _written(
+        tmp_path,
+        "wr04.json",
+        {
+            **record,
+            "record_kind": "ANYTHING",
+            "schema_version": 999,
+            "authorization_id": WR04_AUTHORIZATION,
+        },
+    )
+    assert wr04 != record
+    assert _unmatched(_label(retained_replay, wr04))
+    monkeypatch.setattr(labels, "_kind_and_version_match", _accept)
+    monkeypatch.setattr(labels, "_authorization_id_well_formed", _accept)
+    disarmed = _label(retained_replay, wr04)
+    assert disarmed["case"] == labels.RUN_CASE_AUTHORIZED
+    assert WR04_AUTHORIZATION in disarmed["text"]
+    monkeypatch.undo()
+    assert _unmatched(_label(retained_replay, wr04))
+    # Each helper alone, against a plant that violates only its own field.
+    kind_only = _written(tmp_path, "kind_only.json", {**record, "record_kind": "ANYTHING"})
+    assert kind_only != record
+    assert labels._authorization_id_well_formed(kind_only["authorization_id"])
+    assert _unmatched(_label(retained_replay, kind_only))
+    monkeypatch.setattr(labels, "_kind_and_version_match", _accept)
+    assert _label(retained_replay, kind_only)["case"] == labels.RUN_CASE_AUTHORIZED
+    monkeypatch.undo()
+    assert _unmatched(_label(retained_replay, kind_only))
+    id_only = _written(
+        tmp_path, "id_only.json", {**record, "authorization_id": "RSA-DEMO5-LIVE-01"}
+    )
+    assert id_only != record
+    assert labels._kind_and_version_match(id_only)
+    assert _unmatched(_label(retained_replay, id_only))
+    monkeypatch.setattr(labels, "_authorization_id_well_formed", _accept)
+    assert _label(retained_replay, id_only)["case"] == labels.RUN_CASE_AUTHORIZED
+    monkeypatch.undo()
+    assert _unmatched(_label(retained_replay, id_only))
+
+
+def test_the_accepted_kind_and_version_are_the_committed_records() -> None:
+    raw = (REPO_ROOT / ".planning" / store.V67_CONSUMPTION_RECORD_NAME).read_bytes()
+    record = json.loads(raw)
+    assert record["record_kind"] == labels.CONSUMPTION_RECORD_KIND
+    assert record["record_kind"] == runs.RECORD_KIND
+    assert type(record["schema_version"]) is int
+    assert record["schema_version"] == labels.CONSUMPTION_SCHEMA_VERSION
+    assert labels._kind_and_version_match(record)
+    assert labels._authorization_id_well_formed(record["authorization_id"])
 
 
 def test_the_placeholders_agree_with_the_terminal_synthetic_controls_label(

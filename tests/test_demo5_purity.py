@@ -65,6 +65,7 @@ ALLOWED_FIRST_PARTY: Final[frozenset[str]] = frozenset(
         "hayes_verify.demo5_read_model",
         "hayes_verify.run_service_retained",
         "hayes_verify.demo3_fixture_run",
+        "hayes_verify.run_service_request",
     }
 )
 WRITE_ATTRS: Final[frozenset[str]] = frozenset(

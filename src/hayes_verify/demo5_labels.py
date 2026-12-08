@@ -15,6 +15,16 @@ commit other than the manifest's, so case c never states a target the run did no
 checks run in this order (agent pick (not a ruling)): well-formedness, then the match, then the
 contradiction.
 
+G76-04, selected "Tighten: kind, version, id pattern (Recommended)" (76-GAP-RULINGS.md, amending
+R76-P2's well-formedness): a record whose record_kind or schema_version differs from the committed
+v6.7 record's (`CONSUMPTION_RECORD_KIND`, `CONSUMPTION_SCHEMA_VERSION`), or whose authorization_id
+does not fully match `run_service_request.AUTHORIZATION_ID_PATTERN` (imported, not retyped) or
+contains the word D76-13 bans, in any case, is ill-formed, so case b; no refusal is added. So case
+c never carries a newline, Markdown or that word from a record the run service never wrote
+(D76-13). Agent picks (not rulings): the accepted kind and version are constants here, pinned to
+the committed record by a test, because code never reads `.planning/` (D76-06); the word check is
+the same predicate as `test_no_label_uses_the_word_live` (a word-boundary match, any case).
+
 D5LABEL-02 (D76-04, D76-17): `evidence_origins` labels each control target-fetched, synthetic
 fixture, supplied placeholder or mixed, from the package's cited records and the fixture manifest
 the run binds by `fixture_corpus_sha256` (agent pick (not a ruling): the fixture manifest is an
@@ -22,11 +32,20 @@ input, refused unless its canonical digest is the bound one). A control citing n
 refused; no default origin exists (D76-04). The slots are `run_service_retained.WORKFLOW_SLOTS`,
 imported, not retyped.
 
-R76-P3, selected "Keep deviation + contrast test (Recommended)": a workflow slot counts as fetched
-only when `retained_set_sha256` is non-null. When it is null, no target material was retained
-(D45-04), so every non-placeholder control is synthetic fixture. This deviates from D76-17's "by
-the same rule as the Phase 75 disclosure", which would label 033 and 042 target-fetched in a plain
-fixture run.
+G76-01, selected "Per record, by digest (Recommended)" (76-GAP-RULINGS.md, amending D76-17):
+evidence origin is decided per record, by digest. A cited record counts as fetched only if its
+cited `content_sha256` differs from the base fixture record's digest (sha256 of its `content_text`,
+UTF-8), that is, the retained set actually replaced it; this holds with or without the retained
+set supplied, so a partial set (one serving S039 alone) labels only the records it replaced.
+
+R76-P3, selected "Keep deviation + contrast test (Recommended)", is kept beside G76-01 (agent pick
+(not a ruling)): a cited record counts as fetched only when all three hold, `retained_set_sha256`
+non-null (R76-P3: when it is null no target material was retained, D45-04), its record's slot in
+`run_service_retained.WORKFLOW_SLOTS` (D76-17), and its cited digest differing from the base
+record's (G76-01). The ruling states a necessary condition; keeping the other two is stricter. A
+differing digest while the other two fail reads synthetic fixture, the safe direction, and no
+refusal is added for it. The decision is per cited entry, on that entry's own digest, so two
+citations of one record are never merged (agent pick (not a ruling)).
 
 When the retained set is supplied (D76-17), its index and materialised manifest must be bound to
 the run, and the origins they imply must agree with the ones derived from the package's records,
@@ -45,6 +64,7 @@ import re
 from typing import Final
 
 import hayes_verify.demo3_fixture_run as fixture_run
+from hayes_verify import run_service_request as request_contract
 from hayes_verify import run_service_retained as retained
 
 # The ruled run-label texts, verbatim (76-DISCUSSION-LOG.md, D76-11, D76-12, D76-13).
@@ -76,6 +96,12 @@ CONSUMPTION_KEYS: Final[frozenset[str]] = frozenset(
         "target_repository",
     }
 )
+# G76-04: the committed v6.7 consumption record's measured record_kind and schema_version (code
+# never reads .planning/, D76-06, and no src constant holds the kind); pinned to the committed
+# record by tests/test_demo5_labels.py::
+# test_the_accepted_kind_and_version_are_the_committed_records.
+CONSUMPTION_RECORD_KIND: Final[str] = "V67_RISKMVP_CONSUMPTION"
+CONSUMPTION_SCHEMA_VERSION: Final[int] = 1
 _TEXT_KEYS: Final[tuple[str, ...]] = (
     "authorization_id",
     "commit_sha",
@@ -105,13 +131,37 @@ class LabelRefused(ValueError):
         self.code = code
 
 
+def _kind_and_version_match(consumption: dict) -> bool:
+    """G76-04: the record_kind and schema_version of the committed v6.7 record."""
+    version = consumption["schema_version"]
+    return (
+        consumption["record_kind"] == CONSUMPTION_RECORD_KIND
+        and isinstance(version, int)
+        and not isinstance(version, bool)
+        and version == CONSUMPTION_SCHEMA_VERSION
+    )
+
+
+def _authorization_id_well_formed(text: str) -> bool:
+    """G76-04: the run service's authorization-id pattern, whole, without the D76-13 word."""
+    return (
+        re.fullmatch(request_contract.AUTHORIZATION_ID_PATTERN, text) is not None
+        and re.search(r"\blive\b", text, re.IGNORECASE) is None
+    )
+
+
 def _well_formed(consumption: object) -> bool:
     if not isinstance(consumption, dict) or set(consumption) != CONSUMPTION_KEYS:
         return False
     if not all(isinstance(consumption[key], str) for key in _TEXT_KEYS):
         return False
     version = consumption["schema_version"]
-    return isinstance(version, int) and not isinstance(version, bool)
+    if not isinstance(version, int) or isinstance(version, bool):
+        return False
+    # Each called by its module-global name at call time, so an in-memory disarm reaches it.
+    if not _kind_and_version_match(consumption):
+        return False
+    return _authorization_id_well_formed(consumption["authorization_id"])
 
 
 def run_label(manifest: dict, manifest_sha256: str, consumption: dict | None) -> dict:
@@ -241,7 +291,30 @@ def _materialised_kinds(materialised: dict) -> dict[str, str]:
     return kinds
 
 
-def _origins_over(package: dict, manifest: dict, kinds: dict[str, str]) -> dict[str, str]:
+def _replaced_by_retained_set(record: dict, cited_sha256: str) -> bool:
+    """G76-01: True exactly when the cited digest is not the base record's content digest."""
+    base = hashlib.sha256(record["content_text"].encode("utf-8")).hexdigest()
+    return cited_sha256 != base
+
+
+def _cited_kind(entry: dict, kinds: dict[str, str], base_records: dict[str, dict] | None) -> str:
+    """One cited entry's kind; a "fetched" slot counts only if its own digest was replaced."""
+    kind = kinds[entry["evidence_record_id"]]
+    if kind != "fetched" or base_records is None:
+        return kind
+    record = base_records[entry["evidence_record_id"]]
+    # Called by its module-global name at call time, so an in-memory disarm reaches it.
+    if _replaced_by_retained_set(record, entry["content_sha256"]):
+        return "fetched"
+    return "synthetic"
+
+
+def _origins_over(
+    package: dict,
+    manifest: dict,
+    kinds: dict[str, str],
+    base_records: dict[str, dict] | None = None,
+) -> dict[str, str]:
     controls = {control["control_id"]: control for control in package["controls"]}
     origins: dict[str, str] = {}
     for control_id in manifest["control_ids"]:
@@ -251,7 +324,12 @@ def _origins_over(package: dict, manifest: dict, kinds: dict[str, str]) -> dict[
             raise LabelRefused(
                 ORIGIN_RECORD_UNKNOWN, f"control {control_id} cites unknown records {unknown}"
             )
-        origins[control_id] = _origin_of([kinds[record_id] for record_id in cited])
+        origins[control_id] = _origin_of(
+            [
+                _cited_kind(entry, kinds, base_records)
+                for entry in controls[control_id]["cited_records"]
+            ]
+        )
     return origins
 
 
@@ -296,7 +374,7 @@ def evidence_origins(
     fixture_manifest: dict,
     retained_set: tuple[dict, dict] | None = None,
 ) -> dict[str, str]:
-    """Each control's evidence origin, in the manifest's control order (D76-04, D76-17, R76-P3)."""
+    """Each control's evidence origin, in the manifest's control order (D76-04, D76-17, G76-01)."""
     if fixture_run.fixture_corpus_sha256(fixture_manifest) != manifest["fixture_corpus_sha256"]:
         raise LabelRefused(
             ORIGIN_FIXTURE_NOT_BOUND, "the fixture manifest is not the one the run binds"
@@ -304,7 +382,8 @@ def evidence_origins(
     fetched_allowed = manifest["retained_set_sha256"] is not None
     kinds = _record_kinds(fixture_manifest, fetched_allowed)
     kinds.update(_supplied_kinds(fixture_manifest))
-    origins = _origins_over(package, manifest, kinds)
+    base_records = {record["evidence_record_id"]: record for record in fixture_manifest["records"]}
+    origins = _origins_over(package, manifest, kinds, base_records)
     if retained_set is not None:
         second = _retained_origins(package, manifest, retained_set)
         differing = sorted(

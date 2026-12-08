@@ -1159,3 +1159,105 @@ def test_the_cited_digest_shape_rule_is_load_bearing(
         assert code == labels.ORIGIN_RECORD_UNKNOWN, name
     unplanted = labels.evidence_origins(package, planted_manifest, fixture_manifest)
     assert unplanted["EMS-CTRL-033"] == labels.ORIGIN_SYNTHETIC
+
+
+# ---------------------------------------------------------------------------------------------
+# 77-03 Task 1: each cited record's own origin (D5TRACE-02), over the same per-record rule
+# ---------------------------------------------------------------------------------------------
+
+# Pre-registered figures (77-03-PLAN.md, measured at 929cf81298): per-record label counts as
+# (target-fetched, synthetic fixture, supplied placeholder), and the target-fetched pairs.
+RECORD_COUNTS: Final[dict[str, tuple[int, int, int]]] = {
+    "plain": (0, 20, 4),
+    "retained": (3, 17, 4),
+    "partial": (1, 19, 4),
+}
+RECORD_TARGET_PAIRS: Final[dict[str, tuple[tuple[str, str], ...]]] = {
+    "plain": (),
+    "retained": (
+        ("EMS-CTRL-033", "EV-0017"),
+        ("EMS-CTRL-039", "EV-0019"),
+        ("EMS-CTRL-042", "EV-0020"),
+    ),
+    "partial": (("EMS-CTRL-039", "EV-0019"),),
+}
+KIND_OF: Final[dict[str, str]] = {
+    labels.ORIGIN_TARGET: "fetched",
+    labels.ORIGIN_SYNTHETIC: "synthetic",
+    labels.ORIGIN_PLACEHOLDER: "placeholder",
+}
+
+
+def agreement_problems(per_record: dict[str, tuple[str, ...]], origins: dict[str, str]) -> list:
+    """Every control whose per-record labels, folded, are not its control origin."""
+    return [
+        control_id
+        for control_id, origin in origins.items()
+        if labels._origin_of([KIND_OF[label] for label in per_record[control_id]]) != origin
+    ]
+
+
+def test_each_cited_record_has_its_own_origin(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords, partial_replay: runs.RunRecords
+) -> None:
+    allowed = {labels.ORIGIN_TARGET, labels.ORIGIN_SYNTHETIC, labels.ORIGIN_PLACEHOLDER}
+    for name, records in (
+        ("plain", plain),
+        ("retained", retained_replay),
+        ("partial", partial_replay),
+    ):
+        package, manifest, fixture_manifest = _parts(records)
+        per = labels.cited_record_origins(package, manifest, fixture_manifest)
+        assert list(per) == manifest["control_ids"], name
+        controls = {control["control_id"]: control for control in package["controls"]}
+        pairs = []
+        for control_id, record_labels in per.items():
+            cited = controls[control_id]["cited_records"]
+            assert isinstance(record_labels, tuple), name
+            assert len(record_labels) == len(cited), (name, control_id)
+            assert set(record_labels) <= allowed, (name, control_id)
+            pairs += [
+                (control_id, entry["evidence_record_id"])
+                for entry, label in zip(cited, record_labels, strict=True)
+                if label == labels.ORIGIN_TARGET
+            ]
+        flat = [label for record_labels in per.values() for label in record_labels]
+        counts = (
+            flat.count(labels.ORIGIN_TARGET),
+            flat.count(labels.ORIGIN_SYNTHETIC),
+            flat.count(labels.ORIGIN_PLACEHOLDER),
+        )
+        assert len(flat) == 24, name
+        assert counts == RECORD_COUNTS[name], (name, counts)
+        assert tuple(pairs) == RECORD_TARGET_PAIRS[name], (name, pairs)
+
+
+def test_the_record_origins_agree_with_the_control_origins(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords, partial_replay: runs.RunRecords
+) -> None:
+    for records in (plain, retained_replay, partial_replay):
+        package, manifest, fixture_manifest = _parts(records)
+        per = labels.cited_record_origins(package, manifest, fixture_manifest)
+        origins = labels.evidence_origins(package, manifest, fixture_manifest)
+        for control_id in manifest["control_ids"]:
+            folded = labels._origin_of([KIND_OF[label] for label in per[control_id]])
+            assert folded == origins[control_id], control_id
+        assert agreement_problems(per, origins) == []
+    # Plant: EMS-CTRL-039's EV-0019 label flipped to synthetic fixture on the retained run.
+    package, manifest, fixture_manifest = _parts(retained_replay)
+    per = labels.cited_record_origins(package, manifest, fixture_manifest)
+    origins = labels.evidence_origins(package, manifest, fixture_manifest)
+    cited = [e["evidence_record_id"] for e in _cited_entries(package, "EMS-CTRL-039")]
+    position = cited.index("EV-0019")
+    assert per["EMS-CTRL-039"][position] == labels.ORIGIN_TARGET
+    planted = copy.deepcopy(per)
+    flipped = list(planted["EMS-CTRL-039"])
+    flipped[position] = labels.ORIGIN_SYNTHETIC
+    planted["EMS-CTRL-039"] = tuple(flipped)
+    assert planted != per
+    assert agreement_problems(planted, origins) == ["EMS-CTRL-039"]
+
+
+def _cited_entries(package: dict, control_id: str) -> list[dict]:
+    [control] = [c for c in package["controls"] if c["control_id"] == control_id]
+    return control["cited_records"]

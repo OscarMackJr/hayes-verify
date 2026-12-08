@@ -54,6 +54,10 @@ Agent pick (not a ruling): the check runs on every cited entry and on every path
 no comparison would run (a null `retained_set_sha256`, a non-workflow slot, the retained set's own
 derivation). It checks shape only, never whether a well-formed digest is the expected one.
 
+D5TRACE-02 needs each cited record's own origin. Agent pick (not a ruling): `cited_record_origins`
+exposes it here, over the same `_cited_kind` rule, each record's label passed through
+`_origin_of`, so the renderer never re-derives it (Phase 77, plan 77-03).
+
 When the retained set is supplied (D76-17), its index and materialised manifest must be bound to
 the run, and the origins they imply must agree with the ones derived from the package's records,
 or the derivation is refused (`ORIGIN_RETAINED_DISAGREES`).
@@ -343,14 +347,15 @@ def _cited_kind(entry: dict, kinds: dict[str, str], base_records: dict[str, dict
     return "synthetic"
 
 
-def _origins_over(
+def _kinds_over(
     package: dict,
     manifest: dict,
     kinds: dict[str, str],
     base_records: dict[str, dict] | None = None,
-) -> dict[str, str]:
+) -> dict[str, list[str]]:
+    """Each control's cited-entry kinds, in `cited_records` order, by the per-record rule."""
     controls = {control["control_id"]: control for control in package["controls"]}
-    origins: dict[str, str] = {}
+    per_control: dict[str, list[str]] = {}
     for control_id in manifest["control_ids"]:
         cited = _cited_ids(controls[control_id])
         unknown = sorted(record_id for record_id in cited if record_id not in kinds)
@@ -358,13 +363,25 @@ def _origins_over(
             raise LabelRefused(
                 ORIGIN_RECORD_UNKNOWN, f"control {control_id} cites unknown records {unknown}"
             )
-        origins[control_id] = _origin_of(
-            [
-                _cited_kind(entry, kinds, base_records)
-                for entry in controls[control_id]["cited_records"]
-            ]
-        )
-    return origins
+        per_control[control_id] = [
+            _cited_kind(entry, kinds, base_records)
+            for entry in controls[control_id]["cited_records"]
+        ]
+    return per_control
+
+
+def _origins_over(
+    package: dict,
+    manifest: dict,
+    kinds: dict[str, str],
+    base_records: dict[str, dict] | None = None,
+) -> dict[str, str]:
+    return {
+        control_id: _origin_of(control_kinds)
+        for control_id, control_kinds in _kinds_over(
+            package, manifest, kinds, base_records
+        ).items()
+    }
 
 
 def _retained_origins(
@@ -402,13 +419,10 @@ def _retained_origins(
     return _origins_over(package, manifest, kinds)
 
 
-def evidence_origins(
-    package: dict,
-    manifest: dict,
-    fixture_manifest: dict,
-    retained_set: tuple[dict, dict] | None = None,
-) -> dict[str, str]:
-    """Each control's evidence origin, in the manifest's control order (D76-04, D76-17, G76-01)."""
+def _fixture_kinds(
+    manifest: dict, fixture_manifest: dict
+) -> tuple[dict[str, str], dict[str, dict]]:
+    """The bound fixture manifest's record kinds and base records; refused unless bound."""
     if not fixture_manifest_bound(manifest, fixture_manifest):
         raise LabelRefused(
             ORIGIN_FIXTURE_NOT_BOUND, "the fixture manifest is not the one the run binds"
@@ -417,6 +431,28 @@ def evidence_origins(
     kinds = _record_kinds(fixture_manifest, fetched_allowed)
     kinds.update(_supplied_kinds(fixture_manifest))
     base_records = {record["evidence_record_id"]: record for record in fixture_manifest["records"]}
+    return kinds, base_records
+
+
+def cited_record_origins(
+    package: dict, manifest: dict, fixture_manifest: dict
+) -> dict[str, tuple[str, ...]]:
+    """Each cited record's own origin, per control in the manifest's order (D5TRACE-02)."""
+    per_control = _kinds_over(package, manifest, *_fixture_kinds(manifest, fixture_manifest))
+    return {
+        control_id: tuple(_origin_of([kind]) for kind in control_kinds)
+        for control_id, control_kinds in per_control.items()
+    }
+
+
+def evidence_origins(
+    package: dict,
+    manifest: dict,
+    fixture_manifest: dict,
+    retained_set: tuple[dict, dict] | None = None,
+) -> dict[str, str]:
+    """Each control's evidence origin, in the manifest's control order (D76-04, D76-17, G76-01)."""
+    kinds, base_records = _fixture_kinds(manifest, fixture_manifest)
     origins = _origins_over(package, manifest, kinds, base_records)
     if retained_set is not None:
         second = _retained_origins(package, manifest, retained_set)

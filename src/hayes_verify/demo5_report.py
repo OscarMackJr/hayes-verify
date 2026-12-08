@@ -44,12 +44,32 @@ Agent picks of this plan (each an agent pick (not a ruling)):
 - Index by id (agent pick (not a ruling)): package and accounting pointers index by control id,
   never by manifest position.
 
+D5TRACE-02 (Phase 77, plan 77-03): each evaluated control's detail lists every cited evidence
+record, in the package's cited order, with its `evidence_record_id` and `content_sha256` (store
+claims), its own record origin (`derive:record_origin/<control>/<m>`, from
+`demo5_labels.cited_record_origins`, never re-derived here) and its source class
+(`derive:source_class/<evidence id>`, from the bound fixture manifest's `evidence_source_class`).
+
+D77-03, selected "Refuse + state (Recommended)": "Mismatch refuses the render; passing records show
+'re-verified against the retained set'; without the set 'not re-verified: retained set not
+supplied'". When the retained set is supplied, each target-fetched record's cited digest must be
+the sha256 of the materialised record's `content_text` (UTF-8, the `_replaced_by_retained_set`
+formula), or the render is refused REPORT_RETAINED_DIGEST_DIFFERS. The two states are
+`REVERIFIED` and `NOT_REVERIFIED`, verbatim; any change goes back to the developer.
+
+Agent picks of plan 77-03 (each an agent pick (not a ruling)):
+- Re-verification covers only records whose own origin is target-fetched, as D77-03 words it.
+- A target-fetched record missing from the materialised manifest is refused with the same code.
+- Re-verification runs before any text is built, so a refused render yields no partial text.
+- The evidence row form and `NO_EVIDENCE_CITED` for a control that was not evaluated.
+
 It reads its arguments and, through demo5_read_model and demo5_semantics, the results schema and
 the semantics table. It reads no clock, no environment and no network, and it writes nothing.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from typing import Final
@@ -67,6 +87,7 @@ REPORT_VALUE_UNSAFE: Final[str] = "REPORT_VALUE_UNSAFE"
 REPORT_DISPLAY_UNFILLED: Final[str] = "REPORT_DISPLAY_UNFILLED"
 REPORT_DERIVATION_UNKNOWN: Final[str] = "REPORT_DERIVATION_UNKNOWN"
 REPORT_RECORDS_NOT_ONE_RUN: Final[str] = "REPORT_RECORDS_NOT_ONE_RUN"
+REPORT_RETAINED_DIGEST_DIFFERS: Final[str] = "REPORT_RETAINED_DIGEST_DIFFERS"
 
 REASON_CODE_SLOT: Final[str] = "<reason_code>"
 
@@ -79,6 +100,10 @@ HEADING_RECORD_TEXT: Final[str] = "### From the run record"
 EMPTY_CATEGORY: Final[str] = "No controls in this category."
 NOT_EVALUATED_OUTPUT: Final[str] = "No evaluator output: this control was not evaluated."
 NO_ORIGIN_NOT_EVALUATED: Final[str] = "no evidence origin: not evaluated"
+NO_EVIDENCE_CITED: Final[str] = "No evidence record is cited."
+# The two re-verification states, verbatim (D77-03); any change goes back to the developer.
+REVERIFIED: Final[str] = "re-verified against the retained set"
+NOT_REVERIFIED: Final[str] = "not re-verified: retained set not supplied"
 
 DERIVATION_NAMES: Final[frozenset[str]] = frozenset(
     {
@@ -94,6 +119,8 @@ DERIVATION_NAMES: Final[frozenset[str]] = frozenset(
         "run_state_display",
         "placeholder_controls",
         "fixture_statement",
+        "record_origin",
+        "source_class",
     }
 )
 ORIGIN_COUNT_ORDER: Final[tuple[str, ...]] = (
@@ -207,8 +234,12 @@ def _derivations(
     fixture_manifest: bytes,
     retained_set: tuple[bytes, bytes] | None,
     consumption: bytes | None,
-) -> tuple[dict, dict]:
-    """The read model's results over the bytes given, and the registry built from them."""
+) -> tuple[dict, dict, dict[str, tuple[str, ...]]]:
+    """The read model's results, the registry built from them, and each cited record's origin.
+
+    The per-record origins come from `demo5_labels.cited_record_origins`, never re-derived here;
+    they are empty when the run did not seal.
+    """
     results = read_model.build_results(
         package=package,
         manifest=manifest,
@@ -218,7 +249,60 @@ def _derivations(
         retained_set=retained_set,
         consumption=consumption,
     )
-    return results, _registry(results)
+    registry = _registry(results)
+    record_origins: dict[str, tuple[str, ...]] = {}
+    if package is not None and json.loads(terminal)["terminal_state"] == read_model.SEALED:
+        derive = citations.derive_citation
+        fixture_dict = json.loads(fixture_manifest)
+        record_origins = labels.cited_record_origins(
+            json.loads(package), json.loads(manifest), fixture_dict
+        )
+        for control_id, origins in record_origins.items():
+            for m, origin in enumerate(origins):
+                registry[derive("record_origin", control_id, str(m))] = origin
+        for entry in [*fixture_dict["records"], *fixture_dict["supplied"]]:
+            registry[derive("source_class", entry["evidence_record_id"])] = entry[
+                "evidence_source_class"
+            ]
+    return results, registry, record_origins
+
+
+def _retained_digest_matches(record: dict | None, cited_sha256: str) -> bool:
+    """D77-03: True exactly when the cited digest is the retained record's content digest."""
+    return (
+        record is not None
+        and hashlib.sha256(record["content_text"].encode("utf-8")).hexdigest() == cited_sha256
+    )
+
+
+def _reverify(
+    package: bytes | None,
+    retained_set: tuple[bytes, bytes] | None,
+    record_origins: dict[str, tuple[str, ...]],
+) -> None:
+    """D77-03: each target-fetched record's cited digest against the retained set, or refuse."""
+    if retained_set is None or package is None or not record_origins:
+        return
+    materialised = json.loads(retained_set[0])
+    by_id = {record["evidence_record_id"]: record for record in materialised["records"]}
+    controls = {control["control_id"]: control for control in json.loads(package)["controls"]}
+    for control_id, origins in record_origins.items():
+        cited = controls[control_id]["cited_records"]
+        for entry, origin in zip(cited, origins, strict=True):
+            if origin != labels.ORIGIN_TARGET:
+                continue
+            record_id = entry["evidence_record_id"]
+            record = by_id.get(record_id)
+            if record is None:
+                raise ReportRefused(
+                    REPORT_RETAINED_DIGEST_DIFFERS, f"record {record_id} is not in the retained set"
+                )
+            # Called by its module-global name at call time, so an in-memory disarm reaches it.
+            if not _retained_digest_matches(record, entry["content_sha256"]):
+                raise ReportRefused(
+                    REPORT_RETAINED_DIGEST_DIFFERS,
+                    f"record {record_id} does not match the retained set",
+                )
 
 
 def _record_path(run_id: str, file_name: str) -> str:
@@ -281,7 +365,7 @@ def render_report(
 ) -> str:
     """The Markdown report of one run; every printed value a self-resolving claim (D5RPT-01)."""
     # 1. The read model and the registry; its refusals propagate.
-    results, registry = _derivations(
+    results, registry, record_origins = _derivations(
         package=package,
         manifest=manifest,
         terminal=terminal,
@@ -290,6 +374,8 @@ def render_report(
         retained_set=retained_set,
         consumption=consumption,
     )
+    # 1b. D77-03: re-verify before any text is built, so a refusal leaves no partial text.
+    _reverify(package, retained_set, record_origins)
 
     # 2. The records map and the id-keyed indexes (never manifest positions for k and j).
     manifest_dict = json.loads(manifest)
@@ -328,6 +414,27 @@ def render_report(
 
     def id_claim(control_id: str) -> str:
         return store(_MANIFEST, "control_ids", i_of[control_id])
+
+    def evidence_rows(control_id: str) -> list[str]:
+        """D5TRACE-02: each cited record's id, digest, own origin and source class (D77-03)."""
+        k = k_of[control_id]
+        cited = package_dict["controls"][k]["cited_records"]
+
+        def field(m: int, name: str) -> str:
+            return store(_PACKAGE, "controls", k, "cited_records", m, name)
+
+        rows = ["- Evidence:"]
+        for m, (entry, origin) in enumerate(zip(cited, record_origins[control_id], strict=True)):
+            row = (
+                f"  - Record {field(m, 'evidence_record_id')}"
+                f"; content digest {field(m, 'content_sha256')}"
+                f"; origin {derived('record_origin', control_id, str(m))}"
+                f"; source class {derived('source_class', entry['evidence_record_id'])}"
+            )
+            if origin == labels.ORIGIN_TARGET:
+                row += "; " + (REVERIFIED if retained_set is not None else NOT_REVERIFIED)
+            rows.append(row)
+        return rows
 
     rows = results["controls"]
     categories = semantics.load_table()["categories"]
@@ -409,6 +516,7 @@ def render_report(
                 f"  - Authority gap reason: {result(control_id, 'authority_gap_reason')}",
                 f"  - Input problem: {output(control_id, 'input_problem')}",
             ]
+            lines += evidence_rows(control_id)
         else:
             lines += [
                 f"- Outcome: {accounting(control_id, 'outcome')}",
@@ -421,6 +529,7 @@ def render_report(
                 "  - " + NOT_EVALUATED_OUTPUT,
                 "- Applicability dimension:",
                 "  - " + NOT_EVALUATED_OUTPUT,
+                "- Evidence: " + NO_EVIDENCE_CITED,
             ]
         lines.append("")
 
@@ -494,7 +603,7 @@ def claim_mismatches(
                     fixture_manifest=fixture_manifest,
                     retained_set=retained_set,
                     consumption=consumption,
-                )[1]
+                )[1]  # the registry; the results and the record origins are not needed here
             except Exception as exc:  # noqa: BLE001 - reported per derive claim, never echoed
                 state["error"] = exc
         if "error" in state:

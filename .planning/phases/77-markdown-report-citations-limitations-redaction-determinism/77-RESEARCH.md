@@ -622,7 +622,7 @@ def store_records(store_root: Path, repository_root: Path, run_id: str) -> dict[
 | A2 | D5TRACE-02 "origin" means the per-record origin label (not only the control's) | Pattern 5 | If only control origin is meant, the new `demo5_labels` function is optional |
 | A3 | The sentences in `77-DISCUSSION-LOG.md` table rows equal the CONTEXT.md D77-05..08 text (checked by eye) | Validation | A test pinning the constants to one source fails if they differ by a character; the test will show it |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **What are "the support and applicability dimensions" (D5RPT-01, D77-13)?**
    - What we know: the read model has no `support` field. The package keeps only `applicability_source`, and
@@ -632,12 +632,18 @@ def store_records(store_root: Path, repository_root: Path, run_id: str) -> dict[
      condition codes and `unresolved_condition`; the applicability dimension is `applicability_source`,
      `authority_gap_reason` and `input_problem`, all cited by store pointer. If the orchestrator judges this a real
      divergence, ask before planning.
+   - RESOLVED: developer ruling R77-P1 "Read-model fields (Recommended)" (77-PLANNING-RULINGS.md).
 2. **The D77-09 citation of a null `fixture_statement` on non-SEALED runs** (Pitfall 9). This is the planner's
    pick. Recommend `derive:fixture_statement`.
+   - RESOLVED: agent pick AP77-01 (77-PLANNING-RULINGS.md); applied in 77-02 to `fixture_statement` only.
 3. **Does the summary list 7 category counts (including "no category") or 6?** D77-11 says "every category's
    count". The table's `categories` has 7 entries. Recommend 7, read from the table.
+   - RESOLVED: agent pick AP77-02 (77-PLANNING-RULINGS.md); seven counts, read from the table.
 4. **Where the store-root wrapper lives for Phase 78.** Recommend `tests/demo5_report_support.py`, which Phase 78's
    skip-when-absent test imports. The src checker stays pure over bytes.
+   - RESOLVED: planner pick in 77-02 (`tests/demo5_report_support.py::store_records`; src stays pure). The
+     related zero-count question for the D77-07 sentence on BLOCKED/FAILED runs is AP77-03 (the ruled sentence
+     renders unchanged with zeros).
 
 ## Environment Availability
 

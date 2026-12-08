@@ -40,3 +40,19 @@ Each is the phase research's recommendation. None changes a ruled word.
 - **AP77-03, D77-07 on BLOCKED/FAILED runs.** The ruled sentence renders unchanged with zero counts ("Of 21 controls,
   0 ... 0 ... 0 ... 0"). That is accurate, and the wording is ruled, so it is not reworded.
 - **AP77-04, research, Nyquist validation and pattern mapping** run as the workflow's default steps.
+
+## Agent picks from the plan-check rounds (not rulings)
+
+The first gsd-plan-checker pass found 3 blockers, 4 warnings and 4 info. All were mechanical, and none diverged from
+a ruled decision, so the orchestrator sent every item back to the planner as agent picks under U1. Round 2 passed
+with one info note.
+
+- **AP77-05, capitalised category headings.** The planner computes each category heading as the table word with
+  its first letter upper-cased (`category_heading`). That makes the seventh heading read exactly "No category", as
+  D77-12 names it. The other six read, for example, "## Blocked" and "## Criterion matched". Summary bullets,
+  `derive:` citations, outcome displays and every sweep still use the table words unchanged. This is typography,
+  not a word change. If the developer wants lowercase headings, it goes back to them (D76-14).
+- **AP77-06, the round-1 fixes.** Each new file is staged by explicit path before its commit. The import and call
+  checks are AST-based, so ruled docstring prose is not counted. The shard check matches the exact path. Planted
+  controls were added to three 77-02 tests. The research open questions are marked RESOLVED, and VALIDATION is
+  finalised.

@@ -56,3 +56,29 @@ with one info note.
   checks are AST-based, so ruled docstring prose is not counted. The shard check matches the exact path. Planted
   controls were added to three 77-02 tests. The research open questions are marked RESOLVED, and VALIDATION is
   finalised.
+
+---
+
+## Execution rulings
+
+### R77-E1 -- 77-01 Task 2 STOP: the claim pattern trips the purity closure (header "77-01 STOP")
+
+Asked 2026-12-08 by the orchestrator's own AskUserQuestion after the 77-01 executor stopped under the STOP rule "the
+closure differs from its pin". The plan's `CLAIM_PATTERN = re.compile(...)` measured dynamic
+`{hayes_verify.demo5_citations:compile}` against the pre-registered empty set, because
+`tests/test_aa4_launcher_purity.py::FORBIDDEN_CALLS` contains `compile` and the check matches a call's attribute name.
+Task 1 (the cleanup list, 8bfae9a077) was committed; nothing of Task 2 remained in the tree (porcelain 266).
+
+**Options offered, in order:**
+- `Pattern as text (Recommended)` -- keep the pin and the purity check unchanged; demo5_citations holds
+  `CLAIM_PATTERN_TEXT: Final[str]` and uses `re.finditer(CLAIM_PATTERN_TEXT, ...)`; the parity test compares it with
+  `demo0_report.CLAIM_PATTERN.pattern`; the plan's parity wording and exact-names list are amended; D77-04's inline form
+  is unchanged.
+- `Widen the pin` -- re-pin with dynamic `{demo5_citations:compile}` and let `module_problems` allow `re.compile`.
+- `Stop the phase here`.
+
+**Option selected (verbatim):** "Pattern as text (Recommended)"
+
+**Binding effect.** 77-01-PLAN.md is amended in place (must_haves D77-04 truth, Task 2 behaviour Parity line and
+planted control, Task 2 action names list) to `CLAIM_PATTERN_TEXT`; the closure pin and every purity check stay as
+registered. No other plan references the demo5_citations claim pattern.

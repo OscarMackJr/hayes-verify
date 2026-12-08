@@ -1,0 +1,645 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.example/demo5/READ_MODEL.schema.json",
+  "title": "DEMO-5 canonical read model of one run",
+  "description": "The canonical shape the DEMO-5 read model emits for one run: the run fields, the run label (D76-11..13), one row per control carrying every source value verbatim, the ruled category and the evidence origin. D5SCH-01: every object level is closed with additionalProperties false. D5SCH-02: no property holds a score, grade, percentage, ratio or coverage figure. D76-08: the read model validates its own output against this schema and refuses on failure. The two conditional rules are discriminated oneOf nodes of closed object variants.",
+  "additionalProperties": false,
+  "properties": {
+    "record_kind": {
+      "const": "DEMO5_RESULTS",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "integer"
+    },
+    "run": {
+      "additionalProperties": false,
+      "description": "The run fields, read from the run manifest and terminal record.",
+      "properties": {
+        "run_id": {
+          "maxLength": 68,
+          "minLength": 68,
+          "pattern": "^SVC-[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "target_repository": {
+          "maxLength": 200,
+          "pattern": "^(?!.*\\n)(?!.*\\.git$)https://github\\.com/[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "type": "string"
+        },
+        "commit_sha": {
+          "$ref": "#/$defs/commit_sha"
+        },
+        "manifest_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        },
+        "retained_set_sha256": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256_hex"
+            }
+          ]
+        },
+        "terminal_state": {
+          "enum": [
+            "SEALED",
+            "BLOCKED",
+            "FAILED"
+          ],
+          "type": "string"
+        },
+        "stopped_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cause_code": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/condition_code"
+            }
+          ]
+        },
+        "event_states": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fixture_statement": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "known_limitations": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "synthetic_controls_label": {
+          "type": "string"
+        },
+        "run_label": {
+          "$ref": "#/$defs/run_label"
+        },
+        "run_state": {
+          "$ref": "#/$defs/category_ref"
+        },
+        "placeholder_controls": {
+          "items": {
+            "$ref": "#/$defs/control_id"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cause_code",
+        "commit_sha",
+        "event_states",
+        "fixture_statement",
+        "known_limitations",
+        "manifest_sha256",
+        "placeholder_controls",
+        "reason_code",
+        "retained_set_sha256",
+        "run_id",
+        "run_label",
+        "run_state",
+        "stopped_at",
+        "synthetic_controls_label",
+        "target_repository",
+        "terminal_state"
+      ],
+      "type": "object"
+    },
+    "controls": {
+      "items": {
+        "$ref": "#/$defs/control_row"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "record_kind",
+    "schema_version",
+    "run",
+    "controls"
+  ],
+  "type": "object",
+  "$defs": {
+    "run_label": {
+      "description": "Discriminated on case: unauthorized (fixture, unmatched) or authorized.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/run_label_unauthorized"
+        },
+        {
+          "$ref": "#/$defs/run_label_authorized"
+        }
+      ]
+    },
+    "run_label_unauthorized": {
+      "additionalProperties": false,
+      "description": "Case a or b: no authorization field is carried.",
+      "properties": {
+        "case": {
+          "enum": [
+            "fixture",
+            "unmatched"
+          ],
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "authorization_id": {
+          "type": "null"
+        },
+        "target_repository": {
+          "type": "null"
+        },
+        "commit_sha": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "authorization_id",
+        "case",
+        "commit_sha",
+        "target_repository",
+        "text"
+      ],
+      "type": "object"
+    },
+    "run_label_authorized": {
+      "additionalProperties": false,
+      "description": "Case c: every field comes from the matching consumption record.",
+      "properties": {
+        "case": {
+          "const": "authorized",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "authorization_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "target_repository": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "commit_sha": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "authorization_id",
+        "case",
+        "commit_sha",
+        "target_repository",
+        "text"
+      ],
+      "type": "object"
+    },
+    "category_ref": {
+      "additionalProperties": false,
+      "description": "One ruled row of docs/demo5/SEMANTICS_TABLE.json, by id, category and display.",
+      "properties": {
+        "row_id": {
+          "pattern": "^R[0-9]{3}$",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "unassessed",
+            "unsupported",
+            "unresolved",
+            "blocked",
+            "failed",
+            "criterion matched",
+            "no category"
+          ],
+          "type": "string"
+        },
+        "display": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "category",
+        "display",
+        "row_id"
+      ],
+      "type": "object"
+    },
+    "control_row": {
+      "description": "Discriminated on accounting_state: EVALUATED or NOT_EVALUATED.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/control_row_evaluated"
+        },
+        {
+          "$ref": "#/$defs/control_row_not_evaluated"
+        }
+      ]
+    },
+    "control_row_evaluated": {
+      "additionalProperties": false,
+      "description": "An evaluated control: its evidence origin is always present.",
+      "properties": {
+        "control_id": {
+          "$ref": "#/$defs/control_id"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/control_outcome"
+            }
+          ]
+        },
+        "outcome_display": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "condition_codes": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "items": {
+                "$ref": "#/$defs/condition_code"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          ]
+        },
+        "unresolved_condition": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/unresolved_condition"
+            }
+          ]
+        },
+        "mismatch_detail": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/mismatch_detail"
+            }
+          ]
+        },
+        "input_problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "applicability_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authority_gap_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accounting_reason_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cited_records": {
+          "items": {
+            "$ref": "#/$defs/cited_record"
+          },
+          "type": "array"
+        },
+        "category": {
+          "$ref": "#/$defs/category_ref"
+        },
+        "accounting_state": {
+          "const": "EVALUATED",
+          "type": "string"
+        },
+        "evidence_origin": {
+          "$ref": "#/$defs/evidence_origin"
+        },
+        "origin_display": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "accounting_reason_code",
+        "accounting_state",
+        "applicability_source",
+        "authority_gap_reason",
+        "category",
+        "cited_records",
+        "condition_codes",
+        "control_id",
+        "evidence_origin",
+        "input_problem",
+        "mismatch_detail",
+        "origin_display",
+        "outcome",
+        "outcome_display",
+        "unresolved_condition"
+      ],
+      "type": "object"
+    },
+    "control_row_not_evaluated": {
+      "additionalProperties": false,
+      "description": "A control the run stopped before: no outcome, no origin and no cited record.",
+      "properties": {
+        "control_id": {
+          "$ref": "#/$defs/control_id"
+        },
+        "outcome": {
+          "type": "null"
+        },
+        "outcome_display": {
+          "type": "null"
+        },
+        "condition_codes": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "items": {
+                "$ref": "#/$defs/condition_code"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          ]
+        },
+        "unresolved_condition": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/unresolved_condition"
+            }
+          ]
+        },
+        "mismatch_detail": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/mismatch_detail"
+            }
+          ]
+        },
+        "input_problem": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "applicability_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authority_gap_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accounting_reason_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cited_records": {
+          "items": {
+            "$ref": "#/$defs/cited_record"
+          },
+          "maxItems": 0,
+          "type": "array"
+        },
+        "category": {
+          "$ref": "#/$defs/category_ref"
+        },
+        "accounting_state": {
+          "const": "NOT_EVALUATED",
+          "type": "string"
+        },
+        "evidence_origin": {
+          "type": "null"
+        },
+        "origin_display": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "accounting_reason_code",
+        "accounting_state",
+        "applicability_source",
+        "authority_gap_reason",
+        "category",
+        "cited_records",
+        "condition_codes",
+        "control_id",
+        "evidence_origin",
+        "input_problem",
+        "mismatch_detail",
+        "origin_display",
+        "outcome",
+        "outcome_display",
+        "unresolved_condition"
+      ],
+      "type": "object"
+    },
+    "cited_record": {
+      "additionalProperties": false,
+      "description": "One cited record, as in the fixture run package.",
+      "properties": {
+        "evidence_record_id": {
+          "$ref": "#/$defs/evidence_record_id"
+        },
+        "content_sha256": {
+          "$ref": "#/$defs/sha256_hex"
+        }
+      },
+      "required": [
+        "content_sha256",
+        "evidence_record_id"
+      ],
+      "type": "object"
+    },
+    "evidence_origin": {
+      "enum": [
+        "target-fetched",
+        "synthetic fixture",
+        "supplied placeholder",
+        "mixed"
+      ],
+      "type": "string"
+    },
+    "unresolved_condition": {
+      "additionalProperties": false,
+      "description": "As docs/demo3/EVALUATOR_OUTPUT.schema.json $defs/unresolved_condition.",
+      "properties": {
+        "condition_code": {
+          "$ref": "#/$defs/condition_code"
+        },
+        "control_id": {
+          "$ref": "#/$defs/control_id"
+        },
+        "detail": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "condition_code",
+        "control_id",
+        "detail"
+      ],
+      "type": "object"
+    },
+    "mismatch_detail": {
+      "additionalProperties": false,
+      "description": "As docs/demo3/EVALUATOR_OUTPUT.schema.json $defs/mismatch_detail.",
+      "properties": {
+        "expected": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        },
+        "observed": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        },
+        "read": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/no_control_characters"
+            }
+          ],
+          "pattern": "^\\S(?:[^\\r\\n\\t]*\\S)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expected",
+        "observed",
+        "read"
+      ],
+      "type": "object"
+    },
+    "control_outcome": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "UNSUPPORTED",
+        "HUMAN_REVIEW_REQUIRED",
+        "AUTHORITY_GAP",
+        "NOT_APPLICABLE"
+      ],
+      "type": "string"
+    },
+    "condition_code": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/no_control_characters"
+        }
+      ],
+      "maxLength": 64,
+      "minLength": 3,
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "type": "string"
+    },
+    "control_id": {
+      "maxLength": 12,
+      "minLength": 12,
+      "pattern": "^EMS-CTRL-[0-9]{3}$",
+      "type": "string"
+    },
+    "evidence_record_id": {
+      "maxLength": 7,
+      "minLength": 7,
+      "pattern": "^EV-[0-9]{4}$",
+      "type": "string"
+    },
+    "commit_sha": {
+      "maxLength": 40,
+      "minLength": 40,
+      "pattern": "^[0-9a-f]{40}$",
+      "type": "string"
+    },
+    "sha256_hex": {
+      "maxLength": 64,
+      "minLength": 64,
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "no_control_characters": {
+      "description": "As docs/demo3/EVALUATOR_OUTPUT.schema.json $defs/no_control_characters: rejects a string carrying a C0 control character or DEL.",
+      "not": {
+        "pattern": "[\\u0000-\\u001F\\u007F]",
+        "type": "string"
+      }
+    }
+  }
+}

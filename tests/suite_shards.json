@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "measured": true,
-  "unsharded_collected": 9818,
+  "unsharded_collected": 9828,
   "shards": [
     {
       "name": "shard-1",
@@ -10,12 +10,13 @@
         "tests/test_demo5_disclosure_record.py",
         "tests/test_demo5_labels.py",
         "tests/test_demo5_purity.py",
+        "tests/test_demo5_results_schema.py",
         "tests/test_demo5_semantics_checkpoint.py",
         "tests/test_demo5_semantics_draft.py",
         "tests/test_demo5_semantics_table.py",
         "tests/test_v67_outcome_record.py"
       ],
-      "collected": 162,
+      "collected": 172,
       "seconds": 2992.53
     },
     {

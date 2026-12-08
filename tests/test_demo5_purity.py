@@ -41,6 +41,7 @@ EXPECTED_MODULES: Final[tuple[str, ...]] = (
     "demo5_semantics",
     "demo5_labels",
     "demo5_read_model",
+    "demo5_citations",
 )
 
 ALLOWED_TOPS: Final[frozenset[str]] = frozenset(
@@ -66,6 +67,7 @@ ALLOWED_FIRST_PARTY: Final[frozenset[str]] = frozenset(
         "hayes_verify.run_service_retained",
         "hayes_verify.demo3_fixture_run",
         "hayes_verify.run_service_request",
+        "hayes_verify.demo5_citations",
     }
 )
 WRITE_ATTRS: Final[frozenset[str]] = frozenset(
@@ -187,6 +189,11 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
             }
         ),
         "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),
+    },
+    "demo5_citations": {
+        "tops": frozenset({"__future__", "collections", "json", "re", "typing"}),
+        "first_party": frozenset({"hayes_verify.demo5_citations"}),
+        "dynamic": frozenset(),
     },
 }
 CLOSURE_KINDS: Final[tuple[str, ...]] = ("tops", "first_party", "dynamic")

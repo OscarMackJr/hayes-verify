@@ -16,6 +16,42 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
+## Current Milestone: v7.1 Post-Demo Cleanup
+
+**Goal:** Dispose of every item the v7.0 archive carries (`.planning/milestones/v7.0-ROADMAP.md` § Known Gaps at
+Close): 65 in-scope rows. Each is fixed with a named test or check, or accepted by a recorded developer ruling. A
+full-suite baseline taken before the first source edit and a second full suite at the end show no unregistered red.
+The work is fixture-only.
+
+**Authority.** The v7.1 start rulings (`.planning/v7.1-MILESTONE-START-RULINGS.md`, 9f10c402d5):
+- Q1: the post-demo cleanup.
+- Q2: version v7.1.
+- Q3: all carried items; the 14 audit-open items stay out.
+- Q4: record-only debt retired by one ruling record; no cited SUMMARY, VALIDATION or VERIFICATION is edited.
+- Q5: the full suite as a baseline before the first source edit, and once at the end.
+- Q6: done when every item is disposed of and no red is unregistered.
+- Q7: one triage research (`.planning/research/v7.1/RESEARCH.md`, 45ea4b20c0; agent-written, not binding).
+- Q8: unattended, stopping at gates. Every STOP, blocking checkpoint, divergence and accept-by-ruling disposition is
+  asked of the developer.
+
+CLAUDE.md § Scope governs in full: no run, fetch, network access, push, merge, dispatch, activation or evidence
+promotion. The v6.7 and v7.0 amendments are spent.
+
+**Found by the triage (Q7).** Of the 65 rows:
+- 52 are still open, 12 are open at moved lines, and 1 is already closed (OA-SYNTH, f925311a6a and e904ffacef);
+- 32 are proposed FIX and 32 ACCEPT-BY-RULING. These are proposals, not rulings.
+
+**Target features:**
+- **Baseline:** the six-shard suite at a frozen commit with its reds pre-registered, and the reshard rule
+  (CLBASE-01/02).
+- **Records and rulings:** the Q4 retirement record with measured extents (CLREC-01), and the blocking disposition
+  sitting for every proposed acceptance (CLDISP-01/02).
+- **Fixes:** demo5 contract hardening (CLD5-01..04) and governance pins (CLGOV-01); driver, real-render test and
+  run-service test hardening (CLDRV-01/02, CLRS-01).
+- **Close:** the end suite and the 65-row disposition table (CLEND-01/02).
+
+The v7.0 section below is history.
+
 ## Current Milestone: v7.0 DEMO-5 Report Contract
 
 **Goal:** Build a canonical results schema and a deterministic Markdown report over the run-service package. A

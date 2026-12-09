@@ -3700,7 +3700,12 @@ The sitting may be prepared while Phase 79 runs. It is committed only after the 
   3. Every declined row, and every baseline finding ruled "fix", names the later phase where it becomes a FIX with a
      named test. ROADMAP.md and REQUIREMENTS.md are updated by hand for each. A declined DEMO0-TIMEOUT gets its own
      inserted phase between 82 and 83 (CLDISP-02).
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 80-01-PLAN.md -- HEAD re-measure of the 32 rows and extra asks, 80-SITTING-PACKET.md, debt record draft, debt and sitting .py.txt checks with self-tests and answered-form rehearsal, committed alone before the sitting (CLREC-01, CLDISP-01, CLDISP-02; D80-07/08/10/11)
+- [ ] 80-02-PLAN.md -- orchestrator-only blocking sitting: 40 questions via AskUserQuestion, never auto-approved, rulings in scratch then committed alone (CLDISP-01; D80-01..06; R80-P1/P2)
+- [ ] 80-03-PLAN.md -- debt record re-measured at its own commit, sitting record and both checks run, declined rows and fix findings routed into ROADMAP/REQUIREMENTS by hand at an orchestrator checkpoint (CLREC-01, CLDISP-01, CLDISP-02; D80-07/12)
 
 ### Phase 81: demo5 Contract Hardening
 **Goal**: The demo5 read model, labels, report, results schema and citations refuse malformed or unbound input with

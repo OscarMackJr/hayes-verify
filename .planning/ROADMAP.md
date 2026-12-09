@@ -18,6 +18,7 @@
 - ✅ **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (shipped 2026-12-04)
 - ✅ **v6.7 — RiskMVP One Live Run** — Phases 70–74 (shipped 2026-12-06)
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
+- 🚧 **v7.1 — Post-Demo Cleanup** — Phases 79–83 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -571,6 +572,44 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
   D5TRACE-01, D5TRACE-02, D5LIM-01, D5RED-01, D5DET-01)
 - [x] **Phase 78: The One Real Render** - The v6.7 store and retained set are rendered once, read-only, outside the
   repository. A written record cites the render's and the inputs' sha256 (D5REAL-01)
+
+### 🚧 v7.1 — Post-Demo Cleanup (Phases 79–83, in progress)
+
+**Milestone Goal:** Dispose of every item that the v7.0 archive carries: 65 in-scope rows. Each is fixed with a named
+test or check, or accepted by a recorded developer ruling. A full-suite baseline taken before the first source edit,
+and a second full suite at the end, show no unregistered red (Q3, Q5, Q6). The work is fixture-only.
+
+- The governed six-shard suite runs first, at a frozen commit, before any source or test edit. The orchestrator runs
+  it in the background and pre-registers its reds. The reshard rule is applied to the measured seconds (Q5;
+  R72-E23).
+- Record-only debt is retired by one ruling record that states each item's measured extent. No cited SUMMARY,
+  VALIDATION or VERIFICATION is edited (Q4).
+- Every row the research proposes as ACCEPT-BY-RULING goes to the developer at a blocking
+  `checkpoint:human-verify`. Each is asked through the orchestrator's own `AskUserQuestion`, recorded verbatim and
+  never auto-approved. A declined row becomes a FIX in a later phase (Q6, Q8).
+- No new or renamed `run_service_*` module, no `CLAUDE.md` or `.gitignore` edit, and no unadmitted edit to a
+  byte-pinned regen candidate. Every new test file is assigned to a shard by the plan that creates it (CLGOV-01).
+- CLAUDE.md § Scope governs in full: no run, fetch, network access, push, merge, dispatch, activation or evidence
+  promotion. The v6.7 and v7.0 amendments are spent. The 14 audit-open items stay out (Q3).
+
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7.1-MILESTONE-START-RULINGS.md`
+(Q1-Q8); triage at `.planning/research/v7.1/RESEARCH.md` (agent-written, not binding).
+
+- [ ] **Phase 79: Baseline Suite & Shard Measurement** - The full six-shard suite runs in the background at a frozen
+  commit before any source or test edit, with its reds pre-registered. The per-shard seconds are recorded, and the
+  reshard rule applies if any shard reaches 3600 s (CLBASE-01, CLBASE-02)
+- [ ] **Phase 80: Disposition Sitting & Record-Only Retirement** - One record retires the Q4 record-only debt with its
+  measured extents. The developer rules on every proposed acceptance at a blocking checkpoint, and each declined row
+  is routed to a later phase as a FIX (CLREC-01, CLDISP-01, CLDISP-02)
+- [ ] **Phase 81: demo5 Contract Hardening** - The read model, labels, report, schema and citations refuse malformed
+  or unbound input with a code. Each fix has a named test, and the real render's pinned bytes are unchanged (CLD5-01,
+  CLD5-02, CLD5-03, CLD5-04, CLGOV-01)
+- [ ] **Phase 82: Driver & Run-Service Test Hardening** - The real-render driver fails closed and its exit codes are
+  tested over fixture stores. The real-render test checks what it claims, and the CR72 run-service and
+  governance-test gaps are closed (CLDRV-01, CLDRV-02, CLRS-01)
+- [ ] **Phase 83: End Suite & Disposition Closure** - The full suite runs again and is compared node for node with the
+  baseline, with no unregistered red. A 65-row disposition table maps each row to its fix and test, its ruling, or its
+  closing commit (CLEND-01, CLEND-02)
 
 ## Phase Details
 
@@ -3604,6 +3643,128 @@ repository. A written record cites the render's sha256 and the input digests (Q2
 - [x] 78-02-PLAN.md -- the one real render to C:/temp/v70-render/ with before/after porcelain and listings; D78-06 blocking STOP; 78-RENDER-RECORD.md (hashes and counts only); EXPECTED_RENDER_SHA256 pin + 5 skip-when-absent store/record legs (D5REAL-01)
 - [x] 78-03-PLAN.md -- close CR77-WR-01/02/03 and VER77-W-1 on .planning/v7.0-CLEANUP-LIST.md; governance set without the render test (D78-10); SC1-SC3 map (D5REAL-01)
 
+### Phase 79: Baseline Suite & Shard Measurement
+**Goal**: Before any v7.1 source or test edit, the governed six-shard suite runs once at a frozen commit. The
+orchestrator runs it in the background, and the expected reds are pre-registered in a committed record before the
+first shard starts. The per-shard seconds are measured, and `SUITE-SHARD-PROCEDURE.md` § Re-sharding rule applies
+if any shard reaches 3600 s (Q5; R72-E23). If the rule fires, its mandatory re-run of all six shards about doubles
+the phase's wall time (about 5.5 h per run).
+**Depends on**: Nothing (first phase of v7.1)
+**Requirements**: CLBASE-01, CLBASE-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `git diff --quiet 45ea4b20c0 <frozen> -- src tests scripts` exits 0. The pre-registration record is an ancestor
+     of the frozen commit: `git rev-list <frozen> | grep -cx <sha>` prints 1. It lists:
+     - the ruled set R66-C01..C12;
+     - the two DEMO0-TIMEOUT ids, as `subprocess.TimeoutExpired` only;
+     - the 72-10 CLASS findings carried forward.
+  2. The committed node record and CLASS output list every red as pre-registered or as a named baseline finding.
+     Each baseline finding is held for the Phase 80 sitting. No commit lands while a shard runs (CLBASE-01).
+  3. The three store legs of `tests/test_demo5_real_render.py` show PASSED, not skipped. This closes OA-D7810
+     (CLBASE-01).
+  4. `tests/suite_shards.json` carries the measured seconds. `tests/test_suite_shard_partition.py` (where
+     `ceiling_problems` returns `[]` over the measured seconds) and `tests/test_suite_shard_six_measurement.py` pass.
+     A shard still at or over 3600 s after the one re-run stops the milestone for the developer (D40-14) (CLBASE-02).
+**Plans**: TBD
+
+### Phase 80: Disposition Sitting & Record-Only Retirement
+**Goal**: One record retires the Q4 record-only debt and states the measured extent of each item:
+- META-66/67/70;
+- the Nyquist VALIDATION state of phases 65-78;
+- the placeholder `verified:` instants (AUD67-6, AUD70-4);
+- the AUD67-1 seam;
+- the AUD67-5 script.
+
+At a blocking `checkpoint:human-verify`, the developer rules on each of the 32 rows the research proposes as
+ACCEPT-BY-RULING. Each is asked through the orchestrator's own `AskUserQuestion` and never auto-approved. The same
+sitting asks:
+- the IN-07 sub-points;
+- the Phase 79 baseline findings;
+- the R72-E23 question;
+- how Phase 81 checks the real-render pin.
+
+The sitting may be prepared while Phase 79 runs. It is committed only after the baseline runs end (Q4, Q6, Q8).
+**Depends on**: Phase 79 (its baseline findings are put to the sitting)
+**Requirements**: CLREC-01, CLDISP-01, CLDISP-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `git diff --quiet 45ea4b20c0 HEAD -- '.planning/phases/6[5-9]*' '.planning/phases/7[0-8]*'` exits 0. The
+     record's read-only check, run as `./.venv/Scripts/python.exe -B`, prints figures equal to the record's
+     (CLREC-01).
+  2. The sitting record holds, for each of the 32 rows, the question, the options in order, the verbatim selection
+     and the relay path. Its check prints `ROWS 32` and `PROBLEMS 0`. No selection is agent-authored, and a partial
+     ruling closes only what it names. OA-SYNTH is confirmed closed (f925311a6a, e904ffacef) (CLDISP-01).
+  3. Every declined row, and every baseline finding ruled "fix", names the later phase where it becomes a FIX with a
+     named test. ROADMAP.md and REQUIREMENTS.md are updated by hand for each. A declined DEMO0-TIMEOUT gets its own
+     inserted phase between 82 and 83 (CLDISP-02).
+**Plans**: TBD
+
+### Phase 81: demo5 Contract Hardening
+**Goal**: The demo5 read model, labels, report, results schema and citations refuse malformed or unbound input with
+a code. Each FIX row is closed with its named test:
+- IN-01, IN-02 with GI-01, IN-03 and IN-04;
+- IN-05 with GI-06;
+- IN-07 (`$id`), GI-02, GI-05 and GI-07(b);
+- CR77-WR-04, CR77-IN-01, CR77-IN-02, CR77-IN-03 and CR77-IN-06.
+
+Rows the developer accepted at Phase 80 drop out; declined demo5 rows join. The real render's pinned bytes stay
+unchanged.
+**Depends on**: Phase 80 (the rulings fix the row set); Phase 79 (no source edit before the baseline)
+**Requirements**: CLD5-01, CLD5-02, CLD5-03, CLD5-04, CLGOV-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Each named test in CLD5-01..03 exists and passes, and each has a load-bearing leg. Where a test is in memory,
+     its disarm leg is in memory too, never on disk (CLD5-01, CLD5-02, CLD5-03).
+  2. `tests/test_demo5_purity.py`, with `CLOSURE_PINS` unchanged, and `tests/test_lint_line_length_regression.py`
+     pass in every plan's verify set (CLD5-04).
+  3. `tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256` passes where the Phase 80
+     sitting ruled: in the last plan's verify set, or first in the Phase 83 suite (CLD5-04).
+  4. `tests/test_run_service_pins.py`, `tests/test_run_service_crash_matrix.py`, `tests/test_ems_v2_output_regen.py`,
+     `tests/test_demo0_component_discovery.py` and `tests/test_suite_shard_partition.py` pass in every plan that
+     adds a module or a test file. CLAUDE.md and `.gitignore` are unchanged (CLGOV-01).
+**Plans**: TBD
+
+### Phase 82: Driver & Run-Service Test Hardening
+**Goal**: The real-render driver fails closed and its exit codes are tested over fixture stores, never the real
+store. The real-render test checks what it claims. The CR72 run-service and governance-test gaps are closed. The FIX
+rows are:
+- CR78-WR-01..05;
+- CR78-IN-01, CR78-IN-02 and CR78-IN-03;
+- CR72-WR-03, CR72-IN-01, CR72-IN-02, CR72-IN-07 and CR72-IN-08.
+
+Rows the developer accepted at Phase 80 drop out. Declined CR72, driver or other rows routed here by CLDISP-02 join.
+**Depends on**: Phase 81
+**Requirements**: CLDRV-01, CLDRV-02, CLRS-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The new `tests/test_demo5_real_render_driver.py` holds the six CLDRV-01 tests, including
+     `test_main_exit_codes_and_fail_closed_order` over exits 0/2/3/4/5/6. The file is assigned to shard-1 with an
+     estimates entry and reads no real store (CLDRV-01).
+  2. `test_the_inputs_are_unchanged_by_the_render` renders between its before-listing and after-listing.
+     `test_each_imported_detector_is_called` passes (CLDRV-02).
+  3. Each CLRS-01 test passes: the `ß`/`SS` row of the overlap-normaliser table, the single-stray allowlist plant,
+     the non-UTF-8 sweep leg, the HEAD-read draft tests with a working-tree-only leg, and
+     `test_no_untracked_module_bypasses_the_fallback`. A `run_service_entry.py` edit is followed by green runs of
+     the crash matrix, `tests/test_run_service_entry_gates.py`, `tests/test_ems_v2_output_regen.py` and
+     `tests/test_run_service_applicability_pin.py` (CLRS-01).
+**Plans**: TBD
+
+### Phase 83: End Suite & Disposition Closure
+**Goal**: After the last fix, the full governed six-shard suite runs once more in the background at a frozen commit,
+and is compared node for node with the Phase 79 baseline. A disposition table accounts for all 65 in-scope rows,
+plus any baseline finding. Each row is FIXED with a commit and named test, ACCEPTED with its Phase 80 ruling, or
+CLOSED with its commit. The milestone is then closed by hand, following the precedent (Q5, Q6).
+**Depends on**: Phase 82 (and any phase inserted for a declined row)
+**Requirements**: CLEND-01, CLEND-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The committed node record and CLASS comparison show 0 unregistered reds. Every red is pre-registered at Phase
+     79, ruled at Phase 80, or ruled by the developer at a blocking checkpoint in this phase. Every test named in
+     CLD5, CLDRV and CLRS shows PASSED (CLEND-01).
+  2. The disposition check, run as `./.venv/Scripts/python.exe -B`, prints `ROWS 65` and `PROBLEMS 0` only when all
+     of these hold (CLEND-02):
+     - the id set equals RESEARCH.md § 3 exactly;
+     - every cited commit resolves;
+     - every named test exists;
+     - every ACCEPTED row's selection appears verbatim in the sitting record.
+  3. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs in the milestone.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -3692,6 +3853,11 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 76. Results Contract -- Schema, Read Model & Labels | v7.0 | 10/10 | Complete | 2026-12-08 |
 | 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 4/4 | Complete | 2026-12-08 |
 | 78. The One Real Render | v7.0 | 3/3 | Complete | 2026-12-08 |
+| 79. Baseline Suite & Shard Measurement | v7.1 | 0/TBD | Not started | - |
+| 80. Disposition Sitting & Record-Only Retirement | v7.1 | 0/TBD | Not started | - |
+| 81. demo5 Contract Hardening | v7.1 | 0/TBD | Not started | - |
+| 82. Driver & Run-Service Test Hardening | v7.1 | 0/TBD | Not started | - |
+| 83. End Suite & Disposition Closure | v7.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

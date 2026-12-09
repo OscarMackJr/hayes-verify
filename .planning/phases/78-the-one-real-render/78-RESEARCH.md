@@ -382,16 +382,16 @@ Not a rename/refactor/migration phase. Omitted.
 
 All other claims in this document were measured or read this session.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Shard-1 vs a lighter shard.**
    - What we know: shard-1 is 2992.53 s of 3600 s; the new file is seconds.
    - What's unclear: whether the developer prefers it with the other `demo5` tests.
-   - Recommendation: shard-1, after `test_demo5_read_model.py` (alphabetical, grouped with demo5); agent pick, P4.
+   - Recommendation: shard-1, after `test_demo5_read_model.py` (alphabetical, grouped with demo5); agent pick, P4. RESOLVED: adopted as AP78-06 (78-01-PLAN.md): shard-1, between `test_demo5_read_model.py` and `test_demo5_report.py`.
 2. **Where the membership helper lives.**
    - What we know: the driver can import from `tests/`, but a `tests/` helper must not import the driver (circular/awkward) and tests cannot `import scripts`.
-   - Recommendation: define it in the driver (`runpy`-loaded by the test), with its load-bearing test in `tests/test_demo5_real_render.py`.
-3. **`claim_mismatches` as an extra defence.** Running it is harmless (needs `store_map` that `support.store_records` already provides) but must never be recorded as assurance. Recommendation: run it, assert `[]`, and do not list it among the record's evidential checks.
+   - Recommendation: define it in the driver (`runpy`-loaded by the test), with its load-bearing test in `tests/test_demo5_real_render.py`. RESOLVED: adopted in 78-01 Task 1/2 (helper defined in the driver; in-memory load-bearing test).
+3. **`claim_mismatches` as an extra defence.** Running it is harmless (needs `store_map` that `support.store_records` already provides) but must never be recorded as assurance. Recommendation: run it, assert `[]`, and do not list it among the record's evidential checks. RESOLVED (recommendation not adopted): AP78-03 (78-01-PLAN.md), the checker is not run at all, so it cannot be cited as proof (CR77-WR-01); D77-03 rests on `render_report`'s render-time refusal.
 
 ## Environment Availability
 

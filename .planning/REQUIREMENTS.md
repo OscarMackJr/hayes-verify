@@ -77,7 +77,7 @@ Phase 80 sitting leaves its FIX requirement. A row the developer declines become
 
 ### CLREC — Record-only retirement (Phase 80)
 
-- [ ] **CLREC-01**: one record, for example `.planning/v7.1-RECORD-DEBT-RULINGS.md`, retires the Q4 record-only debt.
+- [x] **CLREC-01**: one record, for example `.planning/v7.1-RECORD-DEBT-RULINGS.md`, retires the Q4 record-only debt.
   It states each item with the measured extent from RESEARCH.md § 4, re-measured at the commit that writes it:
   - **META-66**: 57 v6.6 SUMMARYs; 43 with no key, 7 with `requirements-completed: []`, 7 with a non-empty key.
   - **AUD67-3 (META-67)**: 31 v6.7 SUMMARYs; 21 / 2 / 8.
@@ -104,7 +104,7 @@ Phase 80 sitting leaves its FIX requirement. A row the developer declines become
 
 ### CLDISP — Disposition sitting (Phase 80)
 
-- [ ] **CLDISP-01**: at a blocking `checkpoint:human-verify`, the developer rules on every row RESEARCH.md proposes as
+- [x] **CLDISP-01**: at a blocking `checkpoint:human-verify`, the developer rules on every row RESEARCH.md proposes as
   ACCEPT-BY-RULING. There are 32 rows:
   - the 10 CLREC-01 items;
   - IN-06, GI-04, DEMO0-TIMEOUT, CR77-IN-04, CR77-IN-05, CR77-IN-07 and CR78-IN-04;
@@ -128,7 +128,7 @@ Phase 80 sitting leaves its FIX requirement. A row the developer declines become
   Enforced by the checkpoint itself and by a read-only check committed with the record, for example
   `.planning/v7.1-DISPOSITION-CHECK.py.txt`. Run as `./.venv/Scripts/python.exe -B`, it prints `ROWS 32` and
   `PROBLEMS 0` only when each of the 32 ids carries a verbatim selection line. [Q6, Q8; CLAUDE.md human checkpoints]
-- [ ] **CLDISP-02**: the sitting record names a later phase for each row the developer declines to accept, and for
+- [x] **CLDISP-02**: the sitting record names a later phase for each row the developer declines to accept, and for
   each baseline finding ruled "fix". There it becomes a FIX with a named test:
   - demo5 rows join Phase 81;
   - driver, run-service and governance-test rows join Phase 82;
@@ -310,9 +310,9 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 |---|---|---|
 | CLBASE-01 | Phase 79 | Complete |
 | CLBASE-02 | Phase 79 | Complete |
-| CLREC-01 | Phase 80 | Pending |
-| CLDISP-01 | Phase 80 | Pending |
-| CLDISP-02 | Phase 80 | Pending |
+| CLREC-01 | Phase 80 | Complete |
+| CLDISP-01 | Phase 80 | Complete |
+| CLDISP-02 | Phase 80 | Complete |
 | CLD5-01 | Phase 81 | Pending |
 | CLD5-02 | Phase 81 | Pending |
 | CLD5-03 | Phase 81 | Pending |

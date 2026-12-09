@@ -598,7 +598,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 79: Baseline Suite & Shard Measurement** - The full six-shard suite runs in the background at a frozen
   commit before any source or test edit, with its reds pre-registered. The per-shard seconds are recorded, and the
   reshard rule applies if any shard reaches 3600 s (CLBASE-01, CLBASE-02)
-- [ ] **Phase 80: Disposition Sitting & Record-Only Retirement** - One record retires the Q4 record-only debt with its
+- [x] **Phase 80: Disposition Sitting & Record-Only Retirement** - One record retires the Q4 record-only debt with its
   measured extents. The developer rules on every proposed acceptance at a blocking checkpoint, and each declined row
   is routed to a later phase as a FIX (CLREC-01, CLDISP-01, CLDISP-02)
 - [ ] **Phase 81: demo5 Contract Hardening** - The read model, labels, report, schema and citations refuse malformed
@@ -3703,9 +3703,9 @@ The sitting may be prepared while Phase 79 runs. It is committed only after the 
 **Plans**: 3 plans
 
 Plans:
-- [ ] 80-01-PLAN.md -- HEAD re-measure of the 32 rows and extra asks, 80-SITTING-PACKET.md, debt record draft, debt and sitting .py.txt checks with self-tests and answered-form rehearsal, committed alone before the sitting (CLREC-01, CLDISP-01, CLDISP-02; D80-07/08/10/11)
-- [ ] 80-02-PLAN.md -- orchestrator-only blocking sitting: 40 questions via AskUserQuestion, never auto-approved, rulings in scratch then committed alone (CLDISP-01; D80-01..06; R80-P1/P2)
-- [ ] 80-03-PLAN.md -- debt record re-measured at its own commit, sitting record and both checks run, declined rows and fix findings routed into ROADMAP/REQUIREMENTS by hand at an orchestrator checkpoint (CLREC-01, CLDISP-01, CLDISP-02; D80-07/12)
+- [x] 80-01-PLAN.md -- HEAD re-measure of the 32 rows and extra asks, 80-SITTING-PACKET.md, debt record draft, debt and sitting .py.txt checks with self-tests and answered-form rehearsal, committed alone before the sitting (CLREC-01, CLDISP-01, CLDISP-02; D80-07/08/10/11)
+- [x] 80-02-PLAN.md -- orchestrator-only blocking sitting: 40 questions via AskUserQuestion, never auto-approved, rulings in scratch then committed alone (CLDISP-01; D80-01..06; R80-P1/P2)
+- [x] 80-03-PLAN.md -- debt record re-measured at its own commit, sitting record and both checks run, declined rows and fix findings routed into ROADMAP/REQUIREMENTS by hand at an orchestrator checkpoint (CLREC-01, CLDISP-01, CLDISP-02; D80-07/12)
 
 ### Phase 81: demo5 Contract Hardening
 **Goal**: The demo5 read model, labels, report, results schema and citations refuse malformed or unbound input with
@@ -3872,7 +3872,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 4/4 | Complete | 2026-12-08 |
 | 78. The One Real Render | v7.0 | 3/3 | Complete | 2026-12-08 |
 | 79. Baseline Suite & Shard Measurement | v7.1 | 3/3 | Complete | 2026-12-09 |
-| 80. Disposition Sitting & Record-Only Retirement | v7.1 | 0/TBD | Not started | - |
+| 80. Disposition Sitting & Record-Only Retirement | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 81. demo5 Contract Hardening | v7.1 | 0/TBD | Not started | - |
 | 82. Driver & Run-Service Test Hardening | v7.1 | 0/TBD | Not started | - |
 | 83. End Suite & Disposition Closure | v7.1 | 0/TBD | Not started | - |

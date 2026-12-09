@@ -43,6 +43,11 @@
       "summary_line": "18 passed in 1.96s"
     },
     {
+      "path": "tests/test_demo5_report_hygiene.py",
+      "seconds": 5.69,
+      "summary_line": "11 passed in 5.69s"
+    },
+    {
       "path": "tests/test_demo5_report_trace.py",
       "seconds": 1.95,
       "summary_line": "7 passed in 1.95s"

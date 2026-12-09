@@ -18,12 +18,17 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import json
 import re
+import typing
+from collections.abc import Sequence
 from pathlib import Path
 from typing import NamedTuple
 
 import demo5_run_fixtures as runs
+from test_aa4_launcher_purity import _KEY_MATERIAL_PATTERNS
+from test_aa4_suite_credential_sweep import FINE_GRAINED_PATTERN, PEM_PATTERN, TOKEN_PATTERN
 
 import hayes_verify.run_service_store as store
 from hayes_verify import demo5_citations as citations
@@ -187,3 +192,98 @@ def section(text: str, heading: str) -> list[str]:
             break
         body.append(line)
     return body
+
+
+# ---------------------------------------------------------------------------------------------
+# D5RED-01: the redaction detector (Phase 77, plan 04)
+# ---------------------------------------------------------------------------------------------
+
+# The token class: the locked six substrings (imported above, never retyped) plus the three
+# shape-tightened regexes of the credential sweep, which also cover gho_, ghu_ and ghr_.
+_TOKEN_REGEXES: typing.Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
+    ("TOKEN_PATTERN", TOKEN_PATTERN),
+    ("FINE_GRAINED_PATTERN", FINE_GRAINED_PATTERN),
+    ("PEM_PATTERN", PEM_PATTERN),
+)
+
+# The absolute-path class. The look-behinds keep a URL, a `#/pointer` and a `derive:x/y` clean.
+ABSOLUTE_PATH_PATTERNS: typing.Final[tuple[tuple[str, re.Pattern[str]], ...]] = (
+    ("drive letter", re.compile(r"(?i)(?<![a-z0-9])[a-z]:[\\/]")),
+    ("double backslash", re.compile(r"\\\\")),
+    ("file scheme", re.compile(r"(?i)\bfile:")),
+    ("posix root", re.compile(r"(?<![\w#:/.~-])/[A-Za-z0-9._~-]+/")),
+    ("home tilde", re.compile(r"~/")),
+)
+
+
+def _root_forms(root: Path) -> tuple[str, ...]:
+    native = str(root)
+    return (native, root.as_posix(), json.dumps(native)[1:-1])
+
+
+def redaction_problems(text: str, *, store_roots: Sequence[Path]) -> list[str]:
+    """A token shape, any form of any full store root, or an absolute-path shape in `text`.
+
+    Each problem names its class and pattern, never the matched text."""
+    problems: list[str] = []
+    for n, substring in enumerate(_KEY_MATERIAL_PATTERNS):
+        if substring in text:
+            problems.append(f"token shape: key material {n}")
+    for name, pattern in _TOKEN_REGEXES:
+        if pattern.search(text):
+            problems.append(f"token shape: {name}")
+    lowered = text.lower()
+    forms = {form.lower() for root in store_roots for form in _root_forms(Path(root))}
+    if any(form and form in lowered for form in forms):
+        problems.append("store root")
+    for name, pattern in ABSOLUTE_PATH_PATTERNS:
+        if pattern.search(text):
+            problems.append(f"absolute path: {name}")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
+# D76-14 / scope: the report-module source sweep (a sibling of store_read_problems)
+# ---------------------------------------------------------------------------------------------
+
+_PLANNING_NAME: typing.Final[str] = "." + "planning"
+_V67_RUN_NAME: typing.Final[str] = "v67" + "-run"
+_IMPORT_FRAGMENTS: typing.Final[tuple[str, ...]] = ("run_service_", "demo0_")
+_FILE_CALLS: typing.Final[frozenset[str]] = frozenset(
+    {"read_bytes", "read_text", "open", "Path", "write_bytes", "write_text"}
+)
+
+
+def report_source_problems(source: str) -> list[str]:
+    """A planning-directory or v6.7 run-directory string, a run_service_ or demo0_ import, or a
+    file read or write call, in `source`."""
+    problems: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if _PLANNING_NAME in node.value:
+                problems.append(f"planning string at line {node.lineno}")
+            if _V67_RUN_NAME in node.value:
+                problems.append(f"v67 run directory at line {node.lineno}")
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [node.module or ""] + [alias.name for alias in node.names]
+        else:
+            names = []
+        problems.extend(
+            f"forbidden import {name} at line {node.lineno}"  # type: ignore[attr-defined]
+            for name in names
+            if any(fragment in name for fragment in _IMPORT_FRAGMENTS)
+        )
+        if isinstance(node, ast.Call):
+            func = node.func
+            called = (
+                func.attr
+                if isinstance(func, ast.Attribute)
+                else func.id
+                if isinstance(func, ast.Name)
+                else None
+            )
+            if called in _FILE_CALLS:
+                problems.append(f"file call {called} at line {node.lineno}")
+    return problems

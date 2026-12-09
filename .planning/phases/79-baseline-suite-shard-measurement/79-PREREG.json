@@ -1,0 +1,268 @@
+{
+  "base_commit": "45ea4b20c0383f8d2ce9834b74dbf44a516d7906",
+  "ceiling_seconds": 3600,
+  "expected_absent": [
+    {
+      "node": "tests/test_run_service_entry_gates.py::test_the_entry_catches_exception_once_and_never_base_exception",
+      "renamed_to": "tests/test_run_service_entry_gates.py::test_the_entry_has_five_exception_handlers_and_no_base_or_bare_handler",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    },
+    {
+      "node": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_absent_or_verbatim",
+      "renamed_to": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_present_and_verbatim",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    },
+    {
+      "node": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_absent_or_verbatim",
+      "renamed_to": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_present_and_verbatim",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    }
+  ],
+  "expected_pass": [
+    {
+      "id": "R66-C07",
+      "node": "tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set",
+      "shard": "shard-5",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C08",
+      "node": "tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set",
+      "shard": "shard-5",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "OA-D7810",
+      "node": "tests/test_demo5_real_render.py::test_the_inputs_are_unchanged_by_the_render",
+      "shard": "shard-1",
+      "source": "tests/test_demo5_real_render.py"
+    },
+    {
+      "id": "OA-D7810",
+      "node": "tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256",
+      "shard": "shard-1",
+      "source": "tests/test_demo5_real_render.py"
+    },
+    {
+      "id": "OA-D7810",
+      "node": "tests/test_demo5_real_render.py::test_two_real_renders_are_byte_identical_and_every_check_is_clean",
+      "shard": "shard-1",
+      "source": "tests/test_demo5_real_render.py"
+    },
+    {
+      "id": "GONE72-TARGET",
+      "node": "tests/test_run_service_entry_gates.py::test_the_entry_has_five_exception_handlers_and_no_base_or_bare_handler",
+      "shard": "shard-6",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md"
+    },
+    {
+      "id": "GONE72-TARGET",
+      "node": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_present_and_verbatim",
+      "shard": "shard-6",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md"
+    },
+    {
+      "id": "GONE72-TARGET",
+      "node": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_present_and_verbatim",
+      "shard": "shard-6",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md"
+    }
+  ],
+  "expected_red": [
+    {
+      "id": "R66-C01",
+      "node": "tests/test_demo0_source_classifier.py::test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible",
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C02",
+      "node": "tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected",
+      "shard": "shard-2",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C03",
+      "node": "tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value",
+      "shard": "shard-2",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C04",
+      "node": "tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C05",
+      "node": "tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces",
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C06",
+      "node": "tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify",
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C09",
+      "node": "tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C10",
+      "node": "tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C11",
+      "node": "tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C12",
+      "node": "tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build",
+      "shard": "shard-5",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R71-E1",
+      "node": "tests/test_v62_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs",
+      "shard": "shard-3",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    }
+  ],
+  "expected_red_timeout_only": [
+    {
+      "id": "DEMO0-TIMEOUT",
+      "node": "tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected",
+      "shard": "shard-3",
+      "signature": "subprocess.TimeoutExpired",
+      "source": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md"
+    },
+    {
+      "id": "DEMO0-TIMEOUT",
+      "node": "tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist",
+      "shard": "shard-3",
+      "signature": "subprocess.TimeoutExpired",
+      "source": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md"
+    }
+  ],
+  "known_skips": [
+    "tests/test_demo1a_run_entrypoint.py::test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed"
+  ],
+  "manifest_at_freeze": {
+    "collected": [
+      303,
+      1534,
+      1667,
+      1498,
+      1311,
+      3646
+    ],
+    "measured": true,
+    "seconds": [
+      2992.53,
+      3296.49,
+      3074.73,
+      3586.83,
+      3241.42,
+      3347.65
+    ]
+  },
+  "phase": "79",
+  "plan_base": "57697703633c250b94e771363f7a1a401b5e3466",
+  "predictions": [
+    "union_problems and measure-record require the failed set to equal V61_EXPECTED_FAILED_IDS (13 ids) or V62_EXPECTED_FAILED_IDS (9 ids; no DEMO0-TIMEOUT id, neither R66-C01 nor R71-E1; R79-01a)",
+    "with the 72-10 red profile, union-check prints 'failed set differs:' and measure-record prints 'REFUSED union check: ...'; 79-03 runs the verbatim call as evidence, then the bound call (R79-01 \"Rebind in memory (Recommended)\")",
+    "the frozen manifest tests/suite_shards.json reads measured: true, as the developer ruled in R79-02 (\"Accept, record it (Recommended)\", 79-PLANNING-RULINGS.md); the procedure's Freeze bullet expects measured: false, and R79-02 governs here"
+  ],
+  "record_kind": "V71_P79_PREREGISTRATION",
+  "reference_72": {
+    "frozen": "2e1403d439af5d4dc82812352297ebc5315ef429",
+    "seconds": [
+      569.59,
+      1324.08,
+      4242.12,
+      2327.89,
+      1662.01,
+      3347.65
+    ]
+  },
+  "rulings": [
+    {
+      "id": "R79-01",
+      "selection": "Rebind in memory (Recommended)",
+      "source": ".planning/phases/79-baseline-suite-shard-measurement/79-PLANNING-RULINGS.md"
+    },
+    {
+      "id": "R79-02",
+      "selection": "Accept, record it (Recommended)",
+      "source": ".planning/phases/79-baseline-suite-shard-measurement/79-PLANNING-RULINGS.md"
+    },
+    {
+      "id": "R79-01a",
+      "selection": "Stands as ruled (Recommended)",
+      "source": ".planning/phases/79-baseline-suite-shard-measurement/79-PLANNING-RULINGS.md"
+    }
+  ],
+  "run_order": [
+    "shard-1",
+    "shard-2",
+    "shard-3",
+    "shard-4",
+    "shard-5",
+    "shard-6"
+  ],
+  "schema_version": 1,
+  "sources": [
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md",
+      "sha256": "67516e92c674f18cb955903dae764f3cb8cd688b57cfc8abfafe39ea6c86460c"
+    },
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-CLASSIFY.py.txt",
+      "sha256": "834ba5147231f48524dff6d7964633f2b9da3632f77bba6d098e247e0b95ac24"
+    },
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt",
+      "sha256": "2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444"
+    },
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-FINAL.txt",
+      "sha256": "04d7250391248a92bd7ce3c6b2a540d5130c75323d850ed297eac8a04d2d0d56"
+    },
+    {
+      "path": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md",
+      "sha256": "6a982c5bc25c2d6a60dcd9cb7f174dd4af0dca999395e4d63b8bd9764eb44469"
+    },
+    {
+      "path": ".planning/phases/79-baseline-suite-shard-measurement/79-PLANNING-RULINGS.md",
+      "sha256": "228c6114257cad9276e1893549e3fcb3bb2fe71cd6d331a4b1ac58a067710a61"
+    },
+    {
+      "path": ".planning/v6.6-RULED-REDS.json",
+      "sha256": "b4012ba0e3de83a16fed17aeffd8063ba529443dff63fbbd2b52eae4f945ffc1"
+    },
+    {
+      "path": "tests/suite_shards.json",
+      "sha256": "724a88ce3eca84022f84b575cc0ca9158cd25778d23239319dfd50f2ec5a678d"
+    }
+  ],
+  "store_paths": [
+    "C:/temp/v67-run/store",
+    "C:/temp/v67-run/retained-parent/retained-riskmvp-42aa362c",
+    "C:/temp/v70-render"
+  ],
+  "watch": [
+    {
+      "history": "72-10 first shard-3 run TimeoutExpired, PASSED on re-run (72-COMPARE.md)",
+      "node": "tests/test_ems_v2_pin_copy.py::test_the_copy_and_pin_record_were_added_after_the_verify_record_and_its_test",
+      "shard": "shard-3"
+    }
+  ]
+}

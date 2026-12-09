@@ -569,7 +569,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
   summary, category sections, control detail, evidence trace and limitations from the read model. Every printed
   value re-resolves to its source, nothing sensitive is printed, and two renders are byte-identical (D5RPT-01,
   D5TRACE-01, D5TRACE-02, D5LIM-01, D5RED-01, D5DET-01)
-- [ ] **Phase 78: The One Real Render** - The v6.7 store and retained set are rendered once, read-only, outside the
+- [x] **Phase 78: The One Real Render** - The v6.7 store and retained set are rendered once, read-only, outside the
   repository. A written record cites the render's and the inputs' sha256 (D5REAL-01)
 
 ## Phase Details
@@ -3600,9 +3600,9 @@ repository. A written record cites the render's sha256 and the input digests (Q2
      and matches that sha256 when the store is present.
   3. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
 **Plans**: 3 plans, waves 1-3 in sequence (planned 2026-12-08, 83560c80f2; agent picks AP78-01..09; plan-checker round 1 2 blockers/5 warnings, round 2 1 blocker/4 warnings, all fixed as agent picks; round 3 PASS; 40 threat rows audited every-row, 0 problems)
-- [ ] 78-01-PLAN.md -- driver scripts/demo5_real_render.py (imported detectors, membership/re-verification/figure checks, write-once bytes) + tests/test_demo5_real_render.py 12 fixture/in-memory tests + shard-1 and estimates entries (D5REAL-01)
-- [ ] 78-02-PLAN.md -- the one real render to C:/temp/v70-render/ with before/after porcelain and listings; D78-06 blocking STOP; 78-RENDER-RECORD.md (hashes and counts only); EXPECTED_RENDER_SHA256 pin + 5 skip-when-absent store/record legs (D5REAL-01)
-- [ ] 78-03-PLAN.md -- close CR77-WR-01/02/03 and VER77-W-1 on .planning/v7.0-CLEANUP-LIST.md; governance set without the render test (D78-10); SC1-SC3 map (D5REAL-01)
+- [x] 78-01-PLAN.md -- driver scripts/demo5_real_render.py (imported detectors, membership/re-verification/figure checks, write-once bytes) + tests/test_demo5_real_render.py 12 fixture/in-memory tests + shard-1 and estimates entries (D5REAL-01)
+- [x] 78-02-PLAN.md -- the one real render to C:/temp/v70-render/ with before/after porcelain and listings; D78-06 blocking STOP; 78-RENDER-RECORD.md (hashes and counts only); EXPECTED_RENDER_SHA256 pin + 5 skip-when-absent store/record legs (D5REAL-01)
+- [x] 78-03-PLAN.md -- close CR77-WR-01/02/03 and VER77-W-1 on .planning/v7.0-CLEANUP-LIST.md; governance set without the render test (D78-10); SC1-SC3 map (D5REAL-01)
 
 ## Progress
 
@@ -3691,7 +3691,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 75. Disclosure & Semantics Gate | v7.0 | 4/4 | Complete | 2026-12-07 |
 | 76. Results Contract -- Schema, Read Model & Labels | v7.0 | 10/10 | Complete | 2026-12-08 |
 | 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 4/4 | Complete | 2026-12-08 |
-| 78. The One Real Render | v7.0 | 0/TBD | Not started | - |
+| 78. The One Real Render | v7.0 | 3/3 | Complete | 2026-12-08 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

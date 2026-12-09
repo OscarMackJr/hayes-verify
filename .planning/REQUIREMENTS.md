@@ -122,7 +122,7 @@ creates its check (CLAUDE.md threat-model rule).
 
 ### D5REAL — The one real render
 
-- [ ] **D5REAL-01**: one read-only render of the v6.7 store and retained set is written outside the repository. A
+- [x] **D5REAL-01**: one read-only render of the v6.7 store and retained set is written outside the repository. A
   written record in the last phase cites the render's sha256 and the input digests. Its checks:
   - the git porcelain count is equal before and after;
   - no file under the store or the retained set changes (sha256 listing compared before and after);
@@ -173,7 +173,7 @@ creates its check (CLAUDE.md threat-model rule).
 | D5LIM-01 | Phase 77 | Complete |
 | D5RED-01 | Phase 77 | Complete |
 | D5DET-01 | Phase 77 | Complete |
-| D5REAL-01 | Phase 78 | Pending |
+| D5REAL-01 | Phase 78 | Complete |
 
 ---
 *Requirements defined: 2026-12-06 under the v7.0 start rulings Q1-Q10. The wording is the orchestrator's. It was

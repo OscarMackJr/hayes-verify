@@ -1,0 +1,435 @@
+# v7.1-RECORD-DEBT-CHECK (DEBTCHECK) -- plan 80-01 Task 1 (CLREC-01, D80-07, D80-08): the
+# read-only check of the v7.1 record-only debt retirement record. Agent-written by the executor
+# of plan 80-01 and committed with the sitting packet, before the Phase 80 sitting, so it cannot
+# be tuned to the answers. It rules on nothing: an item is retired only by the developer's
+# rulings R80-01..R80-10 in the Phase 80 sitting record, which the debt record cites by id.
+#
+# It measures the extents of the ten record-only items (Q4: no cited file is edited) from the
+# phase 65-78 SUMMARY, VALIDATION and VERIFICATION files, the v6.7 dispatch check and git.
+# Standard library only.
+#
+# Usage (never a bare interpreter, T-1-28):
+#   ./.venv/Scripts/python.exe -B <this file> --measure
+#   ./.venv/Scripts/python.exe -B <this file> --check-record <record.md> --sitting <sitting.md>
+#   ./.venv/Scripts/python.exe -B <this file> --self-test
+#
+# Exit codes: 0 for `PROBLEMS 0`, a clean measure or a full self-test; 1 otherwise;
+# 2 for a usage or interpreter refusal (`REFUSED interpreter` outside the repository's .venv).
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE = "45ea4b20c0383f8d2ce9834b74dbf44a516d7906"
+DISPATCH = ".planning/v6.7-DISPATCH-CHECK.py.txt"
+DISPATCH_SHA256 = "f2b7de2505e4c95e71025ffc07af0509b820376672b5f829490eb8d2eb7205ae"
+PHASE_SPECS = (".planning/phases/6[5-9]*", ".planning/phases/7[0-8]*")
+V66 = ("65", "65.1", "66", "67", "68", "69")
+V67 = ("70", "71", "72", "73", "74", "74.1")
+V70 = ("75", "76", "77", "78")
+PHASES = V66 + V67 + V70
+EVIDENCE_67_6 = (("74", "698f3c5441"),)
+EVIDENCE_70_4 = (("75", "2e09c94b37"), ("76", "81b9e312c5"), ("77", "a05498dffd"),
+                 ("78", "96e20f5f7d"))
+SCRIPT_71_09 = "71-09-disposition.py"
+ITEMS = ("META-66", "AUD67-3", "AUD70-1", "NYQ-66", "AUD67-4", "AUD70-2", "AUD67-6",
+         "AUD70-4", "AUD67-1", "AUD67-5")
+RETIRED = "RETIRED"
+OPEN = "OPEN -- FIX in Phase 82 (CLREC-02)"
+SEL_PREFIX = "**Selection (verbatim):** "
+SUMMARY_RE = re.compile(r"^\d+(\.\d+)?-\d+-SUMMARY\.md$")
+KEY_RE = re.compile(r"^requirements(?:[-_]completed)?:")
+SUBIDS = ("D.figure", "D.figure_missing", "D.item", "D.ruling", "D.state", "D.phases_diff",
+          "D.dispatch", "D.bytes")
+
+
+def sha_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def interpreter_refusal(exe: str) -> str | None:
+    venv = (ROOT / ".venv").resolve()
+    p = Path(exe).resolve()
+    if p == venv or venv in p.parents:
+        return None
+    return "REFUSED interpreter " + str(p)
+
+
+def git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True,
+                          check=False)
+
+
+# ---------------------------------------------------------------- pure classifiers
+def frontmatter(text: str) -> list[str]:
+    lines = text.replace("\r", "").split("\n")
+    marks = [k for k, x in enumerate(lines) if x == "---"]
+    if len(marks) < 2:
+        return []
+    return lines[marks[0] + 1:marks[1]]
+
+
+def bucket(text: str) -> str:
+    fm = frontmatter(text)
+    for k, x in enumerate(fm):
+        if KEY_RE.match(x):
+            v = x.split(":", 1)[1].split("#", 1)[0].strip()
+            if v == "[]":
+                return "EMPTY"
+            if v == "":
+                nxt = fm[k + 1] if k + 1 < len(fm) else ""
+                return "NONEMPTY" if re.match(r"^\s+- ", nxt) else "EMPTY"
+            return "NONEMPTY"
+    return "NOKEY"
+
+
+def fm_value(fm: list[str], key: str) -> str:
+    for x in fm:
+        if x.startswith(key + ":"):
+            return x.split(":", 1)[1].split("#", 1)[0].strip().strip("'\"")
+    return "-"
+
+
+def dispatch_figure(sha: str, stdout: str) -> tuple[str | None, list[str]]:
+    if sha != DISPATCH_SHA256:
+        return None, [f"D.dispatch {DISPATCH} sha256 {sha} != {DISPATCH_SHA256}"]
+    lines = [x for x in stdout.replace("\r", "").split("\n") if x.strip()]
+    tail = lines[-2:]
+    if (len(tail) != 2 or not re.fullmatch(r"PLANS \d+", tail[0])
+            or not re.fullmatch(r"PROBLEMS \d+", tail[1])):
+        return None, ["D.dispatch output lacks its PLANS and PROBLEMS lines"]
+    return "FIGURE AUD67-1 " + tail[0] + " " + tail[1], []
+
+
+# ---------------------------------------------------------------- --measure
+def phase_dir(p: str) -> Path | None:
+    hits = sorted(d for d in (ROOT / ".planning/phases").glob(p + "-*") if d.is_dir())
+    return hits[0] if len(hits) == 1 else None
+
+
+def summary_line(tag: str, phases: tuple[str, ...]) -> str:
+    c = {"NOKEY": 0, "EMPTY": 0, "NONEMPTY": 0}
+    n = 0
+    for p in phases:
+        d = phase_dir(p)
+        if d is None:
+            continue
+        for f in sorted(d.iterdir()):
+            if f.is_file() and SUMMARY_RE.match(f.name):
+                n += 1
+                c[bucket(f.read_bytes().decode("utf-8", "replace"))] += 1
+    return (f"FIGURE {tag} SUMMARIES {n} NOKEY {c['NOKEY']} EMPTY {c['EMPTY']}"
+            f" NONEMPTY {c['NONEMPTY']}")
+
+
+def phase_file(p: str, suffix: str) -> Path | None:
+    d = phase_dir(p)
+    if d is None:
+        return None
+    f = d / f"{p}-{suffix}.md"
+    return f if f.is_file() else None
+
+
+def measure() -> tuple[list[str], list[str], int]:
+    out: list[str] = []
+    probs: list[str] = []
+    out.append(summary_line("META-66", V66))
+    out.append(summary_line("AUD67-3", V67))
+    out.append(summary_line("AUD70-1", V70))
+    tot = {"MISSING": 0, "DRAFT": 0, "PLANNED": 0, "COMPLIANT": 0}
+    for p in PHASES:
+        f = phase_file(p, "VALIDATION")
+        if f is None:
+            tot["MISSING"] += 1
+            out.append(f"FIGURE NYQ {p} missing")
+            continue
+        fm = frontmatter(f.read_text(encoding="utf-8"))
+        st = fm_value(fm, "status")
+        ny = fm_value(fm, "nyquist_compliant")
+        w0 = fm_value(fm, "wave_0_complete")
+        if st.upper() in tot:
+            tot[st.upper()] += 1
+        if st == "complete" and ny == "true" and w0 == "true":
+            tot["COMPLIANT"] += 1
+        out.append(f"FIGURE NYQ {p} {st}/{ny}/{w0}")
+    out.append("FIGURE NYQ TOTAL " + " ".join(f"{k} {v}" for k, v in tot.items()))
+    zero: list[str] = []
+    for p in PHASES:
+        f = phase_file(p, "VERIFICATION")
+        if f is None:
+            out.append(f"FIGURE VERIFIED {p} missing")
+            continue
+        inst = fm_value(frontmatter(f.read_text(encoding="utf-8")), "verified")
+        z = "ZERO" if inst.endswith("T00:00:00Z") else "SET"
+        if z == "ZERO" and p in V66:
+            zero.append(p)
+        out.append(f"FIGURE VERIFIED {p} {inst} {z}")
+    for tag, pairs in (("AUD67-6", EVIDENCE_67_6), ("AUD70-4", EVIDENCE_70_4)):
+        for p, sha in pairs:
+            ci = git("log", "-1", "--format=%cI", sha).stdout.strip()
+            out.append(f"FIGURE {tag} PHASE {p} EVIDENCE {sha} {ci}")
+    out.append("FIGURE V66-ZERO " + " ".join(zero))
+    raw = (ROOT / DISPATCH).read_bytes()
+    if sha_bytes(raw) == DISPATCH_SHA256:
+        r = subprocess.run([sys.executable, "-B", DISPATCH], cwd=ROOT, capture_output=True,
+                           text=True, check=False)
+        line, dp = dispatch_figure(sha_bytes(raw), r.stdout)
+    else:
+        line, dp = dispatch_figure(sha_bytes(raw), "")
+    probs += dp
+    if line:
+        out.append(line)
+    tracked = sum(1 for x in git("ls-files").stdout.split("\n")
+                  if x.rsplit("/", 1)[-1] == SCRIPT_71_09)
+    untracked = sum(1 for x in git("ls-files", "--others", "--exclude-standard").stdout.split("\n")
+                    if x.rsplit("/", 1)[-1] == SCRIPT_71_09)
+    v71 = phase_file("71", "VERIFICATION")
+    rec = 0 if v71 is None else sum(
+        1 for x in v71.read_text(encoding="utf-8").replace("\r", "").split("\n")
+        if "PROBLEMS 1" in x)
+    out.append(f"FIGURE AUD67-5 SCRIPT_TRACKED {tracked} SCRIPT_UNTRACKED {untracked}"
+               f" RECORDED_PROBLEMS_LINES {rec}")
+    pd = git("diff", "--quiet", BASE, "HEAD", "--", *PHASE_SPECS).returncode
+    out.append(f"FIGURE PHASES_DIFF_EXIT {pd}")
+    return out, probs, pd
+
+
+# ---------------------------------------------------------------- --check-record (pure)
+def fig_key(line: str) -> str:
+    t = line.split()
+    if len(t) > 2 and t[1] in ("NYQ", "VERIFIED"):
+        return " ".join(t[:3])
+    if len(t) > 3 and t[1] in ("AUD67-6", "AUD70-4"):
+        return " ".join(t[:4])
+    return " ".join(t[:2])
+
+
+def sitting_rulings(sitting: str) -> dict[str, list[list[str]]]:
+    """R80-NN -> its sections (base and follow-ups, in order), each a list of lines."""
+    lines = sitting.replace("\r", "").split("\n")
+    heads = [k for k, x in enumerate(lines) if re.match(r"^## R80-\d\d[a-z]? -- ", x)]
+    out: dict[str, list[list[str]]] = {}
+    for n, k in enumerate(heads):
+        end = heads[n + 1] if n + 1 < len(heads) else len(lines)
+        rid = re.match(r"^## (R80-\d\d)", lines[k]).group(1)
+        out.setdefault(rid, []).append(lines[k:end])
+    return out
+
+
+def compare(raw: bytes, sitting: str, measured: list[str], phases_diff: int,
+            dispatch_probs: list[str]) -> tuple[list[tuple[str, str]], int]:
+    probs: list[tuple[str, str]] = []
+    if b"\r" in raw:
+        probs.append(("D.bytes", "record holds CR"))
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        probs.append(("D.bytes", "record is not valid UTF-8"))
+        text = raw.decode("utf-8", "replace")
+    lines = text.replace("\r", "").split("\n")
+    rec_figs = [x for x in lines if x.startswith("FIGURE ")]
+    by_key: dict[str, list[str]] = {}
+    for x in rec_figs:
+        by_key.setdefault(fig_key(x), []).append(x)
+    mkeys = {fig_key(m) for m in measured}
+    for m in measured:
+        got = by_key.get(fig_key(m), [])
+        if not got:
+            probs.append(("D.figure_missing", f"no record line for: {m}"))
+        elif got[0] != m:
+            probs.append(("D.figure", f"record '{got[0]}' != measured '{m}'"))
+        if len(got) > 1:
+            probs.append(("D.figure_missing", f"extra record line for {fig_key(m)}"))
+    for k in by_key:
+        if k not in mkeys:
+            probs.append(("D.figure_missing", f"record line with no measured figure: {k}"))
+    heads = [(k, x[4:].strip()) for k, x in enumerate(lines) if x.startswith("### ")]
+    if tuple(h for _, h in heads) != ITEMS:
+        probs.append(("D.item", "item headings " + ",".join(h for _, h in heads)))
+    if any(x.startswith(SEL_PREFIX) for x in lines):
+        probs.append(("D.ruling", "the debt record copies a verbatim selection line"))
+    rulings = sitting_rulings(sitting)
+    for n, (k, item) in enumerate(heads):
+        end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
+        body = lines[k:end]
+        if item not in ITEMS:
+            continue
+        rid = f"R80-{ITEMS.index(item) + 1:02d}"
+        rl = [x for x in body if x.startswith("**Ruling:** ")]
+        if len(rl) != 1 or rl[0] != "**Ruling:** " + rid:
+            probs.append(("D.ruling", f"{item} does not cite exactly {rid}"))
+        secs = rulings.get(rid, [])
+        sel = None
+        if not secs:
+            probs.append(("D.ruling", f"{rid} has no section in the sitting record"))
+        else:
+            last = secs[-1]
+            okhead = re.match(r"^## " + rid + r"[a-z]? -- " + re.escape(item) + r"( |$)",
+                              last[0])
+            sl = [x for x in last if x.startswith(SEL_PREFIX)]
+            v = sl[0][len(SEL_PREFIX):] if len(sl) == 1 else ""
+            if not okhead or len(sl) != 1 or not (len(v) >= 2 and v[0] == v[-1] == '"'):
+                probs.append(("D.ruling", f"{rid} last section lacks one quoted selection"))
+            else:
+                sel = v[1:-1]
+        stl = [x[len("**State:** "):] for x in body if x.startswith("**State:** ")]
+        st = stl[0] if len(stl) == 1 else None
+        if sel is not None:
+            if sel.startswith("Accept"):
+                want = RETIRED
+            elif sel.startswith("Decline"):
+                want = OPEN
+            else:
+                want = None
+            if want is None or st != want:
+                probs.append(("D.state", f"{item} state {st!r} for selection {sel!r}"))
+    if phases_diff != 0:
+        probs.append(("D.phases_diff", f"PHASES_DIFF_EXIT {phases_diff}"))
+    for d in dispatch_probs:
+        probs.append(("D.dispatch", d))
+    return probs, len(heads)
+
+
+def check_record(record: str, sitting: str) -> int:
+    measured, dprobs, pd = measure()
+    probs, items = compare(Path(record).read_bytes(),
+                           Path(sitting).read_bytes().decode("utf-8", "replace"),
+                           measured, pd, dprobs)
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    print(f"ITEMS {items}")
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+# ---------------------------------------------------------------- --self-test
+def control_record(measured: list[str], states: list[str]) -> str:
+    out = ["# control", "", "## Figures", "", "```"] + measured + ["```", "", "## Items", ""]
+    for n, item in enumerate(ITEMS):
+        out += [f"### {item}", "", f"**Ruling:** R80-{n + 1:02d}", "",
+                f"**State:** {states[n]}", "", f"**Extent:** {item}.", ""]
+    return "\n".join(out) + "\n"
+
+
+def control_sitting(selections: list[str]) -> str:
+    out = ["# sitting", ""]
+    for n, item in enumerate(ITEMS):
+        out += [f'## R80-{n + 1:02d} -- {item} (header "{item}")', "",
+                SEL_PREFIX + '"' + selections[n] + '"', ""]
+    return "\n".join(out) + "\n"
+
+
+def self_test() -> int:
+    meas = ["FIGURE META-66 SUMMARIES 3 NOKEY 1 EMPTY 1 NONEMPTY 1",
+            "FIGURE NYQ 65 draft/false/false", "FIGURE NYQ 66 missing",
+            "FIGURE AUD70-4 PHASE 75 EVIDENCE 2e09c94b37 2026-12-06T23:37:41-05:00",
+            "FIGURE AUD70-4 PHASE 76 EVIDENCE 81b9e312c5 2026-12-08T09:44:52-05:00",
+            "FIGURE PHASES_DIFF_EXIT 0"]
+    acc = ["Accept (Recommended)"] * 10
+    ret = [RETIRED] * 10
+    cases: list[tuple[str, list[str], list[str]]] = []
+
+    def case(name: str, got: list[str], want: list[str]) -> None:
+        cases.append((name, sorted(got), sorted(want)))
+
+    def judge(rec: str | bytes, sit: str, m: list[str] | None = None, pd: int = 0,
+              dp: list[str] | None = None) -> list[str]:
+        raw = rec.encode("utf-8") if isinstance(rec, str) else rec
+        p, _ = compare(raw, sit, meas if m is None else m, pd, dp or [])
+        return sorted({s for s, _ in p})
+
+    case("control: all Accept", judge(control_record(meas, ret), control_sitting(acc)), [])
+    sel = list(acc)
+    sel[2] = "Decline -> Phase 82"
+    st = list(ret)
+    st[2] = OPEN
+    case("control: R80-03 declined, AUD70-1 open",
+         judge(control_record(meas, st), control_sitting(sel)), [])
+    bad = control_record(meas, ret).replace("NOKEY 1 EMPTY 1", "NOKEY 0 EMPTY 2")
+    case("D.figure", judge(bad, control_sitting(acc)), ["D.figure"])
+    bad = control_record(meas, ret).replace("FIGURE NYQ 66 missing\n", "")
+    case("D.figure_missing", judge(bad, control_sitting(acc)), ["D.figure_missing"])
+    bad = control_record(meas, ret).replace("### AUD67-4", "### AUD67-4X")
+    case("D.item", judge(bad, control_sitting(acc)), ["D.item"])
+    bad = control_record(meas, ret).replace("**Ruling:** R80-05", "**Ruling:** R80-06")
+    case("D.ruling", judge(bad, control_sitting(acc)), ["D.ruling"])
+    bad = control_record(meas, ret).replace("**State:** " + RETIRED + "\n\n**Extent:** NYQ",
+                                            "**State:** " + OPEN + "\n\n**Extent:** NYQ")
+    case("D.state", judge(bad, control_sitting(acc)), ["D.state"])
+    case("D.phases_diff", judge(control_record(meas, ret), control_sitting(acc), pd=1),
+         ["D.phases_diff"])
+    _, dp = dispatch_figure("0" * 64, "PLANS 31\nPROBLEMS 7\n")
+    case("D.dispatch: sha256", judge(control_record(meas, ret), control_sitting(acc), dp=dp),
+         ["D.dispatch"])
+    case("D.bytes", judge(control_record(meas, ret).replace("\n", "\r\n"),
+                          control_sitting(acc)), ["D.bytes"])
+    bad = control_record(meas, ret) + SEL_PREFIX + '"Accept (Recommended)"\n'
+    case("D.ruling: selection copied into the record", judge(bad, control_sitting(acc)),
+         ["D.ruling"])
+    for name, txt, want in (
+            ("bucket: [] with comment", "---\nrequirements-completed: []  # none ticked\n---\n",
+             "EMPTY"),
+            ("bucket: flow list", "---\nrequirements: [DRED-01]\n---\n", "NONEMPTY"),
+            ("bucket: block list", "---\nrequirements_completed:\n  - CLREC-01\n---\n",
+             "NONEMPTY"),
+            ("bucket: no key", "---\nphase: 70\nplan: 01\n---\nrequirements: [X]\n", "NOKEY")):
+        case(name, [bucket(txt)], [want])
+    outside = "C:/Windows/System32/notepad.exe"
+    got = []
+    for argv in (["--self-test"], ["--measure"], ["--check-record", "x", "--sitting", "y"]):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(argv, exe=outside)
+        if not (rc == 2 and buf.getvalue().startswith("REFUSED interpreter")):
+            got.append("guard-missed " + argv[0])
+    case("interpreter guard, all three modes", got, [])
+    fails = 0
+    for name, g, w in cases:
+        if g == w:
+            print(f"ok {name}")
+        else:
+            fails += 1
+            print(f"FAIL {name}: got {g} want {w}")
+    fired = {s for _, _, w in cases for s in w}
+    for s in SUBIDS:
+        if s not in fired:
+            fails += 1
+            print(f"FAIL no case fires {s}")
+    n = len(cases)
+    print(f"SELF-TEST {n - fails}/{n}")
+    return 0 if fails == 0 else 1
+
+
+# ---------------------------------------------------------------- main
+USAGE = "usage: --measure | --check-record <record.md> --sitting <sitting.md> | --self-test"
+
+
+def main(argv: list[str], exe: str | None = None) -> int:
+    refusal = interpreter_refusal(exe if exe is not None else sys.executable)
+    if refusal:
+        print(refusal)
+        return 2
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv == ["--measure"]:
+        figs, probs, _ = measure()
+        for x in figs:
+            print(x)
+        for p in probs:
+            print("PROBLEM " + p)
+        print(f"FIGURES {len(figs)}")
+        return 0 if not probs else 1
+    if len(argv) == 4 and argv[0] == "--check-record" and argv[2] == "--sitting":
+        return check_record(argv[1], argv[3])
+    print(USAGE)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

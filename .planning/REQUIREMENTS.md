@@ -61,7 +61,7 @@ creates its check (CLAUDE.md threat-model rule).
 
 - [x] **D5SCH-01**: the canonical results JSON has a Draft 2020-12 schema with `additionalProperties: false` at every
   object level. A named test enforces it, with a planted extra-property negative control. [Q3]
-- [ ] **D5SCH-02**: the schema admits no score, grade, percentage, ratio or coverage-as-compliance property, and the
+- [x] **D5SCH-02**: the schema admits no score, grade, percentage, ratio or coverage-as-compliance property, and the
   rendered Markdown shows no percentage next to an outcome or category word. A named test enforces each, with a
   planted control. [Q3; roadmap exit]
 
@@ -92,7 +92,7 @@ creates its check (CLAUDE.md threat-model rule).
 
 ### D5RPT — Report
 
-- [ ] **D5RPT-01**: the Markdown report contains:
+- [x] **D5RPT-01**: the Markdown report contains:
   - an executive summary, with counts per ruled category and per evidence origin and no percentages;
   - a section for each ruled category;
   - control detail, with the support and applicability dimensions;
@@ -101,23 +101,23 @@ creates its check (CLAUDE.md threat-model rule).
 
   Enforced by a named test asserting each section's presence over every fixture render. Review supplements are out
   (Q3). [Q3]
-- [ ] **D5TRACE-01**: every number or outcome in the report is a citation into a store-relative record and JSON
+- [x] **D5TRACE-01**: every number or outcome in the report is a citation into a store-relative record and JSON
   pointer that re-resolves to the printed value (the demo0_report `claim_mismatches` pattern). Enforced by a named
   test returning `[]`, with a planted-drift negative control. [roadmap exit]
-- [ ] **D5TRACE-02**: every cited evidence record shows `evidence_record_id`, `content_sha256`, origin and source
+- [x] **D5TRACE-02**: every cited evidence record shows `evidence_record_id`, `content_sha256`, origin and source
   class. When the retained set is supplied, its digest is re-verified. Enforced by a named test over the measured
   fixture. [Q10]
-- [ ] **D5LIM-01**: the limitations section always states:
+- [x] **D5LIM-01**: the limitations section always states:
   - the not-promoted statement;
   - "artifact presence is not operating effectiveness";
   - the synthetic-evidence counts;
   - the keyless-chain limit.
 
   Enforced by a named presence test. [Q7]
-- [ ] **D5RED-01**: the rendered output contains no absolute path, no store root and no token shape. The token
+- [x] **D5RED-01**: the rendered output contains no absolute path, no store root and no token shape. The token
   patterns are imported from the existing sweep, not retyped. Enforced by a named test, with one planted control per
   class. [Q3]
-- [ ] **D5DET-01**: export is deterministic: two renders of the same inputs are byte-identical, with no clock read and
+- [x] **D5DET-01**: export is deterministic: two renders of the same inputs are byte-identical, with no clock read and
   no environment read. Enforced by a named double-render equality test. [Q3]
 
 ### D5REAL — The one real render
@@ -160,19 +160,19 @@ creates its check (CLAUDE.md threat-model rule).
 | D5SEM-02 | Phase 75 | Complete |
 | D5SEM-03 | Phase 76 | Complete |
 | D5SCH-01 | Phase 76 | Complete |
-| D5SCH-02 | Phase 76 (schema clause); Phase 77 (Markdown clause, R76-P4) | Pending |
+| D5SCH-02 | Phase 76 (schema clause); Phase 77 (Markdown clause, R76-P4) | Complete |
 | D5READ-01 | Phase 76 | Complete |
 | D5READ-02 | Phase 76 | Complete |
 | D5LABEL-01 | Phase 76 | Complete |
 | D5LABEL-02 | Phase 76 | Complete |
 | D5LABEL-03 | Phase 76 | Complete |
 | D5GOV-01 | Phase 76 | Complete |
-| D5RPT-01 | Phase 77 | Pending |
-| D5TRACE-01 | Phase 77 | Pending |
-| D5TRACE-02 | Phase 77 | Pending |
-| D5LIM-01 | Phase 77 | Pending |
-| D5RED-01 | Phase 77 | Pending |
-| D5DET-01 | Phase 77 | Pending |
+| D5RPT-01 | Phase 77 | Complete |
+| D5TRACE-01 | Phase 77 | Complete |
+| D5TRACE-02 | Phase 77 | Complete |
+| D5LIM-01 | Phase 77 | Complete |
+| D5RED-01 | Phase 77 | Complete |
+| D5DET-01 | Phase 77 | Complete |
 | D5REAL-01 | Phase 78 | Pending |
 
 ---

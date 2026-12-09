@@ -565,7 +565,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
   results schema refuses extra and score-shaped properties, and a pure read model carries every source value
   verbatim with live, evidence-origin and placeholder labels (D5SEM-03, D5SCH-01, D5SCH-02, D5READ-01, D5READ-02,
   D5LABEL-01, D5LABEL-02, D5LABEL-03, D5GOV-01)
-- [ ] **Phase 77: Markdown Report -- Citations, Limitations, Redaction, Determinism** - The report renders its
+- [x] **Phase 77: Markdown Report -- Citations, Limitations, Redaction, Determinism** - The report renders its
   summary, category sections, control detail, evidence trace and limitations from the read model. Every printed
   value re-resolves to its source, nothing sensitive is printed, and two renders are byte-identical (D5RPT-01,
   D5TRACE-01, D5TRACE-02, D5LIM-01, D5RED-01, D5DET-01)
@@ -3583,10 +3583,10 @@ that re-resolves to its source.
   5. The rendered Markdown shows no percentage next to an outcome or category word, and a planted control is
      caught (D5SCH-02, Markdown clause, carried from Phase 76 by ruling R76-P4, f4e4c33e8d).
 **Plans**: 4 plans, waves 1-4 in sequence (planned 2026-12-08, f96946f449; ruling R77-P1 27d54db6f9; agent picks AP77-01..06; plan-checker round 1 found 3 blockers, 4 warnings and 4 info, all fixed as agent picks; round 2 PASS; 71 threat rows audited every-row, 0 violations)
-- [ ] 77-01-PLAN.md -- .planning/v7.0-CLEANUP-LIST.md (D77-15..17, nothing folded) + pure demo5_citations: claim form copied from demo0_report, store-citation and derive: grammar, closed-set refusals (D5TRACE-01)
-- [ ] 77-02-PLAN.md -- demo5_report.render_report + claim_mismatches: run header, summary, seven category sections, control detail with the R77-P1 dimensions, ruled limitations verbatim (D5RPT-01, D5TRACE-01, D5LIM-01)
-- [ ] 77-03-PLAN.md -- evidence trace: per-record origin, id, digest and source class; D77-03 retained-set re-verification refuses on mismatch (D5TRACE-02, D5TRACE-01, D5RPT-01)
-- [ ] 77-04-PLAN.md -- test-side sweeps: redaction, determinism, SC5 percentage, banned word, scope (D5RED-01, D5DET-01, D5SCH-02 Markdown clause)
+- [x] 77-01-PLAN.md -- .planning/v7.0-CLEANUP-LIST.md (D77-15..17, nothing folded) + pure demo5_citations: claim form copied from demo0_report, store-citation and derive: grammar, closed-set refusals (D5TRACE-01)
+- [x] 77-02-PLAN.md -- demo5_report.render_report + claim_mismatches: run header, summary, seven category sections, control detail with the R77-P1 dimensions, ruled limitations verbatim (D5RPT-01, D5TRACE-01, D5LIM-01)
+- [x] 77-03-PLAN.md -- evidence trace: per-record origin, id, digest and source class; D77-03 retained-set re-verification refuses on mismatch (D5TRACE-02, D5TRACE-01, D5RPT-01)
+- [x] 77-04-PLAN.md -- test-side sweeps: redaction, determinism, SC5 percentage, banned word, scope (D5RED-01, D5DET-01, D5SCH-02 Markdown clause)
 
 ### Phase 78: The One Real Render
 **Goal**: The v6.7 store and retained set are rendered once, read-only and in place, to an output outside the
@@ -3687,7 +3687,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 74.1. Workflow-Blob Selection -- Amend R68-04 for the Real RiskMVP Tree (INSERTED) | v6.7 | 1/1 | Complete | 2026-12-06 |
 | 75. Disclosure & Semantics Gate | v7.0 | 4/4 | Complete | 2026-12-07 |
 | 76. Results Contract -- Schema, Read Model & Labels | v7.0 | 10/10 | Complete | 2026-12-08 |
-| 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 0/TBD | Not started | - |
+| 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 4/4 | Complete | 2026-12-08 |
 | 78. The One Real Render | v7.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

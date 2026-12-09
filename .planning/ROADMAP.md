@@ -3599,7 +3599,10 @@ repository. A written record cites the render's sha256 and the input digests (Q2
   2. The written record cites the render's sha256 and the input digests. A named skip-when-absent test re-renders
      and matches that sha256 when the store is present.
   3. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
-**Plans**: TBD
+**Plans**: 3 plans, waves 1-3 in sequence (planned 2026-12-08, 83560c80f2; agent picks AP78-01..09; plan-checker round 1 2 blockers/5 warnings, round 2 1 blocker/4 warnings, all fixed as agent picks; round 3 PASS; 40 threat rows audited every-row, 0 problems)
+- [ ] 78-01-PLAN.md -- driver scripts/demo5_real_render.py (imported detectors, membership/re-verification/figure checks, write-once bytes) + tests/test_demo5_real_render.py 12 fixture/in-memory tests + shard-1 and estimates entries (D5REAL-01)
+- [ ] 78-02-PLAN.md -- the one real render to C:/temp/v70-render/ with before/after porcelain and listings; D78-06 blocking STOP; 78-RENDER-RECORD.md (hashes and counts only); EXPECTED_RENDER_SHA256 pin + 5 skip-when-absent store/record legs (D5REAL-01)
+- [ ] 78-03-PLAN.md -- close CR77-WR-01/02/03 and VER77-W-1 on .planning/v7.0-CLEANUP-LIST.md; governance set without the render test (D78-10); SC1-SC3 map (D5REAL-01)
 
 ## Progress
 

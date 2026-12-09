@@ -39,7 +39,7 @@ by one read-only render of the real v6.7 run, kept outside the repository.
 CLAUDE.md § Scope governs in full: no run, fetch, network access, push, merge, dispatch, activation or evidence
 promotion.
 
-**Found at the opening (Q7).** In the sealed v6.7 package, 13 of the 21 controls cite only
+**Found at the opening (Q7).** In the sealed v6.7 package, 14 of the 21 controls (count corrected under Q11) cite only
 `fixture:synthetic` records. These are 9 of the 10 PASS results and all 5 HUMAN_REVIEW_REQUIRED results. Only 033,
 039 (mixed) and 042 cite RiskMVP material. The v6.7 records disclosed only the four placeholders. The run-service
 binding is a DEMO-8 readiness question.

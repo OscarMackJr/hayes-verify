@@ -11,12 +11,12 @@
 - ✅ **v5.0 — DEMO-2+3: Reusable Acquisition and Supported Control Execution** — Phases 33–39 (shipped 2026-10-13)
 - ✅ **v6.0 — DEMO-4: Generalized Assessment Run Service** — Phases 40–46 (shipped 2026-11-04)
 - ✅ **v6.1 — DEMO-4 Hardening** — Phases 47–51 (shipped 2026-11-16)
-- 🚧 **v6.2 — DEMO-4 Debt Closure** — Phases 52–55 (in progress)
-- 🚧 **v6.3 — DEMO-4 Record Closure** — Phases 56–58 (in progress)
-- 🚧 **v6.4 — EMS 2.0.3 Decision Reader** — Phases 59–61 (in progress)
-- 🚧 **v6.5 — EMS 2.0.3 Wiring** — Phases 62–64 (in progress)
-- 🚧 **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (in progress)
-- 🚧 **v6.7 — RiskMVP One Live Run** — Phases 70–74 (in progress)
+- ✅ **v6.2 — DEMO-4 Debt Closure** — Phases 52–55 (shipped 2026-11-19)
+- ✅ **v6.3 — DEMO-4 Record Closure** — Phases 56–58 (shipped 2026-11-20)
+- ✅ **v6.4 — EMS 2.0.3 Decision Reader** — Phases 59–61 (shipped 2026-11-22)
+- ✅ **v6.5 — EMS 2.0.3 Wiring** — Phases 62–64 (shipped 2026-11-26)
+- ✅ **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (shipped 2026-12-04)
+- ✅ **v6.7 — RiskMVP One Live Run** — Phases 70–74 (shipped 2026-12-06)
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
@@ -89,7 +89,7 @@ Audit: [`milestones/v2.1-MILESTONE-AUDIT.md`](./milestones/v2.1-MILESTONE-AUDIT.
 
 </details>
 
-### 🚧 v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation (Phases 15–19, in progress)
+### ✅ v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation (Phases 15–19, shipped 2026-09-15)
 
 **Milestone Goal:** Determine exactly what the current EMS and Hayes-Verify sources actually support
 for a future user-facing external-codebase demo — an exact, defensible capability ledger — and stop
@@ -289,7 +289,7 @@ edit (Q7). Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
   packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit, and
   a blocking checkpoint records the developer's own ruling on each item
 
-### 🚧 v6.2 — DEMO-4 Debt Closure (Phases 52–55, in progress)
+### ✅ v6.2 — DEMO-4 Debt Closure (Phases 52–55, shipped 2026-11-19)
 
 **Milestone Goal:** On fixtures only, fix or record the debt v6.1 carried forward and nothing else:
 the integration warnings WR1-WR5, Nyquist validation for phases 48-51 (Phase 47 N/A), the SUMMARY
@@ -318,7 +318,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
   v6.2 packet quotes every carried item's outcome, the governed six-shard suite runs at a frozen commit,
   and a blocking checkpoint records the developer's own ruling on each item
 
-### 🚧 v6.3 — DEMO-4 Record Closure (Phases 56–58, in progress)
+### ✅ v6.3 — DEMO-4 Record Closure (Phases 56–58, shipped 2026-11-20)
 
 **Milestone Goal:** On fixtures and records only, close the four items v6.2 carried forward and nothing
 else: C5 (the 55-07/08/09 SUMMARYs earning KGATE-02, KGATE-03 and KROUTE-01), C9 (the stale ROADMAP
@@ -345,7 +345,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
   re-verified against the final records to new files, the originals unchanged and 52's item-2 tests
   re-run
 
-### 🚧 v6.4 — EMS 2.0.3 Decision Reader (Phases 59–61, in progress)
+### ✅ v6.4 — EMS 2.0.3 Decision Reader (Phases 59–61, shipped 2026-11-22)
 
 **Milestone Goal:** On fixtures and new files only, carry out the EMS-2.0.3 re-pin rulings E1-E5: the
 developer's three EMS verify steps for authority 2.0.3 at `1544dc19ba235d732c832d1651895550ed5a265d` print
@@ -377,7 +377,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at
   consumption rules exactly, a committed decision view covers the 80 controls without being wired in, and
   EREG-01 is verified
 
-### 🚧 v6.5 — EMS 2.0.3 Wiring (Phases 62–64, in progress)
+### ✅ v6.5 — EMS 2.0.3 Wiring (Phases 62–64, shipped 2026-11-26)
 
 **Milestone Goal:** On fixtures only, the run service resolves applicability from EMS 2.0.3 instead of the
 v1 authority at `62a8955`, so the 21 approved controls reach their evaluators for the first time. The
@@ -413,7 +413,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
 - [x] **Phase 64.1: Close Gap -- WBIND-01 Verify-Path Citation Binding (INSERTED)** - A verify or
   resume over a miscited applicability records set ends in a governed stop, not SEALED (audit ruling A1)
 
-### 🚧 v6.6 — EMS 2.0.3 Live Demo Readiness (Phases 65–69, in progress)
+### ✅ v6.6 — EMS 2.0.3 Live Demo Readiness (Phases 65–69, shipped 2026-12-04)
 
 **Milestone Goal:** On fixtures only, the 2.0.3-wired run service is ready for one live demo run against
 RiskMVP `42aa362c`, and the milestone stops at a blocking go/no-go gate with no run started (Q1, Q2). The
@@ -485,7 +485,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
   criterion, not a compliance conclusion about the target. See `REQUIREMENTS.md` § Future
   Requirements.
 
-### 🚧 v6.7 — RiskMVP One Live Run (Phases 70–74, in progress)
+### ✅ v6.7 — RiskMVP One Live Run (Phases 70–74, shipped 2026-12-06)
 
 **Milestone Goal:** The v6.6 C8 preconditions are closed on fixtures, the amended run package is put to the
 developer again for owner approval, the one-run CLAUDE.md amendment is adopted in the developer's wording and

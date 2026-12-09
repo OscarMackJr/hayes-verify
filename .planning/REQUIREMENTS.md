@@ -147,7 +147,7 @@ creates its check (CLAUDE.md threat-model rule).
 | Copying any store or retained-set byte into the repository, or committing the real render | Q2, Q10 |
 | Changing `fixture_statement`, `known_limitations` or any `run_service_*`/`demo3_*` module | pick P1; the sealed v6.7 record must still validate |
 | Editing 74-OUTCOME.md, the WALKTHROUGH or any other v6.7 record | Q7 (disclosure is appended, not edited in) |
-| Why the run service bound synthetic records for 13 controls | DEMO-8 readiness (Q7) |
+| Why the run service bound synthetic records for 14 controls (count corrected under Q11) | DEMO-8 readiness (Q7) |
 | Carried debt from v6.7 (CR72, AUD67-1..6) | The post-demo cleanup milestone |
 | The Wave 2D paths and the developer's other modified tracked paths | The developer's own, left uncommitted |
 

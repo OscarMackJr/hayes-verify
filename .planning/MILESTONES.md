@@ -1,5 +1,53 @@
 # Milestones
 
+## v7.0 DEMO-5 Report Contract (Shipped: 2026-12-08)
+
+**Phases completed:** 4 phases (75, 76, 77, 78), 21 plans
+**Requirements:** 19/19 ticked (D5DIS-01, D5SEM-01, D5SEM-02, D5SEM-03, D5SCH-01, D5SCH-02, D5READ-01, D5READ-02, D5LABEL-01, D5LABEL-02, D5LABEL-03, D5GOV-01, D5RPT-01, D5TRACE-01, D5TRACE-02, D5LIM-01, D5RED-01, D5DET-01, D5REAL-01)
+**Timeline:** 2026-12-06 → 2026-12-08, 104 commits from `v6.7` to 578ef2f656 (the close commit not counted); close commit: see tag v7.0 (local, annotated, not pushed)
+**Audit:** one round, `v7.0-MILESTONE-AUDIT.md` (audited at c9e9a368b1, committed at 724ea002f8) — status `tech_debt`, no gaps; phases 4/4 passed (75 3/3, 76 5/5 on re-verification, 77 5/5, 78 3/3); requirements 19/19 `[x]` and Complete, 19/19 SATISFIED in a passed VERIFICATION (strict 3-source matrix 0/19 satisfied, 19/19 partial on SUMMARY metadata only, META-70); integration 9/9; flows 2/2; Nyquist partial; four items needing a ruling (AUD70-1..4), ruled C5-C7 (578ef2f656)
+
+**Delivered:** a canonical results contract and a deterministic Markdown report over the run-service package, proven
+on fixtures and by one read-only render of the real v6.7 run. Phase 75 appended the dated disclosure that 14 of the
+21 v6.7 controls cite only synthetic fixture records (2 target-fetched, 1 mixed, 4 placeholders; Q7, count corrected
+by Q11) under a test (b86df7507a), and the developer ruled the drafted 68-row category table in one blocking sitting,
+all 11 questions adopted (2e09c94b37), before any renderer code. Phase 76 committed the ruled table as data
+(`docs/demo5/SEMANTICS_TABLE.json`), the closed results schema (`docs/demo5/RESULTS.schema.json`, no score-shaped
+property), the evidence-origin, live and placeholder labels, and a pure read model, re-verified 5/5 after gap plans
+76-07..10. Phase 77 rendered the report: summary counts per ruled category and per origin with no percentages,
+category sections, control detail, the evidence trace with retained-set re-verification, the ruled limitations, and
+self-resolving citations, with redaction, determinism, percentage and banned-word sweeps ("PASS (criterion matched)",
+never "compliant"; Q9). Phase 78 rendered the v6.7 store and retained set once, read-only, outside the repository.
+New code: five `demo5_*` modules and `scripts/demo5_real_render.py`; no `run_service_*` or `demo3_*` module changed.
+No run, fetch, network access, push, merge, dispatch, activation or promotion.
+
+**The real render:** `C:/temp/v70-render/riskmvp-42aa362c-report.md`, sha256
+`6f4cffb19df3c54375b445b7d11948842bd829c4e5ee1f9812d1c30918cf9b16`, 68269 bytes, written once by 78-02 and pinned at
+96e20f5f7d (`78-RENDER-RECORD.md`, `EXPECTED_RENDER_SHA256`). The store and retained-parent listing digests are equal
+before and after, porcelain 266 before and after, and no render byte is in the repository; origin counts 14/2/1/4,
+category counts 0/5/5/0/1/10/0, twelve checks over the real text at 0 hits each.
+
+**Rulings:** start Q1-Q6 (bb820eed7e), Q7-Q10 with U1 and agent picks P1-P4 (672c308d98), Q11 "Named list governs
+(Recommended)" (04769e1eae); requirements and roadmap approved as agent picks under U1; phase rulings in each phase's
+records, among them sitting 1, R75-01a/b, R76-P1..P4, G76-01..04, GR76-01..03, R77-P1 and R77-E1. Close rulings
+(c9e9a368b1): C1 `close v7.0 by hand`; C2 "Audit first (Recommended)"; C3 "Local annotated v7.0 tag (Recommended)";
+C4 "Note in rulings only (Recommended)". Audit rulings (578ef2f656): C5 AUD70-1/2 "Carry both as debt
+(Recommended)"; C6 AUD70-3 "Carry as debt (Recommended)"; C7 AUD70-4, the ROADMAP notes and AUD67-2 "Note; fix
+ROADMAP at close (Recommended)".
+
+**Known gaps at close** (to the post-demo cleanup milestone): the 31 carried rows of `v7.0-CLEANUP-LIST.md` (IN-01..07,
+GI-01/02/04..07, DEMO0-TIMEOUT, CR77-WR-04, CR77-IN-01..07, CR78-WR-01..05, CR78-IN-01..04; Q4, D77-15..17, the 76-03
+ruling and agent picks), with GW-01 closed by 76-10 (81b9e312c5), GW-02 accepted and GI-03 kept as ruled (GR76-02/03,
+a3a482ceb0), and CR77-WR-01/02/03 and VER77-W-1 closed by the real render (96e20f5f7d, recorded e0eab19483); AUD70-1
+META-70 and AUD70-2 Nyquist (C5); AUD70-3, the Phase 75 verify sets (C6); AUD70-4, the placeholder `verified:`
+instants, noted with the VERIFICATION files untouched (C7); the disclosure that 14 of 21 v6.7 controls are
+synthetic-only (Q7/Q11; DEMO-8 readiness); the full suite not run in v7.0 (Q4). From v6.7, still carried: AUD67-1 and
+AUD67-3..6 (v6.7 C6-C8), CR72-CR-01/02 (S2), CR72-WR-01..04 and CR72-IN-01..08 (S3), the shard-3 reshard (R72-E23),
+and META-66 with the v6.6 Nyquist frontmatter (v6.6 C5/C6). AUD67-2 is closed by b86df7507a (R75-01a; C7). The 14
+audit-open items, none from v7.0, are listed in `v7.0-CLOSE-RULINGS.md` only (C4). The full list is in the archive.
+
+**Archive:** `milestones/v7.0-ROADMAP.md`, `milestones/v7.0-REQUIREMENTS.md`; close and audit rulings `v7.0-CLOSE-RULINGS.md`; audit `v7.0-MILESTONE-AUDIT.md`; cleanup list `v7.0-CLEANUP-LIST.md`; render record `phases/78-the-one-real-render/78-RENDER-RECORD.md`. Next milestone: none open.
+
 ## v6.7 RiskMVP One Live Run (Shipped: 2026-12-06)
 
 **Phases completed:** 6 phases (70, 71, 72, 73, 74, 74.1), 31 plans

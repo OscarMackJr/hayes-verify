@@ -17,7 +17,7 @@
 - 🚧 **v6.5 — EMS 2.0.3 Wiring** — Phases 62–64 (in progress)
 - 🚧 **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (in progress)
 - 🚧 **v6.7 — RiskMVP One Live Run** — Phases 70–74 (in progress)
-- 🚧 **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (in progress)
+- ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -536,7 +536,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v6
   a developer ruling amending R68-04 and a fixture leg with two workflow blobs; nothing is fetched or run,
   the authorization stays unconsumed, and 74-02 then resumes with a fresh D74-02 binding (RRUN-01, enabling)
 
-### 🚧 v7.0 — DEMO-5 Report Contract (Phases 75–78, in progress)
+### ✅ v7.0 — DEMO-5 Report Contract (Phases 75–78, shipped 2026-12-08)
 
 **Milestone Goal:** A canonical results schema and a deterministic Markdown report over the run-service package. A
 reviewer can trace every conclusion it shows to its source record. The report keeps the ruled outcome categories
@@ -544,7 +544,7 @@ distinct, labels the evidence origin of each result, and shows no percentage as 
 whose shapes and values are measured from the real v6.7 package, and by one read-only render of the real v6.7 store
 and retained set, kept outside the repository (Q2, Q3, Q10).
 
-- The v6.7 run's synthetic evidence is disclosed first, in an appended record. 13 of its 21 controls cite only
+- The v6.7 run's synthetic evidence is disclosed first, in an appended record. 14 of its 21 controls (count corrected under Q11; close ruling C7) cite only
   `fixture:synthetic` records, and every v6.7 record stays byte-unchanged (Q7).
 - The six report categories are ruled by the developer at a blocking `checkpoint:human-verify` in Phase 75, before
   any renderer code. The checkpoint is never auto-approved, not even under U1 (Q8). PASS is shown as "PASS

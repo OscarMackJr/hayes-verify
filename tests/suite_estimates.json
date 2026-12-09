@@ -38,6 +38,11 @@
       "summary_line": "22 passed in 2.90s"
     },
     {
+      "path": "tests/test_demo5_real_render.py",
+      "seconds": 2.4,
+      "summary_line": "12 passed in 2.40s"
+    },
+    {
       "path": "tests/test_demo5_report.py",
       "seconds": 1.96,
       "summary_line": "18 passed in 1.96s"

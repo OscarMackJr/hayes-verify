@@ -38,7 +38,7 @@ Phase 80 sitting leaves its FIX requirement. A row the developer declines become
 
 ### CLBASE — Baseline suite (Phase 79)
 
-- [ ] **CLBASE-01**: the full governed six-shard suite runs at a frozen commit **before any v7.1 source or test
+- [x] **CLBASE-01**: the full governed six-shard suite runs at a frozen commit **before any v7.1 source or test
   edit**. The orchestrator runs it in the background, never an executor in the foreground (Q5). Before the first
   shard starts, a committed pre-registration record lists the expected reds:
   - the ruled set R66-C01..C12 in `.planning/v6.6-RULED-REDS.json`, which includes OA-DEMO0-3's three ids;
@@ -59,7 +59,7 @@ Phase 80 sitting leaves its FIX requirement. A row the developer declines become
     `::test_the_inputs_are_unchanged_by_the_render` as PASSED, not skipped. This closes OA-D7810.
 
   This requirement closes the first half of OA-SUITE and supplies the AUD70-3 evidence. [Q5; OA-SUITE, OA-D7810]
-- [ ] **CLBASE-02**: the baseline's per-shard seconds are recorded as measured. If any shard is at 3600 s or more,
+- [x] **CLBASE-02**: the baseline's per-shard seconds are recorded as measured. If any shard is at 3600 s or more,
   `SUITE-SHARD-PROCEDURE.md` § Re-sharding rule applies:
   - one automatic re-assignment;
   - one re-run of all six shards at a new frozen commit, recorded with `measure-record --pass-number 2`.
@@ -298,8 +298,8 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 
 | Requirement | Phase | Status |
 |---|---|---|
-| CLBASE-01 | Phase 79 | Pending |
-| CLBASE-02 | Phase 79 | Pending |
+| CLBASE-01 | Phase 79 | Complete |
+| CLBASE-02 | Phase 79 | Complete |
 | CLREC-01 | Phase 80 | Pending |
 | CLDISP-01 | Phase 80 | Pending |
 | CLDISP-02 | Phase 80 | Pending |

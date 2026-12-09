@@ -595,7 +595,7 @@ and a second full suite at the end, show no unregistered red (Q3, Q5, Q6). The w
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7.1-MILESTONE-START-RULINGS.md`
 (Q1-Q8); triage at `.planning/research/v7.1/RESEARCH.md` (agent-written, not binding).
 
-- [ ] **Phase 79: Baseline Suite & Shard Measurement** - The full six-shard suite runs in the background at a frozen
+- [x] **Phase 79: Baseline Suite & Shard Measurement** - The full six-shard suite runs in the background at a frozen
   commit before any source or test edit, with its reds pre-registered. The per-shard seconds are recorded, and the
   reshard rule applies if any shard reaches 3600 s (CLBASE-01, CLBASE-02)
 - [ ] **Phase 80: Disposition Sitting & Record-Only Retirement** - One record retires the Q4 record-only debt with its
@@ -3667,9 +3667,9 @@ the phase's wall time (about 5.5 h per run).
 **Plans**: 3 plans
 
 Plans:
-- [ ] 79-01-PLAN.md -- pre-registration record 79-PREREG.json + checker 79-PREREG-CHECK.py.txt, committed alone as the frozen commit (CLBASE-01; D79-03/04; R79-02)
-- [ ] 79-02-PLAN.md -- orchestrator-run six-shard baseline in the background with keep-awake loop, Kernel-Power check-then-ask, store-leg STOP, reshard rule (CLBASE-01, CLBASE-02; D79-01/02/03)
-- [ ] 79-03-PLAN.md -- node/CLASS record vs the pre-registration and 72-10, measured seconds by measure-record with V62 rebound in memory (R79-01/01a), Phase 80 findings list (CLBASE-01, CLBASE-02)
+- [x] 79-01-PLAN.md -- pre-registration record 79-PREREG.json + checker 79-PREREG-CHECK.py.txt, committed alone as the frozen commit (CLBASE-01; D79-03/04; R79-02)
+- [x] 79-02-PLAN.md -- orchestrator-run six-shard baseline in the background with keep-awake loop, Kernel-Power check-then-ask, store-leg STOP, reshard rule (CLBASE-01, CLBASE-02; D79-01/02/03)
+- [x] 79-03-PLAN.md -- node/CLASS record vs the pre-registration and 72-10, measured seconds by measure-record with V62 rebound in memory (R79-01/01a), Phase 80 findings list (CLBASE-01, CLBASE-02)
 
 ### Phase 80: Disposition Sitting & Record-Only Retirement
 **Goal**: One record retires the Q4 record-only debt and states the measured extent of each item:
@@ -3858,7 +3858,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 76. Results Contract -- Schema, Read Model & Labels | v7.0 | 10/10 | Complete | 2026-12-08 |
 | 77. Markdown Report -- Citations, Limitations, Redaction, Determinism | v7.0 | 4/4 | Complete | 2026-12-08 |
 | 78. The One Real Render | v7.0 | 3/3 | Complete | 2026-12-08 |
-| 79. Baseline Suite & Shard Measurement | v7.1 | 0/TBD | Not started | - |
+| 79. Baseline Suite & Shard Measurement | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 80. Disposition Sitting & Record-Only Retirement | v7.1 | 0/TBD | Not started | - |
 | 81. demo5 Contract Hardening | v7.1 | 0/TBD | Not started | - |
 | 82. Driver & Run-Service Test Hardening | v7.1 | 0/TBD | Not started | - |

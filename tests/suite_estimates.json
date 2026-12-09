@@ -39,8 +39,8 @@
     },
     {
       "path": "tests/test_demo5_real_render.py",
-      "seconds": 2.4,
-      "summary_line": "12 passed in 2.40s"
+      "seconds": 10.4,
+      "summary_line": "17 passed in 10.40s"
     },
     {
       "path": "tests/test_demo5_report.py",

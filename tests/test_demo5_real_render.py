@@ -1,7 +1,10 @@
 """The checks of the Phase 78 one-render driver (D5REAL-01, D78-05..D78-08, CR77-WR-02, VER77-W-1).
 
-Every leg in this file runs on fixture renders and in-memory plants, so it needs neither the real
-store nor the retained set. The store legs are added by plan 78-02, after the one render.
+Most legs run on fixture renders and in-memory plants. Plan 78-02 adds three store legs that
+re-render the real data in memory (writing nothing) and skip with a stated reason when the
+local store is absent, and two record legs over the committed tree. The sha256 of the one
+render is pinned here after that render (D78-09); the record is compared to the constant
+and never parsed for it.
 
 The driver lives under scripts/, which tests cannot import, so it is loaded with `runpy`; loading
 it never renders, because its own `__name__` is not `__main__` there.
@@ -26,10 +29,12 @@ import test_aa4_launcher_purity
 from test_demo5_report_trace import _plant_a
 
 import hayes_verify
+from hayes_verify import demo5_citations as citations
 from hayes_verify import demo5_labels as labels
 from hayes_verify import demo5_read_model as read_model
 from hayes_verify import demo5_report as report
 from hayes_verify import demo5_semantics as semantics
+from hayes_verify import run_service_store as store
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 DRIVER_PATH: Final[Path] = REPO_ROOT / "scripts" / "demo5_real_render.py"
@@ -80,6 +85,68 @@ DETECTOR_IMPORTS: Final[dict[str, tuple[str, ...]]] = {
     ),
 }
 ALPHA_CODE: Final[str] = r"^[A-Z_]+$"
+EXPECTED_RENDER_SHA256: Final[str] = (
+    "6f4cffb19df3c54375b445b7d11948842bd829c4e5ee1f9812d1c30918cf9b16"
+)
+EXPECTED_RENDER_BYTES: Final[int] = 68269
+STORE_LISTING_SHA256: Final[str] = (
+    "94f2367a9dbce1caf843752e0a7c5c69d04bd0d6f2f9f1fe08e403072960707f"
+)
+RETAINED_LISTING_SHA256: Final[str] = (
+    "3f836dc2b0a896e0ad72f50180aa04aed7fa90756344429bd4d8ea22933b31f0"
+)
+RETAINED_SET_SHA256: Final[str] = (
+    "aca80fe1f0b257fc995e3eee504015dd756c5ad543b25aa8fca691d41b7a3e5d"
+)
+RECORD_PATH: Final[Path] = (
+    REPO_ROOT / ".planning" / "phases" / "78-the-one-real-render" / "78-RENDER-RECORD.md"
+)
+CONSUMPTION_PATH: Final[Path] = REPO_ROOT / (".planning/" + store.V67_CONSUMPTION_RECORD_NAME)
+FIXTURE_MANIFEST_PATH: Final[Path] = (
+    REPO_ROOT / "tests" / "demo3_run_fixtures" / "clean" / "manifest.json"
+)
+_SHA: Final[str] = r"([0-9a-f]{64})"
+
+
+def _label(name: str, value: str) -> tuple[str, str]:
+    return (f"**{name}:** ", rf"^\*\*{re.escape(name)}:\*\* `{value}`$")
+
+
+CITED_LINES: Final[dict[str, tuple[str, str]]] = {
+    "render_sha256": _label("Render sha256", _SHA),
+    "render_bytes": _label("Render bytes", r"(\d+)"),
+    "render_name": _label("Render file name", r"(riskmvp-42aa362c-report\.md)"),
+    "head": _label("HEAD at render", r"([0-9a-f]{40})"),
+    "porcelain_before": _label("Porcelain before render", r"(\d+)"),
+    "porcelain_after": _label("Porcelain after render", r"(\d+)"),
+    "store_before": _label("Store listing before", _SHA),
+    "store_after": _label("Store listing after", _SHA),
+    "store_files": _label("Store files", r"(\d+)"),
+    "retained_before": _label("Retained-parent listing before", _SHA),
+    "retained_after": _label("Retained-parent listing after", _SHA),
+    "retained_files": _label("Retained-parent files", r"(\d+)"),
+    "retained_set": _label("Manifest retained_set_sha256", _SHA),
+    "consumption": _label("Consumption record sha256", _SHA),
+    "fixture_manifest": _label("Fixture manifest sha256", _SHA),
+    "terminal_state": _label("Terminal state", r"([A-Z_]+)"),
+    "controls": _label("Controls", r"(\d+)"),
+    "events": _label("Events", r"(\d+)"),
+    "known_limitations": _label("Known limitations", r"(\d+)"),
+    "origin_counts": _label("Origin counts", r"(\d+(?:/\d+){3})"),
+    "category_counts": _label("Category counts", r"(\d+(?:/\d+){6})"),
+    "reverified_rows": _label("Re-verified target-fetched rows", r"(\d+)"),
+    "run_label_case": _label("Run label case", r"([a-z_]+)"),
+}
+FIGURE_LABELS: Final[dict[str, str]] = {
+    "terminal_state": "terminal_state",
+    "controls": "controls",
+    "events": "events",
+    "known_limitations": "known_limitations",
+    "origin_counts": "origin_counts",
+    "category_counts": "category_counts",
+    "reverified_rows": "reverified_rows",
+    "run_label_case": "run_label_case",
+}
 
 
 @pytest.fixture(scope="module")
@@ -428,3 +495,154 @@ def test_the_detectors_are_imported_not_copied() -> None:
         assert needle not in text
         for n, pattern in enumerate(test_aa4_launcher_purity._KEY_MATERIAL_PATTERNS):
             assert pattern not in text, n
+
+
+def _real_inputs() -> dict:
+    if not STORE_ROOT.is_dir() or not (RETAINED_PARENT / RETAINED_CHILD).is_dir():
+        pytest.skip(
+            "the local v6.7 store or retained set is absent; it lives outside the repository "
+            "(D78-08)"
+        )
+    return DRIVER["build_inputs"](
+        store_root=STORE_ROOT,
+        retained_child=RETAINED_PARENT / RETAINED_CHILD,
+        repository_root=REPO_ROOT,
+        run_id=RUN_ID,
+    )
+
+
+def _real_result():
+    return DRIVER["render_checked"](
+        _real_inputs(),
+        store_roots=[STORE_ROOT, RETAINED_PARENT, REPO_ROOT],
+        figures=DRIVER["PRE_REGISTERED"],
+    )
+
+
+def test_the_real_render_matches_the_pinned_sha256() -> None:
+    result = _real_result()
+    assert result.refusal is None
+    assert result.sha256 == EXPECTED_RENDER_SHA256
+    assert result.byte_size == EXPECTED_RENDER_BYTES
+
+
+def test_two_real_renders_are_byte_identical_and_every_check_is_clean() -> None:
+    first = _real_result()
+    second = _real_result()
+    assert first.refusal is None
+    assert len(first.counts) == len(DRIVER["CHECK_NAMES"]) == 12
+    assert {name: count for name, count in first.counts.items() if count} == {}
+    assert first.figures == DRIVER["PRE_REGISTERED"]
+    assert first.sha256 == second.sha256
+
+
+def test_the_inputs_are_unchanged_by_the_render() -> None:
+    _real_inputs()
+    store_rows = DRIVER["listing"](STORE_ROOT)
+    retained_rows = DRIVER["listing"](RETAINED_PARENT)
+    assert DRIVER["listing_digest"](store_rows) == STORE_LISTING_SHA256
+    assert len(store_rows.splitlines()) == 11
+    assert DRIVER["listing_digest"](retained_rows) == RETAINED_LISTING_SHA256
+    assert len(retained_rows.splitlines()) == 14
+
+
+def _record_values(text: str) -> tuple[dict[str, str], list[str]]:
+    values: dict[str, str] = {}
+    problems: list[str] = []
+    lines = text.splitlines()
+    for name, (prefix, pattern) in CITED_LINES.items():
+        prefixed = sum(1 for line in lines if line.startswith(prefix))
+        found = re.findall(pattern, text, flags=re.MULTILINE)
+        if prefixed != 1 or len(found) != 1:
+            problems.append(name)
+        else:
+            values[name] = found[0]
+    return values, problems
+
+
+def _sha256_of(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _record_problems(text: str) -> list[str]:
+    values, problems = _record_values(text)
+    expected = {
+        "render_sha256": EXPECTED_RENDER_SHA256,
+        "render_bytes": str(EXPECTED_RENDER_BYTES),
+        "store_before": STORE_LISTING_SHA256,
+        "store_after": STORE_LISTING_SHA256,
+        "store_files": "11",
+        "retained_before": RETAINED_LISTING_SHA256,
+        "retained_after": RETAINED_LISTING_SHA256,
+        "retained_files": "14",
+        "retained_set": RETAINED_SET_SHA256,
+        "consumption": _sha256_of(CONSUMPTION_PATH),
+        "fixture_manifest": _sha256_of(FIXTURE_MANIFEST_PATH),
+    }
+    for name, wanted in expected.items():
+        if name in values and values[name] != wanted:
+            problems.append(name)
+    if "porcelain_before" in values and values["porcelain_before"] != values.get(
+        "porcelain_after"
+    ):
+        problems.append("porcelain_after")
+    for name, key in FIGURE_LABELS.items():
+        if name in values and values[name] != str(DRIVER["PRE_REGISTERED"][key]):
+            problems.append(name)
+    for check in DRIVER["CHECK_NAMES"]:
+        if text.splitlines().count(f"- Check `{check}`: `0`") != 1:
+            problems.append("check " + check)
+    blocks = re.findall(r"```text\n(.*?)```", text, flags=re.DOTALL)
+    digests = ("store_before", "store_after", "retained_before", "retained_after")
+    if len(blocks) != len(digests):
+        problems.append("listing blocks")
+    for block, name in zip(blocks, digests, strict=False):
+        if name in values and DRIVER["listing_digest"](block) != values[name]:
+            problems.append("listing " + name)
+    return problems
+
+
+def test_the_record_cites_the_pinned_render() -> None:
+    text = RECORD_PATH.read_text(encoding="utf-8")
+    assert _record_problems(text) == []
+    flipped = "0" if EXPECTED_RENDER_SHA256[0] != "0" else "1"
+    plant = text.replace(EXPECTED_RENDER_SHA256, flipped + EXPECTED_RENDER_SHA256[1:])
+    assert "render_sha256" in _record_problems(plant)
+    plant = text.replace("- Check `redaction`: `0`", "- Check `redaction`: `1`")
+    assert "check redaction" in _record_problems(plant)
+
+
+def test_the_record_holds_hashes_and_counts_only() -> None:
+    text = RECORD_PATH.read_text(encoding="utf-8")
+    roots = [STORE_ROOT, RETAINED_PARENT, REPO_ROOT]
+    forbidden = (
+        "(source: ",
+        "#/",
+        "derive:",
+        report.LIMIT_NOT_PROMOTED,
+        report.LIMIT_KEYLESS_CHAIN,
+        report.LIMIT_ARTIFACT_PRESENCE,
+        report.REVERIFIED,
+        report.NOT_REVERIFIED,
+        "claim_" + "mismatches",
+    )
+
+    def problems(candidate: str) -> list[str]:
+        found: list[str] = []
+        if citations.extract_claims(candidate) != ():
+            found.append("claims")
+        found += [f"forbidden {index}" for index, bit in enumerate(forbidden) if bit in candidate]
+        if len(re.findall(r"```text\n", candidate)) != 4:
+            found.append("fence count")
+        for block in re.findall(r"```text\n(.*?)```", candidate, flags=re.DOTALL):
+            row = r"^[0-9a-f]{64}  [A-Za-z0-9._/-]+$"
+            if any(re.match(row, line) is None for line in block.splitlines()):
+                found.append("fence row")
+        if support.redaction_problems(candidate, store_roots=roots):
+            found.append("redaction")
+        return found
+
+    assert problems(text) == []
+    claim = citations.render_claim("x", "runs/a/manifest.json")
+    assert "claims" in problems(text + "\n" + claim + "\n")
+    assert problems(text + "\n" + report.LIMIT_KEYLESS_CHAIN + "\n") != []

@@ -3664,7 +3664,12 @@ the phase's wall time (about 5.5 h per run).
   4. `tests/suite_shards.json` carries the measured seconds. `tests/test_suite_shard_partition.py` (where
      `ceiling_problems` returns `[]` over the measured seconds) and `tests/test_suite_shard_six_measurement.py` pass.
      A shard still at or over 3600 s after the one re-run stops the milestone for the developer (D40-14) (CLBASE-02).
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 79-01-PLAN.md -- pre-registration record 79-PREREG.json + checker 79-PREREG-CHECK.py.txt, committed alone as the frozen commit (CLBASE-01; D79-03/04; R79-02)
+- [ ] 79-02-PLAN.md -- orchestrator-run six-shard baseline in the background with keep-awake loop, Kernel-Power check-then-ask, store-leg STOP, reshard rule (CLBASE-01, CLBASE-02; D79-01/02/03)
+- [ ] 79-03-PLAN.md -- node/CLASS record vs the pre-registration and 72-10, measured seconds by measure-record with V62 rebound in memory (R79-01/01a), Phase 80 findings list (CLBASE-01, CLBASE-02)
 
 ### Phase 80: Disposition Sitting & Record-Only Retirement
 **Goal**: One record retires the Q4 record-only debt and states the measured extent of each item:

@@ -190,6 +190,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined demo5 
     in every Phase 81 plan's verify set;
   - `tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256` (sha256 `6f4cffb1…`, 68269
     bytes), run where CLDISP-02 ruled: in Phase 81's last verify set, or first in the Phase 83 suite.
+    Ruled at the Phase 80 sitting (R80-40): in Phase 81's last verify set.
 
   GI-05 and IN-01 are the rows most likely to trip on the real data. [trap 7]
 
@@ -256,6 +257,15 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
   `tests/test_run_service_entry_gates.py`, `tests/test_ems_v2_output_regen.py`,
   `tests/test_run_service_applicability_pin.py`, and the closing packets that read the file. [CR72-IN-01, CR72-IN-02,
   CR72-IN-07, CR72-IN-08, CR72-WR-03]
+- [ ] **CLRS-03**: the Phase 79 baseline findings ruled "Fix in Phase 82 (Recommended)" at the Phase 80 sitting
+  have their stale pins updated against the Phase 76 demo5 modules. Each named node passes in the Phase 83
+  suite:
+  - **R66-C07** (R80-33): `tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set`.
+  - **R66-C08** (R80-34): `tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set`.
+  - **RSG-STAGE-TWO** (R80-35): `tests/test_run_service_retained_gates.py::test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path`.
+  - **RSG-GATE** (R80-36): `tests/test_run_service_retained_gates.py::test_the_retained_path_gate_is_load_bearing`.
+
+  [R66-C07, R66-C08, RSG-STAGE-TWO, RSG-GATE]
 
 ### CLEND — End suite and disposition closure (Phase 83)
 
@@ -311,6 +321,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 | CLDRV-01 | Phase 82 | Pending |
 | CLDRV-02 | Phase 82 | Pending |
 | CLRS-01 | Phase 82 | Pending |
+| CLRS-03 | Phase 82 | Pending |
 | CLEND-01 | Phase 83 | Pending |
 | CLEND-02 | Phase 83 | Pending |
 
@@ -322,6 +333,11 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 
 OA-SUITE's second half closes at Phase 83. The 32 ACCEPT-BY-RULING rows are asked at Phase 80, and OA-SYNTH is
 confirmed closed there. The count is 3 + 16 + 13 = 32 FIX, + 32 + 1 = 65.
+
+**After the Phase 80 sitting (R80-01..R80-40).** Derived from the `--routes` output over `80-SITTING-RULINGS.md`
+(`$SP/80-03-routes.txt`): 0 of the 32 ACCEPT-BY-RULING rows were routed, so accepted = 32 - 0 = 32, and FIX +
+ACCEPTED + CLOSED = 32 + 32 + 1 = 65 is unchanged. The 4 ROUTE lines are baseline findings outside the 65, routed
+to Phase 82 under CLRS-03.
 
 ---
 *Requirements defined: 2026-12-09 under the v7.1 start rulings Q1-Q8. The wording is the orchestrator's and the

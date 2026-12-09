@@ -3726,6 +3726,7 @@ unchanged.
      pass in every plan's verify set (CLD5-04).
   3. `tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256` passes where the Phase 80
      sitting ruled: in the last plan's verify set, or first in the Phase 83 suite (CLD5-04).
+     Ruled at the Phase 80 sitting (R80-40): in Phase 81's last verify set.
   4. `tests/test_run_service_pins.py`, `tests/test_run_service_crash_matrix.py`, `tests/test_ems_v2_output_regen.py`,
      `tests/test_demo0_component_discovery.py` and `tests/test_suite_shard_partition.py` pass in every plan that
      adds a module or a test file. CLAUDE.md and `.gitignore` are unchanged (CLGOV-01).
@@ -3738,10 +3739,12 @@ rows are:
 - CR78-WR-01..05;
 - CR78-IN-01, CR78-IN-02 and CR78-IN-03;
 - CR72-WR-03, CR72-IN-01, CR72-IN-02, CR72-IN-07 and CR72-IN-08.
+- the Phase 79 baseline findings R66-C07, R66-C08, RSG-STAGE-TWO and RSG-GATE, ruled "Fix in Phase 82" at
+  the Phase 80 sitting (R80-33..R80-36; CLRS-03).
 
 Rows the developer accepted at Phase 80 drop out. Declined CR72, driver or other rows routed here by CLDISP-02 join.
 **Depends on**: Phase 81
-**Requirements**: CLDRV-01, CLDRV-02, CLRS-01
+**Requirements**: CLDRV-01, CLDRV-02, CLRS-01, CLRS-03
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
   1. The new `tests/test_demo5_real_render_driver.py` holds the six CLDRV-01 tests, including
      `test_main_exit_codes_and_fail_closed_order` over exits 0/2/3/4/5/6. The file is assigned to shard-1 with an
@@ -3753,6 +3756,11 @@ Rows the developer accepted at Phase 80 drop out. Declined CR72, driver or other
      `test_no_untracked_module_bypasses_the_fallback`. A `run_service_entry.py` edit is followed by green runs of
      the crash matrix, `tests/test_run_service_entry_gates.py`, `tests/test_ems_v2_output_regen.py` and
      `tests/test_run_service_applicability_pin.py` (CLRS-01).
+  4. Each CLRS-03 node passes in the Phase 83 suite after its stale pin is updated (R80-33..R80-36):
+     `tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set`,
+     `tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set`,
+     `tests/test_run_service_retained_gates.py::test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path` and
+     `tests/test_run_service_retained_gates.py::test_the_retained_path_gate_is_load_bearing` (CLRS-03).
 **Plans**: TBD
 
 ### Phase 83: End Suite & Disposition Closure

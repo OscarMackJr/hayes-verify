@@ -31,7 +31,7 @@ Agent picks of this plan (each an agent pick (not a ruling)):
 - Layout and structural strings (agent pick (not a ruling)): the headings and structural lines
   below; a category heading is the table word with its first letter upper-cased, read from data.
   `EMPTY_CATEGORY` is D77-11's ruled line. No structural text holds a digit.
-- Derivation names (agent pick (not a ruling)): the twelve names of `DERIVATION_NAMES`.
+- Derivation names (agent pick (not a ruling)): the names of `DERIVATION_NAMES`.
 - The D77-07 sentence held as six literal fragments around N, a, b, c, d (agent pick (not a
   ruling)), so the ruled words are never re-typed with values in them.
 - Filling the reason-code slot (agent pick (not a ruling)): the run state display with the
@@ -53,9 +53,10 @@ claims), its own record origin (`derive:record_origin/<control>/<m>`, from
 D77-03, selected "Refuse + state (Recommended)": "Mismatch refuses the render; passing records show
 're-verified against the retained set'; without the set 'not re-verified: retained set not
 supplied'". When the retained set is supplied, each target-fetched record's cited digest must be
-the sha256 of the materialised record's `content_text` (UTF-8, the `_replaced_by_retained_set`
-formula), or the render is refused REPORT_RETAINED_DIGEST_DIFFERS. The two states are
-`REVERIFIED` and `NOT_REVERIFIED`, verbatim; any change goes back to the developer.
+the sha256 of the materialised record's `content_text` (UTF-8, `demo5_labels.content_digest`,
+the one formula: CR77-IN-02, D81-08), or the render is refused REPORT_RETAINED_DIGEST_DIFFERS.
+The two states are `REVERIFIED` and `NOT_REVERIFIED`, verbatim; any change goes back to the
+developer.
 
 Agent picks of plan 77-03 (each an agent pick (not a ruling)):
 - Re-verification covers only records whose own origin is target-fetched, as D77-03 words it.
@@ -63,13 +64,15 @@ Agent picks of plan 77-03 (each an agent pick (not a ruling)):
 - Re-verification runs before any text is built, so a refused render yields no partial text.
 - The evidence row form and `NO_EVIDENCE_CITED` for a control that was not evaluated.
 
+CR77-IN-03, D81-03 (Phase 81): `render_report` re-raises a citation refusal as `ReportRefused`
+carrying the citation refusal's own code, so a caller sees one refusal class for a citation.
+
 It reads its arguments and, through demo5_read_model and demo5_semantics, the results schema and
 the semantics table. It reads no clock, no environment and no network, and it writes nothing.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from typing import Final
@@ -269,10 +272,7 @@ def _derivations(
 
 def _retained_digest_matches(record: dict | None, cited_sha256: str) -> bool:
     """D77-03: True exactly when the cited digest is the retained record's content digest."""
-    return (
-        record is not None
-        and hashlib.sha256(record["content_text"].encode("utf-8")).hexdigest() == cited_sha256
-    )
+    return record is not None and labels.content_digest(record) == cited_sha256
 
 
 def _reverify(
@@ -363,7 +363,35 @@ def render_report(
     retained_set: tuple[bytes, bytes] | None = None,
     consumption: bytes | None = None,
 ) -> str:
-    """The Markdown report of one run; every printed value a self-resolving claim (D5RPT-01)."""
+    """The Markdown report of one run; every printed value a self-resolving claim (D5RPT-01).
+
+    A citation refusal is re-raised as ReportRefused with the citation refusal's own code
+    (CR77-IN-03, D81-03)."""
+    try:
+        return _render_report(
+            package=package,
+            manifest=manifest,
+            terminal=terminal,
+            events=events,
+            fixture_manifest=fixture_manifest,
+            retained_set=retained_set,
+            consumption=consumption,
+        )
+    except citations.CitationRefused as exc:
+        raise ReportRefused(exc.code, "a citation was refused") from exc
+
+
+def _render_report(
+    *,
+    package: bytes | None,
+    manifest: bytes,
+    terminal: bytes,
+    events: Sequence[tuple[str, bytes]],
+    fixture_manifest: bytes,
+    retained_set: tuple[bytes, bytes] | None = None,
+    consumption: bytes | None = None,
+) -> str:
+    """The body of `render_report`; it may raise `demo5_citations.CitationRefused`."""
     # 1. The read model and the registry; its refusals propagate.
     results, registry, record_origins = _derivations(
         package=package,

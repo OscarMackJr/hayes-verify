@@ -28,6 +28,7 @@ Reproduction (never a bare interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import copy
 import hashlib
 import json
@@ -40,6 +41,7 @@ import demo5_run_fixtures as runs
 import pytest
 
 from hayes_verify import demo5_citations as citations
+from hayes_verify import demo5_labels as labels
 from hayes_verify import demo5_report as report
 from hayes_verify import demo5_semantics as semantics
 
@@ -649,3 +651,123 @@ def test_a_derivation_outside_the_registry_is_refused(renders) -> None:
         problems = support.mismatches(planted, plain.store_map, plain.records)
         assert len(problems) == 1, (citation, problems)
         assert report.REPORT_DERIVATION_UNKNOWN in problems[0], (citation, problems)
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 03: CR77-IN-01 (docstring count), CR77-IN-02 (one content digest formula, D81-08)
+# and CR77-IN-03 (a citation refusal re-raised as ReportRefused with its own code, D81-03).
+# ---------------------------------------------------------------------------------------------
+
+_NUMBER_WORD_LIST: Final[tuple[str, ...]] = (
+    "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+    "nineteen", "twenty",
+)  # fmt: skip
+NUMBER_WORDS: Final[dict[str, int]] = {
+    word: n for n, word in enumerate(_NUMBER_WORD_LIST, start=1)
+}
+
+
+def derivation_count_problems(doc: str, count: int) -> list[str]:
+    """Each number word or digit run on a `DERIVATION_NAMES` line of `doc` that is not `count`,
+    and one more when `twelve` appears anywhere in `doc`."""
+    problems: list[str] = []
+    for line in doc.splitlines():
+        if "DERIVATION_NAMES" not in line:
+            continue
+        for token in re.findall(r"[A-Za-z]+|[0-9]+", line):
+            value = int(token) if token.isdigit() else NUMBER_WORDS.get(token.lower())
+            if value is not None and value != count:
+                problems.append(f"miscount {value} on a DERIVATION_NAMES line")
+    if "twelve" in doc:
+        problems.append("the word twelve")
+    return problems
+
+
+def test_the_report_docstring_does_not_miscount_derivations() -> None:
+    count = len(report.DERIVATION_NAMES)
+    assert derivation_count_problems(report.__doc__, count) == []
+    planted = "- Derivation names: the twelve names of `DERIVATION_NAMES`."
+    assert len(derivation_count_problems(planted, 14)) == 2
+    assert derivation_count_problems(planted.replace("twelve", "fourteen"), 14) == []
+
+
+def _is_content_digest_call(node: ast.AST) -> bool:
+    if not (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "sha256"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "hashlib"
+    ):
+        return False
+    return any(
+        isinstance(inner, ast.Constant) and inner.value == "content_text"
+        for argument in node.args
+        for inner in ast.walk(argument)
+    )
+
+
+def content_digest_formula_count(sources: dict[str, str]) -> int:
+    """The number of `hashlib.sha256(...)` calls over `content_text` across `sources`."""
+    return sum(
+        1
+        for source in sources.values()
+        for node in ast.walk(ast.parse(source))
+        if _is_content_digest_call(node)
+    )
+
+
+def test_one_content_digest_formula() -> None:
+    sources = {
+        path.name: path.read_text(encoding="utf-8")
+        for path in sorted(Path(report.__file__).parent.glob("demo5_*.py"))
+    }
+    assert content_digest_formula_count(sources) == 1
+    assert report.labels.content_digest is labels.content_digest
+    assert not hasattr(report, "hashlib")
+    record = {"content_text": "x"}
+    assert report._retained_digest_matches(record, labels.content_digest(record)) is True
+    assert report._retained_digest_matches(None, "0" * 64) is False
+    second = (
+        "import hashlib\n\n\ndef second(record):\n"
+        "    return hashlib.sha256(record['content_text'].encode('utf-8')).hexdigest()\n"
+    )
+    assert content_digest_formula_count({**sources, "planted": second}) == 2
+
+
+def test_render_report_raises_only_report_refused(renders, monkeypatch) -> None:
+    plain = renders["plain"].records
+
+    def refuse(citation: str, records: object) -> object:
+        raise citations.CitationRefused(citations.CITATION_NOT_IN_RUN_RECORDS, "planted")
+
+    monkeypatch.setattr(citations, "resolve_store_citation", refuse)
+    with pytest.raises(Exception) as raised:
+        support.render(plain)
+    exc = raised.value
+    assert type(exc) is report.ReportRefused
+    assert exc.code == citations.CITATION_NOT_IN_RUN_RECORDS
+    assert str(exc) == citations.CITATION_NOT_IN_RUN_RECORDS + ": a citation was refused"
+    assert type(exc.__cause__) is citations.CitationRefused
+    # Disarm leg: the private body still raises the CitationRefused; only the wrapper translates.
+    with pytest.raises(citations.CitationRefused):
+        report._render_report(
+            package=plain.package,
+            manifest=plain.manifest,
+            terminal=plain.terminal,
+            events=plain.events,
+            fixture_manifest=plain.fixture_manifest,
+            retained_set=plain.retained,
+            consumption=None,
+        )
+    monkeypatch.undo()
+    assert support.render(plain) == renders["plain"].text
+    # Contrast: a read-model refusal still propagates as its own class.
+    terminal = json.loads(plain.terminal)
+    digest = terminal["manifest_sha256"]
+    terminal["manifest_sha256"] = digest[:-1] + ("1" if digest[-1] == "0" else "0")
+    planted = plain._replace(terminal=_dumps(terminal))
+    with pytest.raises(Exception) as contrast:
+        support.render(planted)
+    assert type(contrast.value) is report.read_model.ReadModelRefused

@@ -563,7 +563,10 @@ Build artifacts: none. The `tests/__pycache__` `.pyc` files regenerate. Verified
 | A3 | Failures in `build_inputs`/`listing` (missing store file) stay uncaught (traceback, exit 1) | Driver map | Out of D82-02's list; a traceback can print a path. Not a Phase 82 row; carry it to the Phase 83 table if wanted |
 | A4 | Bumping shard-1 `collected`/`unsharded_collected` by the new file's count follows the 78-01 precedent (`6152ebf1a8`: the file is added to shard-1, `collected` 286 → 298, `unsharded_collected` 9942 → 9954, and an estimates entry `12 passed in 2.40s` is inserted in path order). 78-02 bumped again for added legs; Phase 81 added legs without a bump | G7 | Neither bump is required by `count_problems` (headroom 68). Either choice passes |
 
-## Open Questions (pre-dispatch; for the developer through the orchestrator)
+## Open Questions (pre-dispatch; for the developer through the orchestrator) (RESOLVED)
+
+All four were resolved by the developer on 2026-12-10: Q-A by R82-P1, Q-B by R82-P2, Q-C by R82-P3 and Q-D by
+R82-P4, each in `82-PLANNING-RULINGS.md` (`236fe555b0`). A3 was not asked and is not ruled.
 
 - **Q-A, the IN-01 collision (C1).**
   - What we know: 3 non-store legs go red unless `_result`/`_counts` supply figures, and D82-05 authorizes only two

@@ -3766,7 +3766,12 @@ Rows the developer accepted at Phase 80 drop out. Declined CR72, driver or other
      `tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set`,
      `tests/test_run_service_retained_gates.py::test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path` and
      `tests/test_run_service_retained_gates.py::test_the_retained_path_gate_is_load_bearing` (CLRS-03).
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 82-01-PLAN.md -- driver fail-closed: check-then-write via .partial + Path.replace, OUTPUT_DIR_OVERLAPS_INPUT exit 5, exceptions and absent figures as hits, None __file__ shadowed, injectable main keywords (R82-P4); new tests/test_demo5_real_render_driver.py (six CLDRV-01 tests + two T-82-07 guards) in shard-1; R82-P1 helpers; test_each_imported_detector_is_called; WR-05 render between listings; D82-05 store probe last (CLDRV-01, CLDRV-02, CLGOV-01; D82-01..05)
+- [ ] 82-02-PLAN.md -- CR72: run_service_entry one-to-one fold + sharp-s/SS row, HEAD-read drafts with a working-tree-only leg, IN-02 guard removed with the R82-P3 fixture rename, non-UTF-8 sweep leg, test_no_untracked_module_bypasses_the_fallback (D82-06); entry-edit gates (CLRS-01, CLGOV-01)
+- [ ] 82-03-PLAN.md -- the four CLRS-03 pins: R66-C07 62->67 and R66-C08 11->13 with each demo5 name pinned (D82-07), RSG importers exactly ['demo5_labels.py'] + the R82-P2 three-constant AST assertion, RSG-GATE green (CLRS-03, CLGOV-01; D82-08, D82-10)
 
 ### Phase 83: End Suite & Disposition Closure
 **Goal**: After the last fix, the full governed six-shard suite runs once more in the background at a frozen commit,

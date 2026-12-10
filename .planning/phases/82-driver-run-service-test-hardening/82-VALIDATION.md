@@ -1,9 +1,9 @@
 ---
 phase: 82
 slug: driver-run-service-test-hardening
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: approved
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-12-10
 ---
 
@@ -119,10 +119,10 @@ not verifications:
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Load-bearing legs are in memory, with no on-disk disarm
-- [ ] No watch-mode flags, no `--basetemp`, one pytest at a time
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Load-bearing legs are in memory, with no on-disk disarm
+- [x] No watch-mode flags, no `--basetemp`, one pytest at a time
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** plan-checker 2026-12-10, iteration 3 (0 blockers; every task has an automated verify; Dimension 8 passed). W1-W3 applied by the orchestrator per the developer selection "Apply W1-W3, then commit (Recommended)"; W4 accepted as is.

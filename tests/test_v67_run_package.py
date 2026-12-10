@@ -600,6 +600,16 @@ OVERLAP_TABLE: Final[tuple[tuple[str, str, bool], ...]] = (
     ("C:/s/\u017f", "C:/s/S/retained", True),
     ("C:/s/\u0131", "C:/s/I/retained", True),
     ("C:/s/\u00df", "C:/s/SS/retained", False),
+    ("C:/s/\u1f80", "C:/s/\u1f88/retained", True),
+    ("C:/s/\u1fb3", "C:/s/\u1fbc/retained", True),
+)
+TITLECASE_PARTNERS: Final[tuple[int, ...]] = (
+    *range(0x1F80, 0x1F88),
+    *range(0x1F90, 0x1F98),
+    *range(0x1FA0, 0x1FA8),
+    0x1FB3,
+    0x1FC3,
+    0x1FF3,
 )
 WIN32_SPELLING_ROWS: Final[tuple[str, ...]] = (
     "c:\\S\\R",
@@ -634,9 +644,11 @@ def test_the_overlap_normaliser_treats_win32_equivalent_spellings_as_one_directo
     """R72-07 (CR71-IN-05): U+017F and U+0131 fold as NTFS does, through upper case, so
     U+017F is `S` and U+0131 is `I`; every earlier row keeps its answer. CR72-IN-01 (Phase 82):
     the fold is one code point to one code point, so U+00DF (upper case `SS`) is kept and the
-    last row does not overlap."""
+    U+00DF row does not overlap. CR82-CR-02 (Phase 82 gap plan 82-04): a code point whose upper
+    case is longer takes its title case when that is one code point, so U+1F80 and U+1FB3
+    overlap U+1F88 and U+1FBC (the last two rows)."""
     overlaps = _entry_function("paths_overlap")
-    assert len(OVERLAP_TABLE) == 25
+    assert len(OVERLAP_TABLE) == 27
     for store_root, retained, expected in OVERLAP_TABLE:
         assert overlaps(store_root, retained) is expected, (store_root, retained)
         assert overlaps(retained, store_root) is expected, (retained, store_root)
@@ -652,6 +664,56 @@ def test_the_win32_spelling_normalisation_is_load_bearing(capsys) -> None:
         _assert_win32_rows_overlap,
         "path_key",
         lambda path: tuple(PureWindowsPath(path).parts),
+        owner=entry,
+    )
+
+
+def _assert_titlecase_partners_overlap() -> None:
+    population = [
+        cp
+        for cp in range(0x110000)
+        if len(chr(cp).upper()) > 1
+        and len(chr(cp).title()) == 1
+        and chr(cp).title() != chr(cp)
+    ]
+    assert population == list(TITLECASE_PARTNERS)
+    assert len(TITLECASE_PARTNERS) == 27
+    overlaps = _entry_function("paths_overlap")
+    missed: list[str] = []
+    for cp in TITLECASE_PARTNERS:
+        c = chr(cp)
+        first, second = "C:\\a" + c, "C:\\A" + c.title() + "\\x"
+        if overlaps(first, second) is not True or overlaps(second, first) is not True:
+            missed.append(f"U+{cp:04X}")
+    assert missed == []
+
+
+def _assert_sharp_s_kept() -> None:
+    assert _entry_function("_fold")("\u00df") == "\u00df"
+    assert _entry_function("paths_overlap")("C:/s/\u00df", "C:/s/SS/retained") is False
+
+
+def test_every_titlecase_partner_folds_to_one_directory() -> None:
+    _assert_titlecase_partners_overlap()
+    _assert_sharp_s_kept()
+
+
+def test_the_titlecase_fold_is_load_bearing(capsys) -> None:
+    _entry_function("_fold")
+    _assert_load_bearing(
+        capsys,
+        "test_the_titlecase_fold_is_load_bearing (titlecase partners)",
+        _assert_titlecase_partners_overlap,
+        "_fold",
+        lambda name: "".join(c.upper() if len(c.upper()) == 1 else c for c in name),
+        owner=entry,
+    )
+    _assert_load_bearing(
+        capsys,
+        "test_the_titlecase_fold_is_load_bearing (U+00DF kept)",
+        _assert_sharp_s_kept,
+        "_fold",
+        lambda name: "".join(c.upper() if len(c.upper()) == 1 else c.title() for c in name),
         owner=entry,
     )
 

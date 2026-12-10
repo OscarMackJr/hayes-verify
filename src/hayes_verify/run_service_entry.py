@@ -977,14 +977,19 @@ def _paths_absolute(parsed: object) -> bool:
 
 
 def _fold(name: str) -> str:
-    """`name` upper-cased one code point to one code point; a longer upper case is kept as is."""
-    return "".join(c.upper() if len(c.upper()) == 1 else c for c in name)
+    """`name` upper-cased one code point to one code point; a code point whose upper case is longer
+    takes its title case when that is one code point (CR82-CR-02), else it is kept as is."""
+    return "".join(
+        c.upper() if len(c.upper()) == 1 else (c.title() if len(c.title()) == 1 else c)
+        for c in name
+    )
 
 
 def path_key(path: str) -> tuple[str, ...]:
     """The comparable form of one absolute Windows path: drive, then each part, upper-cased one
     code point to one code point (NTFS compares through its upcase table); a code point whose
-    upper case is longer is kept as it is (CR72-IN-01; CR71-IN-05, R72-07).
+    upper case is longer takes its one-code-point title case, else it is kept as it is
+    (CR72-IN-01, CR82-CR-02; CR71-IN-05, R72-07).
 
     D71-02 (CR70-WR-02): trailing dots and spaces are stripped from each part, a part that strips
     to empty is dropped, `..` pops the part before it, and one `\\\\?\\` or `\\\\.\\` prefix is

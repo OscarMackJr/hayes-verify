@@ -599,6 +599,7 @@ OVERLAP_TABLE: Final[tuple[tuple[str, str, bool], ...]] = (
     ("C:/s/r-store", "C:/s/r-retained", False),
     ("C:/s/\u017f", "C:/s/S/retained", True),
     ("C:/s/\u0131", "C:/s/I/retained", True),
+    ("C:/s/\u00df", "C:/s/SS/retained", False),
 )
 WIN32_SPELLING_ROWS: Final[tuple[str, ...]] = (
     "c:\\S\\R",
@@ -630,10 +631,12 @@ def _assert_win32_rows_overlap() -> None:
 
 
 def test_the_overlap_normaliser_treats_win32_equivalent_spellings_as_one_directory() -> None:
-    """R72-07 (CR71-IN-05): the last two rows fold as NTFS does, through upper case, so
-    U+017F is `S` and U+0131 is `I`; every earlier row keeps its answer."""
+    """R72-07 (CR71-IN-05): U+017F and U+0131 fold as NTFS does, through upper case, so
+    U+017F is `S` and U+0131 is `I`; every earlier row keeps its answer. CR72-IN-01 (Phase 82):
+    the fold is one code point to one code point, so U+00DF (upper case `SS`) is kept and the
+    last row does not overlap."""
     overlaps = _entry_function("paths_overlap")
-    assert len(OVERLAP_TABLE) == 24
+    assert len(OVERLAP_TABLE) == 25
     for store_root, retained, expected in OVERLAP_TABLE:
         assert overlaps(store_root, retained) is expected, (store_root, retained)
         assert overlaps(retained, store_root) is expected, (retained, store_root)
@@ -1039,10 +1042,13 @@ CONTROL_COUNT: Final[int] = 21
 
 
 def _draft_bytes(name: str) -> bytes | None:
-    """The committed-or-working draft bytes, or None when the draft is absent, so a missing
-    draft is an AssertionError in the test, never a FileNotFoundError."""
-    path = PACKAGE_DIR / name
-    return path.read_bytes() if path.is_file() else None
+    """The draft bytes as committed at HEAD (CR72-IN-08), never from the working tree, or None
+    when HEAD holds no such draft, so a missing draft is an AssertionError in the test, never an
+    OSError."""
+    try:
+        return packet46.blob_at(REPO_ROOT, "HEAD", "docs/v67_run_package/" + name)
+    except OSError:
+        return None
 
 
 def _draft(name: str) -> dict:
@@ -1154,6 +1160,34 @@ def test_the_request_proof_is_load_bearing(capsys) -> None:
         with capsys.disabled():
             print(f"\nRED request_proof_{plant} {type(caught.value).__name__}")
     _assert_request_proved(request, blob)
+
+
+# --- Phase 82, CR72-IN-08 (CLRS-01): the drafts are proven as committed at HEAD --------------
+
+
+def _head_draft_bytes(draft: str) -> bytes:
+    return packet46.blob_at(REPO_ROOT, "HEAD", "docs/v67_run_package/" + draft)
+
+
+def _raise_os_error(*_arguments: object) -> bytes:
+    raise OSError("planted: git cat-file exited 128")
+
+
+def test_a_working_tree_only_draft_change_does_not_pass(tmp_path: Path, monkeypatch) -> None:
+    head_request = _head_draft_bytes(REQUEST_DRAFT)
+    request = json.loads(head_request.decode("utf-8"))
+    planted = {**request, "profile_digest": _one_hex_off(request["profile_digest"])}
+    altered = json.dumps(planted, indent=2).encode("utf-8")
+    assert request_proof_problems(json.loads(altered), _profile_blob()) != []
+    (tmp_path / REQUEST_DRAFT).write_bytes(altered)
+    (tmp_path / AUTHORIZATION_DRAFT).write_bytes(_head_draft_bytes(AUTHORIZATION_DRAFT))
+    monkeypatch.setattr(THIS, "PACKAGE_DIR", tmp_path)
+    assert request_proof_problems(_draft(REQUEST_DRAFT), _profile_blob()) == []
+    assert _draft_bytes(REQUEST_DRAFT) == head_request
+    monkeypatch.setattr(packet46, "blob_at", _raise_os_error)
+    assert _draft_bytes(REQUEST_DRAFT) is None
+    with pytest.raises(AssertionError):
+        _draft(REQUEST_DRAFT)
 
 
 # --- RPKG-01 (D72-07): the package describes the consumption record (plan 72-08) -------------

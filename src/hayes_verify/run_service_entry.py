@@ -976,9 +976,15 @@ def _paths_absolute(parsed: object) -> bool:
     return True
 
 
+def _fold(name: str) -> str:
+    """`name` upper-cased one code point to one code point; a longer upper case is kept as is."""
+    return "".join(c.upper() if len(c.upper()) == 1 else c for c in name)
+
+
 def path_key(path: str) -> tuple[str, ...]:
-    """The comparable form of one absolute Windows path: drive, then each part, upper-cased
-    (NTFS compares through its upcase table; CR71-IN-05, R72-07).
+    """The comparable form of one absolute Windows path: drive, then each part, upper-cased one
+    code point to one code point (NTFS compares through its upcase table); a code point whose
+    upper case is longer is kept as it is (CR72-IN-01; CR71-IN-05, R72-07).
 
     D71-02 (CR70-WR-02): trailing dots and spaces are stripped from each part, a part that strips
     to empty is dropped, `..` pops the part before it, and one `\\\\?\\` or `\\\\.\\` prefix is
@@ -1004,7 +1010,7 @@ def path_key(path: str) -> tuple[str, ...]:
         stripped = part.rstrip(". ")
         if stripped:
             kept.append(stripped)
-    return (drive.upper(), *(name.upper() for name in kept))
+    return (_fold(drive), *(_fold(name) for name in kept))
 
 
 def paths_overlap(first: str, second: str) -> bool:

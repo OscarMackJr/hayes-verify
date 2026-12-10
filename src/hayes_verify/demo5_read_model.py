@@ -63,8 +63,8 @@ Agent picks (not rulings), as 76-06-PLAN.md section objective states:
   `run_service_entry._resume_drift` belongs to the fresh manifest a resume compares and is never
   stored); by the time it stops, its corpus is unreadable or another corpus, so it is refused
   READ_RECORDS_NOT_BOUND for any parseable fixture manifest other than the original corpus
-  bytes, and fails at parsing, uncoded, for bytes that do not parse (carried, not ruled). A
-  retained set given for a non-SEALED run is still ignored.
+  bytes, and bytes that do not parse are now refused READ_RECORDS_UNREADABLE (Phase 81,
+  IN-02/GI-01, D81-01). A retained set given for a non-SEALED run is still ignored.
 * A null control result (G76-03, selected "Fix both in the gap plan (Recommended)", its WR-01
   part): the accounting comparison reads a null result's outcome as None, so a control the run
   service writes with no result and no cited record reaches ORIGIN_NO_EVIDENCE_CITED (D76-04);
@@ -76,6 +76,14 @@ Agent picks (not rulings), as 76-06-PLAN.md section objective states:
   record (Recommended)" (76-REVIEW-GAPS-RULINGS.md); pinned by
   `tests/test_demo5_read_model.py::test_a_run_blocked_on_its_fixture_corpus_is_refused_not_bound`.
 
+Phase 81, IN-02/GI-01 and GI-02 (D81-01): one new code, READ_RECORDS_UNREADABLE, with a fixed
+detail that holds no value. The order: each run record is parsed (bytes that are not JSON are
+refused); the parsed records' shapes are checked before any binding check (the minimal set the
+plants and the existing uses need, an agent pick); a control result that is not an object with
+the fields this module reads is refused where it is first read; and each control's condition
+codes are checked before its category qualifier and before any condition-code lookup: a code
+that is null, not text, not a full match of the condition-code pattern, or repeated is refused.
+
 It reads its arguments, the results schema by `read_bytes`, and the semantics table through
 `demo5_semantics`. It reads no clock, no environment and no network, and it writes nothing.
 """
@@ -84,6 +92,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
@@ -123,6 +132,19 @@ READ_CONTROL_SET_DIFFERS: Final[str] = "READ_CONTROL_SET_DIFFERS"
 READ_ACCOUNTING_DISAGREES: Final[str] = "READ_ACCOUNTING_DISAGREES"
 READ_PLACEHOLDERS_DISAGREE: Final[str] = "READ_PLACEHOLDERS_DISAGREE"
 READ_CONTROL_RESULT_ABSENT: Final[str] = "READ_CONTROL_RESULT_ABSENT"
+READ_RECORDS_UNREADABLE: Final[str] = "READ_RECORDS_UNREADABLE"
+
+# Equal to the run service's condition-code pattern, held here as text; a test pins the equality.
+_CONDITION_CODE_PATTERN: Final[str] = "[A-Z][A-Z0-9_]{2,63}"
+_MANIFEST_KEYS: Final[tuple[str, ...]] = (
+    "run_id",
+    "control_ids",
+    "fixture_corpus_sha256",
+    "retained_set_sha256",
+    "target_repository",
+    "commit_sha",
+)
+_RESULT_KEYS: Final[tuple[str, ...]] = ("outcome", "authority_gap_reason", "rationale")
 
 
 class ReadModelRefused(ValueError):
@@ -135,6 +157,65 @@ class ReadModelRefused(ValueError):
 
 def _category_ref(row: dict) -> dict:
     return {"row_id": row["row_id"], "category": row["category"], "display": row["display"]}
+
+
+def _loads(data: bytes) -> object:
+    """One run record parsed, or READ_RECORDS_UNREADABLE for bytes that are not JSON (IN-02)."""
+    try:
+        return json.loads(data)
+    except ValueError:
+        raise ReadModelRefused(READ_RECORDS_UNREADABLE, "a run record is not JSON") from None
+
+
+def _is_list_of_dicts(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(item, dict) for item in value)
+
+
+def _records_shape_problem(
+    package: object, manifest: object, terminal: object, events: object, fixture: object
+) -> str | None:
+    """The first shape problem of the parsed run records, as a fixed detail; None when none.
+
+    The minimal set (GI-01, agent pick): what the ruled plants and the existing uses need.
+    """
+    if package is not None and (
+        not isinstance(package, dict) or not _is_list_of_dicts(package.get("controls"))
+    ):
+        return "the package is not an object with a list of controls"
+    if not isinstance(manifest, dict) or any(key not in manifest for key in _MANIFEST_KEYS):
+        return "the run manifest is not an object with the keys the read model reads"
+    if (
+        not isinstance(terminal, dict)
+        or not isinstance(terminal.get("synthetic_controls_label"), str)
+        or not _is_list_of_dicts(terminal.get("control_accounting"))
+    ):
+        return "the terminal record is not an object with a text label and accounting rows"
+    if not isinstance(events, list) or not all(isinstance(event, dict) for _name, event in events):
+        return "an event record is not an object"
+    if (
+        not isinstance(fixture, dict)
+        or not _is_list_of_dicts(fixture.get("records"))
+        or not _is_list_of_dicts(fixture.get("supplied"))
+    ):
+        return "the fixture manifest is not an object with lists of records and supplied entries"
+    for entry in fixture["supplied"]:
+        if "provenance" in entry and not isinstance(entry["provenance"], dict):
+            return "a supplied entry's provenance is not an object"
+    return None
+
+
+def _condition_code_problem(codes: object) -> str | None:
+    """A fixed detail unless the codes are None or distinct well-formed codes (GI-02)."""
+    if codes is None:
+        return None
+    if not isinstance(codes, list):
+        return "the condition codes are not a list"
+    for code in codes:
+        if not isinstance(code, str) or re.fullmatch(_CONDITION_CODE_PATTERN, code) is None:
+            return "a condition code is not a well-formed code"
+    if len(codes) != len(set(codes)):
+        return "a condition code is repeated"
+    return None
 
 
 def _parse_consumption(consumption: bytes | None) -> object:
@@ -240,6 +321,10 @@ def _package_outcome(output: dict) -> object:
     result = output["control_result"]
     if result is None:
         return None
+    if not isinstance(result, dict) or "outcome" not in result:
+        raise ReadModelRefused(
+            READ_RECORDS_UNREADABLE, "a control result is not an object with an outcome"
+        )
     return result["outcome"]
 
 
@@ -249,6 +334,15 @@ def _require_control_result(control: dict) -> dict:
     if result is None:
         raise ReadModelRefused(
             READ_CONTROL_RESULT_ABSENT, f"control {control['control_id']} has no control result"
+        )
+    if (
+        not isinstance(result, dict)
+        or any(key not in result for key in _RESULT_KEYS)
+        or not isinstance(result["rationale"], dict)
+        or "condition_codes" not in result["rationale"]
+    ):
+        raise ReadModelRefused(
+            READ_RECORDS_UNREADABLE, "a control result lacks a field the read model reads"
         )
     return result
 
@@ -299,6 +393,9 @@ def _evaluated_row(
     output = control["evaluator_output"]
     outcome = result["outcome"]
     codes = result["rationale"]["condition_codes"]
+    code_problem = _condition_code_problem(codes)
+    if code_problem is not None:
+        raise ReadModelRefused(READ_RECORDS_UNREADABLE, code_problem)
     gap_reason = result["authority_gap_reason"]
     qualifier = _category_qualifier(outcome, codes, gap_reason)
     category = semantics.lookup(table, FIELD_OUTCOME, outcome, qualifier)
@@ -365,15 +462,20 @@ def build_results(
 ) -> dict:
     """The canonical results of one run, schema-validated (D5READ-01, D5READ-02, D76-08)."""
     # 1. Parse.
-    package_dict = None if package is None else json.loads(package)
-    manifest_dict = json.loads(manifest)
-    terminal_dict = json.loads(terminal)
-    event_dicts = [(name, json.loads(data)) for name, data in sorted(events)]
-    fixture_dict = json.loads(fixture_manifest)
+    package_dict = None if package is None else _loads(package)
+    manifest_dict = _loads(manifest)
+    terminal_dict = _loads(terminal)
+    event_dicts = [(name, _loads(data)) for name, data in sorted(events)]
+    fixture_dict = _loads(fixture_manifest)
     consumption_value = _parse_consumption(consumption)
     manifest_sha256 = hashlib.sha256(manifest).hexdigest()
     table = semantics.load_table() if table is None else table
     schema = json.loads(SCHEMA_PATH.read_bytes()) if schema is None else schema
+    shape_problem = _records_shape_problem(
+        package_dict, manifest_dict, terminal_dict, event_dicts, fixture_dict
+    )
+    if shape_problem is not None:
+        raise ReadModelRefused(READ_RECORDS_UNREADABLE, shape_problem)
 
     # 2. Binding refusals.
     _check_binding(
@@ -415,7 +517,7 @@ def build_results(
     if terminal_state == SEALED and package_dict is not None:
         retained_pair = None
         if retained_set is not None:
-            retained_pair = (json.loads(retained_set[0]), json.loads(retained_set[1]))
+            retained_pair = (_loads(retained_set[0]), _loads(retained_set[1]))
         origins = labels.evidence_origins(package_dict, manifest_dict, fixture_dict, retained_pair)
 
     # 5. Rows, in the manifest's control order.

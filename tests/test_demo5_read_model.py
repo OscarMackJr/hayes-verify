@@ -47,10 +47,12 @@ from test_demo5_results_schema import extra_key_problems, object_paths, percent_
 from test_demo5_semantics_table import banned_word_problems
 from test_run_service_entry import _drive
 
+import hayes_verify.demo3_fixture_run as fixture_run
 from hayes_verify import demo5_labels as labels
 from hayes_verify import demo5_read_model as read_model
 from hayes_verify import demo5_semantics as semantics
 from hayes_verify import run_service_retained as retained
+from hayes_verify import run_service_terminal
 
 # ---------------------------------------------------------------------------------------------
 # Pre-registered figures (76-06-PLAN.md section Pre-registered figures; the blocked row was
@@ -552,11 +554,10 @@ def test_an_unknown_token_stops_the_read_model(plain: runs.RunRecords) -> None:
     rationale = _control(trailing, "EMS-CTRL-011")["evaluator_output"]["control_result"]
     rationale["rationale"]["condition_codes"].append("lowercase_trailing_code")
     assert trailing != package
-    with pytest.raises(semantics.UnknownToken) as raised:
+    with pytest.raises(read_model.ReadModelRefused) as raised:
         _build(_rebound(plain, package=trailing))
-    assert raised.type is semantics.UnknownToken
-    assert raised.value.code == "SEMANTICS_UNKNOWN_TOKEN"
-    assert raised.value.key == (read_model.FIELD_TRAILING_CODE, "lowercase_trailing_code", None)
+    assert raised.type is read_model.ReadModelRefused
+    assert raised.value.code == "READ_RECORDS_UNREADABLE"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1395,3 +1396,176 @@ def test_a_run_blocked_on_its_fixture_corpus_is_refused_not_bound(
         assert results["run"]["reason_code"] == reason_code, case
         assert results["run"]["run_state"]["row_id"] == "R015", case
         assert results["run"]["placeholder_controls"] == PLACEHOLDERS, case
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 01 Task 1: IN-02/GI-01 and GI-02. Malformed run records and malformed condition
+# codes are refused with the one new code READ_RECORDS_UNREADABLE (D81-01), never uncoded.
+# ---------------------------------------------------------------------------------------------
+
+UNREADABLE_PLANTS: Final[tuple[str, ...]] = (
+    "provenance_null",
+    "bad_json_byte",
+    "control_result_dict",
+    "control_result_list",
+    "control_result_zero",
+    "control_result_str",
+    "condition_codes_dict",
+    "label_not_str",
+    "manifest_without_fixture_digest",
+)
+CONTROL_RESULT_PLANTS: Final[dict[str, object]] = {
+    "control_result_dict": {},
+    "control_result_list": [],
+    "control_result_zero": 0,
+    "control_result_str": "x",
+}
+CONDITION_CODE_PLANTS: Final[tuple[list, ...]] = (
+    ["CRITERION_MATCHED", None],
+    [None],
+    ["CRITERION_MATCHED", 7],
+    ["CRITERION_MATCHED", "criterion_matched"],
+    ["CRITERION_MATCHED", "CRITERION_MATCHED"],
+)
+UNREADABLE_PREFIX: Final[str] = "READ_RECORDS_UNREADABLE: "
+
+
+def _source_strings() -> set[str]:
+    """Every string constant of the read-model source."""
+    tree = ast.parse(SOURCE_PATH.read_text(encoding="utf-8"))
+    return {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+
+
+def _unreadable_plant(records: runs.RunRecords, plant: str) -> tuple[runs.RunRecords, dict]:
+    """One malformed input built in memory, digests rebound; the records and the build keywords."""
+    if plant == "provenance_null":
+        fixture = json.loads(records.fixture_manifest)
+        planted_fixture = copy.deepcopy(fixture)
+        planted_fixture["supplied"][0]["provenance"] = None
+        assert planted_fixture != fixture
+        manifest = json.loads(records.manifest)
+        manifest["fixture_corpus_sha256"] = fixture_run.fixture_corpus_sha256(planted_fixture)
+        rebound = _rebound(records, manifest=manifest)
+        return rebound, {"fixture_manifest": _dumps(planted_fixture)}
+    if plant == "bad_json_byte":
+        return records._replace(terminal=records.terminal + b"\xff"), {}
+    if plant in CONTROL_RESULT_PLANTS or plant == "condition_codes_dict":
+        package = _package(records)
+        planted_package = copy.deepcopy(package)
+        output = _control(planted_package, "EMS-CTRL-009")["evaluator_output"]
+        if plant == "condition_codes_dict":
+            output["control_result"]["rationale"]["condition_codes"] = {"CRITERION_MATCHED": 1}
+        else:
+            output["control_result"] = CONTROL_RESULT_PLANTS[plant]
+        assert planted_package != package, plant
+        return _rebound(records, package=planted_package), {}
+    if plant == "label_not_str":
+        terminal = json.loads(records.terminal)
+        planted_terminal = copy.deepcopy(terminal)
+        planted_terminal["synthetic_controls_label"] = 7
+        assert planted_terminal != terminal
+        return records._replace(terminal=_dumps(planted_terminal)), {}
+    assert plant == "manifest_without_fixture_digest", plant
+    manifest = json.loads(records.manifest)
+    planted_manifest = copy.deepcopy(manifest)
+    del planted_manifest["fixture_corpus_sha256"]
+    assert planted_manifest != manifest
+    return _rebound(records, manifest=planted_manifest), {}
+
+
+@pytest.mark.parametrize("plant", UNREADABLE_PLANTS)
+def test_malformed_inputs_refuse_with_a_code(plain: runs.RunRecords, plant: str) -> None:
+    assert _build(plain)["controls"]
+    records, overrides = _unreadable_plant(plain, plant)
+    raised = _raised_by(_build, records, **overrides)
+    assert type(raised) is read_model.ReadModelRefused, (plant, repr(raised))
+    assert raised.code == "READ_RECORDS_UNREADABLE", plant
+    message = str(raised)
+    assert message.startswith(UNREADABLE_PREFIX), message
+    assert message[len(UNREADABLE_PREFIX) :] in _source_strings(), message
+    assert read_model.READ_RECORDS_UNREADABLE == "READ_RECORDS_UNREADABLE"
+
+
+def test_the_unreadable_rules_are_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def plain_loads(data: bytes) -> object:
+        return json.loads(data)
+
+    def no_shape_problem(*arguments: object) -> None:
+        return None
+
+    def indexed_outcome(output: dict) -> object:
+        return output["control_result"]["outcome"]
+
+    legs = (
+        ("_loads", plain_loads, "bad_json_byte", ValueError),
+        ("_records_shape_problem", no_shape_problem, "provenance_null", AttributeError),
+        ("_package_outcome", indexed_outcome, "control_result_dict", KeyError),
+    )
+    for name, stand_in, plant, expected in legs:
+        records, overrides = _unreadable_plant(plain, plant)
+        monkeypatch.setattr(read_model, name, stand_in)
+        disarmed = _raised_by(_build, records, **overrides)
+        assert not isinstance(disarmed, read_model.ReadModelRefused), (name, repr(disarmed))
+        assert isinstance(disarmed, expected), (name, repr(disarmed))
+        monkeypatch.undo()
+        restored = _raised_by(_build, records, **overrides)
+        assert type(restored) is read_model.ReadModelRefused, (name, repr(restored))
+        assert restored.code == "READ_RECORDS_UNREADABLE", name
+
+
+def test_a_null_or_repeated_condition_code_is_refused_before_lookup(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[str, object]] = []
+    original_qualifier = read_model._category_qualifier
+    original_resolve = read_model._resolve_condition_codes
+
+    def qualifier_recorder(outcome: str, codes: list | None, gap_reason: object) -> object:
+        seen.append(("qualifier", copy.deepcopy(codes)))
+        return original_qualifier(outcome, codes, gap_reason)
+
+    def resolve_recorder(table: dict, outcome: str, codes: list | None) -> None:
+        seen.append(("resolve", copy.deepcopy(codes)))
+        return original_resolve(table, outcome, codes)
+
+    monkeypatch.setattr(read_model, "_category_qualifier", qualifier_recorder)
+    monkeypatch.setattr(read_model, "_resolve_condition_codes", resolve_recorder)
+    for codes in CONDITION_CODE_PLANTS:
+        records = _with_result(plain, "EMS-CTRL-009", "PASS", codes)
+        seen.clear()
+        raised = _raised_by(_build, records)
+        assert type(raised) is read_model.ReadModelRefused, (codes, repr(raised))
+        assert raised.code == "READ_RECORDS_UNREADABLE", codes
+        assert all(received != codes for _, received in seen), (codes, seen)
+
+    # Positive control: EMS-CTRL-009 of the unplanted run carries ["CRITERION_MATCHED"].
+    seen.clear()
+    row = _row(_build(plain), "EMS-CTRL-009")
+    assert row["condition_codes"] == ["CRITERION_MATCHED"]
+    assert ("qualifier", ["CRITERION_MATCHED"]) in seen
+    assert ("resolve", ["CRITERION_MATCHED"]) in seen
+    assert read_model._CONDITION_CODE_PATTERN == run_service_terminal.CONDITION_CODE_PATTERN
+
+
+def test_the_condition_code_shape_rule_is_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    codes = ["CRITERION_MATCHED", "CRITERION_MATCHED"]
+    repeated = _with_result(plain, "EMS-CTRL-009", "PASS", codes)
+    assert _code_of(_build, repeated) == "READ_RECORDS_UNREADABLE"
+
+    def no_problem(codes: object) -> None:
+        return None
+
+    # Disarmed, the repeat passes every lookup and only the results schema refuses it, later and
+    # under another code (measured: READ_OUTPUT_INVALID, not a build).
+    monkeypatch.setattr(read_model, "_condition_code_problem", no_problem)
+    assert _code_of(_build, repeated) == read_model.READ_OUTPUT_INVALID
+    monkeypatch.undo()
+    assert _code_of(_build, repeated) == "READ_RECORDS_UNREADABLE"

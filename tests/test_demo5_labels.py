@@ -820,7 +820,8 @@ def test_the_phase_75_origin_rule_contrast(
         assert retained_76[control_id] == "target-fetched", control_id
     # 76-07 named change 1 (G76-01): a planted digest alone no longer flips 033 and 042, because
     # their cited digests are the base fixture's; changed cited digests plus the planted digest
-    # do, and the same changed digests under the null digest do not (R76-P3 kept).
+    # do, and the same changed digests under the null digest are refused ORIGIN_RECORD_UNKNOWN
+    # (GI-05, R81-P2; R76-P3 superseded for this leg only).
     planted = {**plain_manifest, "retained_set_sha256": PLANTED_DIGEST}
     assert planted["retained_set_sha256"] is not None
     digest_only = labels.evidence_origins(plain_package, planted, plain_fixture)
@@ -836,10 +837,10 @@ def test_the_phase_75_origin_rule_contrast(
     flipped = labels.evidence_origins(changed_package, planted, plain_fixture)
     for control_id in TARGET_ONLY:
         assert flipped[control_id] == "target-fetched", control_id
-    nulled = labels.evidence_origins(changed_package, plain_manifest, plain_fixture)
     assert plain_manifest["retained_set_sha256"] is None
-    for control_id in TARGET_ONLY:
-        assert nulled[control_id] == "synthetic fixture", control_id
+    # R81-P2 ("Refuse; amend the leg (Recommended)"): the nulled leg is refused (GI-05).
+    code = _code_of(labels.evidence_origins, changed_package, plain_manifest, plain_fixture)
+    assert code == labels.ORIGIN_RECORD_UNKNOWN
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1339,3 +1340,81 @@ def test_a_control_id_prefix_is_not_a_match(monkeypatch: pytest.MonkeyPatch) -> 
     assert labels.placeholders_the_label_omits(["EMS-CTRL-030"], "EMS-CTRL-0301") == [
         "EMS-CTRL-030"
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 02: GI-05, a non-fetched cited digest must equal its base record's (D81-02;
+# R81-P2, "Refuse; amend the leg (Recommended)")
+# ---------------------------------------------------------------------------------------------
+
+
+def _first_non_workflow_citation(
+    package: dict, manifest: dict, fixture_manifest: dict
+) -> tuple[str, str] | None:
+    """The first cited (control, record), in manifest control order, of a non-workflow record."""
+    slots = {r["evidence_record_id"]: r["slot_id"] for r in fixture_manifest["records"]}
+    controls = {control["control_id"]: control for control in package["controls"]}
+    for control_id in manifest["control_ids"]:
+        for entry in controls[control_id]["cited_records"]:
+            record_id = entry["evidence_record_id"]
+            if record_id in slots and slots[record_id] not in retained.WORKFLOW_SLOTS:
+                return control_id, record_id
+    return None
+
+
+def _digest_changed(package: dict, control_id: str, record_id: str) -> tuple[dict, str, str]:
+    """A deep copy of `package` with one cited digest changed by one character."""
+    planted = copy.deepcopy(package)
+    entry = _cited_entry(planted, control_id, record_id)
+    original = entry["content_sha256"]
+    entry["content_sha256"] = _one_character_changed(original)
+    assert planted != package
+    return planted, original, entry["content_sha256"]
+
+
+def test_a_non_fetched_cited_digest_that_differs_from_the_base_is_refused(
+    plain: runs.RunRecords, retained_replay: runs.RunRecords
+) -> None:
+    package, manifest, fixture_manifest = _parts(plain)
+    assert manifest["retained_set_sha256"] is None
+    assert labels.evidence_origins(package, manifest, fixture_manifest)
+    planted, original, changed = _digest_changed(package, "EMS-CTRL-033", "EV-0017")
+    arguments = (planted, manifest, fixture_manifest)
+    assert _code_of(labels.evidence_origins, *arguments) == labels.ORIGIN_RECORD_UNKNOWN
+    refused = _refusal_of(labels.evidence_origins, *arguments)
+    assert "EV-0017" in str(refused)
+    assert original not in str(refused) and changed not in str(refused)
+    r_package, r_manifest, r_fixture = _parts(retained_replay)
+    assert labels.evidence_origins(r_package, r_manifest, r_fixture)
+    assert labels.evidence_origins(r_package, r_manifest, r_fixture, _retained_set(retained_replay))
+    found = _first_non_workflow_citation(r_package, r_manifest, r_fixture)
+    assert found is not None
+    control_id, record_id = found
+    r_planted, r_original, r_changed = _digest_changed(r_package, control_id, record_id)
+    r_arguments = (r_planted, r_manifest, r_fixture)
+    assert _code_of(labels.evidence_origins, *r_arguments) == labels.ORIGIN_RECORD_UNKNOWN
+    refused = _refusal_of(labels.evidence_origins, *r_arguments)
+    assert record_id in str(refused)
+    assert r_original not in str(refused) and r_changed not in str(refused)
+    text = "caf" + chr(233)
+    assert labels.content_digest({"content_text": text}) == (
+        hashlib.sha256(text.encode("utf-8")).hexdigest()
+    )
+
+
+def test_the_non_fetched_digest_rule_is_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package, manifest, fixture_manifest = _parts(plain)
+    planted, _original, _changed = _digest_changed(package, "EMS-CTRL-033", "EV-0017")
+    arguments = (planted, manifest, fixture_manifest)
+    assert _code_of(labels.evidence_origins, *arguments) == labels.ORIGIN_RECORD_UNKNOWN
+
+    def stand_in(record: dict | None, cited_sha256: str) -> bool:
+        return False
+
+    monkeypatch.setattr(labels, "_non_fetched_digest_differs", stand_in)
+    disarmed = labels.evidence_origins(*arguments)
+    assert disarmed["EMS-CTRL-033"] == labels.ORIGIN_SYNTHETIC
+    monkeypatch.undo()
+    assert _code_of(labels.evidence_origins, *arguments) == labels.ORIGIN_RECORD_UNKNOWN

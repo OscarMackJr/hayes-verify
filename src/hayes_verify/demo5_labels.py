@@ -43,9 +43,12 @@ R76-P3, selected "Keep deviation + contrast test (Recommended)", is kept beside 
 non-null (R76-P3: when it is null no target material was retained, D45-04), its record's slot in
 `run_service_retained.WORKFLOW_SLOTS` (D76-17), and its cited digest differing from the base
 record's (G76-01). The ruling states a necessary condition; keeping the other two is stricter. A
-differing digest while the other two fail reads synthetic fixture, the safe direction, and no
-refusal is added for it. The decision is per cited entry, on that entry's own digest, so two
-citations of one record are never merged (agent pick (not a ruling)).
+differing digest on an entry that is not fetched, whose record has a base record, is refused
+`ORIGIN_RECORD_UNKNOWN` (GI-05, D81-02). This supersedes R76-P3's "no refusal" for that case, by
+developer ruling R81-P2, "Refuse; amend the leg (Recommended)". Supplied entries and the retained
+set's own derivation are not compared (agent pick (not a ruling)). The decision is per cited
+entry, on that entry's own digest, so two citations of one record are never merged (agent pick
+(not a ruling)). `content_digest` is the one content digest formula (D81-08).
 
 GR76-01, selected "Fix in a gap plan (Recommended)" (76-REVIEW-GAPS-RULINGS.md): a cited
 `content_sha256` that is not a 64-character lowercase hex string, or is absent, is refused
@@ -322,10 +325,22 @@ def _materialised_kinds(materialised: dict) -> dict[str, str]:
     return kinds
 
 
+def content_digest(record: dict) -> str:
+    """The one content digest formula: sha256 of the record's `content_text`, UTF-8 (D81-08).
+
+    CR77-IN-02 consumes it from the report module (plan 81-03), so the two cannot disagree.
+    """
+    return hashlib.sha256(record["content_text"].encode("utf-8")).hexdigest()
+
+
 def _replaced_by_retained_set(record: dict, cited_sha256: str) -> bool:
     """G76-01: True exactly when the cited digest is not the base record's content digest."""
-    base = hashlib.sha256(record["content_text"].encode("utf-8")).hexdigest()
-    return cited_sha256 != base
+    return cited_sha256 != content_digest(record)
+
+
+def _non_fetched_digest_differs(record: dict | None, cited_sha256: str) -> bool:
+    """GI-05: True exactly when a base record exists and its content digest is not the cited."""
+    return record is not None and content_digest(record) != cited_sha256
 
 
 def _cited_digest_well_formed(value: object) -> bool:
@@ -344,7 +359,18 @@ def _cited_kind(entry: dict, kinds: dict[str, str], base_records: dict[str, dict
             f"record {entry['evidence_record_id']} cites no well-formed content digest",
         )
     kind = kinds[entry["evidence_record_id"]]
-    if kind != "fetched" or base_records is None:
+    if kind != "fetched":
+        # GI-05 (D81-02, R81-P2): called by its module-global name at call time, so an in-memory
+        # disarm reaches it; `.get`, because supplied ids have no base record.
+        if base_records is not None and _non_fetched_digest_differs(
+            base_records.get(entry["evidence_record_id"]), cited
+        ):
+            raise LabelRefused(
+                ORIGIN_RECORD_UNKNOWN,
+                f"record {entry['evidence_record_id']} cites a digest other than its base record's",
+            )
+        return kind
+    if base_records is None:
         return kind
     record = base_records[entry["evidence_record_id"]]
     # Called by its module-global name at call time, so an in-memory disarm reaches it.

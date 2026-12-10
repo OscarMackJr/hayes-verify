@@ -26,6 +26,9 @@ from typing import Final
 import demo5_report_support as support
 import pytest
 import test_aa4_launcher_purity
+import test_demo5_report
+import test_demo5_results_schema
+import test_demo5_semantics_table
 from test_demo5_report_trace import _plant_a
 
 import hayes_verify
@@ -507,6 +510,83 @@ def test_the_detectors_are_imported_not_copied() -> None:
             assert pattern not in text, n
 
 
+def uncalled_detectors(source: str) -> list[str]:
+    """The sorted imported detectors that the source neither calls nor hands to `_guarded`.
+
+    A detector counts as called when an `ast.Call` names it as its function, or when a
+    `_guarded(...)` call passes it as the first positional argument (CR78-IN-02).
+    """
+    names = {name for group in DETECTOR_IMPORTS.values() for name in group}
+    reached: set[str] = set()
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+            continue
+        reached.add(node.func.id)
+        first = node.args[0] if node.args else None
+        if node.func.id == "_guarded" and isinstance(first, ast.Name):
+            reached.add(first.id)
+    return sorted(names - reached)
+
+
+class _UnguardPercent(ast.NodeTransformer):
+    """Replaces each `_guarded(percent_problems, ...)` call by the constant 0, in memory."""
+
+    def __init__(self) -> None:
+        self.replaced = 0
+
+    def visit_Call(self, node: ast.Call) -> ast.AST:
+        self.generic_visit(node)
+        first = node.args[0] if node.args else None
+        guarded = isinstance(node.func, ast.Name) and node.func.id == "_guarded"
+        if guarded and isinstance(first, ast.Name) and first.id == "percent_problems":
+            self.replaced += 1
+            return ast.copy_location(ast.Constant(0), node)
+        return node
+
+
+def test_each_imported_detector_is_called(renders, monkeypatch) -> None:
+    source = DRIVER_PATH.read_text(encoding="utf-8")
+    assert uncalled_detectors(source) == []
+    transformer = _UnguardPercent()
+    tree = transformer.visit(ast.parse(source))
+    assert transformer.replaced == 1
+    assert uncalled_detectors(ast.unparse(tree)) == ["percent_problems"]
+    modules = {
+        "demo5_report_support": support,
+        "test_demo5_report": test_demo5_report,
+        "test_demo5_results_schema": test_demo5_results_schema,
+        "test_demo5_semantics_table": test_demo5_semantics_table,
+    }
+    calls: dict[str, int] = {}
+
+    def counting(name: str, original):
+        def wrapper(*arguments, **keywords):
+            calls[name] += 1
+            return original(*arguments, **keywords)
+
+        wrapper.__name__ = name
+        return wrapper
+
+    for module_name, group in DETECTOR_IMPORTS.items():
+        for name in group:
+            if name == "store_records":
+                continue
+            calls[name] = 0
+            module = modules[module_name]
+            monkeypatch.setattr(module, name, counting(name, getattr(module, name)))
+    assert len(calls) == 11
+    fixture = renders["retained_matching"]
+    figures = DRIVER["derived_figures"](
+        _results(fixture), DRIVER["reverified_rows"](_inputs(fixture))
+    )
+    result = DRIVER["render_checked"](
+        _inputs(fixture), store_roots=[fixture.store_root], figures=figures
+    )
+    assert result.refusal is None
+    assert {name: count for name, count in result.counts.items() if count} == {}
+    assert {name: count for name, count in calls.items() if count < 1} == {}, calls
+
+
 def _real_inputs() -> dict:
     if not STORE_ROOT.is_dir() or not (RETAINED_PARENT / RETAINED_CHILD).is_dir():
         pytest.skip(
@@ -550,10 +630,16 @@ def test_the_inputs_are_unchanged_by_the_render() -> None:
     _real_inputs()
     store_rows = DRIVER["listing"](STORE_ROOT)
     retained_rows = DRIVER["listing"](RETAINED_PARENT)
+    result = _real_result()
+    assert result.refusal is None
+    store_after = DRIVER["listing"](STORE_ROOT)
+    retained_after = DRIVER["listing"](RETAINED_PARENT)
     assert DRIVER["listing_digest"](store_rows) == STORE_LISTING_SHA256
     assert len(store_rows.splitlines()) == 11
     assert DRIVER["listing_digest"](retained_rows) == RETAINED_LISTING_SHA256
     assert len(retained_rows.splitlines()) == 14
+    assert store_after == store_rows
+    assert retained_after == retained_rows
 
 
 def _record_values(text: str) -> tuple[dict[str, str], list[str]]:

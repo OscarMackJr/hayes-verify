@@ -3730,7 +3730,12 @@ unchanged.
   4. `tests/test_run_service_pins.py`, `tests/test_run_service_crash_matrix.py`, `tests/test_ems_v2_output_regen.py`,
      `tests/test_demo0_component_discovery.py` and `tests/test_suite_shard_partition.py` pass in every plan that
      adds a module or a test file. CLAUDE.md and `.gitignore` are unchanged (CLGOV-01).
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 81-01-PLAN.md -- read model: READ_RECORDS_UNREADABLE for IN-02/GI-01 and GI-02, IN-03 private _table/_schema, IN-04 READ_RECORDS_NOT_BOUND, GI-07(b) docstring (CLD5-01, CLD5-04, CLGOV-01; D81-01/02/07)
+- [ ] 81-02-PLAN.md -- labels: IN-01 index bound by materialised digest, IN-05/GI-06 whole ids, public content_digest, GI-05 ORIGIN_RECORD_UNKNOWN with the R81-P2 nulled-leg edit, D81-06 pin probe (CLD5-02, CLD5-04, CLGOV-01)
+- [ ] 81-03-PLAN.md -- report/schema/citations: CR77-IN-01/02/03, IN-07 $id with the R81-P1 edit, CR77-WR-04, CR77-IN-06, last verify set with the pin and the three R81-P3 nodes (CLD5-03, CLD5-04, CLGOV-01; R80-40)
 
 ### Phase 82: Driver & Run-Service Test Hardening
 **Goal**: The real-render driver fails closed and its exit codes are tested over fixture stores, never the real

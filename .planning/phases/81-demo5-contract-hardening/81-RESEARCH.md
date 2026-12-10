@@ -247,7 +247,15 @@ Not a rename/refactor/migration phase in the data sense. The `$id` rename touche
 | A5 | Real label text names ids as `EMS-CTRL-NNN` followed by a non-word character (so `\b` holds) | Row 7 | `READ_PLACEHOLDERS_DISAGREE` on the real run |
 | A6 | `docs/demo5/` is not scanned by component discovery (default dirs are `schemas`, `contracts/schemas`) | Row 9 | Low; verified from source for the default dirs. The 17-component declarations may override `schema_dirs`; not enumerated |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Resolutions, added at planning:
+- Q1 is RESOLVED by developer ruling R81-P1.
+- Q2 is RESOLVED by R81-P2.
+- Q3 and Q4 are RESOLVED by R81-P3. It chose option (a), so the three nodes run in 81-03's final set. It also declined the pin run after 81-01.
+- Q5 is RESOLVED as a researcher/planner assessment ("no STOP"). It is not a developer ruling.
+
+The rulings are in 81-PLANNING-RULINGS.md.
 
 1. **IN-07 `$id` vs `test_demo5_results_schema.py:387-389`.** The ruled FIX renames `$id` to `RESULTS.schema.json`; an existing test forbids lower-case "result" in `$id` (deliberate in Phase 76). Discovery itself is case-sensitive and does not walk `docs/`, so the rename is safe in effect, but the assertion must change (drop `.lower()` so it matches the real case-sensitive discovery semantics, same as the two sibling guards). Recommendation: ask the developer to approve that one-line assertion change before 81-03 is dispatched; do not leave it to the executor.
 2. **GI-05 vs the R76-P3 contrast leg (`test_demo5_labels.py:836-839`).** GI-05 is ruled FIX, which reverses the Phase 76 behaviour "a differing digest under a null digest reads synthetic, no refusal". The leg must expect `ORIGIN_RECORD_UNKNOWN`. Recommendation: the 81-02 plan states this as a named forced edit, and the orchestrator confirms with the developer (same class as Q1); if declined, GI-05 must be narrowed, which D81-05 says needs a ruling.

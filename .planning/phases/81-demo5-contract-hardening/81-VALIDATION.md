@@ -1,8 +1,8 @@
 ---
 phase: 81
 slug: demo5-contract-hardening
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: true
 created: 2026-12-09
 ---
@@ -112,4 +112,4 @@ hit, or moves the 6f4cffb1 pin stops the work.
 - [ ] No watch-mode flags, no `--basetemp`, one pytest at a time
 - [ ] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** plan-checker 2026-12-09 (every task has an automated verify; Dimension 8 passed)

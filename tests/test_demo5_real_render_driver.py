@@ -50,6 +50,7 @@ ROOT_CONSTANTS: Final = (
 ROOT_KEYWORDS: Final = ("store_root", "retained_parent", "repository_root")
 DEFAULTS_ATTRIBUTES: Final = frozenset({"__kwdefaults__", "__defaults__", "__globals__"})
 SHADOWED: Final[str] = "hayes_verify is not the repository's src"
+NOT_DRIVE_LETTER: Final[str] = "output directory is not a plain drive-letter path"
 
 
 class DriverCase(NamedTuple):
@@ -201,6 +202,70 @@ def test_the_output_dir_may_not_overlap_an_input_root(driver_case, tmp_path, cap
         assert [line for line in printed if line.startswith("listing ")] == [], position
         assert not output_dir.exists(), position
     assert _tree(case.retained_parent) == before
+    spellings: list[tuple[int, Path, str, str]] = []
+    for position, root in enumerate(roots):
+        target = root / "out-not-yet"
+        assert len(target.drive) == 2, position
+        plain = str(target)
+        spellings.append((position, root, "verbatim", "\\\\?\\" + plain))
+        spellings.append((position, root, "device", "\\\\.\\" + plain))
+        unc = "\\\\localhost\\" + plain[0] + "$" + plain[2:]
+        spellings.append((position, root, "unc", unc))
+    missed = [
+        (position, kind)
+        for position, _root, kind, spelling in spellings
+        if overlap(Path(spelling), roots) == []
+    ]
+    assert missed == []
+    for position, root, kind, spelling in spellings:
+        problems = overlap(Path(spelling), roots)
+        assert NOT_DRIVE_LETTER in problems, (position, kind)
+        for problem in problems:
+            assert str(root) not in problem and root.name not in problem, (position, kind)
+    assert Path.cwd().drive == case.store_root.drive
+    rooted = Path(str(case.store_root / "out-not-yet")[2:])
+    assert NOT_DRIVE_LETTER not in overlap(rooted, [case.store_root])
+    assert overlap(rooted, [case.store_root]) == ["output directory overlaps input root 0"]
+    original = Path.resolve
+
+    def prefixed_resolve(self, strict=False):
+        return Path("\\\\?\\" + str(original(self, strict=strict)))
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(Path, "resolve", prefixed_resolve)
+        assert NOT_DRIVE_LETTER in overlap(tmp_path / "plain-out", [case.store_root])
+    assert Path.resolve is original
+    assert NOT_DRIVE_LETTER not in overlap(tmp_path / "plain-out", [case.store_root])
+    junctions = tmp_path / "junctions"
+    junctions.mkdir()
+    link = junctions / "to-store"
+    import _winapi
+
+    try:
+        _winapi.CreateJunction(str(case.store_root), str(link))
+    except Exception as error:  # noqa: BLE001 -- reported through pytest.fail by class name
+        pytest.fail("could not create a junction: " + type(error).__name__)
+    try:
+        inside_link = link / "out-not-yet"
+        assert overlap(inside_link, [case.store_root]) == ["output directory overlaps input root 0"]
+        assert overlap(inside_link, roots) != []
+    finally:
+        link.rmdir()
+    assert not link.exists()
+    assert list(junctions.iterdir()) == []
+
+
+def test_a_prefixed_output_dir_inside_an_input_root_is_refused(tmp_path, capsys) -> None:
+    own = _driver_case(tmp_path / "case")
+    before = _tree(own.retained_parent)
+    plain = own.store_root / "out-not-yet"
+    output_dir = Path("\\\\?\\" + str(plain))
+    assert _run_main(output_dir, own) == 5
+    printed = capsys.readouterr().out.splitlines()
+    assert "refusal: OUTPUT_DIR_OVERLAPS_INPUT" in printed
+    assert [line for line in printed if line.startswith("listing ")] == []
+    assert not plain.exists()
+    assert _tree(own.retained_parent) == before
 
 
 def test_a_failed_input_check_leaves_no_render(tmp_path, capsys) -> None:

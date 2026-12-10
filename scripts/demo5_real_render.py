@@ -10,10 +10,11 @@ It checks everything, then writes (D82-01): the shadowed-package, output-directo
 and listing checks all run, and both after-listings are taken, before the one write. That write
 goes to a temporary name in the output directory and is then replaced to the final name. An
 output directory equal to or inside the store root, the retained parent or the repository root is
-refused before any listing or render (D82-03). An unexpected exception in a detector, or in the
-results, render, re-verification or figure step, counts as one hit and is printed as its step
-and class name only, never a traceback, a path or a value; absent figures count as a hit
-(D82-02, R82-P4).
+refused before any listing or render (D82-03), and so is an output directory not spelled as a
+plain drive-letter path, such as a verbatim, device or UNC spelling (CR82-CR-01). An unexpected
+exception in a detector, or in the results, render, re-verification or figure step, counts as one
+hit and is printed as its step and class name only, never a traceback, a path or a value; absent
+figures count as a hit (D82-02, R82-P4).
 
 It opens no network connection, starts no subprocess and reads no process settings. It never
 calls the report's claim checker (CR77-WR-01), and its standard output carries hashes, counts,
@@ -88,6 +89,7 @@ _LISTING_KEYS: Final[tuple[str, ...]] = (
 )
 _MODULE_FILE: Final[str | None] = getattr(hayes_verify, "__file__", None)
 _SHADOWED: Final[str] = "hayes_verify is not the repository's src"
+_NOT_DRIVE_LETTER: Final[str] = "output directory is not a plain drive-letter path"
 
 
 def _tests_on_path() -> None:
@@ -445,10 +447,21 @@ def shadow_problems(module_file: str | None, repository_root: Path) -> list[str]
 def output_overlap_problems(output_dir: Path, roots: Sequence[Path]) -> list[str]:
     """One problem per input root the output directory equals or lies inside (D82-03).
 
-    Each problem names the root's position in `roots`, never its path.
+    An output directory not spelled as a plain drive-letter path (a verbatim, device or UNC
+    spelling), lexically or once resolved, is one fixed-phrase problem, since it cannot be shown
+    not to overlap; each other problem names a root's position in `roots`. Neither ever names a
+    path (CR82-CR-01, D82-02, D82-03).
     """
-    target = Path(output_dir).resolve()
-    return [
+    spelled = Path(output_dir)
+    target = spelled.resolve()
+    drives = [spelled.drive, target.drive] if spelled.drive else [target.drive]
+    not_plain = [
+        drive
+        for drive in drives
+        if not (len(drive) == 2 and drive[0].isascii() and drive[0].isalpha() and drive[1] == ":")
+    ]
+    problems = [_NOT_DRIVE_LETTER] if not_plain else []
+    return problems + [
         f"output directory overlaps input root {position}"
         for position, root in enumerate(roots)
         if target.is_relative_to(Path(root).resolve())

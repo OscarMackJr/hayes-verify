@@ -6,9 +6,18 @@ battery over the text, and writes one file under the output directory only when 
 byte-equal and every check reports zero hits. A refusal, a hit or a non-empty output directory
 writes nothing (D78-06).
 
+It checks everything, then writes (D82-01): the shadowed-package, output-directory, refusal, hit
+and listing checks all run, and both after-listings are taken, before the one write. That write
+goes to a temporary name in the output directory and is then replaced to the final name. An
+output directory equal to or inside the store root, the retained parent or the repository root is
+refused before any listing or render (D82-03). An unexpected exception in a detector, or in the
+results, render, re-verification or figure step, counts as one hit and is printed as its step
+and class name only, never a traceback, a path or a value; absent figures count as a hit
+(D82-02, R82-P4).
+
 It opens no network connection, starts no subprocess and reads no process settings. It never
-calls claim_mismatches (CR77-WR-01), and its standard output carries hashes, counts, codes and
-listing rows only (D78-05).
+calls the report's claim checker (CR77-WR-01), and its standard output carries hashes, counts,
+codes, step and class names and listing rows only (D78-05).
 
 The only way to start it is `./.venv/Scripts/python.exe scripts/demo5_real_render.py`, run from
 the repository root.
@@ -77,6 +86,8 @@ _LISTING_KEYS: Final[tuple[str, ...]] = (
     "retained before",
     "retained after",
 )
+_MODULE_FILE: Final[str | None] = getattr(hayes_verify, "__file__", None)
+_SHADOWED: Final[str] = "hayes_verify is not the repository's src"
 
 
 def _tests_on_path() -> None:
@@ -205,11 +216,21 @@ def _hits(problems: Sequence[str]) -> int:
     return len(problems)
 
 
-def _guarded(call, *arguments, **keywords) -> int:
-    """A detector's hit count; a detector that cannot read the text counts as one hit."""
+def _error_entry(step: str, error: Exception) -> str:
+    """The one form an exception is ever reported in: its step and its class name (D82-02)."""
+    return step + ": " + type(error).__name__
+
+
+def _guarded(call, *arguments, errors: list[str] | None = None, **keywords) -> int:
+    """A detector's hit count; a detector that raises counts as one hit (D82-02).
+
+    Only the detector's name and the exception's class name are kept, in `errors` when given.
+    """
     try:
         return _hits(call(*arguments, **keywords))
-    except (ValueError, KeyError, IndexError):
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        if errors is not None:
+            errors.append(_error_entry(call.__name__, error))
         return 1
 
 
@@ -221,6 +242,7 @@ def check_counts(
     set_supplied: bool,
     store_roots: Sequence[Path],
     figures: dict | None,
+    errors: list[str] | None = None,
 ) -> dict[str, int]:
     """One zero-hit count per name of CHECK_NAMES, each from an imported detector."""
     _tests_on_path()
@@ -255,26 +277,38 @@ def check_counts(
     for label, count in zip(report.ORIGIN_COUNT_ORDER, values[1:], strict=True):
         expected[citations.derive_citation("origin_count", label)] = count
     counts = {
-        "redaction": _guarded(redaction_problems, text, store_roots=store_roots),
-        "percentage": _guarded(percent_problems, text),
-        "banned word": _guarded(banned_word_problems, {"render": text}),
-        "sections": _guarded(section_problems, text),
-        "category order": _guarded(order_problems, text, words),
-        "empty sections": _guarded(empty_section_problems, text),
-        "header order": _guarded(header_order_problems, text),
-        "limitations": _guarded(limitation_problems, claim_values(text), sentence),
-        "summary counts": _guarded(summary_count_problems, text, expected),
-        "membership": _guarded(membership_problems, text, results),
+        "redaction": _guarded(
+            redaction_problems, text, store_roots=store_roots, errors=errors
+        ),
+        "percentage": _guarded(percent_problems, text, errors=errors),
+        "banned word": _guarded(banned_word_problems, {"render": text}, errors=errors),
+        "sections": _guarded(section_problems, text, errors=errors),
+        "category order": _guarded(order_problems, text, words, errors=errors),
+        "empty sections": _guarded(empty_section_problems, text, errors=errors),
+        "header order": _guarded(header_order_problems, text, errors=errors),
+        "limitations": _guarded(
+            limitation_problems, claim_values(text), sentence, errors=errors
+        ),
+        "summary counts": _guarded(summary_count_problems, text, expected, errors=errors),
+        "membership": _guarded(membership_problems, text, results, errors=errors),
         "reverification lines": _guarded(
             reverification_problems,
             text,
             expected_rows=rows_reverified,
             set_supplied=set_supplied,
+            errors=errors,
         ),
-        "figures": 0
-        if figures is None
-        else _hits(figure_problems(derived_figures(results, rows_reverified), figures)),
     }
+    if figures is None:
+        counts["figures"] = 1
+    else:
+        try:
+            derived = derived_figures(results, rows_reverified)
+            counts["figures"] = _hits(figure_problems(derived, figures))
+        except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+            counts["figures"] = 1
+            if errors is not None:
+                errors.append(_error_entry("figures", error))
     return {name: counts[name] for name in CHECK_NAMES}
 
 
@@ -287,10 +321,17 @@ class RenderResult(NamedTuple):
     byte_size: int | None
     counts: dict[str, int]
     figures: dict | None
+    errors: tuple[str, ...] = ()
 
 
 def _refused(code: str) -> RenderResult:
     return RenderResult(None, code, None, None, {}, None)
+
+
+def _errored(step: str, error: Exception) -> RenderResult:
+    """A step that raised: one hit under `figures`, its step and class name only (D82-02)."""
+    counts = {name: 1 if name == "figures" else 0 for name in CHECK_NAMES}
+    return RenderResult(None, None, None, None, counts, None, (_error_entry(step, error),))
 
 
 def render_checked(
@@ -298,16 +339,29 @@ def render_checked(
 ) -> RenderResult:
     """Render twice, require byte equality, run every check; never writes or prints."""
     render = report.render_report if render_fn is None else render_fn
+    errors: list[str] = []
     try:
         results = read_model.build_results(**inputs)
+    except _REFUSALS as refused:
+        return _refused(refused.code)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _errored("results", error)
+    try:
         first = render(**inputs)
         second = render(**inputs)
     except _REFUSALS as refused:
         return _refused(refused.code)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _errored("render", error)
     if first != second:
         return _refused(NOT_IDENTICAL)
     encoded = first.encode("utf-8")
-    rows_reverified = reverified_rows(inputs)
+    try:
+        rows_reverified = reverified_rows(inputs)
+    except _REFUSALS as refused:
+        return _refused(refused.code)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _errored("reverification", error)
     counts = check_counts(
         first,
         results=results,
@@ -315,28 +369,46 @@ def render_checked(
         set_supplied=inputs["retained_set"] is not None,
         store_roots=store_roots,
         figures=figures,
+        errors=errors,
     )
+    try:
+        derived = derived_figures(results, rows_reverified)
+    except _REFUSALS as refused:
+        return _refused(refused.code)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _errored("figures", error)
     return RenderResult(
         first,
         None,
         _sha256(encoded),
         len(encoded),
         counts,
-        derived_figures(results, rows_reverified),
+        derived,
+        tuple(errors),
     )
 
 
 def deliver(result: RenderResult, output_dir: Path, name: str) -> str:
-    """The one write: only a clean result, only into an empty directory, as bytes."""
-    if result.refusal is not None or result.text is None or any(result.counts.values()):
+    """The one write: only a clean result, only into an empty directory, as bytes.
+
+    The bytes go to a temporary name in the output directory, are re-hashed there, and only
+    then replace to the final name; the temporary name never outlives the call (D82-01).
+    """
+    not_clean = result.refusal is not None or result.text is None
+    if not_clean or any(result.counts.values()) or result.errors:
         return "refused: not clean"
     output_dir.mkdir(parents=True, exist_ok=True)
     if any(output_dir.iterdir()):
         return "refused: output directory not empty"
     target = output_dir / name
-    target.write_bytes(result.text.encode("utf-8"))
-    if _sha256(target.read_bytes()) != result.sha256:
-        raise RuntimeError("written bytes differ")
+    partial = output_dir / ("." + name + ".partial")
+    try:
+        partial.write_bytes(result.text.encode("utf-8"))
+        if _sha256(partial.read_bytes()) != result.sha256:
+            raise RuntimeError("written bytes differ")
+        partial.replace(target)
+    finally:
+        partial.unlink(missing_ok=True)
     return "written"
 
 
@@ -355,12 +427,32 @@ def listing_digest(text: str) -> str:
     return _sha256(text.encode("utf-8"))
 
 
-def shadow_problems(module_file: str, repository_root: Path) -> list[str]:
-    """A hayes_verify that does not come from the repository's own src (T-1-28)."""
+def shadow_problems(module_file: str | None, repository_root: Path) -> list[str]:
+    """A hayes_verify that does not come from the repository's own src (T-1-28).
+
+    The check reports a shadow found after import; it does not stop a shadowing package's code
+    from having run. A module with no file (None) is reported before any path is built
+    (CR78-IN-03).
+    """
+    if module_file is None:
+        return [_SHADOWED]
     source = (Path(repository_root) / "src").resolve()
     if Path(module_file).resolve().is_relative_to(source):
         return []
-    return ["hayes_verify is not the repository's src"]
+    return [_SHADOWED]
+
+
+def output_overlap_problems(output_dir: Path, roots: Sequence[Path]) -> list[str]:
+    """One problem per input root the output directory equals or lies inside (D82-03).
+
+    Each problem names the root's position in `roots`, never its path.
+    """
+    target = Path(output_dir).resolve()
+    return [
+        f"output directory overlaps input root {position}"
+        for position, root in enumerate(roots)
+        if target.is_relative_to(Path(root).resolve())
+    ]
 
 
 def summary_lines(
@@ -374,6 +466,7 @@ def summary_lines(
         lines.append(f"render_sha256: {result.sha256}")
         lines.append(f"render_bytes: {result.byte_size}")
     lines += [f"check {name}: {count}" for name, count in result.counts.items()]
+    lines += [f"error {entry}" for entry in result.errors]
     if result.figures is not None:
         lines += [f"figure {key}: {value}" for key, value in result.figures.items()]
     lines += [f"{key}: {value}" for key, value in input_digests.items()]
@@ -388,34 +481,50 @@ def summary_lines(
     return lines
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    repository_root: Path = REPO_ROOT,
+    store_root: Path = STORE_ROOT,
+    retained_parent: Path = RETAINED_PARENT,
+    retained_child_name: str = RETAINED_CHILD_NAME,
+    run_id: str = RUN_ID,
+    figures: dict | None = PRE_REGISTERED,
+    module_file: str | None = _MODULE_FILE,
+    render_fn=None,
+) -> int:
+    """Check everything, then write (D82-01); the keywords default to the module values (D82-04).
+
+    The shadow check is bound to this file's own repository root, never the injected one.
+    """
     parser = argparse.ArgumentParser(description="The Phase 78 one-render driver.")
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
     arguments = parser.parse_args(argv)
     output_dir: Path = arguments.output_dir
-    if shadow_problems(hayes_verify.__file__, REPO_ROOT):
+    if shadow_problems(module_file, REPO_ROOT):
         print("refusal: SHADOWED_PACKAGE")
         return 6
     if output_dir.exists() and any(output_dir.iterdir()):
         print("refusal: OUTPUT_DIR_NOT_EMPTY")
         return 5
-    retained_child = RETAINED_PARENT / RETAINED_CHILD_NAME
+    roots = [store_root, retained_parent, repository_root]
+    if output_overlap_problems(output_dir, roots):
+        print("refusal: OUTPUT_DIR_OVERLAPS_INPUT")
+        return 5
+    retained_child = retained_parent / retained_child_name
     listings = {
-        "store before": listing(STORE_ROOT),
-        "retained before": listing(RETAINED_PARENT),
+        "store before": listing(store_root),
+        "retained before": listing(retained_parent),
     }
     inputs = build_inputs(
-        store_root=STORE_ROOT,
+        store_root=store_root,
         retained_child=retained_child,
-        repository_root=REPO_ROOT,
-        run_id=RUN_ID,
+        repository_root=repository_root,
+        run_id=run_id,
     )
-    result = render_checked(
-        inputs, store_roots=[STORE_ROOT, RETAINED_PARENT, REPO_ROOT], figures=PRE_REGISTERED
-    )
-    outcome = deliver(result, output_dir, OUTPUT_NAME)
-    listings["store after"] = listing(STORE_ROOT)
-    listings["retained after"] = listing(RETAINED_PARENT)
+    result = render_checked(inputs, store_roots=roots, figures=figures, render_fn=render_fn)
+    listings["store after"] = listing(store_root)
+    listings["retained after"] = listing(retained_parent)
     input_digests = {
         "consumption_sha256": _sha256(inputs["consumption"]),
         "fixture_manifest_sha256": _sha256(inputs["fixture_manifest"]),
@@ -425,14 +534,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(line)
     if result.refusal is not None:
         return 2
-    if any(result.counts.values()):
+    if any(result.counts.values()) or result.errors:
         return 3
-    if outcome == "refused: output directory not empty":
-        return 5
     if listings["store before"] != listings["store after"]:
         return 4
     if listings["retained before"] != listings["retained after"]:
         return 4
+    if deliver(result, output_dir, OUTPUT_NAME) != "written":
+        return 5
     return 0
 
 

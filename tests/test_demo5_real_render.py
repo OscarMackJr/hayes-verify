@@ -168,13 +168,23 @@ def _inputs(fixture: support.FixtureRender) -> dict:
 
 
 def _result(fixture: support.FixtureRender, **keywords):
+    # R82-P1: fixture-derived figures; a planted refusal gets None (refused before figures).
+    try:
+        figures = DRIVER["derived_figures"](
+            _results(fixture), DRIVER["reverified_rows"](_inputs(fixture))
+        )
+    except DRIVER["_REFUSALS"]:
+        figures = None
     return DRIVER["render_checked"](
-        _inputs(fixture), store_roots=[fixture.store_root], figures=None, **keywords
+        _inputs(fixture), store_roots=[fixture.store_root], figures=figures, **keywords
     )
 
 
 def _counts(fixture: support.FixtureRender, text: str, figures: dict | None = None) -> dict:
     inputs = _inputs(fixture)
+    if figures is None:
+        # R82-P1: absent figures are a hit (CR78-IN-01), so derive them from the fixture.
+        figures = DRIVER["derived_figures"](_results(fixture), DRIVER["reverified_rows"](inputs))
     return DRIVER["check_counts"](
         text,
         results=read_model.build_results(**inputs),

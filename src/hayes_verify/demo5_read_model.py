@@ -64,7 +64,8 @@ Agent picks (not rulings), as 76-06-PLAN.md section objective states:
   stored); by the time it stops, its corpus is unreadable or another corpus, so it is refused
   READ_RECORDS_NOT_BOUND for any parseable fixture manifest other than the original corpus
   bytes, and bytes that do not parse are now refused READ_RECORDS_UNREADABLE (Phase 81,
-  IN-02/GI-01, D81-01). A retained set given for a non-SEALED run is still ignored.
+  IN-02/GI-01, D81-01). A retained set given for a non-SEALED run is refused
+  READ_RECORDS_NOT_BOUND (Phase 81, IN-04, D81-02).
 * A null control result (G76-03, selected "Fix both in the gap plan (Recommended)", its WR-01
   part): the accounting comparison reads a null result's outcome as None, so a control the run
   service writes with no result and no cited record reaches ORIGIN_NO_EVIDENCE_CITED (D76-04);
@@ -291,6 +292,11 @@ def _check_binding(
                 )
 
 
+def _retained_set_bound(terminal_state: str, retained_set: object) -> bool:
+    """True exactly when no retained set is given or the run sealed (Phase 81, IN-04, D81-02)."""
+    return retained_set is None or terminal_state == SEALED
+
+
 def _check_fixture_binding(manifest: dict, fixture: dict) -> None:
     """READ_RECORDS_NOT_BOUND unless the fixture manifest is the corpus the run binds (G76-03)."""
     if not labels.fixture_manifest_bound(manifest, fixture):
@@ -457,10 +463,16 @@ def build_results(
     fixture_manifest: bytes,
     retained_set: tuple[bytes, bytes] | None = None,
     consumption: bytes | None = None,
-    table: dict | None = None,
-    schema: dict | None = None,
+    _table: dict | None = None,
+    _schema: dict | None = None,
 ) -> dict:
-    """The canonical results of one run, schema-validated (D5READ-01, D5READ-02, D76-08)."""
+    """The canonical results of one run, schema-validated (D5READ-01, D5READ-02, D76-08).
+
+    A fixture manifest the run does not bind is refused here with READ_RECORDS_NOT_BOUND by
+    `_check_fixture_binding`, before `demo5_labels.evidence_origins` could raise its own
+    ORIGIN_FIXTURE_NOT_BOUND, so the read-model code shadows the labels code (Phase 81, GI-07(b)).
+    `_table` and `_schema` are private, test-only overrides (Phase 81, IN-03, D81-07).
+    """
     # 1. Parse.
     package_dict = None if package is None else _loads(package)
     manifest_dict = _loads(manifest)
@@ -469,8 +481,8 @@ def build_results(
     fixture_dict = _loads(fixture_manifest)
     consumption_value = _parse_consumption(consumption)
     manifest_sha256 = hashlib.sha256(manifest).hexdigest()
-    table = semantics.load_table() if table is None else table
-    schema = json.loads(SCHEMA_PATH.read_bytes()) if schema is None else schema
+    table = semantics.load_table() if _table is None else _table
+    schema = _loads(SCHEMA_PATH.read_bytes()) if _schema is None else _schema
     shape_problem = _records_shape_problem(
         package_dict, manifest_dict, terminal_dict, event_dicts, fixture_dict
     )
@@ -481,6 +493,10 @@ def build_results(
     _check_binding(
         package_dict, package, manifest_dict, manifest_sha256, terminal_dict, event_dicts
     )
+    if not _retained_set_bound(terminal_dict["terminal_state"], retained_set):
+        raise ReadModelRefused(
+            READ_RECORDS_NOT_BOUND, "a retained set is given for a run that did not seal"
+        )
     _check_fixture_binding(manifest_dict, fixture_dict)
 
     # 3. Run section.

@@ -33,6 +33,7 @@ from __future__ import annotations
 import ast
 import copy
 import hashlib
+import inspect
 import json
 import re
 from pathlib import Path
@@ -519,7 +520,7 @@ def test_a_schema_failure_is_refused(plain: runs.RunRecords, outputs: dict[str, 
     tightened = copy.deepcopy(schema)
     tightened["properties"]["run"]["properties"]["run_id"]["maxLength"] = 3
     assert tightened != schema
-    assert _code_of(_build, plain, schema=tightened) == read_model.READ_OUTPUT_INVALID
+    assert _code_of(_build, plain, _schema=tightened) == read_model.READ_OUTPUT_INVALID
 
     results = outputs["plain"]
     assert read_model.results_problems(results, schema) == []
@@ -1569,3 +1570,78 @@ def test_the_condition_code_shape_rule_is_load_bearing(
     assert _code_of(_build, repeated) == read_model.READ_OUTPUT_INVALID
     monkeypatch.undo()
     assert _code_of(_build, repeated) == "READ_RECORDS_UNREADABLE"
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 01 Task 2: IN-03 private overrides (D81-07), IN-04 a retained set for a run that
+# did not seal is refused READ_RECORDS_NOT_BOUND (D81-02), GI-07(b) the shadowed code documented.
+# ---------------------------------------------------------------------------------------------
+
+BASE_BUILD_RESULTS_DOC: Final[str] = (
+    "The canonical results of one run, schema-validated (D5READ-01, D5READ-02, D76-08)."
+)
+SHADOW_NOTE_CODES: Final[tuple[str, ...]] = ("READ_RECORDS_NOT_BOUND", "ORIGIN_FIXTURE_NOT_BOUND")
+
+
+def override_problems(names: list[str]) -> list[str]:
+    """One line per public `table` or `schema` override among `names`."""
+    return [f"public override {name}" for name in names if name in ("table", "schema")]
+
+
+def shadow_note_problems(doc: str | None) -> list[str]:
+    """One line per NOT_BOUND code the docstring omits, and one when it never says shadow."""
+    text = doc or ""
+    problems = [f"{code} is not named" for code in SHADOW_NOTE_CODES if code not in text]
+    if "shadow" not in text:
+        problems.append("the word shadow is absent")
+    return problems
+
+
+def test_the_overrides_are_private_or_checked() -> None:
+    parameters = inspect.signature(read_model.build_results).parameters
+    assert "table" not in parameters
+    assert "schema" not in parameters
+    for name in ("_table", "_schema"):
+        assert parameters[name].kind is inspect.Parameter.KEYWORD_ONLY, name
+        assert parameters[name].default is None, name
+    names = list(parameters)
+    assert override_problems(names) == []
+    assert override_problems([*names, "table"]) == ["public override table"]
+
+
+def test_a_retained_set_for_a_non_sealed_run_is_refused(
+    failed: runs.RunRecords, blocked: runs.RunRecords, retained_replay: runs.RunRecords
+) -> None:
+    assert retained_replay.retained is not None
+    for records in (failed, blocked):
+        assert records.retained is None
+        assert _build(records)["controls"]
+        with pytest.raises(read_model.ReadModelRefused) as raised:
+            _build(records, retained_set=retained_replay.retained)
+        assert raised.value.code == read_model.READ_RECORDS_NOT_BOUND
+        message = str(raised.value)
+        assert "\\" not in message, message
+        assert ":/" not in message, message
+
+
+def test_the_non_sealed_retained_set_rule_is_load_bearing(
+    failed: runs.RunRecords, retained_replay: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def always_bound(terminal_state: str, retained_set: object) -> bool:
+        return True
+
+    monkeypatch.setattr(read_model, "_retained_set_bound", always_bound)
+    disarmed = _build(failed, retained_set=retained_replay.retained)
+    assert disarmed["run"]["terminal_state"] == "FAILED"
+    monkeypatch.undo()
+    code = _code_of(_build, failed, retained_set=retained_replay.retained)
+    assert code == read_model.READ_RECORDS_NOT_BOUND
+
+
+def test_build_results_documents_the_shadowed_not_bound_code() -> None:
+    assert shadow_note_problems(read_model.build_results.__doc__) == []
+    assert shadow_note_problems(BASE_BUILD_RESULTS_DOC) == [
+        "READ_RECORDS_NOT_BOUND is not named",
+        "ORIGIN_FIXTURE_NOT_BOUND is not named",
+        "the word shadow is absent",
+    ]

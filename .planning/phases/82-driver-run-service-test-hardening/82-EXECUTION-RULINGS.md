@@ -46,3 +46,20 @@ here so that no one reads them as rulings.
   uncommitted at session start. Their last commit is 706604c3ec, before the phase. The committed-tree
   diff over the same paths, `edb81dd1df..e82b54c917`, gives 0, and the orchestrator checked this
   itself. The acceptance item is taken as met on that evidence.
+
+## R82-E3: CR82G-WR-01 (review of gap plan 82-04, 82-REVIEW-GAPS.md c756ac77df)
+
+- **Asked:** 2026-12-10, through the orchestrator's own AskUserQuestion, after the orchestrator reproduced
+  the finding from the committed function at 3585aa8a6e (a `\\?\` or `\\localhost\C$` spelling of a root
+  with a plain output dir inside it gives `[]`; the plain spelling gives the root-0 problem).
+- **Selection:** "Phase 83 table (Recommended)"
+- **Covers:** CR82G-WR-01 only.
+
+## R82-E4: CR82G-IN-01..05 (same review)
+
+- **Asked:** 2026-12-10, in the same AskUserQuestion call.
+- **Selection:** "Phase 83 table (Recommended)"
+- **Covers:** CR82G-IN-01, CR82G-IN-02, CR82G-IN-03, CR82G-IN-04, CR82G-IN-05 only.
+
+Not covered by any ruling: the plan-checker's W-1 note for 82-04 (a durable driver import-allowlist
+assertion) was carried to the Phase 83 table as an agent pick, not a ruling.

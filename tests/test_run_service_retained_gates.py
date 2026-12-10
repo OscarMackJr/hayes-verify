@@ -6,7 +6,8 @@ What this proves, by AST over the shipped source.
   `globals()["_stage_two_arguments"](...)` to it, so a retained directory is verified and swapped
   for the materialised one before any build.
 * `run_service_retained.py` calls no `build_document`, and no other `src/hayes_verify/*.py` module
-  imports `run_service_retained`.
+  imports `run_service_retained` except `demo5_labels.py`, the one admitted reader (D82-08), whose
+  use is pinned to three read constants by `labels_retained_use_problems` (R82-P2).
 * The checker `retained_path_problems` fires, by function name, on a planted module whose `_sneak`
   builds without `_stage_two_arguments` (`test_the_retained_path_gate_fires_on_a_planted_caller`).
   `test_the_retained_path_gate_is_load_bearing` (S10) runs the real gate test over a planted copy
@@ -47,6 +48,10 @@ ALLOWED_CALLERS: Final[frozenset[str]] = frozenset(
     {"_acquire_document", "_rebuild_document", "replay"}
 )
 STAGE_TWO: Final[str] = "_stage_two_arguments"
+LABELS_MODULE: Final[str] = "demo5_labels.py"
+LABELS_RETAINED_READS: Final[frozenset[str]] = frozenset(
+    {"ORIGIN_RETAINED", "RETAINED_SOURCE_PREFIX", "WORKFLOW_SLOTS"}
+)
 
 
 def _is_build_call(node: ast.AST) -> bool:
@@ -118,6 +123,74 @@ def _imports_retained(tree: ast.Module) -> bool:
     return False
 
 
+def labels_retained_use_problems(tree: ast.Module) -> list[str]:
+    """RSG-STAGE-TWO (R80-35), D82-08, R82-P2: one line per way `tree` (the labels module) widens
+    its use of the retained module beyond reading the three pinned constants.
+
+    The module must import it once, as `from hayes_verify import run_service_retained as <alias>`,
+    and import it no other way; read exactly `LABELS_RETAINED_READS` through `<alias>` as Load
+    attributes; call none of them; use `<alias>` for nothing else; and call neither the demo3 build
+    nor any `build_document`."""
+    problems: list[str] = []
+    aliases: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Import | ast.ImportFrom):
+            continue
+        names = [alias.name for alias in node.names]
+        if isinstance(node, ast.ImportFrom):
+            names.append(node.module or "")
+        if not any(RETAINED_MODULE in name for name in names):
+            continue
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module == "hayes_verify"
+            and node.level == 0
+            and len(node.names) == 1
+            and node.names[0].name == RETAINED_MODULE
+            and node.names[0].asname is not None
+        ):
+            aliases.append(node.names[0].asname)
+        else:
+            problems.append(f"line {node.lineno}: imports {RETAINED_MODULE} another way")
+    if len(aliases) != 1:
+        problems.append(f"{len(aliases)} aliased imports of {RETAINED_MODULE}, not one")
+    for alias in aliases:
+        read: set[str] = set()
+        values: set[int] = set()
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == alias
+            ):
+                read.add(node.attr)
+                values.add(id(node.value))
+                if not isinstance(node.ctx, ast.Load):
+                    problems.append(f"line {node.lineno}: {alias}.{node.attr} is not a read")
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == alias
+            ):
+                problems.append(f"line {node.lineno}: calls {alias}.{node.func.attr}")
+        if read != LABELS_RETAINED_READS:
+            problems.append(f"reads {sorted(read)}, not {sorted(LABELS_RETAINED_READS)}")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id == alias and id(node) not in values:
+                problems.append(f"line {node.lineno}: uses {alias} other than as a read")
+    callers = _callers_of_the_build(tree)
+    if callers:
+        problems.append(f"builds the demo3 document in {sorted(callers)}")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and (
+            (isinstance(node.func, ast.Attribute) and node.func.attr == "build_document")
+            or (isinstance(node.func, ast.Name) and node.func.id == "build_document")
+        ):
+            problems.append(f"line {node.lineno}: calls build_document")
+    return problems
+
+
 def _planted(tmp_path: Path) -> Path:
     # Fragments, so this file's own text carries no build call for another sweep to read.
     call = "fixture_run." + "build_document" + "(fixture_directory=directory)"
@@ -148,7 +221,11 @@ def test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_pat
         if path.name not in (RETAINED_MODULE + ".py", Path(entry.__file__).name)
         and _imports_retained(ast.parse(path.read_text(encoding="utf-8")))
     )
-    assert importers == []
+    # RSG-STAGE-TWO (R80-35), D82-08, R82-P2: demo5_labels.py is the one admitted reader, and its
+    # use is pinned to the three read constants. Read from SOURCE_DIRECTORY, never entry.__file__.
+    assert importers == [LABELS_MODULE]
+    labels_source = (SOURCE_DIRECTORY / LABELS_MODULE).read_text(encoding="utf-8")
+    assert labels_retained_use_problems(ast.parse(labels_source)) == []
 
 
 def test_the_retained_path_gate_fires_on_a_planted_caller(tmp_path: Path) -> None:
@@ -190,6 +267,23 @@ def test_the_retained_path_gate_is_load_bearing(tmp_path: Path) -> None:
     finally:
         plant.undo()
     test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path()
+
+
+def test_the_labels_retained_use_check_is_load_bearing() -> None:
+    """RSG-STAGE-TWO (R80-35), D82-08, R82-P2: the labels check is clean on the real source and
+    fires on each in-memory plant appended to it. No file is written."""
+    source = (SOURCE_DIRECTORY / LABELS_MODULE).read_text(encoding="utf-8")
+    assert labels_retained_use_problems(ast.parse(source)) == []
+    # Fragments, so this file's own text carries no build call for another sweep to read.
+    build = "fixture_run." + "build_document" + "(fixture_directory=None)"
+    plants = {
+        "a fourth attribute read": "\n_PLANTED = retained." + "OTHER_NAME\n",
+        "a call of a pinned constant": "\n_PLANTED = retained.WORKFLOW_SLOTS()\n",
+        "a bare use": "\n_PLANTED = [retained]\n",
+        "a build call": "\n\ndef _sneak():\n    return " + build + "\n",
+    }
+    for label, plant in plants.items():
+        assert labels_retained_use_problems(ast.parse(source + plant)) != [], label
 
 
 # ---------------------------------------------------------------------------------------------

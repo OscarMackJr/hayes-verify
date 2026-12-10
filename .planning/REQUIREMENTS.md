@@ -214,7 +214,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined demo5 
 
 Rows the developer accepts at Phase 80 drop out of this section. Declined driver rows join it.
 
-- [ ] **CLDRV-01**: `scripts/demo5_real_render.py` fails closed. The tests go in a new
+- [x] **CLDRV-01**: `scripts/demo5_real_render.py` fails closed. The tests go in a new
   `tests/test_demo5_real_render_driver.py`, which is in-memory and over `tmp_path` stores and never reads the real
   store. It is outside D78-10's exclusion and assigned per CLGOV-01.
   - **CR78-WR-01**: `test_the_output_dir_may_not_overlap_an_input_root`.
@@ -239,7 +239,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined driver
 
 Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 rows join it.
 
-- [ ] **CLRS-01**: the run-service and governance tests close their gaps:
+- [x] **CLRS-01**: the run-service and governance tests close their gaps:
   - **CR72-IN-01**: `run_service_entry.py:1007` folds case one-to-one. A `ß`/`SS` row, expected False, is added to
     `tests/test_v67_run_package.py::test_the_overlap_normaliser_treats_win32_equivalent_spellings_as_one_directory`.
   - **CR72-IN-02**: the allowlist is checked at any call count. The extended
@@ -318,10 +318,10 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 | CLD5-03 | Phase 81 | Complete |
 | CLD5-04 | Phase 81 | Complete |
 | CLGOV-01 | Phase 81 | Complete |
-| CLDRV-01 | Phase 82 | Pending |
-| CLDRV-02 | Phase 82 | Pending |
-| CLRS-01 | Phase 82 | Pending |
-| CLRS-03 | Phase 82 | Pending |
+| CLDRV-01 | Phase 82 | Complete |
+| CLDRV-02 | Phase 82 | Pending (delivered in Phase 82; enforced by the Phase 83 suite) |
+| CLRS-01 | Phase 82 | Complete |
+| CLRS-03 | Phase 82 | Pending (delivered in Phase 82; each node must pass in the Phase 83 suite) |
 | CLEND-01 | Phase 83 | Pending |
 | CLEND-02 | Phase 83 | Pending |
 

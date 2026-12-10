@@ -604,7 +604,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 81: demo5 Contract Hardening** - The read model, labels, report, schema and citations refuse malformed
   or unbound input with a code. Each fix has a named test, and the real render's pinned bytes are unchanged (CLD5-01,
   CLD5-02, CLD5-03, CLD5-04, CLGOV-01)
-- [ ] **Phase 82: Driver & Run-Service Test Hardening** - The real-render driver fails closed and its exit codes are
+- [x] **Phase 82: Driver & Run-Service Test Hardening** - The real-render driver fails closed and its exit codes are
   tested over fixture stores. The real-render test checks what it claims, and the CR72 run-service and
   governance-test gaps are closed (CLDRV-01, CLDRV-02, CLRS-01)
 - [ ] **Phase 83: End Suite & Disposition Closure** - The full suite runs again and is compared node for node with the
@@ -3772,7 +3772,7 @@ Plans:
 - [x] 82-01-PLAN.md -- driver fail-closed: check-then-write via .partial + Path.replace, OUTPUT_DIR_OVERLAPS_INPUT exit 5, exceptions and absent figures as hits, None __file__ shadowed, injectable main keywords (R82-P4); new tests/test_demo5_real_render_driver.py (six CLDRV-01 tests + two T-82-07 guards) in shard-1; R82-P1 helpers; test_each_imported_detector_is_called; WR-05 render between listings; D82-05 store probe last (CLDRV-01, CLDRV-02, CLGOV-01; D82-01..05)
 - [x] 82-02-PLAN.md -- CR72: run_service_entry one-to-one fold + sharp-s/SS row, HEAD-read drafts with a working-tree-only leg, IN-02 guard removed with the R82-P3 fixture rename, non-UTF-8 sweep leg, test_no_untracked_module_bypasses_the_fallback (D82-06); entry-edit gates (CLRS-01, CLGOV-01)
 - [x] 82-03-PLAN.md -- the four CLRS-03 pins: R66-C07 62->67 and R66-C08 11->13 with each demo5 name pinned (D82-07), RSG importers exactly ['demo5_labels.py'] + the R82-P2 three-constant AST assertion, RSG-GATE green (CLRS-03, CLGOV-01; D82-08, D82-10)
-- [ ] 82-04-PLAN.md -- gap closure (R82-E1): CR82-CR-01 driver refuses a non-drive-letter output dir (verbatim, device, UNC; junction leg; main-level exit 5) and CR82-CR-02 _fold titlecase fallback for the 27 Greek partners (+2 OVERLAP_TABLE rows, load-bearing proof) (CLDRV-01, CLRS-01, CLGOV-01)
+- [x] 82-04-PLAN.md -- gap closure (R82-E1): CR82-CR-01 driver refuses a non-drive-letter output dir (verbatim, device, UNC; junction leg; main-level exit 5) and CR82-CR-02 _fold titlecase fallback for the 27 Greek partners (+2 OVERLAP_TABLE rows, load-bearing proof) (CLDRV-01, CLRS-01, CLGOV-01)
 
 ### Phase 83: End Suite & Disposition Closure
 **Goal**: After the last fix, the full governed six-shard suite runs once more in the background at a frozen commit,
@@ -3885,7 +3885,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 79. Baseline Suite & Shard Measurement | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 80. Disposition Sitting & Record-Only Retirement | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 81. demo5 Contract Hardening | v7.1 | 3/3 | Complete | 2026-12-09 |
-| 82. Driver & Run-Service Test Hardening | v7.1 | 3/4 | In progress (gap plan 82-04 planned) | - |
+| 82. Driver & Run-Service Test Hardening | v7.1 | 4/4 | Complete | 2026-12-10 |
 | 83. End Suite & Disposition Closure | v7.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

@@ -582,6 +582,11 @@ def _routing_population(
 # the module builds no control result from it. It is admitted by name, 10 -> 11.
 # Phase 71 (WR66-10): that NOT_APPLICABLE is its only outcome literal, and it names no outcome
 # collection, is pinned by `test_the_decision_reader_names_only_the_not_applicable_outcome`.
+#
+# Phase 82 (R80-34, the Phase 80 sitting ruling "Fix in Phase 82 (Recommended)"; D82-07):
+# read/display constants of a pure render path -- `AUTHORITY_GAP` and `NOT_APPLICABLE` in
+# demo5_read_model.py (e2cd9c0f1a, 76-06) and `PASS_OUTCOME` in demo5_semantics.py (ff0fd01539,
+# 76-03); no control result is built. Both are admitted by name, 11 -> 13.
 _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
     {
         "aa4_github_app_launcher.py",
@@ -593,6 +598,8 @@ _OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
         "demo0_report.py",
         "demo1b_evidence_acquisition.py",
         "demo3_control_evaluators.py",
+        "demo5_read_model.py",
+        "demo5_semantics.py",
         "ems_v2_decision_reader.py",
         "evaluators.py",
     }
@@ -1099,7 +1106,7 @@ def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
     `test_no_untracked_module_bypasses_the_fallback`."""
     outside = _routing_population()
     assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
-    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 11
+    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 13
 
 
 def _assert_population_ignores(
@@ -1523,7 +1530,13 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     to 62, and riskmvp_fetch.py joins new_since_phase_23, so the count outside it stays 35.
 
     Phase 71 (WR66-09): the tracked set is `_tracked_module_names()`, the one population F8a
-    also reads; the figures and assertions are unchanged."""
+    also reads; the figures and assertions are unchanged.
+
+    Phase 82 (R80-33, the Phase 80 sitting ruling "Fix in Phase 82 (Recommended)"; D82-07): the
+    five demo5 modules demo5_semantics.py (ff0fd01539, 76-03), demo5_labels.py (4847ce7a97,
+    76-04), demo5_read_model.py (e2cd9c0f1a, 76-06), demo5_citations.py (5f8e0587a4, 77-01) and
+    demo5_report.py (44b5b80e32, 77-02) join new_since_phase_23; the tracked count goes from 62
+    to 67, and the count outside new_since_phase_23 stays 35."""
     tracked = _tracked_module_names()
     all_source = set(_all_source_module_names()) & tracked
     globbed = set(_all_module_names()) & tracked
@@ -1557,10 +1570,15 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "run_service_retained.py",
             "ems_v2_run_records.py",
             "riskmvp_fetch.py",
+            "demo5_semantics.py",
+            "demo5_labels.py",
+            "demo5_read_model.py",
+            "demo5_citations.py",
+            "demo5_report.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 62
+    assert len(outside) == 67
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

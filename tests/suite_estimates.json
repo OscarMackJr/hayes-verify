@@ -43,6 +43,11 @@
       "summary_line": "17 passed in 10.40s"
     },
     {
+      "path": "tests/test_demo5_real_render_driver.py",
+      "seconds": 2.7,
+      "summary_line": "8 passed in 2.70s"
+    },
+    {
       "path": "tests/test_demo5_report.py",
       "seconds": 1.96,
       "summary_line": "18 passed in 1.96s"

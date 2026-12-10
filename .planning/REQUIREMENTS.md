@@ -148,7 +148,7 @@ Phase 80 sitting leaves its FIX requirement. A row the developer declines become
 
 Rows the developer accepts at Phase 80 drop out of this section. Declined demo5 rows join it.
 
-- [ ] **CLD5-01**: the read model refuses malformed input with a code instead of passing it on or raising an uncoded
+- [x] **CLD5-01**: the read model refuses malformed input with a code instead of passing it on or raising an uncoded
   error:
   - **IN-02 and GI-01**: one coded refusal, for example `READ_RECORDS_UNREADABLE`, for parse and shape failures.
     Test: `test_malformed_inputs_refuse_with_a_code` in `tests/test_demo5_read_model.py`, parametrised over
@@ -161,7 +161,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined demo5 
     Test: `test_build_results_documents_the_shadowed_not_bound_code` *(proposed)*.
 
   [IN-02, GI-01, GI-02, IN-03, IN-04, GI-07]
-- [ ] **CLD5-02**: the labels module binds what it reads:
+- [x] **CLD5-02**: the labels module binds what it reads:
   - **IN-01**: the retained index is bound by its materialised-manifest digest. Test:
     `test_a_retained_index_for_another_materialised_manifest_is_refused` in `tests/test_demo5_labels.py`, with an
     in-memory disarm leg.
@@ -171,7 +171,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined demo5 
     `test_a_non_fetched_cited_digest_that_differs_from_the_base_is_refused`.
 
   [IN-01, IN-05, GI-06, GI-05]
-- [ ] **CLD5-03**: the report, the schema and the citations:
+- [x] **CLD5-03**: the report, the schema and the citations:
   - **IN-07**, the `$id` part: `$id` names `RESULTS.schema.json`. Test:
     `test_the_results_schema_id_names_its_file` *(proposed)*.
   - **CR77-WR-04**: `test_the_claim_form_parity_is_load_bearing`, in memory with `MonkeyPatch.context`, never on
@@ -184,7 +184,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined demo5 
     renders still read 0.
 
   [IN-07, CR77-WR-04, CR77-IN-01, CR77-IN-02, CR77-IN-03, CR77-IN-06]
-- [ ] **CLD5-04**: the demo5 fixes leave the real render's bytes unchanged. They add no first-party import to demo5
+- [x] **CLD5-04**: the demo5 fixes leave the real render's bytes unchanged. They add no first-party import to demo5
   src and no `re.compile` of the claim pattern (R77-E1). Enforced by:
   - `tests/test_demo5_purity.py`, with the `CLOSURE_PINS` unchanged, and `tests/test_lint_line_length_regression.py`
     in every Phase 81 plan's verify set;
@@ -196,7 +196,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined demo5 
 
 ### CLGOV — Governance (Phase 81, binding every later plan)
 
-- [ ] **CLGOV-01**: no v7.1 change:
+- [x] **CLGOV-01**: no v7.1 change:
   - adds or renames a `src/hayes_verify/run_service_*.py` module, or a module with a pinned prefix;
   - edits a byte-pinned output-regen candidate unless a WOUT table admits it;
   - edits `CLAUDE.md` or `.gitignore`;
@@ -313,11 +313,11 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 | CLREC-01 | Phase 80 | Complete |
 | CLDISP-01 | Phase 80 | Complete |
 | CLDISP-02 | Phase 80 | Complete |
-| CLD5-01 | Phase 81 | Pending |
-| CLD5-02 | Phase 81 | Pending |
-| CLD5-03 | Phase 81 | Pending |
-| CLD5-04 | Phase 81 | Pending |
-| CLGOV-01 | Phase 81 | Pending |
+| CLD5-01 | Phase 81 | Complete |
+| CLD5-02 | Phase 81 | Complete |
+| CLD5-03 | Phase 81 | Complete |
+| CLD5-04 | Phase 81 | Complete |
+| CLGOV-01 | Phase 81 | Complete |
 | CLDRV-01 | Phase 82 | Pending |
 | CLDRV-02 | Phase 82 | Pending |
 | CLRS-01 | Phase 82 | Pending |

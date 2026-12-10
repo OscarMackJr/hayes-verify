@@ -62,6 +62,12 @@ When the retained set is supplied (D76-17), its index and materialised manifest 
 the run, and the origins they imply must agree with the ones derived from the package's records,
 or the derivation is refused (`ORIGIN_RETAINED_DISAGREES`).
 
+IN-01 (D81-02, Phase 81, plan 81-02): the index is also bound by its materialised-manifest digest;
+an index whose `materialised_manifest_sha256` is absent or is not the canonical digest of the
+materialised manifest given with it is refused `ORIGIN_RETAINED_NOT_BOUND`. IN-05/GI-06: control
+ids are read whole, `[0-9]` digits between word boundaries, so a longer number or a following
+digit of another script never names a shorter id.
+
 D5LABEL-03: `placeholder_controls` and `placeholder_label_problems` cross-check the supplied
 placeholders against the terminal record's synthetic-controls label.
 
@@ -131,7 +137,7 @@ ORIGIN_RETAINED_WITHOUT_DIGEST: Final[str] = "ORIGIN_RETAINED_WITHOUT_DIGEST"
 ORIGIN_RETAINED_NOT_BOUND: Final[str] = "ORIGIN_RETAINED_NOT_BOUND"
 ORIGIN_RETAINED_DISAGREES: Final[str] = "ORIGIN_RETAINED_DISAGREES"
 
-_CONTROL_ID_PATTERN: Final[str] = r"EMS-CTRL-\d{3}"
+_CONTROL_ID_PATTERN: Final[str] = r"\bEMS-CTRL-[0-9]{3}\b"
 _SHA256_HEX_PATTERN: Final[str] = r"[0-9a-f]{64}"
 
 
@@ -384,6 +390,11 @@ def _origins_over(
     }
 
 
+def _index_names_the_materialised_manifest(index: dict, materialised_sha256: str) -> bool:
+    """IN-01: True exactly when the index records this materialised manifest's digest."""
+    return index.get("materialised_manifest_sha256") == materialised_sha256
+
+
 def _retained_origins(
     package: dict, manifest: dict, retained_set: tuple[dict, dict]
 ) -> dict[str, str]:
@@ -396,12 +407,17 @@ def _retained_origins(
         raise LabelRefused(
             ORIGIN_RETAINED_NOT_BOUND, "the index's base digest is not the run's corpus digest"
         )
-    if (
-        fixture_run.fixture_corpus_sha256(materialised)
-        != package["bindings"]["fixture_corpus_sha256"]
-    ):
+    materialised_sha256 = fixture_run.fixture_corpus_sha256(materialised)
+    if materialised_sha256 != package["bindings"]["fixture_corpus_sha256"]:
         raise LabelRefused(
             ORIGIN_RETAINED_NOT_BOUND, "the materialised manifest is not the package's binding"
+        )
+    # IN-01 (D81-02): called by its module-global name at call time, so an in-memory disarm
+    # reaches it.
+    if not _index_names_the_materialised_manifest(index, materialised_sha256):
+        raise LabelRefused(
+            ORIGIN_RETAINED_NOT_BOUND,
+            "the index's materialised digest is not the materialised manifest's",
         )
     kinds = _materialised_kinds(materialised)
     kinds.update(_supplied_kinds(materialised))

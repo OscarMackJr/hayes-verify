@@ -674,7 +674,10 @@ def test_a_retained_set_disagreement_is_refused(retained_replay: runs.RunRecords
     assert planted != materialised
     bound = copy.deepcopy(package)
     bound["bindings"]["fixture_corpus_sha256"] = fixture_run.fixture_corpus_sha256(planted)
-    code = _code_of(labels.evidence_origins, bound, manifest, fixture_manifest, (planted, index))
+    # R81-E2: the index's materialised digest follows the plant too (IN-01, plan 81-02).
+    rebound = copy.deepcopy(index)
+    rebound["materialised_manifest_sha256"] = fixture_run.fixture_corpus_sha256(planted)
+    code = _code_of(labels.evidence_origins, bound, manifest, fixture_manifest, (planted, rebound))
     assert code == "ORIGIN_RETAINED_DISAGREES"
     # Plant 2: EV-0018's index origin flipped to retained.
     flipped = copy.deepcopy(index)
@@ -1261,3 +1264,78 @@ def test_the_record_origins_agree_with_the_control_origins(
 def _cited_entries(package: dict, control_id: str) -> list[dict]:
     [control] = [c for c in package["controls"] if c["control_id"] == control_id]
     return control["cited_records"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 02: IN-01, the retained index is bound by its materialised digest, and
+# IN-05/GI-06, control ids match whole (D81-02)
+# ---------------------------------------------------------------------------------------------
+
+MATERIALISED_KEY: Final[str] = "materialised_manifest_sha256"
+
+
+def test_a_retained_index_for_another_materialised_manifest_is_refused(
+    retained_replay: runs.RunRecords, partial_replay: runs.RunRecords
+) -> None:
+    for records in (retained_replay, partial_replay):
+        package, manifest, fixture_manifest = _parts(records)
+        materialised, index = _retained_set(records)
+        assert labels.evidence_origins(package, manifest, fixture_manifest, (materialised, index))
+        original = index[MATERIALISED_KEY]
+        changed = copy.deepcopy(index)
+        changed[MATERIALISED_KEY] = _one_character_changed(original)
+        missing = copy.deepcopy(index)
+        del missing[MATERIALISED_KEY]
+        for planted in (changed, missing):
+            assert planted != index
+            arguments = (package, manifest, fixture_manifest, (materialised, planted))
+            refused = _refusal_of(labels.evidence_origins, *arguments)
+            assert refused.code == labels.ORIGIN_RETAINED_NOT_BOUND
+            assert _code_of(labels.evidence_origins, *arguments) == labels.ORIGIN_RETAINED_NOT_BOUND
+            assert original not in str(refused)
+            assert changed[MATERIALISED_KEY] not in str(refused)
+
+
+def test_the_materialised_manifest_binding_is_load_bearing(
+    retained_replay: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    package, manifest, fixture_manifest = _parts(retained_replay)
+    materialised, index = _retained_set(retained_replay)
+    unplanted = labels.evidence_origins(package, manifest, fixture_manifest, (materialised, index))
+    planted = copy.deepcopy(index)
+    planted[MATERIALISED_KEY] = _one_character_changed(index[MATERIALISED_KEY])
+    assert planted != index
+    arguments = (package, manifest, fixture_manifest, (materialised, planted))
+    assert _code_of(labels.evidence_origins, *arguments) == labels.ORIGIN_RETAINED_NOT_BOUND
+
+    def stand_in(index: dict, materialised_sha256: str) -> bool:
+        return True
+
+    monkeypatch.setattr(labels, "_index_names_the_materialised_manifest", stand_in)
+    assert labels.evidence_origins(*arguments) == unplanted
+    monkeypatch.undo()
+    assert _code_of(labels.evidence_origins, *arguments) == labels.ORIGIN_RETAINED_NOT_BOUND
+
+
+def test_a_control_id_prefix_is_not_a_match(monkeypatch: pytest.MonkeyPatch) -> None:
+    nad = chr(0x0663)
+    omitted = ["label omits placeholder EMS-CTRL-030"]
+    for text in ("EMS-CTRL-0301", "EMS-CTRL-030" + nad):
+        assert labels.placeholder_label_problems(["EMS-CTRL-030"], text) == omitted, text
+        assert labels.placeholders_the_label_omits(["EMS-CTRL-030"], text) == ["EMS-CTRL-030"]
+    both = ["EMS-CTRL-030", "EMS-CTRL-052"]
+    positive = "EMS-CTRL-030, EMS-CTRL-052."
+    assert labels.placeholder_label_problems(both, positive) == []
+    assert labels.placeholders_the_label_omits(both, positive) == []
+    no_id = "EMS-CTRL-" + chr(0x0660) + nad + chr(0x0660)
+    assert labels.placeholder_label_problems([], no_id) == []
+    assert labels.placeholders_the_label_omits(["EMS-CTRL-030"], no_id) == ["EMS-CTRL-030"]
+    # In-memory leg: the BASE prefix pattern reads EMS-CTRL-0301 as naming EMS-CTRL-030.
+    monkeypatch.setattr(labels, "_CONTROL_ID_PATTERN", r"EMS-CTRL-\d{3}")
+    assert labels.placeholder_label_problems(["EMS-CTRL-030"], "EMS-CTRL-0301") == []
+    assert labels.placeholders_the_label_omits(["EMS-CTRL-030"], "EMS-CTRL-0301") == []
+    monkeypatch.undo()
+    assert labels.placeholder_label_problems(["EMS-CTRL-030"], "EMS-CTRL-0301") == omitted
+    assert labels.placeholders_the_label_omits(["EMS-CTRL-030"], "EMS-CTRL-0301") == [
+        "EMS-CTRL-030"
+    ]

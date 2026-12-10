@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://hayes-verify.example/demo5/READ_MODEL.schema.json",
+  "$id": "https://hayes-verify.example/demo5/RESULTS.schema.json",
   "title": "DEMO-5 canonical read model of one run",
   "description": "The canonical shape the DEMO-5 read model emits for one run: the run fields, the run label (D76-11..13), one row per control carrying every source value verbatim, the ruled category and the evidence origin. D5SCH-01: every object level is closed with additionalProperties false. D5SCH-02: no property holds a score, grade, percentage, ratio or coverage figure. D76-08: the read model validates its own output against this schema and refuses on failure. The two conditional rules are discriminated oneOf nodes of closed object variants.",
   "additionalProperties": false,

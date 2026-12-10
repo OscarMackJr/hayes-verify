@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -143,6 +144,42 @@ def test_the_redaction_detector_passes_urls_and_pointers(renders: Seven) -> None
     )
     for text in clean:
         assert support.redaction_problems(text, store_roots=renders.store_roots) == [], text
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 03: CR77-IN-06, a one-segment posix path is caught.
+# ---------------------------------------------------------------------------------------------
+
+POSIX_ROOT: str = "absolute path: posix root"
+
+
+def test_a_one_segment_posix_path_is_caught(renders: Seven, monkeypatch) -> None:
+    roots = renders.store_roots
+    plain = renders.texts["plain"]
+    for addition in (" /tmp", "\n/tmp", " (/srv)"):
+        problems = support.redaction_problems(plain + addition, store_roots=roots)
+        assert POSIX_ROOT in problems, (addition, problems)
+    clean = (
+        "https://github.com/a/b",
+        "runs/SVC-" + "a" * 64 + "/package.json#/controls/3/evaluator_output/input_problem",
+        "derive:origin_count/synthetic fixture",
+        report.LIMIT_NOT_PROMOTED,
+        report.LIMIT_KEYLESS_CHAIN,
+        report.LIMIT_ARTIFACT_PRESENCE,
+    )
+    for text in clean:
+        assert support.redaction_problems(text, store_roots=roots) == [], text
+    for name, text in renders.texts.items():
+        assert support.redaction_problems(text, store_roots=roots) == [], name
+    # Leg: the two-segment pattern of BASE, compiled here, misses the one-segment plant.
+    base_patterns = tuple(
+        (name, re.compile(r"(?<![\w#:/.~-])/[A-Za-z0-9._~-]+/") if name == "posix root" else rx)
+        for name, rx in support.ABSOLUTE_PATH_PATTERNS
+    )
+    monkeypatch.setattr(support, "ABSOLUTE_PATH_PATTERNS", base_patterns)
+    assert POSIX_ROOT not in support.redaction_problems(plain + " /tmp", store_roots=roots)
+    monkeypatch.undo()
+    assert POSIX_ROOT in support.redaction_problems(plain + " /tmp", store_roots=roots)
 
 
 def test_two_renders_of_the_same_inputs_are_byte_identical(renders: Seven) -> None:

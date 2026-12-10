@@ -211,7 +211,9 @@ ABSOLUTE_PATH_PATTERNS: typing.Final[tuple[tuple[str, re.Pattern[str]], ...]] = 
     ("drive letter", re.compile(r"(?i)(?<![a-z0-9])[a-z]:[\\/]")),
     ("double backslash", re.compile(r"\\\\")),
     ("file scheme", re.compile(r"(?i)\bfile:")),
-    ("posix root", re.compile(r"(?<![\w#:/.~-])/[A-Za-z0-9._~-]+/")),
+    # One segment is enough (CR77-IN-06); the look-behinds keep URLs, `#/` pointers and
+    # `derive:` citations clean.
+    ("posix root", re.compile(r"(?<![\w#:/.~-])/[A-Za-z0-9._~-]+(?:/|\b|$)")),
     ("home tilde", re.compile(r"~/")),
 )
 

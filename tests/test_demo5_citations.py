@@ -3,7 +3,8 @@
 What this proves.
 * D77-04: the inline claim form is demo0_report's. The pattern text (held as text, R77-E1) and
   the rendered claims equal demo0_report's over str, int, None, list, dict and a non-ASCII str;
-  a planted one-character change is shown to differ, so the equality is not vacuous.
+  test_the_claim_form_parity_is_load_bearing is the leg: an in-memory one-character plant makes
+  the parity predicate false, and it is true again after (CR77-WR-04).
 * D77-01: a store citation is `runs/<run_id>/<file>#<pointer>`, built only from a run-service run
   id and a fixed record name; a drive-shaped run id or a `../` file name is refused, so a
   citation never carries a store root.
@@ -184,3 +185,21 @@ def test_the_closed_set_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.undo()
     restored = _code_of(citations.resolve_store_citation, plant, RECORDS)
     assert restored == citations.CITATION_NOT_IN_RUN_RECORDS
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 03: CR77-WR-04, the claim-form parity is a named, load-bearing predicate.
+# ---------------------------------------------------------------------------------------------
+
+
+def _claim_form_parity() -> bool:
+    """True exactly when the claim pattern text is demo0_report's (D77-04)."""
+    return citations.CLAIM_PATTERN_TEXT == demo0_report.CLAIM_PATTERN.pattern
+
+
+def test_the_claim_form_parity_is_load_bearing() -> None:
+    assert _claim_form_parity() is True
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(citations, "CLAIM_PATTERN_TEXT", "X" + citations.CLAIM_PATTERN_TEXT[1:])
+        assert _claim_form_parity() is False
+    assert _claim_form_parity() is True

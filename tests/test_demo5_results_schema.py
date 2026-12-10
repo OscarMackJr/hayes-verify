@@ -384,7 +384,8 @@ def test_the_schema_is_draft_2020_12_and_its_id_avoids_discovery_substrings() ->
     schema = load_schema()
     Draft202012Validator.check_schema(schema)
     assert schema["$schema"] == DRAFT_2020_12
-    schema_id = schema["$id"].lower()
+    # R81-P1: the check is case-sensitive, as DEMO-0 discovery is.
+    schema_id = schema["$id"]
     assert "result" not in schema_id, schema_id
     assert "evidence" not in schema_id, schema_id
     assert schema["properties"]["record_kind"] == {"const": RECORD_KIND, "type": "string"}
@@ -560,3 +561,21 @@ def test_the_instance_extra_key_check_is_load_bearing() -> None:
             for node in _schema_object_nodes(schema)
         ],
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 81 plan 03: IN-07, the schema `$id` names its own file (R81-P1).
+# ---------------------------------------------------------------------------------------------
+
+
+def schema_id_problems(schema_id: str, file_name: str) -> list[str]:
+    """One problem when the text after the last `/` of `schema_id` is not `file_name`."""
+    if schema_id.rsplit("/", 1)[-1] != file_name:
+        return ["the schema id does not name its file"]
+    return []
+
+
+def test_the_results_schema_id_names_its_file() -> None:
+    assert schema_id_problems(load_schema()["$id"], SCHEMA_PATH.name) == []
+    base_id = "https://hayes-verify.example/demo5/READ_MODEL.schema.json"
+    assert len(schema_id_problems(base_id, SCHEMA_PATH.name)) == 1

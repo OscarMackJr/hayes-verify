@@ -1094,8 +1094,9 @@ def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
 
     CR71-WR-05 (Phase 72): an uncommitted module is not in this population until it is
     committed; `untracked_fallback_bypasses` is the second population that would surface it,
-    proven on stubs in `test_an_untracked_outcome_assigning_module_is_surfaced`; it is not run
-    over the real worktree, whose untracked files belong to unrelated work."""
+    proven on stubs in `test_an_untracked_outcome_assigning_module_is_surfaced`. Since Phase 82
+    (CR72-WR-03, D82-06) it is also asserted over the real worktree, by
+    `test_no_untracked_module_bypasses_the_fallback`."""
     outside = _routing_population()
     assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
     assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 11
@@ -1147,8 +1148,9 @@ def untracked_fallback_bypasses(
     the outside-glob modules not tracked at HEAD -- reduced to those `bypasses_of` reports as
     assigning an outcome without the fallback, sorted. `bypasses_of` defaults to
     `_fallback_bypasses` over `_MODULE_DIR`; all three are parameters, so a leg passes stubs.
-    It is proven on stubs only and is never asserted over the real worktree, whose untracked
-    files belong to unrelated work (CLAUDE.md, protected worktree)."""
+    It is proven on stubs. Since Phase 82 (CR72-WR-03, D82-06) it is also asserted over the real
+    worktree, whose untracked files belong to unrelated work (CLAUDE.md, protected worktree), by
+    `test_no_untracked_module_bypasses_the_fallback`."""
 
     def on_disk(names: tuple[str, ...]) -> list[str]:
         return _fallback_bypasses(_MODULE_DIR, names)
@@ -1204,6 +1206,14 @@ def test_an_untracked_outcome_assigning_module_is_surfaced(
     with capsys.disabled():
         print(f"RED untracked_population {type(caught.value).__name__}")
     _assert_untracked_bypass_surfaced(planted, tracked, bypassing)
+
+
+def test_no_untracked_module_bypasses_the_fallback() -> None:
+    """CR72-WR-03, D82-06 (Phase 82): over the real worktree, no untracked outside-glob module
+    assigns an outcome without the fallback. Exposure: Wave 2D's untracked
+    `evaluator_registry.py` is in this population, and unrelated Wave 2D work could turn this
+    test red; a red here is read against that work first."""
+    assert untracked_fallback_bypasses() == []
 
 
 def _decision_reader_source() -> str:

@@ -180,7 +180,7 @@ def test_the_close_marker_and_record_checks_see_files_and_dangling_links(tmp_pat
 # R72-E1: the `_remove_temporary` caller allowlist admits exactly the two named callers
 # ---------------------------------------------------------------------------------------------
 
-_PUBLISH_DEF: Final[str] = "def publish(data, record_path):\n"
+_PUBLISH_DEF: Final[str] = "def _publish_exclusive(data, record_path):\n"
 _OWN_REMOVE: Final[str] = _REMOVE_TEMPORARY + "(tmp_name)"
 _PARAMETER_REMOVE: Final[str] = _REMOVE_TEMPORARY + "(record_path)"
 
@@ -224,6 +224,12 @@ def test_the_remove_temporary_allowlist_admits_only_the_two_named_callers(
 
     assert _problems_of(tmp_path, "clean", _CLEAN_STORE) == []
     assert record_mutation_problems(SRC_STORE) == []
+
+    # CR72-IN-02 (Phase 82, R82-P3): one stray caller is refused too; the allowlist holds at
+    # any call count.
+    single = _CLEAN_STORE.replace(_PUBLISH_DEF, "def publish_other(data, record_path):\n")
+    assert single != _CLEAN_STORE
+    assert _REMOVE_TEMPORARY + " call sites: 1" in _problems_of(tmp_path, "single", single)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -752,8 +758,47 @@ def test_no_test_writes_the_real_v67_record() -> None:
     assert missing == [], f"tracked test sources the rglob did not find: {missing}"
     assert SWEEP_HOME in swept
     assert any(name.count("/") > 1 for name in swept), "the surface is not recursive"
-    sources = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in sorted(swept)}
+    sources, unreadable = _swept_sources(sorted(swept), tracked=tracked)
+    assert unreadable == []
     assert v67_reach_problems(sources) == {}
+
+
+# --- Phase 82, CR72-IN-07 (CLRS-01): an undecodable test file is reported, never raised -------
+
+
+def _swept_sources(
+    names: list[str], *, root: Path = REPO_ROOT, tracked: frozenset[str] | set[str] = frozenset()
+) -> tuple[dict[str, str], list[str]]:
+    """Each name read as bytes and decoded UTF-8, and the problems of those that are not."""
+    sources: dict[str, str] = {}
+    problems: list[str] = []
+    for name in names:
+        try:
+            sources[name] = (root / name).read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            untracked = "" if name in tracked else " (untracked)"
+            problems.append("(e) " + name + ": undecodable" + untracked)
+    return sources, problems
+
+
+def test_a_non_utf8_test_file_is_reported_not_raised(tmp_path: Path) -> None:
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "good.py").write_bytes(b"x = 1\n")
+    (tmp_path / "tests" / "bad.py").write_bytes(b"\xff\xfe x = 1\n")
+    names = ["tests/good.py", "tests/bad.py"]
+
+    def _outcome(tracked: frozenset[str]) -> object:
+        try:
+            return _swept_sources(names, root=tmp_path, tracked=tracked)
+        except Exception as exc:  # noqa: BLE001 - the class name is the RED evidence
+            return type(exc).__name__
+
+    good = {"tests/good.py": "x = 1\n"}
+    assert _outcome(frozenset({"tests/good.py"})) == (
+        good,
+        ["(e) tests/bad.py: undecodable (untracked)"],
+    )
+    assert _outcome(frozenset(names)) == (good, ["(e) tests/bad.py: undecodable"])
 
 
 # Each plant is built in memory from fragments, and fires its own rule exactly once.

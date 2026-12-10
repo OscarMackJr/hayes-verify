@@ -1007,7 +1007,8 @@ def record_mutation_problems(path: Path) -> list[str]:
     caller_names = [None if caller is None else caller.name for caller in callers]
     if not remove_calls:
         problems.append(f"{_REMOVE_TEMPORARY} call sites: 0")
-    elif len(remove_calls) > 1 and (
+    # CR72-IN-02 (Phase 82, R82-P3): the allowlist is checked at any call count, one included.
+    elif (
         not all(name in REMOVE_TEMPORARY_CALLERS for name in caller_names)
         or len(set(caller_names)) != len(caller_names)
     ):
@@ -1141,7 +1142,7 @@ _CLEAN_STORE: Final[str] = (
     "    except OSError:\n"
     "        return\n"
     "\n\n"
-    "def publish(data, record_path):\n"
+    "def _publish_exclusive(data, record_path):\n"
     "    fd, tmp_name = tempfile.mkstemp(dir=record_path.parent)\n"
     "    try:\n"
     "        os.write(fd, data)\n"

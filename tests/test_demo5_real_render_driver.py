@@ -612,3 +612,29 @@ def test_a_failing_deliver_or_a_file_output_dir_exits_5_without_a_traceback(
         assert str(tmp_path) not in text
     assert _files(out) == []
 
+
+
+class PlantedError(Exception):
+    pass
+
+
+def test_a_claim_values_failure_is_a_hit_not_a_traceback(
+    driver_case, tmp_path, capsys, monkeypatch
+) -> None:
+    secret = str(tmp_path) + " value-7319"
+
+    def raiser(*arguments, **keywords):
+        raise PlantedError(secret)
+
+    out = tmp_path / "out"
+    monkeypatch.setattr(support, "claim_values", raiser)
+    assert _outcome(_run_main, out, driver_case) == 3
+    monkeypatch.undo()
+    captured = capsys.readouterr()
+    assert _error_lines(captured.out) == ["error _limitation_hits: PlantedError"]
+    for text in (captured.out, captured.err):
+        assert "Traceback" not in text
+        assert str(tmp_path) not in text
+        assert "value-7319" not in text
+    assert _files(out) == []
+

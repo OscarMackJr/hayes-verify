@@ -260,6 +260,9 @@ def check_counts(
     from test_demo5_results_schema import percent_problems
     from test_demo5_semantics_table import banned_word_problems
 
+    def _limitation_hits(text: str, sentence: str) -> list[str]:
+        return limitation_problems(claim_values(text), sentence)
+
     rows = results["controls"]
     words = list(semantics.load_table()["categories"])
     values = [len(rows)] + [
@@ -288,9 +291,7 @@ def check_counts(
         "category order": _guarded(order_problems, text, words, errors=errors),
         "empty sections": _guarded(empty_section_problems, text, errors=errors),
         "header order": _guarded(header_order_problems, text, errors=errors),
-        "limitations": _guarded(
-            limitation_problems, claim_values(text), sentence, errors=errors
-        ),
+        "limitations": _guarded(_limitation_hits, text, sentence, errors=errors),
         "summary counts": _guarded(summary_count_problems, text, expected, errors=errors),
         "membership": _guarded(membership_problems, text, results, errors=errors),
         "reverification lines": _guarded(

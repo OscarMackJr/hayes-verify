@@ -1,0 +1,528 @@
+# 83-SITTING-CHECK (SIT83) -- plan 83-01 Task 3 (D83-01, D83-02, D83-06, D83-07): the
+# read-only check of the Phase 83 sitting packet and of the sitting record. Agent-written by the
+# executor of plan 83-01 and committed with the packet before the first sitting question, so it
+# cannot be tuned to the answers. It rules on nothing: an item is ruled only by the developer's
+# verbatim selection, relayed by the orchestrator's own AskUserQuestion; every "(Recommended)"
+# mark is the agent's recommendation. Patterns copied from .planning/v7.1-DISPOSITION-CHECK.py.txt
+# (SITCHECK), which is read and never edited (D83-07).
+#
+# Standard library only.
+#
+# Usage (never a bare interpreter, T-1-28):
+#   ./.venv/Scripts/python.exe -B <this file> --check-packet <packet.md>
+#   ./.venv/Scripts/python.exe -B <this file> --questions <packet.md>
+#   ./.venv/Scripts/python.exe -B <this file> --check-record <sitting.md> --packet <packet.md>
+#   ./.venv/Scripts/python.exe -B <this file> --tally <sitting.md> --packet <packet.md>
+#   ./.venv/Scripts/python.exe -B <this file> --self-test
+#
+# Exit codes: 0 for `PROBLEMS 0`, a tally over a clean record, the question list or a full
+# self-test; 1 otherwise; 2 for a usage or interpreter refusal (`REFUSED interpreter` outside
+# the repository's .venv).
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH83 = ".planning/phases/83-end-suite-disposition-closure"
+PACKET = PH83 + "/83-SITTING-PACKET.md"
+MARKER = "**Agent-written. Recommendations only; this packet rules on nothing.**"
+RELAY = "**Relay path:** orchestrator AskUserQuestion, main session, no subagent"
+SEL_PREFIX = "**Selection (verbatim):** "
+RELAY_PREFIX = "**Relay path:**"
+BANNED = ("agent", "inferred", "assumed", "presumed", "unruled", "auto-approv", "on behalf")
+ITEM_IDS = ("CR81-WR-01", "CR81-WR-02", "CR81-WR-03", "CR81-WR-04", "CR81-WR-05",
+            "CR81-IN-01", "CR81-IN-02", "CR81-IN-03", "CR81-IN-04", "CR81-IN-05",
+            "CR81-IN-06", "CR81-IN-07", "CR82-WR-01", "CR82-WR-02", "CR82-WR-03",
+            "CR82-WR-04", "CR82-WR-05", "CR82-IN-01", "CR82-IN-02", "CR82-IN-03",
+            "CR82-IN-04", "CR82-IN-05", "K-1", "K-2", "CR82G-WR-01", "CR82G-IN-01",
+            "CR82G-IN-02", "CR82G-IN-03", "CR82G-IN-04", "CR82G-IN-05", "A3", "OBS82-V-01",
+            "CHECKER-W-1")
+BIDS = ("R66-C07", "R66-C08", "RSG-STAGE-TWO", "RSG-GATE") + ITEM_IDS
+REC_FIX = (1, 2, 3, 13, 14, 15, 16, 17, 23, 25)
+FIX_REC = "Fix in Phase 83 (Recommended)"
+FIX = "Fix in Phase 83"
+ACC_REC = "Accept (Recommended)"
+ACC = "Accept"
+LABELS = (ACC_REC, FIX, FIX_REC, ACC)
+FIX_LINE = re.compile(r"^tests/test_[a-z0-9_]+\.py::(test_[a-z0-9_]+)$")
+SUBIDS = ("S.packet_ids", "S.packet_shape", "S.packet_marker", "S.bid", "S.unruled",
+          "S.section_id", "S.selection_count", "S.not_offered", "S.agent_marker", "S.relay",
+          "S.counts", "S.options_drift", "S.bytes")
+
+
+def interpreter_refusal(exe: str) -> str | None:
+    venv = (ROOT / ".venv").resolve()
+    p = Path(exe).resolve()
+    if p == venv or venv in p.parents:
+        return None
+    return "REFUSED interpreter " + str(p)
+
+
+def banned_in(text: str) -> bool:
+    low = text.lower()
+    return any(b in low for b in BANNED)
+
+
+def tag_of(n: int) -> str:
+    return f"P83-{n:02d} {ITEM_IDS[n - 1]}" if 1 <= n <= len(ITEM_IDS) else f"P83-{n:02d}"
+
+
+def want_labels(n: int) -> tuple[str, str]:
+    return (FIX_REC, ACC) if n in REC_FIX else (ACC_REC, FIX)
+
+
+# ---------------------------------------------------------------- packet parser (pure)
+def parse_packet(text: str) -> tuple[list[dict], bool, list[str]]:
+    lines = text.replace("\r", "").split("\n")
+    marker = MARKER in lines
+    bids = [x[len("- BID: "):] for x in lines if x.startswith("- BID: ")]
+    heads = [k for k, x in enumerate(lines) if re.match(r"^### P83-\d\d -- ", x)]
+    out: list[dict] = []
+    for i, k in enumerate(heads):
+        end = heads[i + 1] if i + 1 < len(heads) else len(lines)
+        m = re.match(r"^### P83-(\d\d) -- (.+)$", lines[k])
+        e: dict = {"num": int(m.group(1)), "rid": m.group(2).strip(), "header": [],
+                   "question": [], "options": {}, "option_lines": 0, "fix": [],
+                   "recommended": []}
+        for x in lines[k + 1:end]:
+            if x.startswith("- HEADER: "):
+                e["header"].append(x[len("- HEADER: "):])
+            elif x.startswith("- QUESTION: "):
+                e["question"].append(x[len("- QUESTION: "):])
+            elif re.match(r"^- OPTION \d: ", x):
+                e["option_lines"] += 1
+                label, _, desc = x[len("- OPTION 1: "):].partition(" || ")
+                e["options"][int(x[9])] = (label, desc)
+            elif x.startswith("- FIX: "):
+                e["fix"].append(x[len("- FIX: "):])
+            elif x.startswith("- RECOMMENDED: "):
+                e["recommended"].append(x[len("- RECOMMENDED: "):].split(" -- ", 1)[0])
+        out.append(e)
+    return out, marker, bids
+
+
+def fix_name(e: dict) -> str | None:
+    if len(e["fix"]) != 1:
+        return None
+    m = FIX_LINE.match(e["fix"][0])
+    return m.group(1) if m else None
+
+
+def packet_problems(text: str) -> tuple[list[tuple[str, str]], list[dict], list[str]]:
+    entries, marker, bids = parse_packet(text)
+    probs: list[tuple[str, str]] = []
+    if not marker:
+        probs.append(("S.packet_marker", "the opening marker line is absent"))
+    got = [(e["num"], e["rid"]) for e in entries]
+    want = [(n + 1, r) for n, r in enumerate(ITEM_IDS)]
+    if got != want:
+        diff = [f"{a}" for a, b in zip(got, want) if a != b] or [f"count {len(got)}"]
+        probs.append(("S.packet_ids", "entry ids or order differ: " + ", ".join(diff[:4])))
+    if bids != list(BIDS):
+        rep = len(bids) - len(set(bids))
+        probs.append(("S.bid", f"BID lines differ from the frozen list ({len(bids)} lines,"
+                               f" {rep} repeated)"))
+    for e in entries:
+        n = e["num"]
+        if not 1 <= n <= len(ITEM_IDS):
+            continue
+        tag = f"P83-{n:02d}"
+        shape: list[str] = []
+        opts = e["options"]
+        if e["option_lines"] != 2 or sorted(opts) != [1, 2]:
+            shape.append("not exactly two OPTION lines")
+        else:
+            labels = (opts[1][0], opts[2][0])
+            if any(x not in LABELS for x in labels):
+                shape.append("a label is not one of the four option labels")
+            if not labels[0].endswith("(Recommended)") or labels[1].endswith("(Recommended)"):
+                shape.append("option 1 is not the one (Recommended) option")
+            if labels != want_labels(n):
+                shape.append("option labels disagree with REC_FIX")
+        for lab, desc in opts.values():
+            if banned_in(lab) or banned_in(desc):
+                shape.append("a label or description carries a banned word")
+        name = fix_name(e)
+        if name is None:
+            shape.append("missing or malformed FIX line")
+        else:
+            for lab, desc in opts.values():
+                if lab.startswith(FIX) and f"`{name}`" not in desc:
+                    shape.append("the Fix description lacks its backticked test name")
+        if e["recommended"] != ["1"]:
+            shape.append("RECOMMENDED is not exactly 1")
+        if len(e["header"]) != 1 or not 0 < len(e["header"][0]) <= 12:
+            shape.append("HEADER missing or over 12 characters")
+        if len(e["question"]) != 1 or tag not in e["question"][0]:
+            shape.append("QUESTION line does not name its P83 id")
+        for s in shape:
+            probs.append(("S.packet_shape", f"{tag}: {s}"))
+    return probs, entries, bids
+
+
+def check_packet(path: str) -> int:
+    probs, entries, bids = packet_problems(Path(path).read_bytes().decode("utf-8"))
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    first = [e["options"].get(1, ("", ""))[0] for e in entries]
+    f = sum(1 for x in first if x.startswith(FIX))
+    a = sum(1 for x in first if x.startswith(ACC))
+    print(f"PACKET {len(entries)} BIDS {len(bids)} REC FIX {f} ACCEPT {a}")
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+def questions(path: str) -> int:
+    entries, _, _ = parse_packet(Path(path).read_bytes().decode("utf-8"))
+    for k in range(0, len(entries), 4):
+        print(f"CALL {k // 4 + 1}")
+        for e in entries[k:k + 4]:
+            q = {"header": e["header"][0] if e["header"] else "",
+                 "question": e["question"][0] if e["question"] else "",
+                 "multiSelect": False,
+                 "options": [{"label": e["options"][i][0], "description": e["options"][i][1]}
+                             for i in sorted(e["options"])]}
+            print(json.dumps(q, ensure_ascii=False))
+    print(f"QUESTIONS {len(entries)}")
+    return 0
+
+
+# ---------------------------------------------------------------- sitting record (pure)
+def parse_sitting(text: str) -> tuple[list[str], list[dict]]:
+    lines = text.split("\n")
+    heads = [k for k, x in enumerate(lines) if x.startswith("## R83-")]
+    pre = lines[:heads[0]] if heads else lines
+    secs: list[dict] = []
+    for i, k in enumerate(heads):
+        end = heads[i + 1] if i + 1 < len(heads) else len(lines)
+        body = lines[k:end]
+        m = re.match(r"^## R83-(\d\d)([a-z]?) -- (.+)$", lines[k])
+        s: dict = {"head": lines[k], "body": body, "num": None, "suffix": "", "rid": "",
+                   "rest": ""}
+        if m:
+            s["num"], s["suffix"] = int(m.group(1)), m.group(2)
+            s["rid"], _, s["rest"] = m.group(3).partition(" (")
+            s["rid"] = s["rid"].strip()
+        s["sels"] = [x[len(SEL_PREFIX):] for x in body if x.startswith(SEL_PREFIX)]
+        s["relays"] = [x for x in body if x.startswith(RELAY_PREFIX)]
+        s["packet_row"] = [x for x in body if x.startswith("**Packet row:** ")]
+        offered = []
+        for x in body:
+            om = re.match(r'^- `([^`]+)` -- "(.*)"$', x)
+            if om:
+                offered.append((om.group(1), om.group(2)))
+        s["offered"] = offered
+        secs.append(s)
+    return pre, secs
+
+
+def record_problems(raw: bytes, packet_text: str
+                    ) -> tuple[list[tuple[str, str]], dict, int]:
+    """(problems, finals n -> (ruling id, selection, kind FIX|ACCEPT), section count)."""
+    probs: list[tuple[str, str]] = []
+    if b"\r" in raw:
+        probs.append(("S.bytes", "record holds CR"))
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        probs.append(("S.bytes", "record is not valid UTF-8"))
+        text = raw.decode("utf-8", "replace")
+    text = text.replace("\r", "")
+    entries = {e["num"]: e for e in parse_packet(packet_text)[0]}
+    pre, secs = parse_sitting(text)
+    top = len(ITEM_IDS)
+    by_num: dict[int, list[dict]] = {}
+    for s in secs:
+        n = s["num"]
+        bad_head = (n is None or not 1 <= n <= top or s["rid"] != ITEM_IDS[n - 1]
+                    or "R83-" in s["rid"] + s["rest"] or "," in s["rid"] or " " in s["rid"]
+                    or (s["suffix"] and s["rest"] != "follow-up)")
+                    or s["packet_row"] != [f"**Packet row:** P83-{n:02d}"])
+        if bad_head:
+            probs.append(("S.section_id", f"heading or packet row: {s['head']}"))
+        if n is None or not 1 <= n <= top:
+            continue
+        if not s["suffix"] and any(not t["suffix"] for t in by_num.get(n, [])):
+            probs.append(("S.section_id", f"a second section for P83-{n:02d}"))
+        by_num.setdefault(n, []).append(s)
+        if len(s["sels"]) != 1:
+            probs.append(("S.selection_count", f"{s['head']} has {len(s['sels'])} selections"))
+        for r in s["relays"]:
+            if r != RELAY:
+                probs.append(("S.relay", f"{s['head']}: {r}"))
+        e = entries.get(n)
+        want = [e["options"][i][0] for i in sorted(e["options"])] if e else None
+        if want is not None and [o[0] for o in s["offered"]] != want:
+            probs.append(("S.options_drift", f"{s['head']}: offered labels differ from packet"))
+    all_lines = text.split("\n")
+    nsel = sum(1 for x in all_lines if x.startswith(SEL_PREFIX))
+    nrel = sum(1 for x in all_lines if x.startswith(RELAY_PREFIX))
+    if not (len(secs) == nsel == nrel):
+        probs.append(("S.counts", f"SECTIONS {len(secs)} SELECTIONS {nsel} RELAY {nrel}"))
+    pre_text = "\n".join(pre)
+    if SEL_PREFIX in pre_text or RELAY_PREFIX in pre_text:
+        probs.append(("S.counts", "the preamble holds a selection or relay line"))
+    finals: dict = {}
+    for n in range(1, top + 1):
+        tag = tag_of(n)
+        if n not in by_num:
+            probs.append(("S.unruled", f"UNRULED {tag}"))
+            continue
+        last = by_num[n][-1]
+        if len(last["sels"]) != 1:
+            continue
+        v = last["sels"][0]
+        if not (len(v) >= 2 and v[0] == v[-1] == '"'):
+            probs.append(("S.not_offered", f"{tag}: selection is not a quoted string"))
+            continue
+        v = v[1:-1]
+        if banned_in(v):
+            probs.append(("S.agent_marker", f"{tag}: ruling selection {v!r}"))
+            continue
+        if v not in [o[0] for o in last["offered"]]:
+            probs.append(("S.not_offered", f"{tag}: {v!r} is not an offered label"))
+            continue
+        kind = "FIX" if v.startswith(FIX) else ("ACCEPT" if v.startswith(ACC) else "")
+        if not kind:
+            probs.append(("S.not_offered", f"{tag}: {v!r} is neither Fix nor Accept"))
+            continue
+        finals[n] = (f"R83-{n:02d}{last['suffix']}", v, kind)
+    return probs, finals, len(secs)
+
+
+def record_lines(raw: bytes, packet_text: str) -> tuple[list[str], int]:
+    probs, finals, nsec = record_problems(raw, packet_text)
+    out = [f"PROBLEM {sid} {t}" for sid, t in probs]
+    out += [t for sid, t in probs if sid == "S.unruled"]
+    f = sum(1 for v in finals.values() if v[2] == "FIX")
+    a = sum(1 for v in finals.values() if v[2] == "ACCEPT")
+    out += [f"ITEMS {len(finals)} FIX {f} ACCEPT {a}", f"SECTIONS {nsec}",
+            f"PROBLEMS {len(probs)}"]
+    return out, (0 if not probs else 1)
+
+
+def tally_lines(raw: bytes, packet_text: str) -> tuple[list[str], int]:
+    """The FIX/ACCEPT list round 2 reads; refused unless the record check is clean."""
+    probs, finals, _ = record_problems(raw, packet_text)
+    if probs:
+        return [f"REFUSED the record check is not clean: PROBLEMS {len(probs)}"], 1
+    entries = {e["num"]: e for e in parse_packet(packet_text)[0]}
+    out: list[str] = []
+    for n in sorted(finals):
+        rid, _, kind = finals[n]
+        if kind == "FIX":
+            out.append(f"FIXITEM {tag_of(n)} RULING {rid} TEST {entries[n]['fix'][0]}")
+        else:
+            out.append(f"ACCEPTITEM {tag_of(n)} RULING {rid}")
+    f = sum(1 for v in finals.values() if v[2] == "FIX")
+    out.append(f"TALLY FIX {f} ACCEPT {len(finals) - f}")
+    return out, 0
+
+
+def check_record(sitting: str, packet: str) -> int:
+    out, rc = record_lines(Path(sitting).read_bytes(), Path(packet).read_bytes().decode("utf-8"))
+    for x in out:
+        print(x)
+    return rc
+
+
+def run_tally(sitting: str, packet: str) -> int:
+    out, rc = tally_lines(Path(sitting).read_bytes(), Path(packet).read_bytes().decode("utf-8"))
+    for x in out:
+        print(x)
+    return rc
+
+
+# ---------------------------------------------------------------- answered-form builder
+def build_form(packet_text: str, choose, followups: dict | None = None,
+               only=None) -> str:
+    """An answered sitting record built in memory from the packet; choose(n) -> 1 or 2.
+    followups maps n -> the free text of a first section that an R83-NNa section settles;
+    only, when given, is the set of P83 numbers answered (a partial form)."""
+    entries, _, _ = parse_packet(packet_text)
+    out = ["# Phase 83 sitting rulings (rehearsal form, in memory)", "",
+           "Rehearsal only; built from the packet, it records no ruling.", ""]
+
+    def section(e: dict, suffix: str, rest: str, sel: str, notes: str) -> list[str]:
+        n = e["num"]
+        s = [f"## R83-{n:02d}{suffix} -- {e['rid']} {rest}", "",
+             f"**Packet row:** P83-{n:02d}", "",
+             "**Question as asked:** " + (e["question"][0] if e["question"] else ""), "",
+             "**Options offered, in order:**"]
+        s += [f'- `{e["options"][i][0]}` -- "{e["options"][i][1]}"' for i in sorted(e["options"])]
+        s += ["", SEL_PREFIX + '"' + sel + '"', "", "**Free-text notes (verbatim):** " + notes,
+              "", RELAY, ""]
+        return s
+
+    for e in entries:
+        n = e["num"]
+        if only is not None and n not in only:
+            continue
+        label = e["options"][choose(n)][0]
+        hdr = '(header "' + (e["header"][0] if e["header"] else "") + '")'
+        if followups and n in followups:
+            out += section(e, "", hdr, followups[n], followups[n])
+            out += section(e, "a", "(follow-up)", label, "none")
+        else:
+            out += section(e, "", hdr, label, "none")
+    return "\n".join(out) + "\n"
+
+
+FORMS = {"A": (lambda n: 1, None, None), "B": (lambda n: 2, None, None),
+         "C": (lambda n: 1 if n % 2 else 2, None, None),
+         "D": (lambda n: 1, {25: "assumed fix later"}, None),
+         "P": (lambda n: 1, None, {1, 2, 3, 4})}
+FORM_TRUTH = {"A": (33, 10, 23, 33, 0, 0), "B": (33, 23, 10, 33, 0, 0),
+              "C": (33, 20, 13, 33, 0, 0), "D": (33, 10, 23, 34, 0, 0),
+              "P": (4, 3, 1, 4, 29, 29)}
+
+
+def form_text(packet_text: str, f: str) -> str:
+    choose, follow, only = FORMS[f]
+    return build_form(packet_text, choose, follow, only)
+
+
+def form_figures(packet_text: str, f: str) -> tuple[int, int, int, int, int, int]:
+    """(items, fix, accept, sections, unruled, problems) of form f under the record check."""
+    probs, finals, nsec = record_problems(form_text(packet_text, f).encode("utf-8"), packet_text)
+    fx = sum(1 for v in finals.values() if v[2] == "FIX")
+    ac = sum(1 for v in finals.values() if v[2] == "ACCEPT")
+    un = sum(1 for s, _ in probs if s == "S.unruled")
+    return len(finals), fx, ac, nsec, un, len(probs)
+
+
+# ---------------------------------------------------------------- --self-test
+def self_test() -> int:
+    ptext = (ROOT / PACKET).read_bytes().decode("utf-8")
+    cases: list[tuple[str, list[str], list[str]]] = []
+
+    def case(name: str, got: list[str], want: list[str]) -> None:
+        cases.append((name, sorted(got), sorted(want)))
+
+    def judge(rec: str | bytes, packet: str = ptext) -> list[str]:
+        raw = rec.encode("utf-8") if isinstance(rec, str) else rec
+        return sorted({s for s, _ in record_problems(raw, packet)[0]})
+
+    def pjudge(text: str) -> list[str]:
+        return sorted({s for s, _ in packet_problems(text)[0]})
+
+    case("committed packet clean", pjudge(ptext), [])
+    for f in FORMS:
+        got = " ".join(map(str, form_figures(ptext, f)))
+        case(f"form {f}", [got], [" ".join(map(str, FORM_TRUTH[f]))])
+    p_form = form_text(ptext, "P")
+    case("form P: only S.unruled", judge(p_form), ["S.unruled"])
+    # packet plants
+    case("S.packet_ids", pjudge(ptext.replace("### P83-05 -- CR81-WR-05",
+                                              "### P83-05 -- CR81-WR-0X")), ["S.packet_ids"])
+    i = ptext.index("### P83-12 -- ")
+    j = ptext.index("- RECOMMENDED: 1 -- ", i)
+    case("S.packet_shape: RECOMMENDED",
+         pjudge(ptext[:j] + "- RECOMMENDED: 2 -- " + ptext[j + 20:]), ["S.packet_shape"])
+    case("S.packet_shape: Fix description without its test name",
+         pjudge(ptext.replace("`test_deliver_leaves_no_partial_on_failure` in",
+                              "the named test in", 1)), ["S.packet_shape"])
+    case("S.packet_shape: option 1 disagrees with REC_FIX",
+         pjudge(ptext.replace("- OPTION 1: Accept (Recommended) || ",
+                              "- OPTION 1: Fix in Phase 83 (Recommended) || ", 1)),
+         ["S.packet_shape"])
+    case("S.packet_marker", pjudge(ptext.replace(MARKER + "\n", "", 1)), ["S.packet_marker"])
+    case("S.bid", pjudge(ptext.replace("- BID: K-2\n", "- BID: K-1\n", 1)), ["S.bid"])
+    # record plants, each over form A unless stated
+    a_form = form_text(ptext, "A")
+
+    def cut_section(rec: str, head: str) -> tuple[str, str, str]:
+        i = rec.index(head)
+        j = rec.find("\n## R83-", i + 1)
+        j = len(rec) if j < 0 else j + 1
+        return rec[:i], rec[i:j], rec[j:]
+
+    a, s, b = cut_section(a_form, "## R83-09 -- ")
+    case("S.unruled", judge(a + b), ["S.unruled"])
+    case("S.section_id", judge(a_form.replace("## R83-09 -- CR81-IN-04 ",
+                                              "## R83-09 -- CR81-IN-0X ")), ["S.section_id"])
+    a, s5, b = cut_section(a_form, "## R83-05 -- ")
+    sel5 = SEL_PREFIX + '"' + ACC_REC + '"\n'
+    _, s6, b6 = cut_section(b, "## R83-06 -- ")
+    case("S.selection_count", judge(a + s5.replace(sel5, "") + s6.replace(RELAY, sel5 + RELAY)
+                                    + b6), ["S.selection_count"])
+    case("S.not_offered", judge(a_form.replace(SEL_PREFIX + '"' + FIX_REC + '"',
+                                               SEL_PREFIX + '"' + FIX + '"', 1)),
+         ["S.not_offered"])
+    case("S.agent_marker", judge(a_form.replace(SEL_PREFIX + '"' + ACC_REC + '"',
+                                                SEL_PREFIX + '"Accept, per agent"', 1)),
+         ["S.agent_marker"])
+    case("S.relay", judge(a_form.replace(RELAY, RELAY + " (relayed)", 1)), ["S.relay"])
+    case("S.counts", judge(a_form.replace(RELAY, RELAY + "\n" + RELAY, 1)), ["S.counts"])
+    a, s, b = cut_section(a_form, "## R83-11 -- ")
+    ls = s.split("\n")
+    k = next(x for x, y in enumerate(ls) if y.startswith("- `Accept"))
+    ls[k], ls[k + 1] = ls[k + 1], ls[k]
+    case("S.options_drift", judge(a + "\n".join(ls) + b), ["S.options_drift"])
+    case("S.bytes", judge(a_form.replace("\n", "\r\n").encode("utf-8")), ["S.bytes"])
+    out, rc = tally_lines(p_form.encode("utf-8"), ptext)
+    got = [f"rc {rc}"] + [x for x in out if x.startswith("TALLY")]
+    case("--tally refuses over form P", got, ["rc 1"])
+    out, rc = tally_lines(a_form.encode("utf-8"), ptext)
+    got = [f"rc {rc}", out[-1] if out else "", str(sum(1 for x in out if x.startswith("FIX")))]
+    case("--tally over form A", got, ["rc 0", "TALLY FIX 10 ACCEPT 23", "10"])
+    outside = "C:/Windows/System32/notepad.exe"
+    got = []
+    for argv in (["--self-test"], ["--check-packet", "x"], ["--questions", "x"],
+                 ["--check-record", "x", "--packet", "y"], ["--tally", "x", "--packet", "y"]):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(argv, exe=outside)
+        if not (rc == 2 and buf.getvalue().startswith("REFUSED interpreter")):
+            got.append("guard-missed " + argv[0])
+    case("interpreter guard, all five modes", got, [])
+    fails = 0
+    for nm, g, w in cases:
+        if g == w:
+            print(f"ok {nm}")
+        else:
+            fails += 1
+            print(f"FAIL {nm}: got {g} want {w}")
+    fired = {s for _, _, w in cases for s in w}
+    for sid in SUBIDS:
+        if sid not in fired:
+            fails += 1
+            print(f"FAIL no case fires {sid}")
+    n = len(cases)
+    print(f"SELF-TEST {n - fails}/{n}")
+    return 0 if fails == 0 else 1
+
+
+# ---------------------------------------------------------------- main
+USAGE = ("usage: --check-packet <packet> | --questions <packet> | --check-record <sitting>"
+         " --packet <packet> | --tally <sitting> --packet <packet> | --self-test")
+
+
+def main(argv: list[str], exe: str | None = None) -> int:
+    refusal = interpreter_refusal(exe if exe is not None else sys.executable)
+    if refusal:
+        print(refusal)
+        return 2
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 2 and argv[0] == "--check-packet":
+        return check_packet(argv[1])
+    if len(argv) == 2 and argv[0] == "--questions":
+        return questions(argv[1])
+    if len(argv) == 4 and argv[2] == "--packet" and argv[0] == "--check-record":
+        return check_record(argv[1], argv[3])
+    if len(argv) == 4 and argv[2] == "--packet" and argv[0] == "--tally":
+        return run_tally(argv[1], argv[3])
+    print(USAGE)
+    return 2
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main(sys.argv[1:]))

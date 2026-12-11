@@ -447,14 +447,21 @@ def shadow_problems(module_file: str | None, repository_root: Path) -> list[str]
 def output_overlap_problems(output_dir: Path, roots: Sequence[Path]) -> list[str]:
     """One problem per input root the output directory equals or lies inside (D82-03).
 
-    An output directory not spelled as a plain drive-letter path (a verbatim, device or UNC
-    spelling), lexically or once resolved, is one fixed-phrase problem, since it cannot be shown
-    not to overlap; each other problem names a root's position in `roots`. Neither ever names a
-    path (CR82-CR-01, D82-02, D82-03).
+    An output directory or any input root not spelled as a plain drive-letter path (a verbatim,
+    device or UNC spelling), lexically or once resolved, is one fixed-phrase problem, since the
+    overlap cannot be shown not to exist (CR82G-WR-01); each other problem names a root's
+    position in `roots`. Neither ever names a path (CR82-CR-01, D82-02, D82-03).
     """
     spelled = Path(output_dir)
     target = spelled.resolve()
-    drives = [spelled.drive, target.drive] if spelled.drive else [target.drive]
+    resolved_roots = [Path(root).resolve() for root in roots]
+    drives: list[str] = []
+    for lexical, resolved in [(spelled, target)] + [
+        (Path(root), done) for root, done in zip(roots, resolved_roots, strict=True)
+    ]:
+        if lexical.drive:
+            drives.append(lexical.drive)
+        drives.append(resolved.drive)
     not_plain = [
         drive
         for drive in drives
@@ -463,8 +470,8 @@ def output_overlap_problems(output_dir: Path, roots: Sequence[Path]) -> list[str
     problems = [_NOT_DRIVE_LETTER] if not_plain else []
     return problems + [
         f"output directory overlaps input root {position}"
-        for position, root in enumerate(roots)
-        if target.is_relative_to(Path(root).resolve())
+        for position, root in enumerate(resolved_roots)
+        if target.is_relative_to(root)
     ]
 
 
@@ -517,7 +524,7 @@ def main(
     if shadow_problems(module_file, REPO_ROOT):
         print("refusal: SHADOWED_PACKAGE")
         return 6
-    if output_dir.exists() and any(output_dir.iterdir()):
+    if output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir())):
         print("refusal: OUTPUT_DIR_NOT_EMPTY")
         return 5
     roots = [store_root, retained_parent, repository_root]
@@ -553,7 +560,12 @@ def main(
         return 4
     if listings["retained before"] != listings["retained after"]:
         return 4
-    if deliver(result, output_dir, OUTPUT_NAME) != "written":
+    try:
+        written = deliver(result, output_dir, OUTPUT_NAME)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        print("error " + _error_entry("deliver", error))
+        return 5
+    if written != "written":
         return 5
     return 0
 

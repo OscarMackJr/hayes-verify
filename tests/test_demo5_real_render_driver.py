@@ -568,3 +568,47 @@ def test_no_driver_test_reads_a_module_root() -> None:
     assert len(module_root_reads(own + explicit)) == 3
     built = "\n_planted = DRIVER[" + repr("build_inputs") + "](store_root=" + root("STORE_ROOT")
     assert len(module_root_reads(own + built + ")\n")) == 1
+
+
+# Phase 83 plan 04 (D83-03): R83-25, R83-13, R83-23 and R83-14, each RED first.
+
+
+def test_a_non_plain_root_spelling_is_refused_by_the_overlap_check(tmp_path) -> None:
+    overlap = _driver_function("output_overlap_problems")
+    root = (tmp_path / "root").resolve()
+    out = root / "out"
+    plain = str(root)
+    assert NOT_DRIVE_LETTER not in overlap(out, [root])
+    assert overlap(out, [root]) == ["output directory overlaps input root 0"]
+    verbatim = "\\\\?\\" + plain
+    unc = "\\\\localhost\\" + plain[0] + "$" + plain[2:]
+    for spelling in (verbatim, unc):
+        problems = overlap(out, [Path(spelling)])
+        assert NOT_DRIVE_LETTER in problems, spelling
+        for problem in problems:
+            assert str(root) not in problem and root.name not in problem, spelling
+
+
+def test_a_failing_deliver_or_a_file_output_dir_exits_5_without_a_traceback(
+    driver_case, tmp_path, capsys, monkeypatch
+) -> None:
+    case = driver_case
+    a_file = tmp_path / "a-file"
+    a_file.write_bytes(b"x")
+    assert _outcome(_run_main, a_file, case) == 5
+    assert "refusal: OUTPUT_DIR_NOT_EMPTY" in capsys.readouterr().out.splitlines()
+
+    def failing_replace(self, target):
+        raise OSError(str(tmp_path))
+
+    out = tmp_path / "out"
+    monkeypatch.setattr(Path, "replace", failing_replace)
+    assert _outcome(_run_main, out, case) == 5
+    monkeypatch.undo()
+    captured = capsys.readouterr()
+    assert _error_lines(captured.out) == ["error deliver: OSError"]
+    for text in (captured.out, captured.err):
+        assert "Traceback" not in text
+        assert str(tmp_path) not in text
+    assert _files(out) == []
+

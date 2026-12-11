@@ -25,6 +25,7 @@ import ast
 import hashlib
 import json
 import runpy
+import shutil
 from pathlib import Path
 from typing import Final, NamedTuple
 
@@ -671,3 +672,84 @@ def test_a_malformed_result_in_the_checks_is_a_hit_not_a_traceback(
         assert "Traceback" not in text
         assert str(tmp_path) not in text
     assert _files(second_dir) == []
+
+
+# Phase 83 plan 05 (D83-03): R83-15 and R83-16, each RED first.
+
+
+def _sibling_case(base: Path) -> DriverCase:
+    """The fixture case with its retained parent copied beside the store, so no root is nested."""
+    case = _driver_case(base / "base")
+    sibling = base / "sibling-retained"
+    shutil.copytree(
+        case.retained_parent / case.retained_child_name, sibling / case.retained_child_name
+    )
+    return case._replace(retained_parent=sibling)
+
+
+def test_each_root_alone_overlapping_is_refused_by_main(tmp_path, capsys) -> None:
+    case = _sibling_case(tmp_path)
+    clean = tmp_path / "clean-out"
+    assert _run_main(clean, case) == 0
+    capsys.readouterr()
+    assert len(_files(clean)) == 1
+    roots = [case.store_root, case.retained_parent, case.repository_root]
+    for left in roots:
+        for right in roots:
+            assert left == right or left not in right.parents, (left, right)
+    for keyword in ROOT_KEYWORDS:
+        output_dir = getattr(case, keyword) / "out-not-yet"
+        assert _outcome(_run_main, output_dir, case) == 5, keyword
+        printed = capsys.readouterr().out.splitlines()
+        assert "refusal: OUTPUT_DIR_OVERLAPS_INPUT" in printed, keyword
+        assert [line for line in printed if line.startswith("listing ")] == [], keyword
+        assert _files(output_dir) == [], keyword
+        assert not output_dir.exists(), keyword
+        # The disarm leg: with this root's keyword pointed at an unrelated empty sibling, the
+        # output dir overlaps nothing, so the refusal is not what ends the run.
+        elsewhere = tmp_path / ("elsewhere-" + keyword)
+        elsewhere.mkdir()
+        disarmed = _outcome(_run_main, output_dir, case, **{keyword: elsewhere})
+        assert disarmed != 5, keyword
+        capsys.readouterr()
+        assert _files(output_dir) == [], keyword
+
+
+def _no_unlink(self, missing_ok=False):
+    return None
+
+
+def _failing_replace(self, target):
+    raise OSError("planted")
+
+
+def test_deliver_leaves_no_partial_on_failure(driver_case, tmp_path, monkeypatch) -> None:
+    case = driver_case
+    result = DRIVER["render_checked"](case.inputs, store_roots=_roots(case), figures=case.figures)
+    assert result.refusal is None and result.text is not None
+    assert not any(result.counts.values()) and result.errors == ()
+    deliver = DRIVER["deliver"]
+    out_a = tmp_path / "out-a"
+    assert deliver(result._replace(errors=("planted",)), out_a, "r.md") == "refused: not clean"
+    assert _files(out_a) == []
+    out_b = tmp_path / "out-b"
+    monkeypatch.setattr(Path, "replace", _failing_replace)
+    assert _outcome(deliver, result, out_b, "r.md") == "OSError"
+    assert _files(out_b) == []
+    monkeypatch.undo()
+    out_c = tmp_path / "out-c"
+    mismatched = result._replace(sha256="0" * 64)
+    assert _outcome(deliver, mismatched, out_c, "r.md") == "RuntimeError"
+    assert _files(out_c) == []
+    # The disarm leg: with unlink a no-op, the temporary name outlives a failed write.
+    out_d = tmp_path / "out-d"
+    monkeypatch.setattr(Path, "unlink", _no_unlink)
+    monkeypatch.setattr(Path, "replace", _failing_replace)
+    assert _outcome(deliver, result, out_d, "r.md") == "OSError"
+    assert _files(out_d) == [".r.md.partial"]
+    monkeypatch.undo()
+    # The restore leg: with the real unlink, a failed write leaves nothing.
+    out_e = tmp_path / "out-e"
+    monkeypatch.setattr(Path, "replace", _failing_replace)
+    assert _outcome(deliver, result, out_e, "r.md") == "OSError"
+    assert _files(out_e) == []

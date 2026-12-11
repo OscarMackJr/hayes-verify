@@ -1689,3 +1689,66 @@ def test_a_corrupt_packaged_schema_is_not_reported_as_a_run_record(
     monkeypatch.undo()
     controls = _build(plain)["controls"]
     assert isinstance(controls, list) and controls
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 83 plan 03 Task 2: R83-03 (CR81-WR-03) the condition-code shape rule refuses before any
+# lookup on the branches that have no downstream net; the repeat branch has the schema's net.
+# ---------------------------------------------------------------------------------------------
+
+NO_NET_CONDITION_CODE_PLANTS: Final[tuple[list, ...]] = (
+    ["CRITERION_MATCHED", 7],
+    ["CRITERION_MATCHED", "criterion_matched"],
+)
+
+
+def _lookup_saw_the_codes(seen: list[tuple[str, object]], codes: list) -> bool:
+    """True when a recorded lookup received exactly these codes."""
+    return any(received == codes for _, received in seen)
+
+
+def test_the_condition_code_shape_rule_refuses_before_any_lookup_on_each_branch(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[tuple[str, object]] = []
+    original_qualifier = read_model._category_qualifier
+    original_resolve = read_model._resolve_condition_codes
+
+    def qualifier_recorder(outcome: str, codes: list | None, gap_reason: object) -> object:
+        seen.append(("qualifier", copy.deepcopy(codes)))
+        return original_qualifier(outcome, codes, gap_reason)
+
+    def resolve_recorder(table: dict, outcome: str, codes: list | None) -> None:
+        seen.append(("resolve", copy.deepcopy(codes)))
+        return original_resolve(table, outcome, codes)
+
+    def repeat_only(codes: object) -> str | None:
+        if isinstance(codes, list) and len(codes) != len(set(map(repr, codes))):
+            return "a condition code is repeated"
+        return None
+
+    monkeypatch.setattr(read_model, "_category_qualifier", qualifier_recorder)
+    monkeypatch.setattr(read_model, "_resolve_condition_codes", resolve_recorder)
+    planted = [
+        _with_result(plain, "EMS-CTRL-009", "PASS", codes) for codes in NO_NET_CONDITION_CODE_PLANTS
+    ]
+    for codes, records in zip(NO_NET_CONDITION_CODE_PLANTS, planted, strict=True):
+        seen.clear()
+        raised = _raised_by(_build, records)
+        assert not _lookup_saw_the_codes(seen, codes), (codes, seen, repr(raised))
+        assert type(raised) is read_model.ReadModelRefused, (codes, repr(raised))
+        assert raised.code == "READ_RECORDS_UNREADABLE", codes
+
+    # Disarm leg, in memory: a repeat-only rule lets each plant reach the lookups.
+    with pytest.MonkeyPatch.context() as mutant:
+        mutant.setattr(read_model, "_condition_code_problem", repeat_only)
+        for codes, records in zip(NO_NET_CONDITION_CODE_PLANTS, planted, strict=True):
+            seen.clear()
+            _raised_by(_build, records)
+            assert _lookup_saw_the_codes(seen, codes), (codes, seen)
+
+    # Restore leg: the mutant is gone, the rule refuses before the lookups again.
+    for codes, records in zip(NO_NET_CONDITION_CODE_PLANTS, planted, strict=True):
+        seen.clear()
+        assert _code_of(_build, records) == "READ_RECORDS_UNREADABLE"
+        assert not _lookup_saw_the_codes(seen, codes), (codes, seen)

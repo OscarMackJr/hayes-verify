@@ -1,0 +1,707 @@
+{
+  "base79": "4d73c2a404876dcf0973127a10f29fe8ac8df0c3",
+  "ceiling_seconds": 3600,
+  "expected_absent": [
+    {
+      "node": "tests/test_run_service_entry_gates.py::test_the_entry_catches_exception_once_and_never_base_exception",
+      "renamed_to": "tests/test_run_service_entry_gates.py::test_the_entry_has_five_exception_handlers_and_no_base_or_bare_handler",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    },
+    {
+      "node": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_absent_or_verbatim",
+      "renamed_to": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_present_and_verbatim",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    },
+    {
+      "node": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_absent_or_verbatim",
+      "renamed_to": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_present_and_verbatim",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    }
+  ],
+  "expected_gone79": [],
+  "expected_pass": [
+    {
+      "ids": [
+        "CLRS"
+      ],
+      "node": "tests/test_demo1a_profile_boundaries.py::test_no_untracked_module_bypasses_the_fallback",
+      "shard": "shard-5",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLRS",
+        "R66-C07"
+      ],
+      "node": "tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set",
+      "shard": "shard-5",
+      "source": ".planning/REQUIREMENTS.md; .planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "ids": [
+        "CLRS",
+        "R66-C08"
+      ],
+      "node": "tests/test_demo1a_profile_boundaries.py::test_the_outside_glob_routing_exemptions_are_the_measured_set",
+      "shard": "shard-5",
+      "source": ".planning/REQUIREMENTS.md; .planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_citations.py::test_the_claim_form_parity_is_load_bearing",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_labels.py::test_a_control_id_prefix_is_not_a_match",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_labels.py::test_a_non_fetched_cited_digest_that_differs_from_the_base_is_refused",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_labels.py::test_a_retained_index_for_another_materialised_manifest_is_refused",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "P83-02"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_corrupt_packaged_schema_is_not_reported_as_a_run_record",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "P83-01"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_deeply_nested_run_record_is_refused_unreadable",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_null_or_repeated_condition_code_is_refused_before_lookup",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_retained_set_for_a_non_sealed_run_is_refused",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_build_results_documents_the_shadowed_not_bound_code",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[bad_json_byte]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[condition_codes_dict]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[control_result_dict]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[control_result_list]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[control_result_str]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[control_result_zero]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[label_not_str]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[manifest_without_fixture_digest]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_malformed_inputs_refuse_with_a_code[provenance_null]",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "P83-03"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_the_condition_code_shape_rule_refuses_before_any_lookup_on_each_branch",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_the_overrides_are_private_or_checked",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLDRV"
+      ],
+      "node": "tests/test_demo5_real_render.py::test_each_imported_detector_is_called",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLDRV",
+        "OA-D7810"
+      ],
+      "node": "tests/test_demo5_real_render.py::test_the_inputs_are_unchanged_by_the_render",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md; tests/test_demo5_real_render.py"
+    },
+    {
+      "ids": [
+        "CLD5",
+        "OA-D7810"
+      ],
+      "node": "tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md; tests/test_demo5_real_render.py"
+    },
+    {
+      "ids": [
+        "OA-D7810"
+      ],
+      "node": "tests/test_demo5_real_render.py::test_two_real_renders_are_byte_identical_and_every_check_is_clean",
+      "shard": "shard-1",
+      "source": "tests/test_demo5_real_render.py"
+    },
+    {
+      "ids": [
+        "P83-23"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_claim_values_failure_is_a_hit_not_a_traceback",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLDRV"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_failed_input_check_leaves_no_render",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "P83-13"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_failing_deliver_or_a_file_output_dir_exits_5_without_a_traceback",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "P83-14"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_malformed_result_in_the_checks_is_a_hit_not_a_traceback",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLDRV"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_missing_module_file_is_shadowed",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "P83-25"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_non_plain_root_spelling_is_refused_by_the_overlap_check",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLDRV"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_absent_figures_are_not_a_clean_zero",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLDRV"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_an_unexpected_exception_is_a_hit_not_a_traceback",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "P83-16"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_deliver_leaves_no_partial_on_failure",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "P83-15"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_each_root_alone_overlapping_is_refused_by_main",
+      "shard": "shard-1",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLDRV"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_main_exit_codes_and_fail_closed_order",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLDRV"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_the_output_dir_may_not_overlap_an_input_root",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_report.py::test_one_content_digest_formula",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_report.py::test_render_report_raises_only_report_refused",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_report.py::test_the_report_docstring_does_not_miscount_derivations",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_report_hygiene.py::test_a_one_segment_posix_path_is_caught",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLD5"
+      ],
+      "node": "tests/test_demo5_results_schema.py::test_the_results_schema_id_names_its_file",
+      "shard": "shard-1",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "GONE72-TARGET"
+      ],
+      "node": "tests/test_run_service_entry_gates.py::test_the_entry_has_five_exception_handlers_and_no_base_or_bare_handler",
+      "shard": "shard-6",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md"
+    },
+    {
+      "ids": [
+        "P83-17"
+      ],
+      "node": "tests/test_run_service_retained_gates.py::test_each_labels_retained_use_rule_fires_alone",
+      "shard": "shard-6",
+      "source": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLRS",
+        "RSG-STAGE-TWO"
+      ],
+      "node": "tests/test_run_service_retained_gates.py::test_stage_two_is_the_only_src_caller_of_the_demo3_build_on_the_retained_path",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md; .planning/phases/80-disposition-sitting-record-only-retirement/80-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "CLRS",
+        "RSG-GATE"
+      ],
+      "node": "tests/test_run_service_retained_gates.py::test_the_retained_path_gate_is_load_bearing",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md; .planning/phases/80-disposition-sitting-record-only-retirement/80-SITTING-RULINGS.md"
+    },
+    {
+      "ids": [
+        "GONE72-TARGET"
+      ],
+      "node": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_present_and_verbatim",
+      "shard": "shard-6",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md"
+    },
+    {
+      "ids": [
+        "GONE72-TARGET"
+      ],
+      "node": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_present_and_verbatim",
+      "shard": "shard-6",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md"
+    },
+    {
+      "ids": [
+        "CLRS"
+      ],
+      "node": "tests/test_v67_consumption_record.py::test_a_non_utf8_test_file_is_reported_not_raised",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLRS"
+      ],
+      "node": "tests/test_v67_consumption_record.py::test_the_remove_temporary_allowlist_admits_only_the_two_named_callers",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLRS"
+      ],
+      "node": "tests/test_v67_run_package.py::test_a_working_tree_only_draft_change_does_not_pass",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLRS"
+      ],
+      "node": "tests/test_v67_run_package.py::test_the_overlap_normaliser_treats_win32_equivalent_spellings_as_one_directory",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLRS"
+      ],
+      "node": "tests/test_v67_run_package.py::test_the_v67_authorization_draft_validates_under_the_derived_schema_only",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md"
+    },
+    {
+      "ids": [
+        "CLRS"
+      ],
+      "node": "tests/test_v67_run_package.py::test_the_v67_request_draft_is_proven_against_head",
+      "shard": "shard-6",
+      "source": ".planning/REQUIREMENTS.md"
+    }
+  ],
+  "expected_red": [
+    {
+      "id": "R66-C01",
+      "node": "tests/test_demo0_source_classifier.py::test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible",
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C02",
+      "node": "tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected",
+      "shard": "shard-2",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C03",
+      "node": "tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value",
+      "shard": "shard-2",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C04",
+      "node": "tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C05",
+      "node": "tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces",
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C06",
+      "node": "tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify",
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C09",
+      "node": "tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C10",
+      "node": "tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C11",
+      "node": "tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C12",
+      "node": "tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build",
+      "shard": "shard-5",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R71-E1",
+      "node": "tests/test_v62_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs",
+      "shard": "shard-3",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    }
+  ],
+  "expected_red_timeout_only": [
+    {
+      "id": "DEMO0-TIMEOUT",
+      "node": "tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected",
+      "ruling": "R80-13",
+      "shard": "shard-3",
+      "signature": "subprocess.TimeoutExpired",
+      "source": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md"
+    },
+    {
+      "id": "DEMO0-TIMEOUT",
+      "node": "tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist",
+      "ruling": "R80-13",
+      "shard": "shard-3",
+      "signature": "subprocess.TimeoutExpired",
+      "source": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md"
+    }
+  ],
+  "known_skips": [
+    "tests/test_demo1a_run_entrypoint.py::test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed"
+  ],
+  "lastfix": "2dc058fcee512bb665baaa95bf651b8f5546774f",
+  "manifest_at_freeze": {
+    "collected": [
+      311,
+      1534,
+      1667,
+      1498,
+      1311,
+      3684
+    ],
+    "measured": true,
+    "seconds": [
+      545.67,
+      1037.48,
+      3584.91,
+      1472.22,
+      923.44,
+      2663.63
+    ]
+  },
+  "phase": "83",
+  "plan_base": "a3bf6fd70cab081a2545ec73ba03d8abeebb4b87",
+  "predictions": {
+    "expected_pass_in_79": {
+      "ABSENT": 42,
+      "FAILED": 4,
+      "PASSED": 10
+    },
+    "gone79": 0,
+    "measure_record": "no measure-record call (D83-05)",
+    "new79": 53,
+    "param_ids": 9,
+    "shard_ceiling": "every shard under 3600 s",
+    "union_check": "union-check prints one 'failed set differs: ...' line and PROBLEMS 1 (its V61/V62 expected lists do not equal the end suite's 11 reds)",
+    "whole_collected": 10050
+  },
+  "record_kind": "V71_P83_PREREGISTRATION",
+  "reference_79": {
+    "base79": "4d73c2a404876dcf0973127a10f29fe8ac8df0c3",
+    "seconds": [
+      545.67,
+      1037.48,
+      3584.91,
+      1472.22,
+      923.44,
+      2663.63
+    ]
+  },
+  "rerun_rule": {
+    "classified_input": "$SP/effective/shard-<n>.txt byte copies, checked by --check-effective",
+    "effective_output": "per shard, the COUNTED output of the highest pass that ran it",
+    "non_test_changes": "src/ and scripts/ paths changed between FROZEN1 and FROZEN_k are listed in the registration as touched_code_files",
+    "registration": ".planning/phases/83-end-suite-disposition-closure/83-RERUN-PASS<k>.json committed alone is FROZEN_k",
+    "scope_question": "when touched_code_files is non-empty, which shards re-run beyond the touched-test shards is a blocking developer question asked before the registration, cited in it as scope_ruling; no agent decides it",
+    "touched_shards": "the FROZEN1-manifest shards holding a tests/ file changed between FROZEN1 and FROZEN_k"
+  },
+  "run_order": [
+    "shard-1",
+    "shard-2",
+    "shard-3",
+    "shard-4",
+    "shard-5",
+    "shard-6"
+  ],
+  "run_rulings_path": ".planning/phases/83-end-suite-disposition-closure/83-RUN-RULINGS.md",
+  "schema_version": 1,
+  "sources": [
+    {
+      "path": ".planning/REQUIREMENTS.md",
+      "sha256": "676dc5bb95623412d7076bb120686c39d3b707709936f68bbac3f2a47cd481dc"
+    },
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-COMPARE.md",
+      "sha256": "67516e92c674f18cb955903dae764f3cb8cd688b57cfc8abfafe39ea6c86460c"
+    },
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-CLASSIFY.py.txt",
+      "sha256": "834ba5147231f48524dff6d7964633f2b9da3632f77bba6d098e247e0b95ac24"
+    },
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt",
+      "sha256": "2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444"
+    },
+    {
+      "path": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md",
+      "sha256": "6a982c5bc25c2d6a60dcd9cb7f174dd4af0dca999395e4d63b8bd9764eb44469"
+    },
+    {
+      "path": ".planning/phases/79-baseline-suite-shard-measurement/79-RUN-RECORD.md",
+      "sha256": "20a91058a5f0b50f15f8776c0df35c8cc373fcc441aa527917de79dbf663040f"
+    },
+    {
+      "path": ".planning/phases/79-baseline-suite-shard-measurement/79-WREG-BASELINE.txt",
+      "sha256": "4ed1571aaf06d5073699ad4877c29170aedf82ce3bd9d54b9be984e5b5f50826"
+    },
+    {
+      "path": ".planning/phases/80-disposition-sitting-record-only-retirement/80-SITTING-RULINGS.md",
+      "sha256": "3bfa02227f37151dfee0fc5aabe01d14c6f8f983baaeb6f1e1e564c775203293"
+    },
+    {
+      "path": ".planning/phases/83-end-suite-disposition-closure/83-FIX-RULINGS.md",
+      "sha256": "f57a496c8fced0afbb6d4f06067ae69467cc339cd8c1286dead49d8d8aa53cac"
+    },
+    {
+      "path": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-CHECK.py.txt",
+      "sha256": "88db3ba59ce8e8a5eb189e95c0390658ad2ff8219df3e58f840e11c8907ab6cb"
+    },
+    {
+      "path": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-PACKET.md",
+      "sha256": "b80a9ddf114e89affce43d1d6014ce27e2cd36f076a4f2cfb26eb0d6665aff90"
+    },
+    {
+      "path": ".planning/phases/83-end-suite-disposition-closure/83-SITTING-RULINGS.md",
+      "sha256": "1d341f3cd710ab995e62ed079636c285ff3935455e9e6e1577539ca565b2c0b5"
+    },
+    {
+      "path": ".planning/v6.6-RULED-REDS.json",
+      "sha256": "b4012ba0e3de83a16fed17aeffd8063ba529443dff63fbbd2b52eae4f945ffc1"
+    },
+    {
+      "path": "scripts/suite_shard_tools.py",
+      "sha256": "61dd8b0276fc93de3074422e052b71f835cbe4329789441fd53a36ae7968a0fc"
+    },
+    {
+      "path": "tests/suite_shards.json",
+      "sha256": "2cf1402ea4006b0e33f1dda8335638324fcaf46e5faf9387242b3e14f65ca663"
+    }
+  ],
+  "store_paths": [
+    "C:/temp/v67-run/store",
+    "C:/temp/v67-run/retained-parent/retained-riskmvp-42aa362c",
+    "C:/temp/v70-render"
+  ],
+  "watch": [
+    {
+      "history": "72-10 first shard-3 run TimeoutExpired, PASSED on re-run (72-COMPARE.md)",
+      "node": "tests/test_ems_v2_pin_copy.py::test_the_copy_and_pin_record_were_added_after_the_verify_record_and_its_test",
+      "shard": "shard-3"
+    }
+  ]
+}

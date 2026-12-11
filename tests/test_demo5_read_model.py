@@ -1645,3 +1645,47 @@ def test_build_results_documents_the_shadowed_not_bound_code() -> None:
         "ORIGIN_FIXTURE_NOT_BOUND is not named",
         "the word shadow is absent",
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 83 plan 03 Task 1: R83-01 (CR81-WR-01) a deeply nested record is refused unreadable, and
+# R83-02 (CR81-WR-02) a corrupt packaged schema is not blamed on the run records (D83-03).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_deeply_nested_run_record_is_refused_unreadable(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    deep = plain._replace(terminal=b"[" * 200000)
+    raised = _raised_by(_build, deep)
+    assert type(raised) is read_model.ReadModelRefused, repr(raised)
+    assert raised.code == "READ_RECORDS_UNREADABLE", repr(raised)
+    message = str(raised)
+    assert message.startswith(UNREADABLE_PREFIX), message
+    assert message[len(UNREADABLE_PREFIX) :] in _source_strings(), message
+
+    def plain_loads(data: bytes) -> object:
+        return json.loads(data)
+
+    monkeypatch.setattr(read_model, "_loads", plain_loads)
+    assert isinstance(_raised_by(_build, deep), RecursionError)
+    monkeypatch.undo()
+    assert _code_of(_build, deep) == "READ_RECORDS_UNREADABLE"
+
+
+def test_a_corrupt_packaged_schema_is_not_reported_as_a_run_record(
+    plain: runs.RunRecords, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    corrupt = tmp_path / "corrupt.schema.json"
+    corrupt.write_bytes(b"not json")
+    monkeypatch.setattr(read_model, "SCHEMA_PATH", corrupt)
+    raised = _raised_by(_build, plain)
+    blamed = isinstance(raised, read_model.ReadModelRefused) and (
+        raised.code == "READ_RECORDS_UNREADABLE"
+    )
+    assert not blamed, repr(raised)
+    assert isinstance(raised, ValueError), repr(raised)
+    assert not isinstance(raised, read_model.ReadModelRefused), repr(raised)
+    monkeypatch.undo()
+    controls = _build(plain)["controls"]
+    assert isinstance(controls, list) and controls

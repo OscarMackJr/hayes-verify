@@ -161,10 +161,13 @@ def _category_ref(row: dict) -> dict:
 
 
 def _loads(data: bytes) -> object:
-    """One run record parsed, or READ_RECORDS_UNREADABLE for bytes that are not JSON (IN-02)."""
+    """One run record parsed, or READ_RECORDS_UNREADABLE for bytes that are not JSON (IN-02).
+
+    A record nested past the parser's recursion limit is refused the same way (CR81-WR-01).
+    """
     try:
         return json.loads(data)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise ReadModelRefused(READ_RECORDS_UNREADABLE, "a run record is not JSON") from None
 
 
@@ -482,7 +485,7 @@ def build_results(
     consumption_value = _parse_consumption(consumption)
     manifest_sha256 = hashlib.sha256(manifest).hexdigest()
     table = semantics.load_table() if _table is None else _table
-    schema = _loads(SCHEMA_PATH.read_bytes()) if _schema is None else _schema
+    schema = json.loads(SCHEMA_PATH.read_bytes()) if _schema is None else _schema
     shape_problem = _records_shape_problem(
         package_dict, manifest_dict, terminal_dict, event_dicts, fixture_dict
     )

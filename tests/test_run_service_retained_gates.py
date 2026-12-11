@@ -30,6 +30,7 @@ import hashlib
 import json
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -691,3 +692,115 @@ def test_the_four_unserved_classes_remain_supplied_artifacts(tmp_path: Path) -> 
         assert label["artifact_id"] is None and label["body_sha256"] is None, record_id
         assert label["fixture_corpus_sha256"] == BASE_FIXTURE_DIGEST, record_id
     assert built["index"]["base_fixture_corpus_sha256"] == BASE_FIXTURE_DIGEST
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 83 plan 05 (D83-03), R83-17 (CR82-WR-05), ruled at R83-F01: one plant per rule of
+# `labels_retained_use_problems`, each plant yielding exactly its expected problem lines. An
+# in-memory mutant checker (one rule's lines filtered out) is passed as a parameter; the test
+# must name that rule's plant. No file is written and nothing is rebound.
+# ---------------------------------------------------------------------------------------------
+
+LABELS_ALIAS: Final[str] = "retained"
+LABELS_IMPORT_LINE: Final[str] = (
+    "from hayes_verify import " + RETAINED_MODULE + " as " + LABELS_ALIAS + "\n"
+)
+
+
+def _line_of(plant: str, needle: str) -> int:
+    return plant[: plant.rindex(needle)].count("\n") + 1
+
+
+def _without(checker: Callable[[ast.Module], list[str]], dropped: Callable[[str], bool]):
+    def filtered(tree: ast.Module) -> list[str]:
+        return [problem for problem in checker(tree) if not dropped(problem)]
+
+    return filtered
+
+
+RULE_DROPS: Final[dict[int, Callable[[str], bool]]] = {
+    1: lambda problem: "another way" in problem,
+    2: lambda problem: "aliased imports" in problem,
+    3: lambda problem: "is not a read" in problem,
+    4: lambda problem: ": calls " + LABELS_ALIAS + "." in problem,
+    5: lambda problem: problem.startswith("reads "),
+    6: lambda problem: "other than as a read" in problem,
+    7: lambda problem: problem.startswith("builds the demo3 document"),
+    8: lambda problem: problem.endswith("calls build_document"),
+}
+DROPPED_RULE_PLANTS: Final[dict[int, frozenset[str]]] = {
+    1: frozenset({"rule 1"}),
+    2: frozenset({"rule 2"}),
+    3: frozenset({"rule 3"}),
+    4: frozenset({"rule 4"}),
+    5: frozenset({"rule 5a", "rule 5b"}),
+    6: frozenset({"rule 6"}),
+    7: frozenset({"rule 7+8"}),
+    8: frozenset({"rule 8", "rule 7+8"}),
+}
+
+
+def rule_plant_mismatches(checker: Callable[[ast.Module], list[str]]) -> list[str]:
+    """One line per plant whose problem list from `checker` is not exactly the expected list."""
+    source = (SOURCE_DIRECTORY / LABELS_MODULE).read_text(encoding="utf-8")
+    assert source.count(LABELS_IMPORT_LINE) == 1
+    reads = sorted(LABELS_RETAINED_READS)
+    # Fragments, so this file's own text carries no build call for another sweep to read.
+    build = "fixture_run." + "build_document" + "(fixture_directory=None)"
+    plants: dict[str, tuple[str, list[str]]] = {}
+
+    def add(name: str, plant: str, needle: str, template: str) -> None:
+        plants[name] = (plant, [template.format(line=_line_of(plant, needle))])
+
+    other = source + "\nimport hayes_verify." + RETAINED_MODULE + "\n"
+    add("rule 1", other, "import hayes_verify", "line {line}: imports " + RETAINED_MODULE
+        + " another way")
+    plants["rule 2"] = (
+        source.replace(LABELS_IMPORT_LINE, ""),
+        ["0 aliased imports of " + RETAINED_MODULE + ", not one"],
+    )
+    store = source + "\n" + LABELS_ALIAS + ".WORKFLOW_SLOTS = ()\n"
+    add("rule 3", store, LABELS_ALIAS + ".WORKFLOW_SLOTS", "line {line}: " + LABELS_ALIAS
+        + ".WORKFLOW_SLOTS is not a read")
+    called = source + "\n_PLANTED = " + LABELS_ALIAS + ".WORKFLOW_SLOTS()\n"
+    add("rule 4", called, "_PLANTED", "line {line}: calls " + LABELS_ALIAS + ".WORKFLOW_SLOTS")
+    fourth = source + "\n_PLANTED = " + LABELS_ALIAS + ".OTHER_NAME\n"
+    plants["rule 5a"] = (
+        fourth,
+        [f"reads {sorted(LABELS_RETAINED_READS | {'OTHER_NAME'})}, not {reads}"],
+    )
+    one_read = "entry[\"origin\"] == " + LABELS_ALIAS + ".ORIGIN_RETAINED"
+    assert source.count(one_read) == 1
+    fewer = source.replace(one_read, "entry[\"origin\"] == 'retained'")
+    plants["rule 5b"] = (
+        fewer,
+        [f"reads {sorted(LABELS_RETAINED_READS - {'ORIGIN_RETAINED'})}, not {reads}"],
+    )
+    bare = source + "\n_PLANTED = [" + LABELS_ALIAS + "]\n"
+    add("rule 6", bare, "_PLANTED", "line {line}: uses " + LABELS_ALIAS + " other than as a read")
+    module_level = source + "\n_PLANTED = " + build + "\n"
+    add("rule 8", module_level, "_PLANTED", "line {line}: calls build_document")
+    in_function = source + "\n\ndef _sneak():\n    return " + build + "\n"
+    # R83-F01 (co-fire stated): every demo3-build call (`_is_build_call`) is also a build_document
+    # call, so rule 7 cannot fire without rule 8; this plant expects exactly both lines, rule 7
+    # then rule 8, and the checker is unchanged.
+    plants["rule 7+8"] = (
+        in_function,
+        [
+            "builds the demo3 document in ['_sneak']",
+            f"line {_line_of(in_function, build)}: calls build_document",
+        ],
+    )
+    return [
+        f"{name}: expected {expected}, got {got}"
+        for name, (plant, expected) in plants.items()
+        if (got := checker(ast.parse(plant))) != expected
+    ]
+
+
+def test_each_labels_retained_use_rule_fires_alone() -> None:
+    assert rule_plant_mismatches(labels_retained_use_problems) == []
+    for rule, dropped in RULE_DROPS.items():
+        mutant = _without(labels_retained_use_problems, dropped)
+        named = {line.split(":")[0] for line in rule_plant_mismatches(mutant)}
+        assert named == DROPPED_RULE_PLANTS[rule], f"rule {rule}: {sorted(named)}"

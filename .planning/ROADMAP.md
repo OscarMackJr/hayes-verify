@@ -3792,11 +3792,19 @@ CLOSED with its commit. The milestone is then closed by hand, following the prec
      - every named test exists;
      - every ACCEPTED row's selection appears verbatim in the sitting record.
   3. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs in the milestone.
-**Plans**: 2 plans (round 1 of 2, D83-10; round 2 is planned after the 83-02 sitting record is committed)
+**Plans**: 10 plans (round 1: 83-01..02, executed; round 2: 83-03..10, planned 2026-12-10, D83-10)
 
 Plans:
 - [x] 83-01-PLAN.md -- measure the 33 post-research items at HEAD (CR81-WR/IN, CR82-WR/IN, K-1/K-2, CR82G-WR-01/IN-01..05, A3, OBS82-V-01, CHECKER-W-1); sitting packet with the frozen 37-id § B list and the read-only 83-SITTING-CHECK.py.txt (self-test + answered-form rehearsal), committed alone (D83-01, D83-02, D83-06, D83-07)
 - [x] 83-02-PLAN.md -- orchestrator-only blocking sitting: one Accept / Fix in Phase 83 question per item, never auto-approved; verbatim record committed alone and checked; tally for round 2 (D83-01, D83-02, D83-10)
+- [ ] 83-03-PLAN.md -- fixes P83-01/02/03 in the read model, each RED first; real-render pin last (R83-01..03)
+- [ ] 83-04-PLAN.md -- driver fixes P83-25, P83-13, then P83-23 before P83-14, error lines pre-registered; pin last (R83-13/14/23/25)
+- [ ] 83-05-PLAN.md -- blocking R83-F01 (rule 7/8 co-fire), then P83-15/16 and P83-17 RED first by in-memory mutants; records LASTFIX (R83-15/16/17)
+- [ ] 83-06-PLAN.md -- 83-PREREG.json built by code + 83-PREREG-CHECK.py.txt (self-test, compare79, re-run rules), committed alone as the frozen commit (CLEND-01, D79-04)
+- [ ] 83-07-PLAN.md -- orchestrator-only six-shard end suite in the background; one-red-at-a-time Accept/Fix checkpoint (D83-04); re-run scope and re-shard questions to the developer; run record by code
+- [ ] 83-08-PLAN.md -- end-suite node record and classification (FINDINGS 0, named nodes PASSED), committed; row derivation checked against a pre-registered table
+- [ ] 83-09-PLAN.md -- orchestrator-only blocking row-type sitting for OA-SUITE and SHARD3-RESHARD; record committed alone
+- [ ] 83-10-PLAN.md -- v7.1-END-DISPOSITION-CHECK.py.txt (self-test, rehearsal) committed alone; v7.1-DISPOSITION.md written by code, ROWS 65 / EXTRA 37 / PROBLEMS 0 (CLEND-02, D83-06..08)
 
 ## Progress
 
@@ -3890,7 +3898,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 80. Disposition Sitting & Record-Only Retirement | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 81. demo5 Contract Hardening | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 82. Driver & Run-Service Test Hardening | v7.1 | 4/4 | Complete | 2026-12-10 |
-| 83. End Suite & Disposition Closure | v7.1 | 2/2 (round 1; round 2 TBD) | In Progress | - |
+| 83. End Suite & Disposition Closure | v7.1 | 2/10 | In Progress | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

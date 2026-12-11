@@ -1,0 +1,1627 @@
+{
+  "tests/test_aa4_ctrl039_target_binding_schema.py": {
+    "cases": 9,
+    "seconds": 0.01,
+    "source": "junit"
+  },
+  "tests/test_aa4_evidence_contract.py": {
+    "cases": 19,
+    "seconds": 0.09,
+    "source": "junit"
+  },
+  "tests/test_aa4_fixture_evidence_provider.py": {
+    "cases": 13,
+    "seconds": 3.126,
+    "source": "junit"
+  },
+  "tests/test_aa4_git_object_provider.py": {
+    "cases": 23,
+    "seconds": 3.231,
+    "source": "junit"
+  },
+  "tests/test_aa4_github_app_launcher.py": {
+    "cases": 47,
+    "seconds": 0.048,
+    "source": "junit"
+  },
+  "tests/test_aa4_governed_result_schema.py": {
+    "cases": 14,
+    "seconds": 0.02,
+    "source": "junit"
+  },
+  "tests/test_aa4_launcher_purity.py": {
+    "cases": 17,
+    "seconds": 0.033,
+    "source": "junit"
+  },
+  "tests/test_aa4_live_runtime.py": {
+    "cases": 124,
+    "seconds": 0.323,
+    "source": "junit"
+  },
+  "tests/test_aa4_live_runtime_purity.py": {
+    "cases": 10,
+    "seconds": 0.159,
+    "source": "junit"
+  },
+  "tests/test_aa4_one_run_authorization_artifact.py": {
+    "cases": 8,
+    "seconds": 0.04,
+    "source": "junit"
+  },
+  "tests/test_aa4_real_evidence.py": {
+    "cases": 59,
+    "seconds": 0.145,
+    "source": "junit"
+  },
+  "tests/test_aa4_real_evidence_checkpoint_record.py": {
+    "cases": 3,
+    "seconds": 0.006,
+    "source": "junit"
+  },
+  "tests/test_aa4_real_evidence_purity.py": {
+    "cases": 12,
+    "seconds": 0.426,
+    "source": "junit"
+  },
+  "tests/test_aa4_run_orchestration.py": {
+    "cases": 57,
+    "seconds": 0.774,
+    "source": "junit"
+  },
+  "tests/test_aa4_run_orchestration_checkpoint_record.py": {
+    "cases": 4,
+    "seconds": 1.597,
+    "source": "junit"
+  },
+  "tests/test_aa4_run_orchestration_fixtures.py": {
+    "cases": 6,
+    "seconds": 0.042,
+    "source": "junit"
+  },
+  "tests/test_aa4_run_orchestration_purity.py": {
+    "cases": 13,
+    "seconds": 0.9,
+    "source": "junit"
+  },
+  "tests/test_aa4_run_record_sink.py": {
+    "cases": 23,
+    "seconds": 0.38,
+    "source": "junit"
+  },
+  "tests/test_aa4_sealed_run_record_schema.py": {
+    "cases": 38,
+    "seconds": 0.102,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_analyser.py": {
+    "cases": 32,
+    "seconds": 4.594,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_checkpoint_record.py": {
+    "cases": 4,
+    "seconds": 6.699,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_coverage.py": {
+    "cases": 5,
+    "seconds": 1.858,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_credential_sweep.py": {
+    "cases": 29,
+    "seconds": 3.11,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_governed_stops.py": {
+    "cases": 44,
+    "seconds": 0.17,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_lint.py": {
+    "cases": 12,
+    "seconds": 0.454,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_offline.py": {
+    "cases": 28,
+    "seconds": 0.35,
+    "source": "junit"
+  },
+  "tests/test_aa4_suite_structural_map.py": {
+    "cases": 9,
+    "seconds": 2.46,
+    "source": "junit"
+  },
+  "tests/test_branch_rationale_consistency.py": {
+    "cases": 3,
+    "seconds": 0.003,
+    "source": "junit"
+  },
+  "tests/test_contracts.py": {
+    "cases": 2,
+    "seconds": 0.002,
+    "source": "junit"
+  },
+  "tests/test_d8_closure_checkpoint_d4_15.py": {
+    "cases": 7,
+    "seconds": 0.041,
+    "source": "junit"
+  },
+  "tests/test_d8_closure_checkpoint_d5_13.py": {
+    "cases": 8,
+    "seconds": 0.377,
+    "source": "junit"
+  },
+  "tests/test_d8_closure_interpreter_binding.py": {
+    "cases": 8,
+    "seconds": 0.259,
+    "source": "junit"
+  },
+  "tests/test_d8_closure_records.py": {
+    "cases": 23,
+    "seconds": 0.879,
+    "source": "junit"
+  },
+  "tests/test_d8_closure_structural_map.py": {
+    "cases": 18,
+    "seconds": 0.081,
+    "source": "junit"
+  },
+  "tests/test_default_branch_discovery.py": {
+    "cases": 6,
+    "seconds": 0.004,
+    "source": "junit"
+  },
+  "tests/test_demo0_authority_record.py": {
+    "cases": 30,
+    "seconds": 24.511,
+    "source": "junit"
+  },
+  "tests/test_demo0_authority_record_schema.py": {
+    "cases": 43,
+    "seconds": 0.184,
+    "source": "junit"
+  },
+  "tests/test_demo0_component_discovery.py": {
+    "cases": 13,
+    "seconds": 2.327,
+    "source": "junit"
+  },
+  "tests/test_demo0_component_reuse_matrix.py": {
+    "cases": 18,
+    "seconds": 20.308,
+    "source": "junit"
+  },
+  "tests/test_demo0_component_reuse_matrix_mutation_kills.py": {
+    "cases": 22,
+    "seconds": 1.441,
+    "source": "junit"
+  },
+  "tests/test_demo0_component_reuse_matrix_schema.py": {
+    "cases": 58,
+    "seconds": 0.188,
+    "source": "junit"
+  },
+  "tests/test_demo0_control_support_matrix.py": {
+    "cases": 46,
+    "seconds": 67.287,
+    "source": "junit"
+  },
+  "tests/test_demo0_control_support_matrix_mutation_kills.py": {
+    "cases": 13,
+    "seconds": 52.112,
+    "source": "junit"
+  },
+  "tests/test_demo0_control_support_matrix_schema.py": {
+    "cases": 107,
+    "seconds": 20.678,
+    "source": "junit"
+  },
+  "tests/test_demo0_execution_path_reconciliation.py": {
+    "cases": 34,
+    "seconds": 20.238,
+    "source": "junit"
+  },
+  "tests/test_demo0_execution_path_reconciliation_mutation_kills.py": {
+    "cases": 5,
+    "seconds": 17.932,
+    "source": "junit"
+  },
+  "tests/test_demo0_execution_path_reconciliation_schema.py": {
+    "cases": 119,
+    "seconds": 0.595,
+    "source": "junit"
+  },
+  "tests/test_demo0_external_target_criteria.py": {
+    "cases": 14,
+    "seconds": 1.267,
+    "source": "junit"
+  },
+  "tests/test_demo0_external_target_criteria_schema.py": {
+    "cases": 29,
+    "seconds": 0.034,
+    "source": "junit"
+  },
+  "tests/test_demo0_git_reader.py": {
+    "cases": 26,
+    "seconds": 2.863,
+    "source": "junit"
+  },
+  "tests/test_demo0_phase_governance.py": {
+    "cases": 12,
+    "seconds": 0.393,
+    "source": "junit"
+  },
+  "tests/test_demo0_population_gate.py": {
+    "cases": 17,
+    "seconds": 0.788,
+    "source": "junit"
+  },
+  "tests/test_demo0_population_gate_mutation_kills.py": {
+    "cases": 20,
+    "seconds": 5.31,
+    "source": "junit"
+  },
+  "tests/test_demo0_report.py": {
+    "cases": 35,
+    "seconds": 2.205,
+    "source": "junit"
+  },
+  "tests/test_demo0_review_dispositions.py": {
+    "cases": 17,
+    "seconds": 1.272,
+    "source": "junit"
+  },
+  "tests/test_demo0_runtime_gap_matrix.py": {
+    "cases": 33,
+    "seconds": 36.541,
+    "source": "junit"
+  },
+  "tests/test_demo0_runtime_gap_matrix_mutation_kills.py": {
+    "cases": 25,
+    "seconds": 15.395,
+    "source": "junit"
+  },
+  "tests/test_demo0_runtime_gap_matrix_schema.py": {
+    "cases": 65,
+    "seconds": 0.199,
+    "source": "junit"
+  },
+  "tests/test_demo0_source_classifier.py": {
+    "cases": 30,
+    "seconds": 1.111,
+    "source": "junit"
+  },
+  "tests/test_demo0_suite_baseline_survival.py": {
+    "cases": 3,
+    "seconds": 0.326,
+    "source": "junit"
+  },
+  "tests/test_demo0_summary.py": {
+    "cases": 65,
+    "seconds": 594.183,
+    "source": "junit"
+  },
+  "tests/test_demo0_summary_mutation_kills.py": {
+    "cases": 57,
+    "seconds": 569.83,
+    "source": "junit"
+  },
+  "tests/test_demo0_summary_schema.py": {
+    "cases": 37,
+    "seconds": 0.12,
+    "source": "junit"
+  },
+  "tests/test_demo0_terminal_determinism.py": {
+    "cases": 14,
+    "seconds": 1742.737,
+    "source": "junit"
+  },
+  "tests/test_demo0_terminal_gate_no_ruling.py": {
+    "cases": 8,
+    "seconds": 0.056,
+    "source": "junit"
+  },
+  "tests/test_demo0_terminal_refusals.py": {
+    "cases": 136,
+    "seconds": 514.434,
+    "source": "junit"
+  },
+  "tests/test_demo1a_adoption_manifest.py": {
+    "cases": 35,
+    "seconds": 33.183,
+    "source": "junit"
+  },
+  "tests/test_demo1a_applicability_resolution.py": {
+    "cases": 295,
+    "seconds": 138.151,
+    "source": "junit"
+  },
+  "tests/test_demo1a_applicability_working_tree.py": {
+    "cases": 2,
+    "seconds": 1.086,
+    "source": "junit"
+  },
+  "tests/test_demo1a_assessment_package_schema.py": {
+    "cases": 67,
+    "seconds": 0.923,
+    "source": "junit"
+  },
+  "tests/test_demo1a_assessment_package_writer.py": {
+    "cases": 34,
+    "seconds": 0.499,
+    "source": "junit"
+  },
+  "tests/test_demo1a_capability_figures.py": {
+    "cases": 24,
+    "seconds": 23.44,
+    "source": "junit"
+  },
+  "tests/test_demo1a_certification.py": {
+    "cases": 17,
+    "seconds": 4.105,
+    "source": "junit"
+  },
+  "tests/test_demo1a_certification_gate_record.py": {
+    "cases": 64,
+    "seconds": 25.405,
+    "source": "junit"
+  },
+  "tests/test_demo1a_certification_replay.py": {
+    "cases": 11,
+    "seconds": 9.088,
+    "source": "junit"
+  },
+  "tests/test_demo1a_checkpoint_ancestry.py": {
+    "cases": 24,
+    "seconds": 845.502,
+    "source": "junit"
+  },
+  "tests/test_demo1a_checkpoint_record.py": {
+    "cases": 17,
+    "seconds": 0.236,
+    "source": "junit"
+  },
+  "tests/test_demo1a_control_collectors.py": {
+    "cases": 18,
+    "seconds": 6.497,
+    "source": "junit"
+  },
+  "tests/test_demo1a_control_evaluators.py": {
+    "cases": 36,
+    "seconds": 0.982,
+    "source": "junit"
+  },
+  "tests/test_demo1a_control_results_end_to_end.py": {
+    "cases": 4,
+    "seconds": 8.285,
+    "source": "junit"
+  },
+  "tests/test_demo1a_decision_record.py": {
+    "cases": 17,
+    "seconds": 0.028,
+    "source": "junit"
+  },
+  "tests/test_demo1a_demo0_byte_unchanged.py": {
+    "cases": 58,
+    "seconds": 29.869,
+    "source": "junit"
+  },
+  "tests/test_demo1a_evidence_acquisition.py": {
+    "cases": 45,
+    "seconds": 76.53,
+    "source": "junit"
+  },
+  "tests/test_demo1a_git_reader.py": {
+    "cases": 36,
+    "seconds": 1.087,
+    "source": "junit"
+  },
+  "tests/test_demo1a_golden_package_sweep_coverage.py": {
+    "cases": 13,
+    "seconds": 10.998,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase21_governance.py": {
+    "cases": 6,
+    "seconds": 0.838,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase22_governance.py": {
+    "cases": 8,
+    "seconds": 0.626,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase23_governance.py": {
+    "cases": 10,
+    "seconds": 0.529,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase24_governance.py": {
+    "cases": 14,
+    "seconds": 1.131,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase26_governance.py": {
+    "cases": 18,
+    "seconds": 2.904,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase27_governance.py": {
+    "cases": 16,
+    "seconds": 35.956,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase28_governance.py": {
+    "cases": 278,
+    "seconds": 96.088,
+    "source": "junit"
+  },
+  "tests/test_demo1a_phase_governance.py": {
+    "cases": 8,
+    "seconds": 0.458,
+    "source": "junit"
+  },
+  "tests/test_demo1a_platform_evidence_provider.py": {
+    "cases": 15,
+    "seconds": 0.432,
+    "source": "junit"
+  },
+  "tests/test_demo1a_profile_ancestry.py": {
+    "cases": 25,
+    "seconds": 851.988,
+    "source": "junit"
+  },
+  "tests/test_demo1a_profile_approval_gate.py": {
+    "cases": 51,
+    "seconds": 31.391,
+    "source": "junit"
+  },
+  "tests/test_demo1a_profile_boundaries.py": {
+    "cases": 30,
+    "seconds": 3.682,
+    "source": "junit"
+  },
+  "tests/test_demo1a_profile_checkpoint_record.py": {
+    "cases": 16,
+    "seconds": 0.458,
+    "source": "junit"
+  },
+  "tests/test_demo1a_profile_conditions.py": {
+    "cases": 43,
+    "seconds": 14.169,
+    "source": "junit"
+  },
+  "tests/test_demo1a_profile_consumption_gate.py": {
+    "cases": 27,
+    "seconds": 4.077,
+    "source": "junit"
+  },
+  "tests/test_demo1a_profile_records.py": {
+    "cases": 18,
+    "seconds": 13.774,
+    "source": "junit"
+  },
+  "tests/test_demo1a_readonly_proof.py": {
+    "cases": 33,
+    "seconds": 20.599,
+    "source": "junit"
+  },
+  "tests/test_demo1a_reconciliation.py": {
+    "cases": 134,
+    "seconds": 138.662,
+    "source": "junit"
+  },
+  "tests/test_demo1a_reconciliation_markdown.py": {
+    "cases": 8,
+    "seconds": 47.983,
+    "source": "junit"
+  },
+  "tests/test_demo1a_reconciliation_mutation_kills.py": {
+    "cases": 20,
+    "seconds": 219.401,
+    "source": "junit"
+  },
+  "tests/test_demo1a_reconciliation_schema.py": {
+    "cases": 30,
+    "seconds": 3.295,
+    "source": "junit"
+  },
+  "tests/test_demo1a_repository_evidence_provider.py": {
+    "cases": 23,
+    "seconds": 5.695,
+    "source": "junit"
+  },
+  "tests/test_demo1a_result_rules.py": {
+    "cases": 50,
+    "seconds": 0.385,
+    "source": "junit"
+  },
+  "tests/test_demo1a_run_entrypoint.py": {
+    "cases": 61,
+    "seconds": 116.885,
+    "source": "junit"
+  },
+  "tests/test_demo1a_supported_control_profile_schema.py": {
+    "cases": 50,
+    "seconds": 0.265,
+    "source": "junit"
+  },
+  "tests/test_demo1a_target_allowlist_pins.py": {
+    "cases": 8,
+    "seconds": 0.595,
+    "source": "junit"
+  },
+  "tests/test_demo1a_target_contract_schema.py": {
+    "cases": 33,
+    "seconds": 0.232,
+    "source": "junit"
+  },
+  "tests/test_demo1a_target_resolution.py": {
+    "cases": 21,
+    "seconds": 9.798,
+    "source": "junit"
+  },
+  "tests/test_demo1a_w1_diagnosis.py": {
+    "cases": 13,
+    "seconds": 82.066,
+    "source": "junit"
+  },
+  "tests/test_demo1a_w1_gate_record.py": {
+    "cases": 20,
+    "seconds": 0.034,
+    "source": "junit"
+  },
+  "tests/test_demo1b_acceptance_gate_record.py": {
+    "cases": 40,
+    "seconds": 7.954,
+    "source": "junit"
+  },
+  "tests/test_demo1b_acceptance_packet.py": {
+    "cases": 39,
+    "seconds": 1.905,
+    "source": "junit"
+  },
+  "tests/test_demo1b_consumption_record.py": {
+    "cases": 25,
+    "seconds": 43.188,
+    "source": "junit"
+  },
+  "tests/test_demo1b_contracts.py": {
+    "cases": 17,
+    "seconds": 0.011,
+    "source": "junit"
+  },
+  "tests/test_demo1b_contracts_hardening.py": {
+    "cases": 15,
+    "seconds": 0.139,
+    "source": "junit"
+  },
+  "tests/test_demo1b_evidence_acquisition.py": {
+    "cases": 20,
+    "seconds": 10.873,
+    "source": "junit"
+  },
+  "tests/test_demo1b_github_transport.py": {
+    "cases": 34,
+    "seconds": 0.862,
+    "source": "junit"
+  },
+  "tests/test_demo1b_go_no_go_gate_record.py": {
+    "cases": 19,
+    "seconds": 0.095,
+    "source": "junit"
+  },
+  "tests/test_demo1b_live_assessment_package_schema.py": {
+    "cases": 33,
+    "seconds": 0.595,
+    "source": "junit"
+  },
+  "tests/test_demo1b_live_assessment_run.py": {
+    "cases": 38,
+    "seconds": 178.212,
+    "source": "junit"
+  },
+  "tests/test_demo1b_live_package_replay.py": {
+    "cases": 26,
+    "seconds": 39.23,
+    "source": "junit"
+  },
+  "tests/test_demo1b_live_platform_evidence_provider.py": {
+    "cases": 15,
+    "seconds": 0.055,
+    "source": "junit"
+  },
+  "tests/test_demo1b_live_repository_evidence_provider.py": {
+    "cases": 17,
+    "seconds": 0.024,
+    "source": "junit"
+  },
+  "tests/test_demo1b_live_target_contract_schema.py": {
+    "cases": 59,
+    "seconds": 1.002,
+    "source": "junit"
+  },
+  "tests/test_demo1b_live_target_resolution.py": {
+    "cases": 15,
+    "seconds": 0.029,
+    "source": "junit"
+  },
+  "tests/test_demo1b_phase30_governance.py": {
+    "cases": 9,
+    "seconds": 0.796,
+    "source": "junit"
+  },
+  "tests/test_demo1b_retained_response_replay_provider.py": {
+    "cases": 10,
+    "seconds": 0.293,
+    "source": "junit"
+  },
+  "tests/test_demo1b_retained_response_writer.py": {
+    "cases": 13,
+    "seconds": 0.181,
+    "source": "junit"
+  },
+  "tests/test_demo1b_review_gate_record.py": {
+    "cases": 23,
+    "seconds": 0.667,
+    "source": "junit"
+  },
+  "tests/test_demo1b_run.py": {
+    "cases": 133,
+    "seconds": 142.471,
+    "source": "junit"
+  },
+  "tests/test_demo2_acquisition_output.py": {
+    "cases": 37,
+    "seconds": 2.114,
+    "source": "junit"
+  },
+  "tests/test_demo2_acquisition_schema.py": {
+    "cases": 14,
+    "seconds": 0.123,
+    "source": "junit"
+  },
+  "tests/test_demo2_chain_load_bearing.py": {
+    "cases": 42,
+    "seconds": 0.046,
+    "source": "junit"
+  },
+  "tests/test_demo2_evidence_acquisition.py": {
+    "cases": 157,
+    "seconds": 0.211,
+    "source": "junit"
+  },
+  "tests/test_demo2_fixture_sweep.py": {
+    "cases": 64,
+    "seconds": 0.864,
+    "source": "junit"
+  },
+  "tests/test_demo2_layer_confinement.py": {
+    "cases": 13,
+    "seconds": 0.264,
+    "source": "junit"
+  },
+  "tests/test_demo2_recorded_fixtures.py": {
+    "cases": 44,
+    "seconds": 0.047,
+    "source": "junit"
+  },
+  "tests/test_demo2_seam_contracts.py": {
+    "cases": 6,
+    "seconds": 2.02,
+    "source": "junit"
+  },
+  "tests/test_demo2_supplied_artifact_seam.py": {
+    "cases": 148,
+    "seconds": 0.687,
+    "source": "junit"
+  },
+  "tests/test_demo3_chain_load_bearing.py": {
+    "cases": 20,
+    "seconds": 0.345,
+    "source": "junit"
+  },
+  "tests/test_demo3_close_refusals.py": {
+    "cases": 2,
+    "seconds": 0.865,
+    "source": "junit"
+  },
+  "tests/test_demo3_comparison_kinds.py": {
+    "cases": 22,
+    "seconds": 0.002,
+    "source": "junit"
+  },
+  "tests/test_demo3_control_collectors.py": {
+    "cases": 32,
+    "seconds": 1.157,
+    "source": "junit"
+  },
+  "tests/test_demo3_control_evaluators.py": {
+    "cases": 59,
+    "seconds": 27.284,
+    "source": "junit"
+  },
+  "tests/test_demo3_criteria_gate.py": {
+    "cases": 16,
+    "seconds": 27.877,
+    "source": "junit"
+  },
+  "tests/test_demo3_criteria_ruling_record.py": {
+    "cases": 14,
+    "seconds": 3.631,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_checkout_independence.py": {
+    "cases": 18,
+    "seconds": 13.866,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_checkpoint.py": {
+    "cases": 105,
+    "seconds": 25.159,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_closure_allowlist.py": {
+    "cases": 28,
+    "seconds": 4.461,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_pins.py": {
+    "cases": 18,
+    "seconds": 20.311,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_reader_callers.py": {
+    "cases": 15,
+    "seconds": 0.502,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_records.py": {
+    "cases": 40,
+    "seconds": 21.969,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_seam_and_schema.py": {
+    "cases": 10,
+    "seconds": 1.275,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_security_rows.py": {
+    "cases": 18,
+    "seconds": 0.956,
+    "source": "junit"
+  },
+  "tests/test_demo3_debt_suite_measurement.py": {
+    "cases": 42,
+    "seconds": 14.69,
+    "source": "junit"
+  },
+  "tests/test_demo3_degraded_inputs.py": {
+    "cases": 276,
+    "seconds": 3.334,
+    "source": "junit"
+  },
+  "tests/test_demo3_design_gate.py": {
+    "cases": 15,
+    "seconds": 30.385,
+    "source": "junit"
+  },
+  "tests/test_demo3_design_record.py": {
+    "cases": 18,
+    "seconds": 2.1,
+    "source": "junit"
+  },
+  "tests/test_demo3_design_ruling_record.py": {
+    "cases": 12,
+    "seconds": 0.979,
+    "source": "junit"
+  },
+  "tests/test_demo3_evaluator_output.py": {
+    "cases": 7,
+    "seconds": 27.12,
+    "source": "junit"
+  },
+  "tests/test_demo3_expected_counts.py": {
+    "cases": 14,
+    "seconds": 124.775,
+    "source": "junit"
+  },
+  "tests/test_demo3_expected_counts_post_criteria.py": {
+    "cases": 15,
+    "seconds": 120.192,
+    "source": "junit"
+  },
+  "tests/test_demo3_field_measurement.py": {
+    "cases": 11,
+    "seconds": 3.99,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_content.py": {
+    "cases": 10,
+    "seconds": 30.142,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_comparison.py": {
+    "cases": 16,
+    "seconds": 1.135,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_corpus.py": {
+    "cases": 13,
+    "seconds": 0.204,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_end_to_end.py": {
+    "cases": 7,
+    "seconds": 27.333,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_entry.py": {
+    "cases": 33,
+    "seconds": 73.71,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_file_hygiene.py": {
+    "cases": 10,
+    "seconds": 12.131,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_goldens.py": {
+    "cases": 9,
+    "seconds": 28.677,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_launcher.py": {
+    "cases": 19,
+    "seconds": 99.037,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_replay.py": {
+    "cases": 10,
+    "seconds": 55.131,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_schemas.py": {
+    "cases": 13,
+    "seconds": 38.193,
+    "source": "junit"
+  },
+  "tests/test_demo3_fixture_run_seal.py": {
+    "cases": 23,
+    "seconds": 30.682,
+    "source": "junit"
+  },
+  "tests/test_demo3_layer_hygiene.py": {
+    "cases": 6,
+    "seconds": 0.148,
+    "source": "junit"
+  },
+  "tests/test_demo3_live_reachable_rule.py": {
+    "cases": 5,
+    "seconds": 0.009,
+    "source": "junit"
+  },
+  "tests/test_demo3_module_surface.py": {
+    "cases": 12,
+    "seconds": 0.933,
+    "source": "junit"
+  },
+  "tests/test_demo3_pregate_refusals.py": {
+    "cases": 190,
+    "seconds": 38.793,
+    "source": "junit"
+  },
+  "tests/test_demo3_ruled_criteria_regime.py": {
+    "cases": 279,
+    "seconds": 28.904,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request.py": {
+    "cases": 17,
+    "seconds": 1.366,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request_draft.py": {
+    "cases": 10,
+    "seconds": 0.072,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request_endpoints.py": {
+    "cases": 14,
+    "seconds": 0.206,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request_gate.py": {
+    "cases": 31,
+    "seconds": 0.643,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request_hygiene.py": {
+    "cases": 15,
+    "seconds": 17.119,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request_packet.py": {
+    "cases": 18,
+    "seconds": 0.405,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request_ruling_builder.py": {
+    "cases": 26,
+    "seconds": 10.336,
+    "source": "junit"
+  },
+  "tests/test_demo3_run_request_ruling_record.py": {
+    "cases": 10,
+    "seconds": 17.616,
+    "source": "junit"
+  },
+  "tests/test_demo3_seam_isolation.py": {
+    "cases": 13,
+    "seconds": 1.378,
+    "source": "junit"
+  },
+  "tests/test_demo3_support_derivation.py": {
+    "cases": 12,
+    "seconds": 1.891,
+    "source": "junit"
+  },
+  "tests/test_demo3_synthetic_criteria_sweep.py": {
+    "cases": 3,
+    "seconds": 0.162,
+    "source": "junit"
+  },
+  "tests/test_demo3_w1_reach.py": {
+    "cases": 5,
+    "seconds": 29.506,
+    "source": "junit"
+  },
+  "tests/test_demo3_w1_request.py": {
+    "cases": 13,
+    "seconds": 1.785,
+    "source": "junit"
+  },
+  "tests/test_demo5_citations.py": {
+    "cases": 29,
+    "seconds": 0.003,
+    "source": "junit"
+  },
+  "tests/test_demo5_disclosure_record.py": {
+    "cases": 15,
+    "seconds": 1.368,
+    "source": "junit"
+  },
+  "tests/test_demo5_labels.py": {
+    "cases": 30,
+    "seconds": 12.868,
+    "source": "junit"
+  },
+  "tests/test_demo5_purity.py": {
+    "cases": 14,
+    "seconds": 1.141,
+    "source": "junit"
+  },
+  "tests/test_demo5_read_model.py": {
+    "cases": 54,
+    "seconds": 4.551,
+    "source": "junit"
+  },
+  "tests/test_demo5_real_render.py": {
+    "cases": 18,
+    "seconds": 3.421,
+    "source": "junit"
+  },
+  "tests/test_demo5_real_render_driver.py": {
+    "cases": 15,
+    "seconds": 4.482,
+    "source": "junit"
+  },
+  "tests/test_demo5_report.py": {
+    "cases": 21,
+    "seconds": 2.179,
+    "source": "junit"
+  },
+  "tests/test_demo5_report_hygiene.py": {
+    "cases": 12,
+    "seconds": 5.19,
+    "source": "junit"
+  },
+  "tests/test_demo5_report_trace.py": {
+    "cases": 7,
+    "seconds": 1.905,
+    "source": "junit"
+  },
+  "tests/test_demo5_results_schema.py": {
+    "cases": 11,
+    "seconds": 0.202,
+    "source": "junit"
+  },
+  "tests/test_demo5_semantics_checkpoint.py": {
+    "cases": 43,
+    "seconds": 0.963,
+    "source": "junit"
+  },
+  "tests/test_demo5_semantics_draft.py": {
+    "cases": 14,
+    "seconds": 0.03,
+    "source": "junit"
+  },
+  "tests/test_demo5_semantics_table.py": {
+    "cases": 6,
+    "seconds": 0.19,
+    "source": "junit"
+  },
+  "tests/test_dependency_supply_chain_family.py": {
+    "cases": 4,
+    "seconds": 0.053,
+    "source": "junit"
+  },
+  "tests/test_documentation_governance_family.py": {
+    "cases": 1,
+    "seconds": 0.011,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_decision_reader.py": {
+    "cases": 47,
+    "seconds": 3.558,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_decision_reader_purity.py": {
+    "cases": 16,
+    "seconds": 0.735,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_decision_view.py": {
+    "cases": 8,
+    "seconds": 0.107,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_output_regen.py": {
+    "cases": 56,
+    "seconds": 235.203,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_pin_copy.py": {
+    "cases": 55,
+    "seconds": 304.503,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_run_records.py": {
+    "cases": 18,
+    "seconds": 0.706,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_run_records_purity.py": {
+    "cases": 60,
+    "seconds": 4.062,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_target_classification.py": {
+    "cases": 85,
+    "seconds": 1.849,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_target_questions.py": {
+    "cases": 31,
+    "seconds": 0.187,
+    "source": "junit"
+  },
+  "tests/test_ems_v2_verify_record.py": {
+    "cases": 51,
+    "seconds": 0.216,
+    "source": "junit"
+  },
+  "tests/test_evaluation.py": {
+    "cases": 1,
+    "seconds": 0.008,
+    "source": "junit"
+  },
+  "tests/test_evaluator_registry.py": {
+    "cases": 3,
+    "seconds": 0.046,
+    "source": "junit"
+  },
+  "tests/test_github_api_invocation.py": {
+    "cases": 2,
+    "seconds": 0.0,
+    "source": "junit"
+  },
+  "tests/test_github_branch_policy_family.py": {
+    "cases": 4,
+    "seconds": 0.073,
+    "source": "junit"
+  },
+  "tests/test_github_security_monitoring_family.py": {
+    "cases": 3,
+    "seconds": 0.024,
+    "source": "junit"
+  },
+  "tests/test_github_workflow_ci_ctrl030_ctrl039.py": {
+    "cases": 4,
+    "seconds": 0.041,
+    "source": "junit"
+  },
+  "tests/test_github_workflow_ci_family.py": {
+    "cases": 3,
+    "seconds": 0.036,
+    "source": "junit"
+  },
+  "tests/test_governance_coverage_certification_recommendation.py": {
+    "cases": 9,
+    "seconds": 0.071,
+    "source": "junit"
+  },
+  "tests/test_governance_coverage_phase_fourteen_checkpoint.py": {
+    "cases": 20,
+    "seconds": 0.466,
+    "source": "junit"
+  },
+  "tests/test_governance_coverage_phase_fourteen_debt_closure.py": {
+    "cases": 19,
+    "seconds": 0.078,
+    "source": "junit"
+  },
+  "tests/test_governance_coverage_phase_seven_security.py": {
+    "cases": 5,
+    "seconds": 1.965,
+    "source": "junit"
+  },
+  "tests/test_governance_gate_mutation_kills.py": {
+    "cases": 4,
+    "seconds": 3.681,
+    "source": "junit"
+  },
+  "tests/test_lint_line_length_regression.py": {
+    "cases": 8,
+    "seconds": 5.767,
+    "source": "junit"
+  },
+  "tests/test_pilot_evaluators.py": {
+    "cases": 4,
+    "seconds": 0.025,
+    "source": "junit"
+  },
+  "tests/test_pilot_semantics.py": {
+    "cases": 10,
+    "seconds": 0.01,
+    "source": "junit"
+  },
+  "tests/test_portfolio_certification_gate.py": {
+    "cases": 50,
+    "seconds": 5.221,
+    "source": "junit"
+  },
+  "tests/test_portfolio_certification_outcome_schema.py": {
+    "cases": 10,
+    "seconds": 0.016,
+    "source": "junit"
+  },
+  "tests/test_portfolio_certification_record.py": {
+    "cases": 18,
+    "seconds": 0.282,
+    "source": "junit"
+  },
+  "tests/test_portfolio_coverage_matrix.py": {
+    "cases": 11,
+    "seconds": 5.287,
+    "source": "junit"
+  },
+  "tests/test_portfolio_coverage_matrix_schema.py": {
+    "cases": 10,
+    "seconds": 0.047,
+    "source": "junit"
+  },
+  "tests/test_portfolio_enforced_claim_gate.py": {
+    "cases": 14,
+    "seconds": 0.231,
+    "source": "junit"
+  },
+  "tests/test_portfolio_envelope_boundary_agreement.py": {
+    "cases": 75,
+    "seconds": 0.105,
+    "source": "junit"
+  },
+  "tests/test_portfolio_phase_governance.py": {
+    "cases": 25,
+    "seconds": 5.47,
+    "source": "junit"
+  },
+  "tests/test_portfolio_purity.py": {
+    "cases": 10,
+    "seconds": 10.325,
+    "source": "junit"
+  },
+  "tests/test_release_integrity_family.py": {
+    "cases": 5,
+    "seconds": 0.079,
+    "source": "junit"
+  },
+  "tests/test_repository_filesystem_ctrl011_ctrl017.py": {
+    "cases": 4,
+    "seconds": 0.041,
+    "source": "junit"
+  },
+  "tests/test_repository_filesystem_family.py": {
+    "cases": 4,
+    "seconds": 0.048,
+    "source": "junit"
+  },
+  "tests/test_repository_filesystem_registry_promotion.py": {
+    "cases": 1,
+    "seconds": 0.019,
+    "source": "junit"
+  },
+  "tests/test_riskmvp_fetch.py": {
+    "cases": 57,
+    "seconds": 3.591,
+    "source": "junit"
+  },
+  "tests/test_run_service_applicability_pin.py": {
+    "cases": 51,
+    "seconds": 11.075,
+    "source": "junit"
+  },
+  "tests/test_run_service_authorization.py": {
+    "cases": 36,
+    "seconds": 0.077,
+    "source": "junit"
+  },
+  "tests/test_run_service_chain.py": {
+    "cases": 20,
+    "seconds": 0.058,
+    "source": "junit"
+  },
+  "tests/test_run_service_chain_gates.py": {
+    "cases": 7,
+    "seconds": 0.437,
+    "source": "junit"
+  },
+  "tests/test_run_service_command.py": {
+    "cases": 21,
+    "seconds": 5.607,
+    "source": "junit"
+  },
+  "tests/test_run_service_consumption.py": {
+    "cases": 9,
+    "seconds": 0.003,
+    "source": "junit"
+  },
+  "tests/test_run_service_crash_matrix.py": {
+    "cases": 696,
+    "seconds": 229.743,
+    "source": "junit"
+  },
+  "tests/test_run_service_duplicate.py": {
+    "cases": 13,
+    "seconds": 3.348,
+    "source": "junit"
+  },
+  "tests/test_run_service_entry.py": {
+    "cases": 45,
+    "seconds": 17.417,
+    "source": "junit"
+  },
+  "tests/test_run_service_entry_gates.py": {
+    "cases": 19,
+    "seconds": 2.146,
+    "source": "junit"
+  },
+  "tests/test_run_service_entry_sources.py": {
+    "cases": 12,
+    "seconds": 1.407,
+    "source": "junit"
+  },
+  "tests/test_run_service_gates.py": {
+    "cases": 14,
+    "seconds": 0.537,
+    "source": "junit"
+  },
+  "tests/test_run_service_identity.py": {
+    "cases": 6,
+    "seconds": 1.277,
+    "source": "junit"
+  },
+  "tests/test_run_service_ledger.py": {
+    "cases": 21,
+    "seconds": 1.645,
+    "source": "junit"
+  },
+  "tests/test_run_service_lifecycle.py": {
+    "cases": 8,
+    "seconds": 0.002,
+    "source": "junit"
+  },
+  "tests/test_run_service_pins.py": {
+    "cases": 9,
+    "seconds": 6.482,
+    "source": "junit"
+  },
+  "tests/test_run_service_recovery.py": {
+    "cases": 13,
+    "seconds": 0.007,
+    "source": "junit"
+  },
+  "tests/test_run_service_recovery_gates.py": {
+    "cases": 7,
+    "seconds": 0.208,
+    "source": "junit"
+  },
+  "tests/test_run_service_replay.py": {
+    "cases": 14,
+    "seconds": 8.377,
+    "source": "junit"
+  },
+  "tests/test_run_service_request.py": {
+    "cases": 44,
+    "seconds": 0.047,
+    "source": "junit"
+  },
+  "tests/test_run_service_request_gates.py": {
+    "cases": 5,
+    "seconds": 0.317,
+    "source": "junit"
+  },
+  "tests/test_run_service_resume.py": {
+    "cases": 53,
+    "seconds": 14.896,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained.py": {
+    "cases": 13,
+    "seconds": 28.114,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_closure.py": {
+    "cases": 5,
+    "seconds": 0.69,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_entry.py": {
+    "cases": 9,
+    "seconds": 3.46,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_gaps.py": {
+    "cases": 20,
+    "seconds": 6.291,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_gaps_two.py": {
+    "cases": 20,
+    "seconds": 3.942,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_gates.py": {
+    "cases": 16,
+    "seconds": 8.045,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_recovery.py": {
+    "cases": 8,
+    "seconds": 3.767,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_refusals.py": {
+    "cases": 25,
+    "seconds": 1.601,
+    "source": "junit"
+  },
+  "tests/test_run_service_retained_seal.py": {
+    "cases": 9,
+    "seconds": 3.57,
+    "source": "junit"
+  },
+  "tests/test_run_service_single_use.py": {
+    "cases": 10,
+    "seconds": 2.441,
+    "source": "junit"
+  },
+  "tests/test_run_service_store.py": {
+    "cases": 33,
+    "seconds": 2.703,
+    "source": "junit"
+  },
+  "tests/test_run_service_store_gates.py": {
+    "cases": 128,
+    "seconds": 31.908,
+    "source": "junit"
+  },
+  "tests/test_run_service_store_journal.py": {
+    "cases": 18,
+    "seconds": 0.579,
+    "source": "junit"
+  },
+  "tests/test_run_service_store_records.py": {
+    "cases": 22,
+    "seconds": 2.038,
+    "source": "junit"
+  },
+  "tests/test_run_service_store_sealed.py": {
+    "cases": 12,
+    "seconds": 0.687,
+    "source": "junit"
+  },
+  "tests/test_run_service_terminal.py": {
+    "cases": 17,
+    "seconds": 0.412,
+    "source": "junit"
+  },
+  "tests/test_run_service_terminal_gates.py": {
+    "cases": 8,
+    "seconds": 0.275,
+    "source": "junit"
+  },
+  "tests/test_stream_adapter_aa4.py": {
+    "cases": 22,
+    "seconds": 18.172,
+    "source": "junit"
+  },
+  "tests/test_stream_adapter_cpp3.py": {
+    "cases": 32,
+    "seconds": 45.851,
+    "source": "junit"
+  },
+  "tests/test_stream_adapter_ruby.py": {
+    "cases": 38,
+    "seconds": 54.945,
+    "source": "junit"
+  },
+  "tests/test_stream_adapters_purity.py": {
+    "cases": 9,
+    "seconds": 0.151,
+    "source": "junit"
+  },
+  "tests/test_stream_anchor_reachability_guard.py": {
+    "cases": 4,
+    "seconds": 13.544,
+    "source": "junit"
+  },
+  "tests/test_stream_git_object_provider.py": {
+    "cases": 61,
+    "seconds": 8.047,
+    "source": "junit"
+  },
+  "tests/test_stream_identity_authority.py": {
+    "cases": 24,
+    "seconds": 11.387,
+    "source": "junit"
+  },
+  "tests/test_stream_mutation_proof.py": {
+    "cases": 8,
+    "seconds": 21.975,
+    "source": "junit"
+  },
+  "tests/test_stream_phase_governance.py": {
+    "cases": 17,
+    "seconds": 1.782,
+    "source": "junit"
+  },
+  "tests/test_stream_portfolio_envelope_schema.py": {
+    "cases": 28,
+    "seconds": 0.147,
+    "source": "junit"
+  },
+  "tests/test_stream_portfolio_reader.py": {
+    "cases": 38,
+    "seconds": 48.591,
+    "source": "junit"
+  },
+  "tests/test_suite_shard_completeness.py": {
+    "cases": 4,
+    "seconds": 16.522,
+    "source": "junit"
+  },
+  "tests/test_suite_shard_completeness_bound.py": {
+    "cases": 1,
+    "seconds": 3.882,
+    "source": "junit"
+  },
+  "tests/test_suite_shard_partition.py": {
+    "cases": 11,
+    "seconds": 3.995,
+    "source": "junit"
+  },
+  "tests/test_suite_shard_phase45_measurement.py": {
+    "cases": 9,
+    "seconds": 6.525,
+    "source": "junit"
+  },
+  "tests/test_suite_shard_signed_list.py": {
+    "cases": 9,
+    "seconds": 0.426,
+    "source": "junit"
+  },
+  "tests/test_suite_shard_six_measurement.py": {
+    "cases": 18,
+    "seconds": 11.365,
+    "source": "junit"
+  },
+  "tests/test_suite_shard_six_tools.py": {
+    "cases": 45,
+    "seconds": 10.972,
+    "source": "junit"
+  },
+  "tests/test_test_quality_ctrl026_ctrl032_ctrl060.py": {
+    "cases": 6,
+    "seconds": 0.065,
+    "source": "junit"
+  },
+  "tests/test_test_quality_family.py": {
+    "cases": 4,
+    "seconds": 0.111,
+    "source": "junit"
+  },
+  "tests/test_v61_closing_gate.py": {
+    "cases": 38,
+    "seconds": 170.058,
+    "source": "junit"
+  },
+  "tests/test_v61_closing_packet.py": {
+    "cases": 42,
+    "seconds": 443.977,
+    "source": "junit"
+  },
+  "tests/test_v62_closing_gate.py": {
+    "cases": 23,
+    "seconds": 23.907,
+    "source": "junit"
+  },
+  "tests/test_v62_closing_packet.py": {
+    "cases": 24,
+    "seconds": 146.986,
+    "source": "junit"
+  },
+  "tests/test_v66_gate_records.py": {
+    "cases": 10,
+    "seconds": 0.677,
+    "source": "junit"
+  },
+  "tests/test_v66_ruled_reds.py": {
+    "cases": 45,
+    "seconds": 0.985,
+    "source": "junit"
+  },
+  "tests/test_v66_run_package.py": {
+    "cases": 9,
+    "seconds": 0.078,
+    "source": "junit"
+  },
+  "tests/test_v67_consumption_record.py": {
+    "cases": 21,
+    "seconds": 14.746,
+    "source": "junit"
+  },
+  "tests/test_v67_gate_records.py": {
+    "cases": 81,
+    "seconds": 1.602,
+    "source": "junit"
+  },
+  "tests/test_v67_outcome_record.py": {
+    "cases": 3,
+    "seconds": 0.073,
+    "source": "junit"
+  },
+  "tests/test_v67_repin.py": {
+    "cases": 14,
+    "seconds": 1.065,
+    "source": "junit"
+  },
+  "tests/test_v67_run_package.py": {
+    "cases": 43,
+    "seconds": 3.679,
+    "source": "junit"
+  },
+  "tests/test_v6_closing_gate.py": {
+    "cases": 63,
+    "seconds": 34.82,
+    "source": "junit"
+  },
+  "tests/test_v6_closing_packet.py": {
+    "cases": 50,
+    "seconds": 243.221,
+    "source": "junit"
+  }
+}

@@ -638,3 +638,36 @@ def test_a_claim_values_failure_is_a_hit_not_a_traceback(
         assert "value-7319" not in text
     assert _files(out) == []
 
+
+
+def test_a_malformed_result_in_the_checks_is_a_hit_not_a_traceback(
+    driver_case, tmp_path, capsys, monkeypatch
+) -> None:
+    case = driver_case
+    original = read_model.build_results
+    calls: list[int] = []
+
+    def malformed_first(**inputs):
+        calls.append(1)
+        if len(calls) == 1:
+            return {"controls": [{}]}
+        return original(**inputs)
+
+    first_dir = tmp_path / "out-checks"
+    monkeypatch.setattr(read_model, "build_results", malformed_first)
+    assert _outcome(_run_main, first_dir, case) == 3
+    monkeypatch.undo()
+    captured = capsys.readouterr()
+    assert _error_lines(captured.out) == ["error checks: KeyError"]
+    for text in (captured.out, captured.err):
+        assert "Traceback" not in text
+        assert str(tmp_path) not in text
+    assert _files(first_dir) == []
+    second_dir = tmp_path / "out-render"
+    assert _outcome(_run_main, second_dir, case, render_fn=lambda **inputs: 7) == 3
+    captured = capsys.readouterr()
+    assert _error_lines(captured.out) == ["error render: AttributeError"]
+    for text in (captured.out, captured.err):
+        assert "Traceback" not in text
+        assert str(tmp_path) not in text
+    assert _files(second_dir) == []

@@ -236,6 +236,29 @@ def _guarded(call, *arguments, errors: list[str] | None = None, **keywords) -> i
         return 1
 
 
+def _count_expectations(results: dict) -> tuple[str, dict]:
+    """The limitation sentence and the expected citation counts, from the results (CR82-WR-02)."""
+    rows = results["controls"]
+    words = list(semantics.load_table()["categories"])
+    values = [len(rows)] + [
+        sum(1 for row in rows if row["evidence_origin"] == label)
+        for label in report.ORIGIN_COUNT_ORDER
+    ]
+    fragments = report.LIMIT_ORIGIN_COUNT_FRAGMENTS
+    sentence = fragments[0] + "".join(
+        str(value) + fragment for value, fragment in zip(values[:], fragments[1:], strict=True)
+    )
+    expected = {
+        citations.derive_citation("category_count", word): sum(
+            1 for row in rows if row["category"]["category"] == word
+        )
+        for word in words
+    }
+    for label, count in zip(report.ORIGIN_COUNT_ORDER, values[1:], strict=True):
+        expected[citations.derive_citation("origin_count", label)] = count
+    return sentence, expected
+
+
 def check_counts(
     text: str,
     *,
@@ -263,24 +286,8 @@ def check_counts(
     def _limitation_hits(text: str, sentence: str) -> list[str]:
         return limitation_problems(claim_values(text), sentence)
 
-    rows = results["controls"]
     words = list(semantics.load_table()["categories"])
-    values = [len(rows)] + [
-        sum(1 for row in rows if row["evidence_origin"] == label)
-        for label in report.ORIGIN_COUNT_ORDER
-    ]
-    fragments = report.LIMIT_ORIGIN_COUNT_FRAGMENTS
-    sentence = fragments[0] + "".join(
-        str(value) + fragment for value, fragment in zip(values[:], fragments[1:], strict=True)
-    )
-    expected = {
-        citations.derive_citation("category_count", word): sum(
-            1 for row in rows if row["category"]["category"] == word
-        )
-        for word in words
-    }
-    for label, count in zip(report.ORIGIN_COUNT_ORDER, values[1:], strict=True):
-        expected[citations.derive_citation("origin_count", label)] = count
+    sentence, expected = _count_expectations(results)
     counts = {
         "redaction": _guarded(
             redaction_problems, text, store_roots=store_roots, errors=errors
@@ -358,22 +365,28 @@ def render_checked(
         return _errored("render", error)
     if first != second:
         return _refused(NOT_IDENTICAL)
-    encoded = first.encode("utf-8")
+    try:
+        encoded = first.encode("utf-8")
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _errored("render", error)
     try:
         rows_reverified = reverified_rows(inputs)
     except _REFUSALS as refused:
         return _refused(refused.code)
     except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
         return _errored("reverification", error)
-    counts = check_counts(
-        first,
-        results=results,
-        rows_reverified=rows_reverified,
-        set_supplied=inputs["retained_set"] is not None,
-        store_roots=store_roots,
-        figures=figures,
-        errors=errors,
-    )
+    try:
+        counts = check_counts(
+            first,
+            results=results,
+            rows_reverified=rows_reverified,
+            set_supplied=inputs["retained_set"] is not None,
+            store_roots=store_roots,
+            figures=figures,
+            errors=errors,
+        )
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _errored("checks", error)
     try:
         derived = derived_figures(results, rows_reverified)
     except _REFUSALS as refused:

@@ -61,3 +61,18 @@ Recorded verbatim from the developer's answer after the Phase 83 code review (83
 **Free-text notes (verbatim):** none
 
 **Relay path:** orchestrator AskUserQuestion, main session, no subagent
+
+## R83-V05 -- route for the CR83 info findings CR83-IN-01..05 (83-REVIEW.md)
+
+**Question as asked:** "Phase 83 passed verification 3/3 (83-VERIFICATION.md, status passed). One record gap remains. The five info findings of the first review, CR83-IN-01..05, were never ruled. The option you picked for R83-V01 named CR-03/04 and the CHECK83 warnings, but none of the info items, yet plan 83-11 says they were carried by R83-V01. The items are: IN-01, a RecursionError gap in _parse_consumption (already disclosed); IN-02, the render driver can print path-bearing tracebacks before the render; IN-03, an error line names the private helper _limitation_hits; IN-04, ENDCHK silently resolves duplicate ids; IN-05, CHECK83 counts any failure on an expected-red node as PRE. How should CR83-IN-01..05 be disposed?"
+
+**Options offered, in order:**
+- "Carry to audit (Recommended)" -- "Record a new ruling, R83-V05, carrying CR83-IN-01..05 to the v7.1 milestone audit, as with the CR83G items. Then commit VERIFICATION and do the hand tracking (CLEND-01/02 ticked). No new plan."
+- "Gap plan for IN-04 only" -- "Fix IN-04 (ENDCHK duplicate ids) RED-first in a gap plan 83-12, since ENDCHK is live; carry IN-01/02/03/05. Then re-review, re-verify, then tracking."
+- "Hold the phase open" -- "Do not tick CLEND-01/02 yet; leave the five items for a later discussion before Phase 83 closes."
+
+**Selection (verbatim):** "Carry to audit (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Relay path:** orchestrator AskUserQuestion, main session, no subagent

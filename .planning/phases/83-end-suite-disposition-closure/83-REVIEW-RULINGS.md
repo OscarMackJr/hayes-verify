@@ -46,3 +46,18 @@ Recorded verbatim from the developer's answer after the Phase 83 code review (83
 **Free-text notes (verbatim):** none
 
 **Relay path:** orchestrator AskUserQuestion, main session, no subagent
+
+## R83-V04 -- route for the CR83G re-review findings (83-REVIEW-2.md)
+
+**Question as asked:** "The re-review of the hardened END check (83-REVIEW-2.md, committed 633f2e3ca7) found 0 critical, 3 warning and 2 info. WR-01: an R83-T row-type ruling with no selection line passes silently, but only if the row's ruling cell is also changed to '-'. I checked it, and on the real table emptying the selection alone is caught. WR-02: CLASS72 is still hashed and then re-read by runpy, the same defect WR-05 fixed for SITCHECK. WR-03: no self-test proves the executed bytes equal the hashed bytes. IN-01: the closed_evidence tests/ruling clauses have no isolated plant. IN-02: the SIT_C regex coupling. The real table still reads PROBLEMS 0. Which route do you want for these 5 findings?"
+
+**Options offered, in order:**
+- "Carry to audit (Recommended)" -- "Record all 5 CR83G items as carried to the v7.1 milestone audit, next to the 10 CR83 items R83-V01 already carried. Then run the verifier and the hand tracking. No new plan."
+- "Gap plan 83-12 for WRs" -- "Plan another gap plan that fixes WR-01..03 RED-first (ENDCHK only), carry IN-01/02, then re-review to 83-REVIEW-3.md, then the verifier."
+- "Gap plan for all five" -- "Plan another gap plan that fixes all 5 CR83G items, then re-review and run the verifier."
+
+**Selection (verbatim):** "Carry to audit (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Relay path:** orchestrator AskUserQuestion, main session, no subagent

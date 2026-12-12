@@ -3864,7 +3864,7 @@ CR83-IN-03 and CR83G-IN-02. Each is asked through the orchestrator's own `AskUse
      partial ruling closes only what it names (CDDISP-01).
   4. Every declined item names the phase where it becomes a FIX: Phase 85 for code or tests, Phase 86 for a checker
      (CDDISP-02).
-**Plans**: 5 plans (4 original, 1 gap-closure added 2026-12-12)
+**Plans**: 5 plans (4 original, 1 gap-closure added 2026-12-12; a second gap plan ruled R84-E2)
 
 Plans:
 **Wave 1**

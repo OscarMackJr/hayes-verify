@@ -4,6 +4,8 @@
 # answers. It rules on nothing: a row is ACCEPTED only by a developer's verbatim selection
 # recorded in a ruling section, and a FIXED row only by a PASSED node in the end-suite record.
 # The Phase 80 check .planning/v7.1-DISPOSITION-CHECK.py.txt is read, never changed.
+# Plan 83-11 hardening for CR83-CR-01, CR83-CR-02, CR83-WR-02, CR83-WR-05 under R83-V01;
+# agent-written; rules on nothing.
 #
 # Standard library only.
 #
@@ -46,6 +48,14 @@ SEL_PREFIX = "**Selection (verbatim):** "
 TYPES = ("FIXED", "ACCEPTED", "CLOSED")
 BASELINE_B = ("R66-C07", "R66-C08", "RSG-STAGE-TWO", "RSG-GATE")
 T_ROWS = {"OA-SUITE": "R83-T01", "SHARD3-RESHARD": "R83-T02"}
+# Per R83-T02 (selected option text): "the END check accepts a Close selection for this row
+# only, because this ruling names it". The one ruling heading whose subject is not its row.
+SUBJECT_ALLOW = {"R80-39": ("SHARD3-RESHARD",)}
+# CHECK80 OASYNTH_COMMITS; the research record's OA-SYNTH row; REQUIREMENTS.md "No ruling is
+# asked for it". R83-V02 "Evidence rule (Recommended)".
+OASYNTH_EVIDENCE = {"f925311a6a": ".planning/PROJECT.md", "e904ffacef": ".planning/REQUIREMENTS.md"}
+# Equals CHECK83 SIT_C (the pin of 83-SITTING-CHECK.py.txt).
+SITCHECK_SHA256 = "88db3ba59ce8e8a5eb189e95c0390658ad2ff8219df3e58f840e11c8907ab6cb"
 HEAD_A = "## A. v7.1 findings (RESEARCH section 3)"
 HEAD_B = "## B. End-suite and Phase 83 items (83-01 packet)"
 COLS = "| Id | Type | Commit(s) | Test(s) | Ruling | Selection (verbatim) |"
@@ -54,7 +64,8 @@ C83_ACC = "01cb9789e8"
 SUBIDS = ("END.a_ids", "END.b_ids", "END.duplicate", "END.type_unknown", "END.commit_unresolved",
           "END.test_missing", "END.test_not_passed", "END.accept_no_ruling",
           "END.selection_not_verbatim", "END.relay_missing", "END.banned_word",
-          "END.type_disagrees", "END.closed_wrong", "END.format", "END.gov_changed")
+          "END.type_disagrees", "END.closed_wrong", "END.format", "END.gov_changed",
+          "END.ruling_subject", "END.commit_form", "END.closed_evidence")
 
 
 def interpreter_refusal(exe: str) -> str | None:
@@ -75,6 +86,16 @@ def git_resolves(sha: str) -> bool:
                            capture_output=True, check=False)
         _CACHE[key] = r.returncode == 0
     return _CACHE[key]
+
+
+def commit_touches(sha: str, path: str) -> bool:
+    key = ("touch", sha)
+    if key not in _CACHE:
+        r = subprocess.run(["git", "show", "--name-only", "--format=", "--no-renames", sha],
+                           cwd=ROOT, capture_output=True, check=False)
+        _CACHE[key] = [x.strip() for x in r.stdout.decode("utf-8", "replace")
+                       .replace("\r", "").split("\n")] if r.returncode == 0 else []
+    return path in _CACHE[key]
 
 
 def def_count(path: str, name: str) -> int:
@@ -115,6 +136,18 @@ def load_class72() -> dict:
     return runpy.run_path(str(ROOT / CLASS72), run_name="class72")
 
 
+def load_sitcheck(raw: bytes | None = None) -> dict:
+    """Run SITCHECK only when its bytes hash to the pin, and run exactly the hashed bytes."""
+    if raw is None:
+        raw = (ROOT / SITCHECK).read_bytes()
+    sha = sha_bytes(raw)
+    if sha != SITCHECK_SHA256:
+        raise SystemExit("REFUSED SITCHECK sha256 " + sha)
+    g = {"__name__": "sit83", "__file__": str(ROOT / SITCHECK)}
+    exec(compile(raw, str(ROOT / SITCHECK), "exec"), g)
+    return g
+
+
 def parse_nodes(text: str, c72: dict) -> dict[str, str]:
     outcomes = c72["OUTCOMES"]
     out: dict[str, str] = {}
@@ -142,7 +175,8 @@ def parse_rulings(text: str, kind: str) -> dict[str, dict]:
         if kind == "T":
             scan += [x for x in body if x.startswith("**Question as asked:**")
                      or x.startswith("- ")]
-        out[sid] = {"sel": sel, "relays": relays, "scan": "\n".join(scan)}
+        subject = lines[k].split(" -- ", 1)[1].split(" (")[0].strip()
+        out[sid] = {"sel": sel, "relays": relays, "scan": "\n".join(scan), "subject": subject}
     return out
 
 
@@ -169,7 +203,7 @@ def load_env() -> dict:
     if "env" in _CACHE:
         return copy.deepcopy(_CACHE["env"])
     c72 = load_class72()
-    sit = runpy.run_path(str(ROOT / SITCHECK), run_name="sit83")
+    sit = load_sitcheck()
     packet = read_text(PACKET)
     tally_out, _ = sit["tally_lines"]((ROOT / R83_FILE).read_bytes(), packet)
     tally: dict[str, tuple[str, str, str]] = {}
@@ -187,6 +221,7 @@ def load_env() -> dict:
         "rul": {},
         "gov": gov_changed,
         "resolves": git_resolves,
+        "touches": commit_touches,
     }
     for rel, kind in ((R80_FILE, "S"), (R83_FILE, "S"), (R83T_FILE, "T")):
         env["rul"].update(parse_rulings(read_text(rel), kind))
@@ -300,7 +335,9 @@ def row_problems(key: str, r: dict, env: dict, tally: dict, add) -> None:
         add("END.type_unknown", rid, "type " + t)
         return
     for c in r["commits"]:
-        if not env["resolves"](c):
+        if not re.fullmatch(r"[0-9a-f]{10,40}", c):
+            add("END.commit_form", rid, "commit cell is not 10..40 lowercase hex: " + c)
+        elif not env["resolves"](c):
             add("END.commit_unresolved", rid, "commit " + c)
     if t == "FIXED":
         if not r["commits"]:
@@ -319,6 +356,12 @@ def row_problems(key: str, r: dict, env: dict, tally: dict, add) -> None:
                 add("END.test_not_passed", rid, test + (" absent" if not hits else " not PASSED"))
     if t == "CLOSED" and rid != "OA-SYNTH":
         add("END.closed_wrong", rid, "only OA-SYNTH may be CLOSED")
+    if t == "CLOSED" and rid == "OA-SYNTH":
+        ev = sorted(r["commits"]) == sorted(OASYNTH_EVIDENCE) and not r["tests"] \
+            and r["ruling"] == "-" \
+            and all(env["touches"](c, OASYNTH_EVIDENCE[c]) for c in r["commits"])
+        if not ev:
+            add("END.closed_evidence", rid, "CLOSED lacks the pinned commit evidence")
     ruling, cell = r["ruling"], r["sel"]
     want_type = None
     tid = T_ROWS.get(rid)
@@ -336,10 +379,15 @@ def row_problems(key: str, r: dict, env: dict, tally: dict, add) -> None:
             add("END.type_disagrees", rid, "section B FIXED row outside the fix tally")
         return
     sec = check_section(ruling, cell, env, add, rid)
+    if sec is not None and rid != sec["subject"] and rid not in SUBJECT_ALLOW.get(ruling, ()):
+        add("END.ruling_subject", rid, f"{ruling} rules on {sec['subject']}, not this row")
     if sec is None or not sec["sel"]:
         return
     s = _unq(sec["sel"][0])
     if "-T" in ruling:
+        if T_ROWS.get(rid) != ruling:
+            on = next((k for k, v in T_ROWS.items() if v == ruling), "no row")
+            add("END.type_disagrees", rid, f"{ruling} rules on {on}, not this row")
         return
     if s.startswith("Accept"):
         ok = t == "ACCEPTED"
@@ -399,8 +447,8 @@ def find_tests(env: dict, want: int) -> tuple[list[str], str]:
 def build_clean(env: dict) -> tuple[dict[str, list[dict]], str]:
     tests, param = find_tests(env, 60)
     rul, tally = env["rul"], env["tally"]
-    acc80 = [k for k, v in sorted(rul.items()) if k.startswith("R80-") and v["sel"]
-             and _unq(v["sel"][0]).startswith("Accept")]
+    own80 = {v["subject"]: k for k, v in sorted(rul.items()) if k.startswith("R80-") and v["sel"]
+             and _unq(v["sel"][0]).startswith("Accept")}
     ti = iter(tests)
 
     def fixed(rid: str, ruling: str = "-", sel: str = "-") -> dict:
@@ -408,7 +456,7 @@ def build_clean(env: dict) -> tuple[dict[str, list[dict]], str]:
                 "ruling": ruling, "sel": sel}
 
     a: list[dict] = []
-    for i, rid in enumerate(env["a_ids"]):
+    for rid in env["a_ids"]:
         if rid == "OA-SYNTH":
             a.append({"id": rid, "type": "CLOSED", "commits": ["f925311a6a", "e904ffacef"],
                       "tests": [], "ruling": "-", "sel": "-"})
@@ -417,8 +465,8 @@ def build_clean(env: dict) -> tuple[dict[str, list[dict]], str]:
         elif rid == "SHARD3-RESHARD":
             a.append({"id": rid, "type": "ACCEPTED", "commits": [C83_ACC], "tests": [],
                       "ruling": "R80-39", "sel": _unq(rul["R80-39"]["sel"][0])})
-        elif i % 2 == 0:
-            k = acc80[(i // 2) % len(acc80)]
+        elif rid in own80:
+            k = own80[rid]
             a.append({"id": rid, "type": "ACCEPTED", "commits": [C83_ACC], "tests": [],
                       "ruling": k, "sel": _unq(rul[k]["sel"][0])})
         else:
@@ -538,6 +586,72 @@ def self_test() -> int:
     plant("format", "END.format", None, None,
           lambda s: render(s).replace(" | - |\n", " | - | extra |\n", 1))
     plant("gov_changed", "END.gov_changed", None, lambda e: e.update(gov=lambda: True))
+
+    def donor(s, e):
+        k = first(s, "ACCEPTED")["ruling"]
+        fx(s).update(type="ACCEPTED", commits=[C83_ACC], tests=[], ruling=k,
+                     sel=_unq(e["rul"][k]["sel"][0]))
+    plant("ruling_subject accept donor", "END.ruling_subject", donor)
+
+    def fix_donor(s, e):
+        fx(s).update(ruling="R83-01", sel=_unq(e["rul"]["R83-01"]["sel"][0]))
+    plant("ruling_subject fix donor", "END.ruling_subject", fix_donor)
+
+    def cross(s, e, own):
+        r = fx(s)
+        r.update(type="ACCEPTED", commits=[C83_ACC], tests=[], ruling="R83-T02",
+                 sel=_unq(e["rul"]["R83-T02"]["sel"][0]))
+        if own:
+            e["rul"]["R83-T02"]["subject"] = r["id"]
+    plant("type_disagrees -T isolated", "END.type_disagrees", lambda s, e: cross(s, e, True))
+    secs, env = copy.deepcopy(secs0), copy.deepcopy(env0)
+    cross(secs, env, False)
+    case("-T cross-cite", subids(render(secs), env),
+         ["END.ruling_subject", "END.type_disagrees"])
+    for nm, cm in (("HEAD", "HEAD"), ("HEAD~3", "HEAD~3"), ("suffix", C83_R + "~0")):
+        plant("commit_form " + nm, "END.commit_form", lambda s, e, cm=cm: fx(s).update(
+            commits=[cm]))
+
+    def oa(s) -> dict:
+        return next(r for r in s["A"] if r["id"] == "OA-SYNTH")
+    plant("closed_evidence other commit", "END.closed_evidence",
+          lambda s, e: oa(s).update(commits=[C83_R]))
+    plant("closed_evidence one commit", "END.closed_evidence",
+          lambda s, e: oa(s).update(commits=["f925311a6a"]))
+    plant("closed_evidence file not touched", "END.closed_evidence", None,
+          lambda e: e.update(touches=lambda sha, path: False))
+
+    def flag(name: str, got: str, want: str) -> None:
+        nonlocal fails, ran
+        ran += 1
+        if got == want:
+            print("ok " + name)
+        else:
+            fails += 1
+            print(f"FAIL {name}: got {got} want {want}")
+
+    real = (ROOT / SITCHECK).read_bytes()
+    loader = globals().get("load_sitcheck")
+    got = "absent"
+    if loader is not None:
+        try:
+            loader(real + b"\n# planted\n")
+            got = "returned"
+        except SystemExit as exc:
+            got = "refused" if str(exc).startswith("REFUSED SITCHECK sha256") else "other"
+    flag("sitcheck pin refuses planted bytes", got, "refused")
+    got = "absent"
+    if loader is not None:
+        try:
+            g = loader(real)
+            got = "ok" if "tally_lines" in g and "BANNED" in g else "incomplete"
+        except SystemExit:
+            got = "refused"
+    flag("sitcheck pin runs real bytes", got, "ok")
+    m = re.search(r'SIT_C: "([0-9a-f]{64})"', (ROOT / PH83 / "83-PREREG-CHECK.py.txt")
+                  .read_bytes().decode("utf-8"))
+    flag("sitcheck pin equals CHECK83 SIT_C", (m.group(1) if m else "none"),
+         str(globals().get("SITCHECK_SHA256")))
     for sub in SUBIDS:
         if sub not in fired:
             fails += 1

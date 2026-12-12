@@ -17,6 +17,12 @@ D84-05: the tree at the judged commit comes from the four-verb reader (walk_blob
 read_blob_bytes); history comes from one `git log` pass and `git cat-file --batch`. The working
 tree is never judged, so an uncommitted record is not judged.
 
+84-05 (R84-E1; CR-02..05): R-VAL and the passed-phase scan judge a normalised status (no `#`
+comment, quotes or case); R-VAL also refuses an empty value, draft, or a value that is not a bare
+word. R-INST (a) judges midnight on the parsed instant in any zone or precision, and reports a
+secondary REVIEW/VERIFICATION file with no verified:/reviewed: line unless its path is in
+INST_NO_KEY_ALLOWED. The floor test counts VERIFICATION statuses independently.
+
 Each rule is shown load-bearing in memory over real values at the v7.1 close commit PINNED: the
 rule fires there with floor 79 and its problems disappear when only that rule is dropped from the
 rules tuple. Nothing on disk is written, patched or moved.
@@ -59,6 +65,11 @@ INSTANT: Final = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$"
 )
 PLACEHOLDER_SUFFIXES: Final = ("T00:00:00Z", "T00:00:00+00:00")
+VERIFICATION_STATUSES: Final = ("passed", "gaps_found", "human_needed")
+INST_NO_KEY_ALLOWED: Final = (
+    ".planning/phases/83-end-suite-disposition-closure/83-REVIEW-RULINGS.md",
+)
+VALIDATION_STATUS_WORD: Final = re.compile(r"^[a-z][a-z0-9_-]*$")
 CITED_TOKEN: Final = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{10,40}(?![0-9A-Za-z])")
 CONTRIBUT: Final = re.compile(r"(?i)contribut")
 
@@ -191,6 +202,19 @@ def parse_instant(value: str) -> float | None:
     return datetime.fromisoformat(value).timestamp()
 
 
+def is_midnight(value: str) -> bool:
+    """True for a midnight instant in any zone or precision, judged on the parsed value."""
+    if not INSTANT.match(value):
+        return False
+    moment = datetime.fromisoformat(value)
+    return (moment.hour, moment.minute, moment.second, moment.microsecond) == (0, 0, 0, 0)
+
+
+def normalised_status(value: str) -> str:
+    """A status value without its `#` comment, surrounding quotes or case."""
+    return value.split("#", 1)[0].strip().strip("'\"").strip().lower()
+
+
 def flow_ids(inner: str) -> list[str]:
     return [item.strip() for item in inner.split(",") if item.strip()]
 
@@ -237,7 +261,8 @@ class View:
         for directory, number in sorted(self.phase_dirs().items()):
             text = self.text(f"{directory}/{number}-VERIFICATION.md")
             front = None if text is None else split_record(text)[0]
-            if front is not None and key_values(front, "status") == ["passed"]:
+            statuses = [] if front is None else key_values(front, "status")
+            if front is not None and [normalised_status(s) for s in statuses] == ["passed"]:
                 passed.append((directory, number))
         return passed
 
@@ -367,7 +392,11 @@ def rule_val(view: View) -> list[str]:
             problems.append(_problem("val", path, "missing, or no frontmatter"))
             continue
         status = key_values(front, "status")
-        if len(status) != 1 or status[0] in ("", "draft"):
+        if (
+            len(status) != 1
+            or normalised_status(status[0]) in ("", "draft")
+            or not VALIDATION_STATUS_WORD.match(normalised_status(status[0]))
+        ):
             problems.append(_problem("val", path, f"status {status} is missing or draft"))
         for key in ("nyquist_compliant", "wave_0_complete"):
             if key_values(front, key) != ["true"]:
@@ -385,8 +414,14 @@ def rule_inst_a(view: View) -> list[str]:
             problems.append(
                 _problem("inst_a", path, f"(a) {len(values)} {key}: lines, expected 1")
             )
+        if not primary and not values and path not in INST_NO_KEY_ALLOWED:
+            problems.append(_problem("inst_a", path, "(a) no verified: or reviewed: line"))
         for value in values:
-            if parse_instant(value) is None or value.endswith(PLACEHOLDER_SUFFIXES):
+            if (
+                parse_instant(value) is None
+                or value.endswith(PLACEHOLDER_SUFFIXES)
+                or is_midnight(value)
+            ):
                 problems.append(_problem("inst_a", path, f"(a) {key}: {value} is not an instant"))
     return problems
 
@@ -520,6 +555,44 @@ def _without(rules: tuple[tuple[str, Rule], ...], rule_id: str) -> tuple[tuple[s
     return tuple(rule for rule in rules if rule[0] != rule_id)
 
 
+def coarse_verification(
+    commit: str, floor: int, overlay: dict[str, str] | None = None
+) -> tuple[int, list[str]]:
+    """(passed count, paths whose status is outside VERIFICATION_STATUSES), parsed on its own.
+
+    Independent of the judged path (84-05, CR-03): its own frontmatter regex and inline
+    normalisation, never split_record, key_values or normalised_status.
+    """
+    passed = 0
+    unknown: list[str] = []
+    for path, (_, blob) in sorted(tree_at(commit).items()):
+        parts = path.split("/")
+        if len(parts) != 4 or "/".join(parts[:2]) != PHASES_PREFIX:
+            continue
+        try:
+            number = float(parts[2].split("-")[0])
+        except ValueError:
+            continue
+        if number < floor or not parts[3].endswith("-VERIFICATION.md"):
+            continue
+        text = (overlay or {}).get(path)
+        if text is None:
+            text = blob_text(blob)
+        head = re.match(r"(?s)---\n(.*?)\n---(?:\n|\Z)", text.replace("\r\n", "\n"))
+        raw = [] if head is None else re.findall(r"(?m)^status:(.*)$", head.group(1))
+        values = [v.split("#", 1)[0].strip().strip("'\"").strip().lower() for v in raw]
+        if len(values) != 1 or values[0] not in VERIFICATION_STATUSES:
+            unknown.append(path)
+        elif values[0] == "passed":
+            passed += 1
+    return passed, unknown
+
+
+def unallowed_unjudged(unjudged: list[str]) -> list[str]:
+    """The key-less secondary inst files not in the pinned INST_NO_KEY_ALLOWED (84-05, CR-04)."""
+    return [path for path in unjudged if path not in INST_NO_KEY_ALLOWED]
+
+
 # --------------------------------------------------------------------------- the checks at HEAD
 
 
@@ -565,6 +638,11 @@ def test_the_recurrence_floor_is_pinned() -> None:
     assert judged["sum"] == coarse_summaries
     assert judged["val"] == coarse_passed
     assert judged["inst_a"] == coarse_inst - len(unjudged), f"unjudged: {unjudged}"
+    # 84-05 guards at HEAD (CR-03, CR-04); their helpers are shown to fire at PINNED below
+    passed, unknown = coarse_verification(head, FIRST_CHECKED_PHASE)
+    assert unknown == []
+    assert judged["val"] == passed
+    assert unallowed_unjudged(unjudged) == []
 
 
 # --------------------------------------------------------------------------- load-bearing legs
@@ -605,6 +683,56 @@ def test_r_val_is_load_bearing(rules: tuple[tuple[str, Rule], ...] = RULES) -> N
     problems, _, _ = judge(PINNED, PINNED_FLOOR, rules=_without(rules, "val"))
     assert problem_files(problems, "val") == set()
 
+    # 84-05 plants (CR-02, CR-03), in memory over the real 82 blobs at PINNED
+    only_val = tuple(rule for rule in rules if rule[0] == "val")
+    pinned_view = View(PINNED, PINNED_FLOOR)
+    validation = _at_pinned("82-VALIDATION.md")
+    verification = _at_pinned("82-VERIFICATION.md")
+    validation_text = pinned_view.text(validation) or ""
+    verification_text = pinned_view.text(verification) or ""
+    validation_line = "\nstatus: approved\n"
+    verification_line = "\nstatus: passed\n"
+    assert validation_text.count(validation_line) == 1
+    assert verification_text.count(verification_line) == 1
+
+    def validation_as(line: str) -> str:
+        return validation_text.replace(validation_line, f"\n{line}\n", 1)
+
+    def verification_as(line: str) -> str:
+        return verification_text.replace(verification_line, f"\n{line}\n", 1)
+
+    draft = validation_as("status: draft")
+    plants: tuple[tuple[str, dict[str, str]], ...] = (
+        ("val-plain-draft (control)", {validation: draft}),
+        ("val-quoted-draft", {validation: validation_as('status: "draft"')}),
+        ("val-commented-draft", {validation: validation_as("status: draft  # wip")}),
+        ("val-capital-draft", {validation: validation_as("status: Draft")}),
+        ("ver-double-quoted-passed",
+         {validation: draft, verification: verification_as('status: "passed"')}),
+        ("ver-single-quoted-passed",
+         {validation: draft, verification: verification_as("status: 'passed'")}),
+        ("ver-commented-passed",
+         {validation: draft, verification: verification_as("status: passed  # ok")}),
+        ("ver-capital-passed",
+         {validation: draft, verification: verification_as("status: Passed")}),
+        ("val-block-scalar", {validation: validation_as("status: |")}),
+        ("val-tagged-draft", {validation: validation_as("status: !!str draft")}),
+    )
+    missed: list[str] = []
+    for label, overlay in plants:
+        found, _, _ = judge(PINNED, PINNED_FLOOR, rules=only_val, overlay=overlay)
+        if validation not in problem_files(found, "val"):
+            missed.append(label)
+    quoted = {verification: verification_as('status: "passed"')}
+    coarse_passed, _ = coarse_verification(PINNED, PINNED_FLOOR, quoted)
+    _, quoted_judged, _ = judge(PINNED, PINNED_FLOOR, rules=only_val, overlay=quoted)
+    if coarse_passed != quoted_judged["val"]:
+        missed.append("coarse-quoted-passed")
+    assert missed == [], f"plants not caught: {missed}"
+    # ver-unknown-complete: the unknown-status refusal the floor test relies on fires
+    complete = {verification: verification_as("status: complete")}
+    assert coarse_verification(PINNED, PINNED_FLOOR, complete)[1] == [verification]
+
 
 @pytest.mark.parametrize("clause", ["a", "b", "c"], ids=["a", "b", "c"])
 def test_r_inst_is_load_bearing(clause: str, rules: tuple[tuple[str, Rule], ...] = RULES) -> None:
@@ -619,6 +747,49 @@ def test_r_inst_is_load_bearing(clause: str, rules: tuple[tuple[str, Rule], ...]
     assert unjudged == [_at_pinned("83-REVIEW-RULINGS.md")]
     problems, _, _ = judge(PINNED, PINNED_FLOOR, rules=_without(rules, rule_id))
     assert not [p for p in problems if f": ({clause}) " in p]
+
+    if clause == "a":
+        # 84-05 plants (CR-04, CR-05), in memory over the real 82 blobs at PINNED
+        only_a = tuple(rule for rule in rules if rule[0] == "inst_a")
+        pinned_view = View(PINNED, PINNED_FLOOR)
+        gaps = _at_pinned("82-REVIEW-GAPS.md")
+        review = _at_pinned("82-REVIEW.md")
+        gaps_text = pinned_view.text(gaps) or ""
+        review_text = pinned_view.text(review) or ""
+        gaps_line = "\nreviewed: 2026-12-10T00:00:00Z\n"
+        review_line = "\nreviewed: 2026-12-10T20:02:02Z\n"
+        assert gaps_text.count(gaps_line) == 1
+        assert review_text.count(review_line) == 1
+
+        def review_as(value: str) -> dict[str, str]:
+            return {review: review_text.replace(review_line, f"\nreviewed: {value}\n", 1)}
+
+        no_key = {gaps: gaps_text.replace(gaps_line, "\n", 1)}
+        inst_plants: tuple[tuple[str, str, dict[str, str]], ...] = (
+            ("inst-no-key", gaps, no_key),
+            ("inst-reviewed_at", gaps,
+             {gaps: gaps_text.replace(gaps_line, "\nreviewed_at: 2026-12-10T12:00:00Z\n", 1)}),
+            ("inst-capital-Reviewed", gaps,
+             {gaps: gaps_text.replace(gaps_line, "\nReviewed: 2026-12-10T12:00:00Z\n", 1)}),
+            ("inst-midnight-ms-Z", review, review_as("2026-12-10T00:00:00.000Z")),
+            ("inst-midnight-minus-zero", review, review_as("2026-12-10T00:00:00-00:00")),
+            ("inst-midnight-tenths-Z", review, review_as("2026-12-10T00:00:00.0Z")),
+        )
+        missed: list[str] = []
+        for label, path, overlay in inst_plants:
+            found, _, _ = judge(PINNED, PINNED_FLOOR, rules=only_a, overlay=overlay)
+            mine = [p for p in found if p.startswith(f"inst_a {path}: ")]
+            if path not in problem_files(found, "inst_a") or not all(": (a) " in p for p in mine):
+                missed.append(label)
+        assert missed == [], f"plants not caught: {missed}"
+        # control: one second past midnight is not a placeholder
+        found, _, _ = judge(
+            PINNED, PINNED_FLOOR, rules=only_a, overlay=review_as("2026-12-10T00:00:01.000Z")
+        )
+        assert review not in problem_files(found, "inst_a")
+        # disarm leg, not a RED (true at BASE and after the fix): the helper the floor test
+        # calls at HEAD fires on a key-less secondary file outside INST_NO_KEY_ALLOWED
+        assert unallowed_unjudged(judge(PINNED, PINNED_FLOOR, overlay=no_key)[2]) == [gaps]
 
 
 def test_the_floor_is_load_bearing() -> None:

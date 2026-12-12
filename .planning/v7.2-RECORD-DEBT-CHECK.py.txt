@@ -1,0 +1,594 @@
+# v7.2-RECORD-DEBT-CHECK (DEBT72) -- plan 84-02 Task 1 (CDREC-02, D84-10, D84-11, D84-12): the
+# read-only check of the v7.2 record-only debt retirement record. Written by the executor of
+# plan 84-02 and committed with the draft record, before the Phase 84 sitting, so it cannot be
+# tuned to the answers. It rules on nothing: an item is retired only by the developer's rulings
+# R84-01..R84-04 in the Phase 84 sitting record, which the debt record cites by id.
+#
+# It re-measures the extents of AUD71-1..AUD71-4 from HEAD blobs (git object store; the working
+# tree is never read for a figure) and the v7.1 freeze diff against 7a31b0fd21. Modelled on
+# .planning/v7.1-RECORD-DEBT-CHECK.py.txt (DEBTCHECK), which is read and never edited.
+# Standard library only.
+#
+# Usage (never a bare interpreter, T-1-28):
+#   ./.venv/Scripts/python.exe -B <this file> --measure
+#   ./.venv/Scripts/python.exe -B <this file> --check-draft <record.md>
+#   ./.venv/Scripts/python.exe -B <this file> --check-record <record.md> --sitting <sitting.md>
+#   ./.venv/Scripts/python.exe -B <this file> --self-test
+#
+# Exit codes: 0 for `PROBLEMS 0`, a clean measure or a full self-test; 1 otherwise;
+# 2 for a usage or interpreter refusal (`REFUSED interpreter` outside the repository's .venv).
+from __future__ import annotations
+
+import contextlib
+import io
+import re
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PINNED = "7a31b0fd21"
+PHASES = ("79", "80", "81", "82", "83")
+ITEMS = ("AUD71-1", "AUD71-2", "AUD71-3", "AUD71-4")
+RULINGS = ("R84-01", "R84-02", "R84-03", "R84-04")
+RETIRED = "RETIRED"
+OPEN = "OPEN -- FIX in Phase 85 (CDDISP-02)"
+DRAFT = "UNRULED -- pending R84-0n"
+SEL_PREFIX = "**Selection (verbatim):** "
+ARCHIVE_PATH = ".planning/milestones/v7.1-ROADMAP.md"
+C63 = "c63cfc99df"
+THREAT_PLANS = ("79-01", "79-02", "79-03")
+FROZEN = (".planning/phases/83-end-suite-disposition-closure/83-PREREG-CHECK.py.txt",
+          ".planning/v7.1-END-DISPOSITION-CHECK.py.txt",
+          ".planning/v7.1-DISPOSITION-CHECK.py.txt",
+          ".planning/v7.1-RECORD-DEBT-CHECK.py.txt",
+          ".planning/phases/83-end-suite-disposition-closure/83-SITTING-CHECK.py.txt")
+V71_FILES = 38
+PHASE_PATH = re.compile(r"^\.planning/phases/([0-9]+(?:\.[0-9]+)?)-[^/]+/([^/]+)$")
+SUMMARY_NAME = re.compile(r"^\d+-\d{2}-SUMMARY\.md$")
+CITED_TOKEN = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{10,40}(?![0-9A-Za-z])")
+RULE_E = "contributes; not complete"
+RULE_N = re.compile(r"contributes.*not complete")
+ARCHIVE_RE = re.compile(r"(\d+) of them mark the ids")
+PLACEHOLDERS = ("T00:00:00Z", "T00:00:00+00:00")
+SUBIDS = ("D.figure", "D.figure_missing", "D.item", "D.ruling", "D.state", "D.selection_copy",
+          "D.v71_diff", "D.frozen", "D.archive", "D.bytes")
+
+
+def interpreter_refusal(exe: str) -> str | None:
+    venv = (ROOT / ".venv").resolve()
+    p = Path(exe).resolve()
+    if p == venv or venv in p.parents:
+        return None
+    return "REFUSED interpreter " + str(p)
+
+
+def git(*args: str, stdin: bytes | None = None) -> subprocess.CompletedProcess:
+    """git as an argument list (no shell); stdout and stderr are bytes."""
+    return subprocess.run(["git", *args], cwd=ROOT, input=stdin, capture_output=True,
+                          check=False)
+
+
+def v71_pathspecs() -> list[str]:
+    return [f":(glob).planning/phases/{d}-*/*{k}*.md" for d in PHASES
+            for k in ("SUMMARY", "VALIDATION", "VERIFICATION", "REVIEW")]
+
+
+# ---------------------------------------------------------------- HEAD reads (bytes, UTF-8)
+def head_sha() -> str:
+    return git("rev-parse", "HEAD").stdout.decode("utf-8").strip()
+
+
+def tree_paths(commit: str, prefix: str) -> list[str]:
+    out = git("ls-tree", "-r", "-z", "--name-only", commit, "--", prefix).stdout
+    return sorted(x.decode("utf-8") for x in out.split(b"\x00") if x)
+
+
+def blobs(pairs: list[tuple[str, str]]) -> dict[tuple[str, str], str | None]:
+    """(rev, path) -> UTF-8 text at that rev (None when missing), one `cat-file --batch`."""
+    want = sorted(set(pairs))
+    found: dict[tuple[str, str], str | None] = {}
+    if not want:
+        return found
+    data = git("cat-file", "--batch",
+               stdin="".join(f"{r}:{p}\n" for r, p in want).encode("utf-8")).stdout
+    pos = 0
+    for pair in want:
+        nl = data.index(b"\n", pos)
+        head = data[pos:nl].split(b" ")
+        if len(head) >= 3 and head[-1].isdigit():
+            size = int(head[-1])
+            body = data[nl + 1:nl + 1 + size]
+            found[pair] = (body.decode("utf-8", "replace").replace("\r\n", "\n")
+                           if head[-2] == b"blob" else None)
+            pos = nl + 1 + size + 1
+        else:
+            found[pair] = None
+            pos = nl + 1
+    return found
+
+
+def history(commit: str) -> dict[str, list[tuple[str, int]]]:
+    """path -> [(sha, committer epoch), ...] newest first, one `git log` pass."""
+    out = git("log", "--no-renames", "--format=%x00%H %ct", "--name-only", commit, "--",
+              ".planning/phases").stdout.decode("utf-8")
+    paths: dict[str, list[tuple[str, int]]] = {}
+    for chunk in out.split("\x00")[1:]:
+        head, *names = chunk.strip("\n").split("\n")
+        sha, ct = head.split(" ")
+        for name in filter(None, names):
+            paths.setdefault(name, []).append((sha, int(ct)))
+    return paths
+
+
+def resolve_cited(tokens: list[str]) -> dict[str, int | None]:
+    """token -> committer epoch when it resolves to a commit, else None."""
+    res: dict[str, int | None] = {t: None for t in tokens}
+    if not tokens:
+        return res
+    out = git("cat-file", "--batch-check=%(objectname) %(objecttype)",
+              stdin="".join(t + "\n" for t in tokens).encode("utf-8")).stdout.decode("utf-8")
+    full: dict[str, str] = {}
+    for t, line in zip(tokens, out.split("\n")[:len(tokens)]):
+        parts = line.split(" ")
+        if len(parts) == 2 and parts[1] == "commit":
+            full[t] = parts[0]
+    if full:
+        log = git("log", "--no-walk=unsorted", "--format=%H %ct",
+                  *sorted(set(full.values()))).stdout.decode("utf-8")
+        times = {}
+        for line in filter(None, log.split("\n")):
+            sha, ct = line.split(" ")
+            times[sha] = int(ct)
+        for t, sha in full.items():
+            res[t] = times.get(sha)
+    return res
+
+
+# ---------------------------------------------------------------- pure helpers
+def split_record(text: str) -> tuple[list[str] | None, str]:
+    lines = text.replace("\r\n", "\n").split("\n")
+    if not lines or lines[0] != "---":
+        return None, text
+    for k in range(1, len(lines)):
+        if lines[k] == "---":
+            return lines[1:k], "\n".join(lines[k + 1:])
+    return None, text
+
+
+def key_values(front: list[str], key: str) -> list[str]:
+    return [x[len(key) + 1:].strip() for x in front if x.startswith(key + ":")]
+
+
+def fm_value(front: list[str], key: str) -> str:
+    for x in front:
+        if x.startswith(key + ":"):
+            return x.split(":", 1)[1].split("#", 1)[0].strip().strip("'\"")
+    return "-"
+
+
+def instant_of(value: str) -> float | None:
+    try:
+        return datetime.fromisoformat(value).timestamp()
+    except ValueError:
+        return None
+
+
+def setter(versions: list[tuple[str, int, str | None]]) -> tuple[str, int] | None:
+    """versions newest first; the latest commit whose line value differs from the older one."""
+    for i, (sha, ct, value) in enumerate(versions):
+        older = versions[i + 1][2] if i + 1 < len(versions) else None
+        if value != older:
+            return sha, ct
+    return None
+
+
+def last_threat_block(text: str) -> list[str]:
+    lines = text.split("\n")
+    opens = [k for k, x in enumerate(lines) if x.strip() == "<threat_model>"]
+    if not opens:
+        return []
+    k = opens[-1]
+    end = next((j for j in range(k + 1, len(lines)) if lines[j].strip() == "</threat_model>"),
+               len(lines))
+    return lines[k + 1:end]
+
+
+# ---------------------------------------------------------------- --measure
+def measure() -> tuple[list[str], dict[str, int]]:
+    head = head_sha()
+    paths = [p for p in tree_paths(head, ".planning/phases")
+             if PHASE_PATH.match(p) and PHASE_PATH.match(p).group(1) in PHASES]
+    texts = blobs([(head, p) for p in paths] + [(head, ARCHIVE_PATH)])
+    by_phase: dict[str, dict[str, str]] = {}
+    for p in paths:
+        m = PHASE_PATH.match(p)
+        by_phase.setdefault(m.group(1), {})[m.group(2)] = p
+    out: list[str] = []
+    # AUD71-1
+    n = nokey = req = comp = 0
+    rule_e: list[str] = []
+    rule_n: list[str] = []
+    for ph in PHASES:
+        for name, p in sorted(by_phase.get(ph, {}).items()):
+            if not SUMMARY_NAME.match(name):
+                continue
+            n += 1
+            front = split_record(texts[(head, p)] or "")[0] or []
+            if not any(x.startswith("requirements") for x in front):
+                nokey += 1
+            if any(x.startswith("requirements:") for x in front):
+                req += 1
+            if any(re.match(r"^requirements[-_]completed:", x) for x in front):
+                comp += 1
+            if any(RULE_E in x for x in front):
+                rule_e.append(name[:5])
+            if any(RULE_N.search(x) for x in front):
+                rule_n.append(name[:5])
+    out.append(f"FIGURE AUD71-1 SUMMARIES {n} NOKEY {nokey} REQUIREMENTS {req} COMPLETED {comp}")
+    out.append(f"FIGURE AUD71-1 RULE-E {len(rule_e)} " + " ".join(rule_e))
+    out.append(f"FIGURE AUD71-1 RULE-N {len(rule_n)} " + " ".join(rule_n))
+    arch = " ".join((texts[(head, ARCHIVE_PATH)] or "").split())
+    am = ARCHIVE_RE.search(arch)
+    out.append("FIGURE AUD71-1 ARCHIVE " + (am.group(1) if am else "none"))
+    # AUD71-2
+    for ph in PHASES:
+        p = by_phase.get(ph, {}).get(f"{ph}-VALIDATION.md")
+        if p is None:
+            out.append(f"FIGURE NYQ {ph} missing")
+            continue
+        front = split_record(texts[(head, p)] or "")[0] or []
+        out.append(f"FIGURE NYQ {ph} {fm_value(front, 'status')}/"
+                   f"{fm_value(front, 'nyquist_compliant')}/{fm_value(front, 'wave_0_complete')}")
+    # AUD71-3
+    hist = history(head)
+    judged: list[str] = []
+    unjudged: list[str] = []
+    for ph in PHASES:
+        for name, p in sorted(by_phase.get(ph, {}).items()):
+            if not name.endswith(".md"):
+                continue
+            stem = name[:-3]
+            fam = [(f, k) for f, k in (("VERIFICATION", "verified"), ("REVIEW", "reviewed"))
+                   if name.startswith(f"{ph}-{f}")]
+            if not fam:
+                continue
+            front, body = split_record(texts[(head, p)] or "")
+            front = front or []
+            key = fam[0][1]
+            vals = key_values(front, key)
+            if not vals and name != f"{ph}-{fam[0][0]}.md":
+                other = "reviewed" if key == "verified" else "verified"
+                key, vals = other, key_values(front, other)
+            if not vals:
+                unjudged.append(f"FIGURE INST {stem} UNJUDGED")
+                continue
+            value = vals[0]
+            inst = instant_of(value)
+            entries = hist.get(p, [])
+            old = blobs([(s, p) for s, _ in entries])
+            versions = []
+            for s, ct in entries:
+                t = old[(s, p)]
+                f2 = None if t is None else split_record(t)[0]
+                kv = None if f2 is None else key_values(f2, key)
+                versions.append((s, ct, kv[0] if kv else None))
+            st = setter(versions)
+            zero = "ZERO" if value.endswith(PLACEHOLDERS) else "SET"
+            late = "LATE" if (st is None or inst is None or inst > st[1]) else "OK"
+            toks = sorted(set(CITED_TOKEN.findall(body)))
+            cited = resolve_cited(toks)
+            res = [ct for ct in cited.values() if ct is not None]
+            later = sum(1 for ct in res if inst is None or inst < ct)
+            judged.append(f"FIGURE INST {stem} {value} {zero} SETTER "
+                          f"{st[0][:10] if st else 'none'} {late} CITED {len(toks)} {len(res)}"
+                          f" {later}")
+    out += judged + unjudged
+    # AUD71-4
+    d83 = by_phase.get("83", {})
+    hits = [name.split(".", 1)[0] for name, p in sorted(d83.items())
+            if C63 in (texts[(head, p)] or "")]
+    out.append(f"FIGURE AUD71-4 C63 FILES {len(hits)} " + " ".join(hits))
+    cls = (texts[(head, d83["83-CLASS-END.txt"])] or "") if "83-CLASS-END.txt" in d83 else ""
+    pre = [x for x in cls.split("\n") if x.startswith("CLASS83 PRE ")]
+    out.append(f"FIGURE AUD71-4 CLASS83-PRE {len(pre)} R66 "
+               f"{sum(1 for x in pre if '## R66-C' in x)} R71-E1 "
+               f"{sum(1 for x in pre if '## R71-E1' in x)}")
+    rows = mit = 0
+    for plan in THREAT_PLANS:
+        p = by_phase.get("79", {}).get(f"{plan}-PLAN.md")
+        for x in last_threat_block((texts[(head, p)] or "") if p else ""):
+            if re.match(r"^\| T-[^|]*\|", x):
+                rows += 1
+                cells = [c.strip() for c in x.split("|")]
+                if len(cells) > 4 and cells[4] == "mitigate":
+                    mit += 1
+    out.append(f"FIGURE AUD71-4 THREAT-ROWS {rows} MITIGATE {mit}")
+    # V71
+    specs = v71_pathspecs()
+    files = len([x for x in git("ls-files", "-z", "--", *specs).stdout.split(b"\x00") if x])
+    dx = git("diff", "--quiet", PINNED, "HEAD", "--", *specs).returncode
+    fx = git("diff", "--quiet", PINNED, "HEAD", "--", *FROZEN).returncode
+    out.append(f"FIGURE V71 FILES {files} DIFF_EXIT {dx} FROZEN_EXIT {fx}")
+    return out, {"files": files, "diff": dx, "frozen": fx}
+
+
+# ---------------------------------------------------------------- judging (pure)
+def fig_key(line: str) -> str:
+    return " ".join(line.split()[:3])
+
+
+def sitting_rulings(sitting: str) -> dict[str, list[list[str]]]:
+    """R84-NN -> its sections (base and follow-ups, in order), each a list of lines."""
+    lines = sitting.replace("\r", "").split("\n")
+    heads = [k for k, x in enumerate(lines) if re.match(r"^## R84-\d\d[a-z]? -- ", x)]
+    out: dict[str, list[list[str]]] = {}
+    for n, k in enumerate(heads):
+        end = heads[n + 1] if n + 1 < len(heads) else len(lines)
+        rid = re.match(r"^## (R84-\d\d)", lines[k]).group(1)
+        out.setdefault(rid, []).append(lines[k:end])
+    return out
+
+
+def archive_phrases(measured: list[str]) -> list[str]:
+    figs = {fig_key(m): m.split() for m in measured}
+    e = figs.get("FIGURE AUD71-1 RULE-E", ["", "", "", "?"])[3]
+    n = figs.get("FIGURE AUD71-1 RULE-N", ["", "", "", "?"])[3]
+    a = figs.get("FIGURE AUD71-1 ARCHIVE", ["", "", "", "?"])[3]
+    return [f"exact text `{RULE_E}`: {e}",
+            f"with the 83-06/83-07 `requirements_note` forms: {n}",
+            f"archive's figure {a} matches neither"]
+
+
+def compare(raw: bytes, sitting: str | None, measured: list[str], status: dict[str, int]
+            ) -> tuple[list[tuple[str, str]], int, dict[str, int]]:
+    """sitting None judges a draft (every state is DRAFT); else the ruled record."""
+    probs: list[tuple[str, str]] = []
+    if b"\r" in raw:
+        probs.append(("D.bytes", "record holds CR"))
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        probs.append(("D.bytes", "record is not valid UTF-8"))
+        text = raw.decode("utf-8", "replace")
+    lines = text.replace("\r", "").split("\n")
+    by_key: dict[str, list[str]] = {}
+    for x in lines:
+        if x.startswith("FIGURE "):
+            by_key.setdefault(fig_key(x), []).append(x)
+    mkeys = {fig_key(m) for m in measured}
+    for m in measured:
+        got = by_key.get(fig_key(m), [])
+        if not got:
+            probs.append(("D.figure_missing", f"no record line for: {m}"))
+        elif got[0] != m:
+            probs.append(("D.figure", f"record '{got[0]}' != measured '{m}'"))
+        if len(got) > 1:
+            probs.append(("D.figure_missing", f"extra record line for {fig_key(m)}"))
+    for k in by_key:
+        if k not in mkeys:
+            probs.append(("D.figure_missing", f"record line with no measured figure: {k}"))
+    heads = [(k, x[4:].strip()) for k, x in enumerate(lines) if x.startswith("### ")]
+    if tuple(h for _, h in heads) != ITEMS:
+        probs.append(("D.item", "item headings " + ",".join(h for _, h in heads)))
+    if (any(x.startswith(SEL_PREFIX) for x in lines) or '"Accept' in text
+            or '"Decline' in text):
+        probs.append(("D.selection_copy", "the debt record copies selection text"))
+    rulings = sitting_rulings(sitting) if sitting is not None else {}
+    tally = {"RETIRED": 0, "OPEN": 0}
+    for n, (k, item) in enumerate(heads):
+        end = heads[n + 1][0] if n + 1 < len(heads) else len(lines)
+        body = lines[k:end]
+        if item not in ITEMS:
+            continue
+        rid = RULINGS[ITEMS.index(item)]
+        rl = [x for x in body if x.startswith("**Ruling:** ")]
+        if len(rl) != 1 or rl[0] != "**Ruling:** " + rid:
+            probs.append(("D.ruling", f"{item} does not cite exactly {rid}"))
+        stl = [x[len("**State:** "):] for x in body if x.startswith("**State:** ")]
+        st = stl[0] if len(stl) == 1 else None
+        if st == RETIRED:
+            tally["RETIRED"] += 1
+        elif st == OPEN:
+            tally["OPEN"] += 1
+        if item == "AUD71-1":
+            joined = " ".join(" ".join(body).split())
+            for ph in archive_phrases(measured):
+                if ph not in joined:
+                    probs.append(("D.archive", f"AUD71-1 lacks: {ph}"))
+        if sitting is None:
+            if st != DRAFT.replace("0n", rid[-2:]):
+                probs.append(("D.state", f"{item} draft state {st!r}"))
+            continue
+        secs = rulings.get(rid, [])
+        sel = None
+        if not secs:
+            probs.append(("D.ruling", f"{rid} has no section in the sitting record"))
+        else:
+            last = secs[-1]
+            okhead = re.match(r"^## " + rid + r"[a-z]? -- " + re.escape(item) + r"( |$)",
+                              last[0])
+            sl = [x for x in last if x.startswith(SEL_PREFIX)]
+            v = sl[0][len(SEL_PREFIX):] if len(sl) == 1 else ""
+            if not okhead or len(sl) != 1 or not (len(v) >= 2 and v[0] == v[-1] == '"'):
+                probs.append(("D.ruling", f"{rid} last section lacks one quoted selection"))
+            else:
+                sel = v[1:-1]
+        if sel is not None:
+            want = RETIRED if sel.startswith("Accept") else (
+                OPEN if sel.startswith("Decline") else None)
+            if want is None or st != want:
+                probs.append(("D.state", f"{item} state {st!r} for selection {sel!r}"))
+    if status.get("diff", 1) != 0 or status.get("files", 0) != V71_FILES:
+        probs.append(("D.v71_diff", f"V71 FILES {status.get('files')} DIFF_EXIT "
+                                    f"{status.get('diff')}"))
+    if status.get("frozen", 1) != 0:
+        probs.append(("D.frozen", f"FROZEN_EXIT {status.get('frozen')}"))
+    return probs, len(heads), tally
+
+
+def judge_file(record: str, sitting: str | None) -> int:
+    measured, status = measure()
+    sit = None if sitting is None else Path(sitting).read_bytes().decode("utf-8", "replace")
+    probs, items, tally = compare(Path(record).read_bytes(), sit, measured, status)
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    if sitting is not None:
+        print(f"RETIRED {tally['RETIRED']} OPEN {tally['OPEN']}")
+    print(f"ITEMS {items}")
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+# ---------------------------------------------------------------- --self-test
+def control_sitting(selections: dict[str, str]) -> str:
+    out = ["# sitting (rehearsal, in memory)", ""]
+    for rid, item in zip(RULINGS, ITEMS):
+        if rid in selections:
+            out += [f'## {rid} -- {item} (header "{item}")', "",
+                    SEL_PREFIX + '"' + selections[rid] + '"', ""]
+    return "\n".join(out) + "\n"
+
+
+def ruled_record(draft: str, states: dict[str, str]) -> str:
+    out = draft
+    for rid, st in states.items():
+        out = out.replace("**State:** " + DRAFT.replace("0n", rid[-2:]), "**State:** " + st, 1)
+    return out
+
+
+def self_test() -> int:
+    draft = (ROOT / ".planning/v7.2-RECORD-DEBT-RULINGS.md").read_bytes().decode("utf-8")
+    meas = [x for x in draft.split("\n") if x.startswith("FIGURE ")]
+    ok = {"files": V71_FILES, "diff": 0, "frozen": 0}
+    acc = "Accept (Recommended)"
+    dec = "Decline -> Phase 85"
+    cases: list[tuple[str, list[str], list[str]]] = []
+
+    def case(name: str, got: list[str], want: list[str]) -> None:
+        cases.append((name, sorted(got), sorted(want)))
+
+    def judge(rec: str | bytes, sit: str | None, st: dict | None = None) -> list[str]:
+        raw = rec.encode("utf-8") if isinstance(rec, str) else rec
+        return sorted({s for s, _ in compare(raw, sit, meas, st or ok)[0]})
+
+    def form(sel: dict[str, str]) -> str:
+        states = {r: (RETIRED if v.startswith("Accept") else OPEN) for r, v in sel.items()}
+        rec = ruled_record(draft, states)
+        p, _, t = compare(rec.encode("utf-8"), control_sitting(sel), meas, ok)
+        return f"RETIRED {t['RETIRED']} OPEN {t['OPEN']} PROBLEMS {len(p)}"
+
+    case("draft clean", judge(draft, None), [])
+    case("figures non-vacuous", [str(len(meas))], ["24"])
+    allacc = {r: acc for r in RULINGS}
+    case("form A", [form(allacc)], ["RETIRED 4 OPEN 0 PROBLEMS 0"])
+    case("form B", [form({r: dec for r in RULINGS})], ["RETIRED 0 OPEN 4 PROBLEMS 0"])
+    case("form C", [form({"R84-01": acc, "R84-02": dec, "R84-03": acc, "R84-04": dec})],
+         ["RETIRED 2 OPEN 2 PROBLEMS 0"])
+    p2 = {"R84-01": acc, "R84-02": acc}
+    rec2 = ruled_record(draft, {"R84-01": RETIRED, "R84-02": RETIRED})
+    got = compare(rec2.encode("utf-8"), control_sitting(p2), meas, ok)[0]
+    case("form P2", [f"PROBLEMS {len(got)}"] + sorted(t for _, t in got),
+         ["PROBLEMS 2", "R84-03 has no section in the sitting record",
+          "R84-04 has no section in the sitting record"])
+    ruled = ruled_record(draft, {r: RETIRED for r in RULINGS})
+    sit_a = control_sitting(allacc)
+    case("control: form A record", judge(ruled, sit_a), [])
+    # one plant per sub-id, each over the clean draft (or the clean form A record)
+    f0 = meas[0]
+    case("D.figure", judge(draft.replace(f0, f0.replace("NOKEY 7", "NOKEY 6")), None),
+         ["D.figure"])
+    case("D.figure_missing", judge(draft.replace("FIGURE NYQ 80 missing\n", ""), None),
+         ["D.figure_missing"])
+    case("D.item", judge(draft.replace("### AUD71-2\n", "### AUD71-2X\n"), None), ["D.item"])
+    case("D.ruling", judge(ruled.replace("**Ruling:** R84-03", "**Ruling:** R84-02"), sit_a),
+         ["D.ruling"])
+    case("D.state", judge(ruled_record(draft, {"R84-01": RETIRED, "R84-02": OPEN,
+                                               "R84-03": RETIRED, "R84-04": RETIRED}), sit_a),
+         ["D.state"])
+    case("D.state: draft state altered",
+         judge(draft.replace("**State:** " + DRAFT.replace("0n", "02"), "**State:** RETIRED"),
+               None), ["D.state"])
+    case("D.selection_copy", judge(draft + "\n" + SEL_PREFIX + '"' + acc + '"\n', None),
+         ["D.selection_copy"])
+    case("D.selection_copy: quoted label", judge(draft + '\nas ruled: "Decline -> x"\n', None),
+         ["D.selection_copy"])
+    case("D.v71_diff", judge(draft, None, {"files": V71_FILES, "diff": 1, "frozen": 0}),
+         ["D.v71_diff"])
+    case("D.v71_diff: vacuous pathspec", judge(draft, None, {"files": 0, "diff": 0, "frozen": 0}),
+         ["D.v71_diff"])
+    case("D.frozen", judge(draft, None, {"files": V71_FILES, "diff": 0, "frozen": 1}),
+         ["D.frozen"])
+    ph = archive_phrases(meas)
+    case("D.archive", judge(_drop_phrase(draft, ph[2]), None), ["D.archive"])
+    case("D.bytes", judge(draft.replace("\n", "\r\n"), None), ["D.bytes"])
+    # pure helpers over in-memory text
+    case("setter: newest change wins",
+         [str(setter([("c", 3, "x"), ("b", 2, "x"), ("a", 1, "w")]))], [str(("b", 2))])
+    blk = "<threat_model>\n| T-1 | a | b | accept | x |\n</threat_model>\n"
+    blk2 = "<threat_model>\n| T-2 | a | b | mitigate | x |\n| T-3 | a | b | mitigate | y |\n"
+    case("last threat block only", [str(len(last_threat_block(blk + blk2 + "</threat_model>")))],
+         ["2"])
+    outside = "C:/elsewhere/python.exe"
+    got = []
+    for argv in (["--self-test"], ["--measure"], ["--check-draft", "x"],
+                 ["--check-record", "x", "--sitting", "y"]):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(argv, exe=outside)
+        if not (rc == 2 and buf.getvalue().startswith("REFUSED interpreter")):
+            got.append("guard-missed " + argv[0])
+    case("interpreter guard, all four modes", got, [])
+    fails = 0
+    for name, g, w in cases:
+        if g == w:
+            print(f"ok {name}")
+        else:
+            fails += 1
+            print(f"FAIL {name}: got {g} want {w}")
+    fired = {s for _, _, w in cases for s in w}
+    for s in SUBIDS:
+        if s not in fired:
+            fails += 1
+            print(f"FAIL no case fires {s}")
+    n = len(cases)
+    print(f"SELF-TEST {n - fails}/{n}")
+    return 0 if fails == 0 else 1
+
+
+def _drop_phrase(text: str, phrase: str) -> str:
+    """The draft with one D84-12 phrase removed, wherever its words are wrapped."""
+    words = phrase.split(" ")
+    pat = r"\s+".join(re.escape(w) for w in words)
+    return re.sub(pat, "matches no rule", text, count=1)
+
+
+# ---------------------------------------------------------------- main
+USAGE = ("usage: --measure | --check-draft <record.md> | --check-record <record.md>"
+         " --sitting <sitting.md> | --self-test")
+
+
+def main(argv: list[str], exe: str | None = None) -> int:
+    refusal = interpreter_refusal(exe if exe is not None else sys.executable)
+    if refusal:
+        print(refusal)
+        return 2
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv == ["--measure"]:
+        figs, _ = measure()
+        for x in figs:
+            print(x)
+        print(f"FIGURES {len(figs)}")
+        return 0
+    if len(argv) == 2 and argv[0] == "--check-draft":
+        return judge_file(argv[1], None)
+    if len(argv) == 4 and argv[0] == "--check-record" and argv[2] == "--sitting":
+        return judge_file(argv[1], argv[3])
+    print(USAGE)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

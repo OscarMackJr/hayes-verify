@@ -3864,7 +3864,7 @@ CR83-IN-03 and CR83G-IN-02. Each is asked through the orchestrator's own `AskUse
      partial ruling closes only what it names (CDDISP-01).
   4. Every declined item names the phase where it becomes a FIX: Phase 85 for code or tests, Phase 86 for a checker
      (CDDISP-02).
-**Plans**: 5 plans (4 original, 1 gap-closure added 2026-12-12; a second gap plan ruled R84-E2)
+**Plans**: 6 plans (4 original, 2 gap-closure added 2026-12-12: 84-05 under R84-E1, 84-06 under R84-E2)
 
 Plans:
 **Wave 1**
@@ -3881,6 +3881,9 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 84-05-PLAN.md -- gap closure (R84-E1): CR-01..07 fixed additively with in-memory plants, VALIDATION DEBT72 claim corrected
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 84-06-PLAN.md -- gap closure (R84-E2): CR84G-CR-01 is_midnight judges the UTC instant (plant inst-midnight-utc-in-offset), CR84G-WR-01 floor count via coarse_verification; IN-01 to Phase 85
 
 ### Phase 85: Suite Precheck & Code Fixes
 **Goal**: The AUD71-5 test no longer leaves dangling links under the basetemp. The dangling-link walk and the shard

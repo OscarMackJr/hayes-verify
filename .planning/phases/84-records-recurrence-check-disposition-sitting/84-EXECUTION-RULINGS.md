@@ -46,3 +46,27 @@ Asked 2026-12-12 after gap plan 84-05 executed (5152d86529) and its review `84-R
 `C:/temp/v72-p84/84-05-orch-cr84g.py` printed `2026-12-09T19:00:00-05:00 False False` (is_midnight,
 PLACEHOLDER_SUFFIXES). CR84G-WR-01 was not reproduced by the orchestrator. After the review commit, the recurrence test
 printed `10 passed` (`C:/temp/v72-p84/84-05-postreview.txt`, exit 0).
+
+## R84-E3 -- second gap-plan review findings (header "R84-E3")
+
+Asked 2026-12-12 after gap plan 84-06 executed (SUMMARY 095efab577) and its review `84-REVIEW-GAPS-2.md` was
+committed (e03e07d110), before any verification.
+
+**Question as asked:** Gap plan 84-06 has been executed. Its 4 commits are fa70ee54e4, 5024138c03, ad335e065f and 095efab577. All gates are green: the recurrence test gives 10 passed, the light set 99 passed, DEBT72 24/24 and SIT84 39/39, and porcelain is 266. The review of the change, 84-REVIEW-GAPS-2.md (e03e07d110), found 0 critical, 3 warnings and 2 info. CR84G2-WR-01: is_midnight now raises OverflowError on extreme dates such as 0001-01-01T00:00:00+05:00, so judge() crashes instead of reporting one problem. It fails closed, and I reproduced it. CR84G2-WR-02: no plant pins the own-offset half of is_midnight. CR84G2-WR-03: no committed test covers the CR84G-WR-01 floor fix; only the scratch probe shows it. CR84G2-IN-01: the floor test now checks the same thing twice, and removing one check would need a ruling. CR84G2-IN-02: the 84-05 docstring paragraph credits 84-05 with the 84-06 change. How should Phase 84 proceed?
+
+**Options offered, in order:**
+- `Verify now, carry to 85 (Recommended)` -- "Nothing critical, and WR-01 fails closed. Run the verifier on Phase 84 now. CR84G2-WR-01..03 and IN-01/02 go to Phase 85 as fix items, along with the other carried WR/IN findings."
+- `Gap plan 84-07 for WR-01..03` -- "Stop before verification. A third gap plan makes is_midnight overflow-safe, adds an own-offset plant and adds an in-memory floor leg at PINNED/79. Then verify. The IN items go to Phase 85."
+- `Gap plan 84-07 for WR-01 only` -- "Fix only the OverflowError now, then verify. WR-02/03 and IN-01/02 go to Phase 85."
+
+**Selection (verbatim):** "Verify now, carry to 85 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Relay path:** orchestrator AskUserQuestion, main session, no subagent
+
+**Orchestrator evidence for CR84G2-WR-01, reproduced before the question:** at 095efab577,
+`C:/temp/v72-p84/84-06-orch-wr01.py` printed `0001-01-01T00:00:00+05:00 OverflowError date value out of range` and
+`9999-12-31T23:00:00-05:00 OverflowError date value out of range`. CR84G2-WR-02/03 and IN-01/02 were not reproduced by
+the orchestrator. Before the review, the orchestrator's own recurrence run printed `10 passed`
+(`C:/temp/v72-p84/84-06-orch-post.txt`, exit 0).

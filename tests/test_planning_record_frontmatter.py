@@ -626,8 +626,8 @@ def test_the_recurrence_floor_is_pinned() -> None:
         "no phase-84 directory is enumerated at HEAD"
     )
     _, judged, unjudged = _head_judgement()
-    coarse_summaries = coarse_passed = coarse_inst = 0
-    for path, (_, blob) in tree_at(head).items():
+    coarse_summaries = coarse_inst = 0
+    for path in tree_at(head):
         parts = path.split("/")
         if len(parts) != 4 or "/".join(parts[:2]) != PHASES_PREFIX:
             continue
@@ -639,9 +639,8 @@ def test_the_recurrence_floor_is_pinned() -> None:
             continue
         name = parts[3]
         coarse_summaries += name.endswith("-SUMMARY.md")
-        if name.endswith("-VERIFICATION.md") and "status: passed" in blob_text(blob):
-            coarse_passed += 1
         coarse_inst += name.endswith(".md") and ("-VERIFICATION" in name or "-REVIEW" in name)
+    coarse_passed = coarse_verification(head, FIRST_CHECKED_PHASE)[0]  # 84-06, CR84G-WR-01
     assert judged["sum"] == coarse_summaries
     assert judged["val"] == coarse_passed
     assert judged["inst_a"] == coarse_inst - len(unjudged), f"unjudged: {unjudged}"

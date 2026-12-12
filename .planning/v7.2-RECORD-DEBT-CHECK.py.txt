@@ -29,6 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PINNED = "7a31b0fd21"
+# The self-test's draft is this commit's blob, never the working-tree record (84-05, CR-01).
+DRAFT_COMMIT = "a80ff30636c0ccd4556eabc83341b3badcbcd9ba"
 PHASES = ("79", "80", "81", "82", "83")
 ITEMS = ("AUD71-1", "AUD71-2", "AUD71-3", "AUD71-4")
 RULINGS = ("R84-01", "R84-02", "R84-03", "R84-04")
@@ -459,7 +461,11 @@ def ruled_record(draft: str, states: dict[str, str]) -> str:
 
 
 def self_test() -> int:
-    draft = (ROOT / ".planning/v7.2-RECORD-DEBT-RULINGS.md").read_bytes().decode("utf-8")
+    blob = git("show", f"{DRAFT_COMMIT}:.planning/v7.2-RECORD-DEBT-RULINGS.md")
+    if blob.returncode != 0:
+        print("FAIL draft blob unreadable")
+        return 1
+    draft = blob.stdout.decode("utf-8")
     meas = [x for x in draft.split("\n") if x.startswith("FIGURE ")]
     ok = {"files": V71_FILES, "diff": 0, "frozen": 0}
     acc = "Accept (Recommended)"
@@ -481,6 +487,9 @@ def self_test() -> int:
 
     case("draft clean", judge(draft, None), [])
     case("figures non-vacuous", [str(len(meas))], ["24"])
+    case("draft is the frozen a80ff30636 blob: 4 UNRULED states",
+         [str(sum(1 for x in draft.split("\n")
+                  if x.startswith("**State:** UNRULED -- pending R84-0")))], ["4"])
     allacc = {r: acc for r in RULINGS}
     case("form A", [form(allacc)], ["RETIRED 4 OPEN 0 PROBLEMS 0"])
     case("form B", [form({r: dec for r in RULINGS})], ["RETIRED 0 OPEN 4 PROBLEMS 0"])

@@ -27,6 +27,14 @@ an acceptance but cannot record one.
 **Enforcement.** Every requirement names the check that enforces it. If the check does not exist yet, the plan that
 introduces the requirement creates it (CLAUDE.md threat-model rule). A name marked *(proposed)* comes from the
 research; the plan may rename it, and must record the rename.
+Phase 84 names as built (84-04): `tests/test_planning_record_frontmatter.py` holds
+`test_new_summaries_carry_a_requirements_completed_list` (R-SUM), `test_closed_new_phases_have_a_compliant_validation`
+(R-VAL), `test_new_verified_and_reviewed_instants_are_real` (R-INST), `test_the_recurrence_floor_is_pinned` (floor),
+and the load-bearing legs `test_r_sum_is_load_bearing`, `test_r_val_is_load_bearing`,
+`test_r_inst_is_load_bearing[a|b|c]` and `test_the_floor_is_load_bearing`, with no rename (84-01-SUMMARY.md); R-INST
+clause (b) is bounded by the commit that last set the line (D84-04), a refinement of the CDREC-01 wording "the commit
+that added the file"; and the record-debt check's judging modes are `--check-draft` and `--check-record <record>
+--sitting <sitting record>`, where the CDREC-02 wording says `--check`.
 
 **Item ids** are those of RESEARCH.md § 3-5.
 

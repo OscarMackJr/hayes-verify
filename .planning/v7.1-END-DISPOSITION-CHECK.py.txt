@@ -1,0 +1,614 @@
+# v7.1-END-DISPOSITION-CHECK (ENDCHK) -- plan 83-10 Task 1 (CLEND-02; D83-06, D83-07, D83-08):
+# the read-only check of the v7.1 disposition table .planning/v7.1-DISPOSITION.md. Agent-written
+# by the executor of plan 83-10 and committed before the table, so it cannot be tuned to the
+# answers. It rules on nothing: a row is ACCEPTED only by a developer's verbatim selection
+# recorded in a ruling section, and a FIXED row only by a PASSED node in the end-suite record.
+# The Phase 80 check .planning/v7.1-DISPOSITION-CHECK.py.txt is read, never changed.
+#
+# Standard library only.
+#
+# Usage (never a bare interpreter, T-1-28):
+#   ./.venv/Scripts/python.exe -B <this file> --check <table.md>
+#   ./.venv/Scripts/python.exe -B <this file> --self-test
+#   ./.venv/Scripts/python.exe -B <this file> --rehearse
+#
+# Every problem prints `PROBLEM <sub-id> <row id> <text>`; --check prints `ROWS <n>`, `EXTRA <n>`
+# and, last, `PROBLEMS <n>`. Exit codes: 0 for PROBLEMS 0, a full self-test or a clean rehearsal;
+# 1 otherwise; 2 for a usage or interpreter refusal (`REFUSED interpreter` outside the .venv).
+from __future__ import annotations
+
+import contextlib
+import copy
+import hashlib
+import io
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PH72 = ".planning/phases/72-amended-package-second-run-refusal-full-suite"
+PH80 = ".planning/phases/80-disposition-sitting-record-only-retirement"
+PH83 = ".planning/phases/83-end-suite-disposition-closure"
+CLASS72 = PH72 + "/72-WREG-CLASSIFY.py.txt"
+CLASS72_SHA256 = "834ba5147231f48524dff6d7964633f2b9da3632f77bba6d098e247e0b95ac24"
+RESEARCH = ".planning/research/v7.1/RESEARCH.md"
+R80_FILE = PH80 + "/80-SITTING-RULINGS.md"
+R83_FILE = PH83 + "/83-SITTING-RULINGS.md"
+R83T_FILE = PH83 + "/83-ROW-TYPE-RULINGS.md"
+PACKET = PH83 + "/83-SITTING-PACKET.md"
+SITCHECK = PH83 + "/83-SITTING-CHECK.py.txt"
+NODES = PH83 + "/83-WREG-END.txt"
+GOV_PATHS = (".planning/v7.1-DISPOSITION-CHECK.py.txt", "CLAUDE.md", ".gitignore")
+RELAY = "**Relay path:** orchestrator AskUserQuestion, main session, no subagent"
+SEL_PREFIX = "**Selection (verbatim):** "
+TYPES = ("FIXED", "ACCEPTED", "CLOSED")
+BASELINE_B = ("R66-C07", "R66-C08", "RSG-STAGE-TWO", "RSG-GATE")
+T_ROWS = {"OA-SUITE": "R83-T01", "SHARD3-RESHARD": "R83-T02"}
+HEAD_A = "## A. v7.1 findings (RESEARCH section 3)"
+HEAD_B = "## B. End-suite and Phase 83 items (83-01 packet)"
+COLS = "| Id | Type | Commit(s) | Test(s) | Ruling | Selection (verbatim) |"
+C83_R = "49616e7869"
+C83_ACC = "01cb9789e8"
+SUBIDS = ("END.a_ids", "END.b_ids", "END.duplicate", "END.type_unknown", "END.commit_unresolved",
+          "END.test_missing", "END.test_not_passed", "END.accept_no_ruling",
+          "END.selection_not_verbatim", "END.relay_missing", "END.banned_word",
+          "END.type_disagrees", "END.closed_wrong", "END.format", "END.gov_changed")
+
+
+def interpreter_refusal(exe: str) -> str | None:
+    venv = (ROOT / ".venv").resolve()
+    p = Path(exe).resolve()
+    if p == venv or venv in p.parents:
+        return None
+    return "REFUSED interpreter " + str(p)
+
+
+_CACHE: dict = {}
+
+
+def git_resolves(sha: str) -> bool:
+    key = ("res", sha)
+    if key not in _CACHE:
+        r = subprocess.run(["git", "cat-file", "-e", sha + "^{commit}"], cwd=ROOT,
+                           capture_output=True, check=False)
+        _CACHE[key] = r.returncode == 0
+    return _CACHE[key]
+
+
+def def_count(path: str, name: str) -> int:
+    key = ("def", path)
+    if key not in _CACHE:
+        r = subprocess.run(["git", "show", "HEAD:" + path], cwd=ROOT, capture_output=True,
+                           check=False)
+        _CACHE[key] = r.stdout.decode("utf-8", "replace").replace("\r", "") \
+            if r.returncode == 0 else ""
+    pat = r"^[ \t]*(?:async[ \t]+)?def[ \t]+" + re.escape(name) + r"\("
+    return len(re.findall(pat, _CACHE[key], re.M))
+
+
+def gov_changed() -> bool:
+    r = subprocess.run(["git", "diff", "--quiet", "HEAD", "--"] + list(GOV_PATHS), cwd=ROOT,
+                       capture_output=True, check=False)
+    return r.returncode != 0
+
+
+def banned_in(text: str, banned: tuple) -> bool:
+    low = text.lower()
+    return any(b in low for b in banned)
+
+
+def read_text(rel: str) -> str:
+    return (ROOT / rel).read_bytes().decode("utf-8").replace("\r", "")
+
+
+# ---------------------------------------------------------------- committed inputs
+def sha_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def load_class72() -> dict:
+    raw = (ROOT / CLASS72).read_bytes()
+    if sha_bytes(raw) != CLASS72_SHA256:
+        raise SystemExit("REFUSED CLASS72 sha256 " + sha_bytes(raw))
+    return runpy.run_path(str(ROOT / CLASS72), run_name="class72")
+
+
+def parse_nodes(text: str, c72: dict) -> dict[str, str]:
+    outcomes = c72["OUTCOMES"]
+    out: dict[str, str] = {}
+    for x in c72["norm"](text).split("\n"):
+        if x.startswith("#"):
+            continue
+        word, _, rest = x.partition(" ")
+        if word in outcomes and rest:
+            out[rest.strip()] = word
+    return out
+
+
+def parse_rulings(text: str, kind: str) -> dict[str, dict]:
+    """Ruling sections by id; sel is the verbatim selection lines, scan the text to be scanned."""
+    lines = text.replace("\r", "").split("\n")
+    heads = [k for k, x in enumerate(lines) if re.match(r"^## R\d\d-(?:T)?\d\d[a-z]? -- ", x)]
+    out: dict[str, dict] = {}
+    for i, k in enumerate(heads):
+        end = heads[i + 1] if i + 1 < len(heads) else len(lines)
+        sid = re.match(r"^## (R\d\d-(?:T)?\d\d[a-z]?) -- ", lines[k]).group(1)
+        body = lines[k:end]
+        sel = [x[len(SEL_PREFIX):] for x in body if x.startswith(SEL_PREFIX)]
+        relays = [x for x in body if x == RELAY]
+        scan = [_unq(s) for s in sel]
+        if kind == "T":
+            scan += [x for x in body if x.startswith("**Question as asked:**")
+                     or x.startswith("- ")]
+        out[sid] = {"sel": sel, "relays": relays, "scan": "\n".join(scan)}
+    return out
+
+
+def _unq(s: str) -> str:
+    return s[1:-1] if len(s) >= 2 and s[0] == s[-1] == '"' else s
+
+
+def research_ids(text: str) -> list[str]:
+    lines = text.replace("\r", "").split("\n")
+    start = next(k for k, x in enumerate(lines) if x.startswith("## 3. Per-item table"))
+    ids: list[str] = []
+    for x in lines[start + 1:]:
+        if x.startswith("## "):
+            break
+        if x.startswith("|"):
+            first = x.strip("|").split("|")[0].strip()
+            m = re.match(r"^([A-Za-z0-9][A-Za-z0-9._-]*)", first)
+            if m and m.group(1).lower() != "id" and not first.startswith("-"):
+                ids.append(m.group(1))
+    return ids
+
+
+def load_env() -> dict:
+    if "env" in _CACHE:
+        return copy.deepcopy(_CACHE["env"])
+    c72 = load_class72()
+    sit = runpy.run_path(str(ROOT / SITCHECK), run_name="sit83")
+    packet = read_text(PACKET)
+    tally_out, _ = sit["tally_lines"]((ROOT / R83_FILE).read_bytes(), packet)
+    tally: dict[str, tuple[str, str, str]] = {}
+    for x in tally_out:
+        m = re.match(r"^(FIXITEM|ACCEPTITEM) P83-\d\d (\S+) RULING (\S+)(?: TEST (\S+))?$", x)
+        if m:
+            tally[m.group(2)] = (m.group(1), m.group(3), m.group(4) or "")
+    env = {
+        "a_ids": research_ids(read_text(RESEARCH)),
+        "b_ids": [x[len("- BID: "):].strip() for x in packet.split("\n")
+                  if x.startswith("- BID: ")],
+        "tally": tally,
+        "banned": tuple(sit["BANNED"]),
+        "nodes": parse_nodes(read_text(NODES), c72),
+        "rul": {},
+        "gov": gov_changed,
+        "resolves": git_resolves,
+    }
+    for rel, kind in ((R80_FILE, "S"), (R83_FILE, "S"), (R83T_FILE, "T")):
+        env["rul"].update(parse_rulings(read_text(rel), kind))
+    _CACHE["env"] = env
+    return copy.deepcopy(env)
+
+
+# ---------------------------------------------------------------- table parser and renderer
+def cells_of(line: str) -> list[str]:
+    inner = line.strip()
+    inner = inner[1:] if inner.startswith("|") else inner
+    inner = inner[:-1] if inner.endswith("|") and not inner.endswith("\\|") else inner
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", inner)]
+
+
+def lst(cell: str, sep: str) -> list[str]:
+    return [] if cell == "-" or not cell else [p.strip() for p in cell.split(sep)]
+
+
+def parse_table(text: str) -> tuple[dict[str, list[dict]], list[tuple[str, str]]]:
+    secs: dict[str, list[dict]] = {"A": [], "B": []}
+    bad: list[tuple[str, str]] = []
+    cur = None
+    for x in text.replace("\r", "").split("\n"):
+        if x.startswith("## A. "):
+            cur = "A"
+        elif x.startswith("## B. "):
+            cur = "B"
+        elif x.startswith("## "):
+            cur = None
+        elif cur and x.startswith("|"):
+            c = cells_of(x)
+            if c[0] == "Id" or set(x.replace("|", "").strip()) <= set("-: "):
+                continue
+            if len(c) != 6:
+                bad.append((c[0] or "?", f"{len(c)} cells, want 6"))
+                secs[cur].append({"id": c[0], "bad": True})
+                continue
+            secs[cur].append({"id": c[0], "type": c[1], "commits": lst(c[2], ","),
+                              "tests": lst(c[3], ";"), "ruling": c[4], "sel": c[5]})
+    return secs, bad
+
+
+def render(secs: dict[str, list[dict]]) -> str:
+    def esc(s: str) -> str:
+        return s.replace("|", "\\|")
+
+    def row(r: dict) -> str:
+        cs = [r["id"], r["type"], ", ".join(r["commits"]) or "-", "; ".join(r["tests"]) or "-",
+              r["ruling"], r["sel"]]
+        return "| " + " | ".join(esc(c) for c in cs) + " |"
+
+    out = ["# v7.1 disposition table", "", "Generated for a check; rules on nothing.", ""]
+    for head, key in ((HEAD_A, "A"), (HEAD_B, "B")):
+        out += [head, "", COLS, "|---|---|---|---|---|---|"] + [row(r) for r in secs[key]] + [""]
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- the rules
+def passed_nodes(test: str, nodes: dict[str, str]) -> list[str]:
+    return [n for n in nodes if n == test or n.startswith(test + "[")]
+
+
+def check_table(text: str, env: dict) -> tuple[int, int, list[tuple[str, str, str]]]:
+    secs, bad = parse_table(text)
+    probs: list[tuple[str, str, str]] = []
+
+    def add(sub: str, rid: str, msg: str) -> None:
+        probs.append((sub, rid, msg))
+
+    for rid, msg in bad:
+        add("END.format", rid, msg)
+    n_a, n_b = len(secs["A"]), len(secs["B"])
+    for key, want in (("A", env["a_ids"]), ("B", env["b_ids"])):
+        got = [r["id"] for r in secs[key]]
+        sub = "END.a_ids" if key == "A" else "END.b_ids"
+        for rid in sorted(set(want) - set(got)):
+            add(sub, rid, "section " + key + " lacks this id")
+        for rid in sorted(set(got) - set(want)):
+            add(sub, rid, "section " + key + " has an id outside its source")
+        for rid in sorted({i for i in got if got.count(i) > 1}):
+            add("END.duplicate", rid, "listed more than once in section " + key)
+    tally = env["tally"]
+    for key in ("A", "B"):
+        for r in secs[key]:
+            if r.get("bad"):
+                continue
+            row_problems(key, r, env, tally, add)
+    if env["gov"]():
+        add("END.gov_changed", "-", "CHECK80, CLAUDE.md or .gitignore differs from HEAD")
+    return n_a, n_b, probs
+
+
+def check_section(sid: str, cell: str | None, env: dict, add, rid: str) -> dict | None:
+    sec = env["rul"].get(sid)
+    if sec is None:
+        add("END.accept_no_ruling", rid, "no ruling section " + sid)
+        return None
+    if cell is not None and sec["sel"] != ['"' + cell + '"']:
+        add("END.selection_not_verbatim", rid, f"{sid} selection differs from the cell")
+    if not sec["relays"]:
+        add("END.relay_missing", rid, sid + " has no relay line")
+    if banned_in(sec["scan"], env["banned"]):
+        add("END.banned_word", rid, sid + " carries a banned word")
+    return sec
+
+
+def row_problems(key: str, r: dict, env: dict, tally: dict, add) -> None:
+    rid, t = r["id"], r["type"]
+    if t not in TYPES:
+        add("END.type_unknown", rid, "type " + t)
+        return
+    for c in r["commits"]:
+        if not env["resolves"](c):
+            add("END.commit_unresolved", rid, "commit " + c)
+    if t == "FIXED":
+        if not r["commits"]:
+            add("END.commit_unresolved", rid, "a FIXED row names no commit")
+        if not r["tests"]:
+            add("END.test_missing", rid, "a FIXED row names no test")
+        for test in r["tests"]:
+            path, _, name = test.partition("::")
+            base = name.split("::")[-1].split("[")[0]
+            if def_count(path, base) != 1:
+                add("END.test_missing", rid, test + " has not exactly one def at HEAD")
+                continue
+            hits = passed_nodes(test, env["nodes"])
+            bad = [n for n in hits if env["nodes"][n] != "PASSED"]
+            if not hits or bad:
+                add("END.test_not_passed", rid, test + (" absent" if not hits else " not PASSED"))
+    if t == "CLOSED" and rid != "OA-SYNTH":
+        add("END.closed_wrong", rid, "only OA-SYNTH may be CLOSED")
+    ruling, cell = r["ruling"], r["sel"]
+    want_type = None
+    tid = T_ROWS.get(rid)
+    if tid:
+        tsec = check_section(tid, None, env, add, rid)
+        if tsec and tsec["sel"]:
+            s = tsec["sel"][0]
+            want_type = "FIXED" if "FIXED" in s else ("ACCEPTED" if "ACCEPTED" in s else None)
+            if want_type is None or t != want_type:
+                add("END.type_disagrees", rid, f"type {t} against {tid} selection {s}")
+    if ruling == "-":
+        if t == "ACCEPTED":
+            add("END.accept_no_ruling", rid, "ACCEPTED cites no ruling")
+        if key == "B" and t == "FIXED" and rid not in BASELINE_B and rid not in tally:
+            add("END.type_disagrees", rid, "section B FIXED row outside the fix tally")
+        return
+    sec = check_section(ruling, cell, env, add, rid)
+    if sec is None or not sec["sel"]:
+        return
+    s = _unq(sec["sel"][0])
+    if "-T" in ruling:
+        return
+    if s.startswith("Accept"):
+        ok = t == "ACCEPTED"
+    elif s.startswith(("Fix", "Decline", "Phase 81", "Phase 83", "Reshard")):
+        ok = t == "FIXED"
+    elif s.startswith("Close") and ruling == "R80-39" and rid == "SHARD3-RESHARD":
+        ok = t == "ACCEPTED" and want_type == "ACCEPTED"
+    else:
+        ok = False
+    if not ok:
+        add("END.type_disagrees", rid, f"type {t} against {ruling} selection {s}")
+    if key == "B" and rid in tally:
+        kind, trul, _ = tally[rid]
+        if trul != ruling or (kind == "FIXITEM") != (t == "FIXED"):
+            add("END.type_disagrees", rid, f"type {t} against the 83 tally {kind} {trul}")
+    elif key == "B" and rid not in BASELINE_B:
+        add("END.type_disagrees", rid, "section B row outside the tally and the baseline")
+
+
+def run_check(path: str) -> int:
+    env = load_env()
+    n_a, n_b, probs = check_table(Path(path).read_bytes().decode("utf-8"), env)
+    print(f"ROWS {n_a}")
+    print(f"EXTRA {n_b}")
+    for sub, rid, msg in probs:
+        print(f"PROBLEM {sub} {rid} {msg}")
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+# ---------------------------------------------------------------- clean control and plants
+def find_tests(env: dict, want: int) -> tuple[list[str], str]:
+    """Distinct PASSED tests with exactly one def at HEAD, and one parametrised base."""
+    got: list[str] = []
+    param = ""
+    seen: set[str] = set()
+    for node, out in env["nodes"].items():
+        if out != "PASSED" or not node.startswith("tests/") or "::" not in node:
+            continue
+        base = node.split("[")[0]
+        if base in seen:
+            continue
+        seen.add(base)
+        path, _, name = base.partition("::")
+        if "::" in name or def_count(path, name) != 1:
+            continue
+        hits = passed_nodes(base, env["nodes"])
+        if len(hits) > 1 and not param and all(env["nodes"][h] == "PASSED" for h in hits):
+            param = base
+        elif len(hits) == 1 and len(got) < want:
+            got.append(base)
+        if len(got) >= want and param:
+            break
+    return got, param
+
+
+def build_clean(env: dict) -> tuple[dict[str, list[dict]], str]:
+    tests, param = find_tests(env, 60)
+    rul, tally = env["rul"], env["tally"]
+    acc80 = [k for k, v in sorted(rul.items()) if k.startswith("R80-") and v["sel"]
+             and _unq(v["sel"][0]).startswith("Accept")]
+    ti = iter(tests)
+
+    def fixed(rid: str, ruling: str = "-", sel: str = "-") -> dict:
+        return {"id": rid, "type": "FIXED", "commits": [C83_R], "tests": [next(ti)],
+                "ruling": ruling, "sel": sel}
+
+    a: list[dict] = []
+    for i, rid in enumerate(env["a_ids"]):
+        if rid == "OA-SYNTH":
+            a.append({"id": rid, "type": "CLOSED", "commits": ["f925311a6a", "e904ffacef"],
+                      "tests": [], "ruling": "-", "sel": "-"})
+        elif rid == "OA-SUITE":
+            a.append(fixed(rid, "R83-T01", _unq(rul["R83-T01"]["sel"][0])))
+        elif rid == "SHARD3-RESHARD":
+            a.append({"id": rid, "type": "ACCEPTED", "commits": [C83_ACC], "tests": [],
+                      "ruling": "R80-39", "sel": _unq(rul["R80-39"]["sel"][0])})
+        elif i % 2 == 0:
+            k = acc80[(i // 2) % len(acc80)]
+            a.append({"id": rid, "type": "ACCEPTED", "commits": [C83_ACC], "tests": [],
+                      "ruling": k, "sel": _unq(rul[k]["sel"][0])})
+        else:
+            a.append(fixed(rid))
+    b: list[dict] = []
+    for rid in env["b_ids"]:
+        if rid in tally:
+            kind, trul, _ = tally[rid]
+            sel = _unq(rul[trul]["sel"][0])
+            if kind == "FIXITEM":
+                b.append(fixed(rid, trul, sel))
+            else:
+                b.append({"id": rid, "type": "ACCEPTED", "commits": [C83_ACC], "tests": [],
+                          "ruling": trul, "sel": sel})
+        else:
+            b.append(fixed(rid))
+    return {"A": a, "B": b}, param
+
+
+def subids(text: str, env: dict) -> list[str]:
+    return sorted({s for s, _, _ in check_table(text, env)[2]})
+
+
+def self_test() -> int:
+    env0 = load_env()
+    env0["gov"] = lambda: False
+    secs0, param = build_clean(env0)
+    fails = 0
+    ran = 0
+    fired: set[str] = set()
+
+    def case(name: str, got: list[str], want: list[str]) -> None:
+        nonlocal fails, ran
+        ran += 1
+        fired.update(got)
+        if got == want:
+            print("ok " + name)
+        else:
+            fails += 1
+            print(f"FAIL {name}: got {got} want {want}")
+
+    def plant(name: str, sub: str, mut=None, emut=None, text=None) -> None:
+        secs, env = copy.deepcopy(secs0), copy.deepcopy(env0)
+        if mut:
+            mut(secs, env)
+        if emut:
+            emut(env)
+        case(name, subids(text(secs) if text else render(secs), env), [sub])
+
+    case("clean control", subids(render(secs0), env0), [])
+    first = lambda s, ty: next(r for r in s["A"]
+                               if r["type"] == ty and r["ruling"].startswith("R80"))
+    plant("a_ids missing", "END.a_ids", lambda s, e: s["A"].pop(0))
+    plant("a_ids extra", "END.a_ids", lambda s, e: s["A"].append(dict(s["A"][0], id="ZZ-EXTRA")))
+    plant("b_ids", "END.b_ids", lambda s, e: s["B"].pop(0))
+    plant("duplicate", "END.duplicate", lambda s, e: s["A"].append(dict(s["A"][0])))
+    plant("type_unknown", "END.type_unknown", lambda s, e: s["A"][0].update(type="MAYBE"))
+    fx = lambda s: next(r for r in s["A"] if r["type"] == "FIXED" and r["ruling"] == "-")
+    plant("commit_unresolved", "END.commit_unresolved",
+          lambda s, e: fx(s).update(commits=["deadbeef00"]))
+    plant("test_missing", "END.test_missing", lambda s, e: fx(s).update(
+        tests=["tests/test_demo5_labels.py::test_no_such_test_zzz"]))
+
+    def node_mut(how: str):
+        def f(s, e):
+            t = fx(s)["tests"][0]
+            if how == "absent":
+                del e["nodes"][t]
+            else:
+                e["nodes"][t] = how
+        return f
+
+    for how in ("FAILED", "SKIPPED", "absent"):
+        secs, env = copy.deepcopy(secs0), copy.deepcopy(env0)
+        node_mut(how)(secs, env)
+        case("test_not_passed " + how, subids(render(secs), env), ["END.test_not_passed"])
+    secs, env = copy.deepcopy(secs0), copy.deepcopy(env0)
+    if param:
+        fx(secs)["tests"] = [param]
+        hit = passed_nodes(param, env["nodes"])[-1]
+        env["nodes"][hit] = "FAILED"
+        case("test_not_passed parametrised", subids(render(secs), env), ["END.test_not_passed"])
+    plant("accept_no_ruling", "END.accept_no_ruling",
+          lambda s, e: first(s, "ACCEPTED").update(ruling="-", sel="-"))
+
+    def alter(s, e):
+        r = first(s, "ACCEPTED")
+        r["sel"] = r["sel"][:-1] + "]"
+    plant("selection_not_verbatim", "END.selection_not_verbatim", alter)
+
+    def norelay(s, e):
+        e["rul"][first(s, "ACCEPTED")["ruling"]]["relays"] = []
+    plant("relay_missing", "END.relay_missing", norelay)
+
+    def banned(s, e):
+        r = first(s, "ACCEPTED")
+        r["sel"] = "Accept (inferred)"
+        e["rul"][r["ruling"]]["sel"] = ['"Accept (inferred)"']
+        e["rul"][r["ruling"]]["scan"] = "Accept (inferred)"
+    plant("banned_word", "END.banned_word", banned)
+
+    def r80_fixed(s, e):
+        r = first(s, "ACCEPTED")
+        r.update(type="FIXED", commits=[C83_R], tests=[fx(s)["tests"][0]])
+    plant("type_disagrees R80 Accept typed FIXED", "END.type_disagrees", r80_fixed)
+
+    def r83_acc(s, e):
+        r = next(x for x in s["B"] if x["type"] == "FIXED" and x["ruling"].startswith("R83-"))
+        r.update(type="ACCEPTED", tests=[])
+    plant("type_disagrees R83 FIX typed ACCEPTED", "END.type_disagrees", r83_acc)
+
+    def t_row(s, e):
+        next(x for x in s["A"] if x["id"] == "OA-SUITE").update(type="ACCEPTED", tests=[])
+    plant("type_disagrees R83-T row", "END.type_disagrees", t_row)
+    plant("closed_wrong", "END.closed_wrong", lambda s, e: s["A"][0].update(
+        type="CLOSED", commits=[C83_R], tests=[], ruling="-", sel="-"))
+    plant("format", "END.format", None, None,
+          lambda s: render(s).replace(" | - |\n", " | - | extra |\n", 1))
+    plant("gov_changed", "END.gov_changed", None, lambda e: e.update(gov=lambda: True))
+    for sub in SUBIDS:
+        if sub not in fired:
+            fails += 1
+            ran += 1
+            print("FAIL no case fires " + sub)
+    outside = "C:/Windows/System32/notepad.exe"
+    ok = True
+    for argv in (["--self-test"], ["--rehearse"], ["--check", "x"]):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(argv, exe=outside)
+        ok = ok and rc == 2 and buf.getvalue().startswith("REFUSED interpreter")
+    ran += 1
+    if ok:
+        print("ok interpreter refusal in every mode")
+    else:
+        fails += 1
+        print("FAIL interpreter refusal in every mode")
+    print(f"SELF-TEST {ran - fails}/{ran}")
+    return 0 if fails == 0 else 1
+
+
+def rehearse() -> int:
+    env0 = load_env()
+    env0["gov"] = lambda: False
+    secs0, _ = build_clean(env0)
+    out = []
+    probs = check_table(render(secs0), env0)[2]
+    out.append(("G", len(probs) == 0, f"REHEARSE G PROBLEMS {len(probs)}"))
+    secs, env = copy.deepcopy(secs0), copy.deepcopy(env0)
+    row = [r for r in secs["B"] if r["type"] == "FIXED"][-1]
+    env["nodes"][passed_nodes(row["tests"][0], env["nodes"])[0]] = "FAILED"
+    probs = check_table(render(secs), env)[2]
+    sub = sorted({p[0] for p in probs})
+    out.append(("F", len(probs) == 1 and sub == ["END.test_not_passed"],
+                f"REHEARSE F PROBLEMS {len(probs)} " + " ".join(sub)))
+    secs, env = copy.deepcopy(secs0), copy.deepcopy(env0)
+    row = next(r for r in secs["A"] if r["type"] == "ACCEPTED" and r["sel"].endswith(")"))
+    row["sel"] = row["sel"][:-1] + "]"
+    probs = check_table(render(secs), env)[2]
+    sub = sorted({p[0] for p in probs})
+    out.append(("S", len(probs) == 1 and sub == ["END.selection_not_verbatim"],
+                f"REHEARSE S PROBLEMS {len(probs)} " + " ".join(sub)))
+    for _, _, line in out:
+        print(line)
+    good = [o[0] for o in out if o[1]]
+    if good == ["G", "F", "S"]:
+        print("REHEARSE_OK")
+        return 0
+    return 1
+
+
+USAGE = "usage: --check <table.md> | --self-test | --rehearse"
+
+
+def main(argv: list[str], exe: str | None = None) -> int:
+    refusal = interpreter_refusal(exe if exe is not None else sys.executable)
+    if refusal:
+        print(refusal)
+        return 2
+    if argv == ["--self-test"]:
+        return self_test()
+    if argv == ["--rehearse"]:
+        return rehearse()
+    if len(argv) == 2 and argv[0] == "--check":
+        return run_check(argv[1])
+    print(USAGE)
+    return 2
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main(sys.argv[1:]))

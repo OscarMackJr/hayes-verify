@@ -3792,7 +3792,7 @@ CLOSED with its commit. The milestone is then closed by hand, following the prec
      - every named test exists;
      - every ACCEPTED row's selection appears verbatim in the sitting record.
   3. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs in the milestone.
-**Plans**: 10 plans (round 1: 83-01..02, executed; round 2: 83-03..10, planned 2026-12-10, D83-10)
+**Plans**: 11 plans (round 1: 83-01..02, executed; round 2: 83-03..10, planned 2026-12-10, D83-10; gap: 83-11, planned 2026-12-11, R83-V01..V03)
 
 Plans:
 - [x] 83-01-PLAN.md -- measure the 33 post-research items at HEAD (CR81-WR/IN, CR82-WR/IN, K-1/K-2, CR82G-WR-01/IN-01..05, A3, OBS82-V-01, CHECKER-W-1); sitting packet with the frozen 37-id § B list and the read-only 83-SITTING-CHECK.py.txt (self-test + answered-form rehearsal), committed alone (D83-01, D83-02, D83-06, D83-07)
@@ -3805,6 +3805,7 @@ Plans:
 - [ ] 83-08-PLAN.md -- end-suite node record and classification (FINDINGS 0, named nodes PASSED), committed; row derivation checked against a pre-registered table
 - [ ] 83-09-PLAN.md -- orchestrator-only blocking row-type sitting for OA-SUITE and SHARD3-RESHARD; record committed alone
 - [ ] 83-10-PLAN.md -- v7.1-END-DISPOSITION-CHECK.py.txt (self-test, rehearsal) committed alone; v7.1-DISPOSITION.md written by code, ROWS 65 / EXTRA 37 / PROBLEMS 0 (CLEND-02, D83-06..08)
+- [ ] 83-11-PLAN.md -- gap closure: ENDCHK hardened for CR83-CR-01/CR-02/WR-02/WR-05, each RED first against C83-X (R83-V01..V03); committed table re-checked PROBLEMS 0; review re-run to 83-REVIEW-2.md
 
 ## Progress
 

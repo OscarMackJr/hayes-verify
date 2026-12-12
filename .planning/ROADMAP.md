@@ -19,6 +19,7 @@
 - ✅ **v6.7 — RiskMVP One Live Run** — Phases 70–74 (shipped 2026-12-06)
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
 - ✅ **v7.1 — Post-Demo Cleanup** — Phases 79–83 (shipped 2026-12-12)
+- 🚧 **v7.2 — Carried-Debt Cleanup** — Phases 84–86 (in progress, opened 2026-12-12)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -610,6 +611,37 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 83: End Suite & Disposition Closure** - The full suite runs again and is compared node for node with the
   baseline, with no unregistered red. A 65-row disposition table maps each row to its fix and test, its ruling, or its
   closing commit (CLEND-01, CLEND-02)
+
+### 🚧 v7.2 — Carried-Debt Cleanup (Phases 84–86, opened 2026-12-12)
+
+**Milestone Goal:** Dispose of every item that the v7.1 archive carries: 32 in-scope items. Each item is fixed with a
+named test or check, or accepted by a recorded developer ruling. One governed suite at the end shows no unregistered
+red (Q3, Q5, Q6). The work is fixture-only.
+
+- Record-only debt (AUD71-1..4) is retired by one ruling record that states each item's measured extent. No cited
+  file is edited. A forward recurrence check exists before the first SUMMARY of a phase >= 84 is committed (Q4).
+- Every item the research proposes as ACCEPT-BY-RULING goes to the developer at a blocking
+  `checkpoint:human-verify`. Each is asked through the orchestrator's own `AskUserQuestion`, recorded verbatim and
+  never auto-approved. A declined item becomes a FIX in a later phase (Q6, Q8).
+- CHECK83, ENDCHK and every v7.1 record stay byte-frozen. Their findings are fixed in v7.2 successors (research
+  § 4.1).
+- The suite runs once, at the end. The v7.1 end suite is the baseline, AUD71-5 is fixed first, and the Re-sharding
+  rule applies to shard-3 (Q5).
+- CLAUDE.md § Scope governs in full: no run, fetch, network access, push, merge, dispatch, activation or evidence
+  promotion. The 14 audit-open items stay out (Q3).
+
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7.2-MILESTONE-START-RULINGS.md`
+(Q1, Q3-Q8); triage at `.planning/research/v7.2/RESEARCH.md` (agent-written, not binding).
+
+- [ ] **Phase 84: Records, Recurrence Check & Disposition Sitting** - The forward recurrence check lands first. One
+  record retires AUD71-1..4 with measured extents. The developer rules every proposed acceptance at a blocking
+  checkpoint, and each declined item is routed to a later phase as a FIX (CDREC-01, CDREC-02, CDDISP-01, CDDISP-02)
+- [ ] **Phase 85: Suite Precheck & Code Fixes** - The dangling-link test defect is fixed, and the precheck scripts
+  become durable. The demo5 read model and the real-render driver refuse malformed input with a code, each fix RED
+  first (CDFIX-01, CDFIX-02, CDFIX-03)
+- [ ] **Phase 86: End Suite & Disposition Closure** - Successor checkers fix the CHECK83 and ENDCHK findings before
+  the freeze. The governed suite runs once with no unregistered red and shard-3 handled under the Re-sharding rule. A
+  32-row disposition table maps each item to its fix or its ruling (CDEND-01, CDEND-02, CDEND-03)
 
 ## Phase Details
 
@@ -3807,6 +3839,75 @@ Plans:
 - [x] 83-10-PLAN.md -- v7.1-END-DISPOSITION-CHECK.py.txt (self-test, rehearsal) committed alone; v7.1-DISPOSITION.md written by code, ROWS 65 / EXTRA 37 / PROBLEMS 0 (CLEND-02, D83-06..08)
 - [x] 83-11-PLAN.md -- gap closure: ENDCHK hardened for CR83-CR-01/CR-02/WR-02/WR-05, each RED first against C83-X (R83-V01..V03); committed table re-checked PROBLEMS 0; review re-run to 83-REVIEW-2.md
 
+### Phase 84: Records, Recurrence Check & Disposition Sitting
+**Goal**: Before the first SUMMARY of a v7.2 phase is committed, a forward recurrence check enforces three rules:
+- SUMMARY `requirements-completed`;
+- the Nyquist VALIDATION state of passed phases;
+- real `verified:`/`reviewed:` instants.
+
+It applies from phase 84 on, under a literal floor. One record retires AUD71-1..4 with each extent re-measured by a
+committed read-only check, and no cited file is edited. At a blocking `checkpoint:human-verify`, the developer rules
+on each of the 15 items the research proposes as ACCEPT-BY-RULING: AUD71-1..4, AUD71-7a..g, V79-W1, V79-W2,
+CR83-IN-03 and CR83G-IN-02. Each is asked through the orchestrator's own `AskUserQuestion` and never auto-approved
+(Q4, Q6, Q8).
+**Depends on**: Nothing (first phase of v7.2)
+**Requirements**: CDREC-01, CDREC-02, CDDISP-01, CDDISP-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The recurrence test file passes, `FIRST_CHECKED_PHASE == 84` is asserted literally, and each rule's in-memory
+     load-bearing leg goes red when its rule is disarmed. The commit adding the file precedes the first `84-*-SUMMARY.md`
+     commit (`git log` order). The file is assigned to a shard, and `tests/test_suite_shard_partition.py` passes
+     (CDREC-01).
+  2. The record-debt check, run as `./.venv/Scripts/python.exe -B`, prints figures equal to the record's and
+     `PROBLEMS 0`. No v7.1 SUMMARY, VALIDATION, VERIFICATION or REVIEW file differs from 7a31b0fd21 (CDREC-02).
+  3. The sitting record holds, for each of the 15 items, the question, the options in order, the verbatim selection
+     and the relay path. Its check prints `UNRULED 0` and `PROBLEMS 0`. No selection is agent-authored, and a
+     partial ruling closes only what it names (CDDISP-01).
+  4. Every declined item names the phase where it becomes a FIX: Phase 85 for code or tests, Phase 86 for a checker
+     (CDDISP-02).
+**Plans**: TBD
+
+### Phase 85: Suite Precheck & Code Fixes
+**Goal**: The AUD71-5 test no longer leaves dangling links under the basetemp. The dangling-link walk and the shard
+precheck become committed scripts under `scripts/`. The demo5 read model refuses a missing terminal or row key and
+deep nesting in the consumption record with a coded refusal (AUD71-6, CR83-IN-01). The real-render driver fails
+closed with a tested exit code on resolve, listing, input-build and manifest-parse errors (CR83-IN-02). Each fix is
+RED first. Any item declined at the Phase 84 sitting and routed here is fixed the same way.
+**Depends on**: Phase 84 (the sitting fixes the item set; the recurrence check judges this phase's SUMMARYs)
+**Requirements**: CDFIX-01, CDFIX-02, CDFIX-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A named test fails if the AUD71-5 test leaves a dangling link, and it was shown red before the fix. The verify
+     set includes `tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record`. After
+     the run, the committed walk prints `DANGLING 0` (CDFIX-01).
+  2. One named plant per read-model key and for deep nesting yields a coded refusal, each shown red before the fix.
+     `tests/test_demo5_purity.py` passes (CDFIX-02).
+  3. Each driver failure leg in `tests/test_demo5_real_render_driver.py` asserts its exit code over a fixture store,
+     each shown red before the fix (CDFIX-03).
+  4. No new or renamed `run_service_*` module, no `CLAUDE.md` or `.gitignore` edit, and every new test file is
+     assigned to a shard.
+**Plans**: TBD
+
+### Phase 86: End Suite & Disposition Closure
+**Goal**: Before the freeze, two successors are built RED first:
+- **A pre-registration checker** that succeeds CHECK83. It fixes CR83-CR-03/04, WR-01/03/04 and IN-05, and adds the
+  pass-2 registration form.
+- **A disposition checker** that succeeds ENDCHK. It fixes CR83-IN-04, CR83G-WR-01..03 and CR83G-IN-01.
+
+The governed six-shard suite then runs once at a frozen commit, in the background, by the orchestrator. The 11 v7.1
+reds are pre-registered with their reasons. If shard-3 exceeds 3600 s, the Re-sharding rule applies, with
+`measure-record` and a pass 2 (Q5). A disposition table accounts for all 32 in-scope items.
+**Depends on**: Phase 85 (no freeze before the last fix)
+**Requirements**: CDEND-01, CDEND-02, CDEND-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The successor pre-registration checker's `--self-test` passes in full, with one named plant per CR83 finding
+     and for the pass-2 form. CHECK83 is byte-identical to 7a31b0fd21 (CDEND-01).
+  2. The successor checker prints `FINDINGS 0` over the committed node record. The three real-render store legs and
+     every FIXED item's named test are PASSED, not skipped. `tests/suite_shards.json` carries measured seconds, with
+     no shard at or over 3600 s after the rule is applied (CDEND-02).
+  3. The disposition checker's `--self-test` passes in full and its `--check` prints `ROWS 32` and `PROBLEMS 0`.
+     ENDCHK is byte-identical to 7a31b0fd21 (CDEND-03).
+  4. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -3900,6 +4001,9 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 81. demo5 Contract Hardening | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 82. Driver & Run-Service Test Hardening | v7.1 | 4/4 | Complete | 2026-12-10 |
 | 83. End Suite & Disposition Closure | v7.1 | 11/11 | Complete | 2026-12-11 |
+| 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 0/TBD | Not started | - |
+| 85. Suite Precheck & Code Fixes | v7.2 | 0/TBD | Not started | - |
+| 86. End Suite & Disposition Closure | v7.2 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

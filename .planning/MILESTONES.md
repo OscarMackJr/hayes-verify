@@ -1,5 +1,63 @@
 # Milestones
 
+## v7.1 Post-Demo Cleanup (Shipped: 2026-12-12)
+
+**Phases completed:** 5 phases (79, 80, 81, 82, 83), 24 plans
+**Requirements:** 16/16 ticked (CLBASE-01, CLBASE-02, CLREC-01, CLDISP-01, CLDISP-02, CLD5-01, CLD5-02, CLD5-03, CLD5-04, CLGOV-01, CLDRV-01, CLDRV-02, CLRS-01, CLRS-03, CLEND-01, CLEND-02)
+**Timeline:** 2026-12-08 → 2026-12-12, 128 commits from `v7.0` to 1dea39ab3a (the close commit not counted; the first two, f925311a6a and e904ffacef of 2026-12-08, are the Q11 corrections after the v7.0 tag, and the first v7.1 commit is 9f10c402d5 of 2026-12-09); close commit: see tag v7.1 (local, annotated, not pushed)
+**Audit:** one round, `v7.1-MILESTONE-AUDIT.md` (audited at 39a68ee235, committed at 4f89b73e8c) — status `tech_debt`, no gaps; phases 5/5 passed (79 4/4, 80 3/3, 81 18/18, 82 7/7, 83 3/3); requirements 16/16 `[x]` and Complete, 16/16 SATISFIED in a passed VERIFICATION (strict 3-source matrix 7/16 satisfied, 9/16 partial on SUMMARY metadata only, META-71); integration 10/10; flows 2/2; Nyquist partial; seven items needing a ruling (AUD71-1..7), ruled C5-C11 (eb9914fa33)
+
+**Delivered:** every item the v7.0 archive carried, 65 in-scope rows, disposed of: fixed with a named test or check,
+or accepted by a recorded developer ruling, with no unregistered red in either full suite. Fixtures and records only.
+Phase 79 pre-registered the expected reds and ran the six-shard baseline at FROZEN1 4d73c2a404 before any source or
+test edit: 15 FAILED, 11 pre-registered and 4 findings held for the sitting (R79-03); the three real-render store legs
+PASSED; largest shard 3584.91 s, so no reshard. Phase 80 retired the Q4 record-only debt in one record with measured
+extents (`v7.1-RECORD-DEBT-RULINGS.md`, 1ef10626b7) and held the blocking sitting, 40 questions asked through the
+orchestrator's own `AskUserQuestion` (R80-01..R80-40, 1f7073b217): 0 of the 32 proposed acceptances declined, the 4
+baseline findings routed to Phase 82 as CLRS-03. Phase 81 hardened the demo5 read model, labels, report, schema and
+citations with a code for each refusal, the real render's pinned bytes unchanged. Phase 82 made the real-render driver
+fail closed with exit codes tested over fixture stores (new `tests/test_demo5_real_render_driver.py`), closed the CR72
+run-service and governance-test gaps and the four stale pins, and closed CR82-CR-01/02 in gap plan 82-04 (R82-E1).
+Phase 83 put the 33 post-research items to a second sitting (R83-01..R83-33, 01cb9789e8), fixed the ruled ones, ran
+the end suite at FROZEN1 aa49d2aa72 (pass 1: 10050 nodes, 11 FAILED, all pre-registered, CLASS83 `FINDINGS 0`), and
+wrote the disposition table by code (`v7.1-DISPOSITION.md`, 3cffbdfa5c): section A 31 FIXED / 33 ACCEPTED / 1 CLOSED,
+section B 14 FIXED / 23 ACCEPTED, with the END check hardened by gap plan 83-11 (7257e33bc0) printing `ROWS 65`,
+`EXTRA 37`, `PROBLEMS 0`. Source changes: demo5_labels, demo5_read_model, demo5_report, run_service_entry (`_fold`
+only) and `scripts/demo5_real_render.py`; no module added or renamed. No run, fetch, network access, push, merge,
+dispatch, activation or promotion.
+
+**Rulings:** start Q1-Q8 (9f10c402d5); requirements and roadmap approved as agent picks under Q8 (CLRS-03 added by
+the Phase 80 routing, 4d68946cdd); phase rulings in each phase's records, among them R79-01/01a/02/03, R80-P1/P2, the
+sitting R80-01..R80-40, R81-P1..P3, R81-E1/E2, R82-P1..P4, R82-E1..E4, the sitting R83-01..R83-33, R83-F01,
+R83-E01..E04, R83-T01/T02 and R83-V01..V05. Close rulings (39a68ee235): C1 `close 7.1 by hand`; C2 "Audit first
+(Recommended)"; C3 "Local annotated v7.1 tag (Recommended)"; C4 "Note in rulings only (Recommended)". Audit rulings
+(eb9914fa33): C5 AUD71-1 and C6 AUD71-2 "Carry as known gap (Recommended)"; C7 AUD71-3 "Record defect only
+(Recommended)"; C8 AUD71-4 "Disclose as errata (Recommended)"; C9 AUD71-5 and C10 AUD71-6 "Carry to next milestone
+(Recommended)"; C11 AUD71-7 "Disclose, carry (Recommended)". C12 instruction `finish the close, and mark v7.1 shipped in ROADMAP` (1dea39ab3a).
+
+**Known gaps at close** (to the next milestone; none is open): AUD71-1 META-71, the 7 SUMMARYs of 81 and 82 with no
+requirements key (C5); AUD71-2 Nyquist, 79 and 80 with no VALIDATION.md and 83 still draft (C6); AUD71-3, placeholder
+or inconsistent `verified:`/`reviewed:` instants, recorded only (C7); AUD71-4, three errata with the VERIFICATION files
+byte-identical: 83-VERIFICATION.md:16 wrongly lists c63cfc99df, a docs(74-02) commit; 83-VERIFICATION.md:15's PRE tags
+are 10 R66-C and 1 R71-E1, not all R66-C; 79-VERIFICATION.md:95 has 39 threat rows / 38 mitigate, not 38 / 37 (C8);
+AUD71-5, the `.pytest-temp` dangling links planted by `tests/test_v67_consumption_record.py`, which block the next
+shard precheck (C9); AUD71-6, read-model shape residue beyond CLD5-01's plants (C10); AUD71-7, process debt including
+W-80-V1, the unplanted check legs, the 81-02 and 83-03 dispatch-rule breaches, and the two Phase 80 enforcements held
+only in uncommitted scratch scripts, named as not durable (C11). Carried by the Phase 83 review rulings:
+CR83-CR-03/04 and CR83-WR-01/03/04 (R83-V01), CR83-IN-01..05 (R83-V05), CR83G-WR-01..03 and CR83G-IN-01..02 (R83-V04).
+Accepted by ruling in the disposition table: section A's 33 (R80-01..R80-32 "Accept (Recommended)"; SHARD3-RESHARD
+R80-39 "Close (Recommended)", typed by R83-T02) and section B's 23 (R83-04..12, 18..22, 24, 26..33 "Accept
+(Recommended)"), plus the IN-07 sub-points (R80-37/38). Shard-3 ran 3897.89 s in the end suite; R83-E04 reverted the
+re-shard with no manifest write-back, so the manifest still records 3584.91 s and the next governed run should expect
+shard-3 over 3600 s, with the Re-sharding rule applying as written. Also as the audit records them: pass 2 not counted
+(R83-E04); the 11 pre-registered reds still red (R66-C01..06, R66-C09..12, R71-E1); no SUMMARY recurrence check
+(D80-09); V79-W1/W2 disclosed (D80-05); the synthetic-evidence question for 14 of 21 v6.7 controls (DEMO-8). Every
+other v7.0 and earlier carry named in the v7.0 archive was disposed in v7.1 (fixed, accepted by R80-01..R80-32 or R80-39, or
+closed by f925311a6a and e904ffacef). The 14 audit-open items, none from v7.1, are listed in `v7.1-CLOSE-RULINGS.md`
+only (C4). The full list is in the archive.
+
+**Archive:** `milestones/v7.1-ROADMAP.md`, `milestones/v7.1-REQUIREMENTS.md`; close and audit rulings `v7.1-CLOSE-RULINGS.md`; audit `v7.1-MILESTONE-AUDIT.md`; disposition table `v7.1-DISPOSITION.md`; record-debt record `v7.1-RECORD-DEBT-RULINGS.md`. Next milestone: none open.
+
 ## v7.0 DEMO-5 Report Contract (Shipped: 2026-12-08)
 
 **Phases completed:** 4 phases (75, 76, 77, 78), 21 plans

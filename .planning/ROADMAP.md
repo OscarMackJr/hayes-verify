@@ -18,7 +18,7 @@
 - ✅ **v6.6 — EMS 2.0.3 Live Demo Readiness** — Phases 65–69 (shipped 2026-12-04)
 - ✅ **v6.7 — RiskMVP One Live Run** — Phases 70–74 (shipped 2026-12-06)
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
-- 🚧 **v7.1 — Post-Demo Cleanup** — Phases 79–83 (in progress)
+- ✅ **v7.1 — Post-Demo Cleanup** — Phases 79–83 (shipped 2026-12-12)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -573,7 +573,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 78: The One Real Render** - The v6.7 store and retained set are rendered once, read-only, outside the
   repository. A written record cites the render's and the inputs' sha256 (D5REAL-01)
 
-### 🚧 v7.1 — Post-Demo Cleanup (Phases 79–83, in progress)
+### ✅ v7.1 — Post-Demo Cleanup (Phases 79–83, shipped 2026-12-12)
 
 **Milestone Goal:** Dispose of every item that the v7.0 archive carries: 65 in-scope rows. Each is fixed with a named
 test or check, or accepted by a recorded developer ruling. A full-suite baseline taken before the first source edit,

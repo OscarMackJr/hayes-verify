@@ -19,9 +19,13 @@ tree is never judged, so an uncommitted record is not judged.
 
 84-05 (R84-E1; CR-02..05): R-VAL and the passed-phase scan judge a normalised status (no `#`
 comment, quotes or case); R-VAL also refuses an empty value, draft, or a value that is not a bare
-word. R-INST (a) judges midnight on the parsed instant in any zone or precision, and reports a
+word. R-INST (a) judges midnight on the parsed instant, in its own offset or in UTC, and reports a
 secondary REVIEW/VERIFICATION file with no verified:/reviewed: line unless its path is in
 INST_NO_KEY_ALLOWED. The floor test counts VERIFICATION statuses independently.
+
+84-06 (R84-E2; CR84G-CR-01, CR84G-WR-01): D84-04 clause (a) names a UTC instant, so is_midnight
+also judges the value after conversion to UTC (2026-12-09T19:00:00-05:00 is a placeholder). The
+floor test counts passed VERIFICATIONs through coarse_verification, not a body substring.
 
 Each rule is shown load-bearing in memory over real values at the v7.1 close commit PINNED: the
 rule fires there with floor 79 and its problems disappear when only that rule is dropped from the
@@ -39,7 +43,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Final
@@ -203,11 +207,14 @@ def parse_instant(value: str) -> float | None:
 
 
 def is_midnight(value: str) -> bool:
-    """True for a midnight instant in any zone or precision, judged on the parsed value."""
+    """True when the parsed instant reads midnight in its own offset or in UTC, any precision."""
     if not INSTANT.match(value):
         return False
     moment = datetime.fromisoformat(value)
-    return (moment.hour, moment.minute, moment.second, moment.microsecond) == (0, 0, 0, 0)
+    return any(
+        (m.hour, m.minute, m.second, m.microsecond) == (0, 0, 0, 0)
+        for m in (moment, moment.astimezone(UTC))
+    )
 
 
 def normalised_status(value: str) -> str:
@@ -774,6 +781,7 @@ def test_r_inst_is_load_bearing(clause: str, rules: tuple[tuple[str, Rule], ...]
             ("inst-midnight-ms-Z", review, review_as("2026-12-10T00:00:00.000Z")),
             ("inst-midnight-minus-zero", review, review_as("2026-12-10T00:00:00-00:00")),
             ("inst-midnight-tenths-Z", review, review_as("2026-12-10T00:00:00.0Z")),
+            ("inst-midnight-utc-in-offset", review, review_as("2026-12-09T19:00:00-05:00")),
         )
         missed: list[str] = []
         for label, path, overlay in inst_plants:

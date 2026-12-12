@@ -19,7 +19,8 @@ The v7.1 requirements are archived at `.planning/milestones/v7.1-REQUIREMENTS.md
 
 **Done rule (Q6).** v7.2 is done when each of the 32 in-scope items is disposed of: fixed with a named test or check,
 or accepted by a recorded developer ruling. The end suite must also show no unregistered red. An agent may propose
-an acceptance but cannot record one.
+an acceptance but cannot record one. The 18 Phase 84 review findings carried to Phase 85 (CDFIX-04) are added to
+the in-scope set on 2026-12-12 (D85-03/D85-04): 32 + 18 = 50.
 
 **Ids.** v7.2 ids carry a `CD` prefix (`CDREC`, `CDDISP`, `CDFIX`, `CDEND`). On 2026-12-12,
 `git grep --untracked -nE '(^|[^A-Za-z0-9-])CD[A-Z0-9]*-[0-9]'` printed nothing.
@@ -101,6 +102,10 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 - [ ] **CDFIX-03** (CR83-IN-02): `scripts/demo5_real_render.py`'s `main` fails closed with a tested exit code on
   `resolve()`, listing, `build_inputs` and manifest-parse errors. Enforced by legs in
   `tests/test_demo5_real_render_driver.py` over fixture stores, each RED first.
+- [ ] **CDFIX-04** (added 2026-12-12, D85-03; R84-E1/E2/E3): the 18 Phase 84 review findings carried to Phase 85
+  are fixed: 84-REVIEW.md WR-01..07 and IN-01..05, CR84G-IN-01 (84-REVIEW-GAPS.md), and CR84G2-WR-01..03 and CR84G2-IN-01..02 (84-REVIEW-GAPS-2.md). Enforced by one named in-memory plant per finding, each RED
+  first; checker findings (DEBT72, SIT84) by a `--self-test` plant in that checker, with `--check-record` over the
+  unchanged ruled records still `PROBLEMS 0` (D85-02).
 
 ### CDEND — End suite and disposition closure (Phase 86)
 
@@ -122,7 +127,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   `FINDINGS 0` over the committed node record. The three real-render legs must be PASSED, not skipped. Every FIXED
   item's named test must be PASSED.
 - [ ] **CDEND-03**: a v7.2 disposition table, *(proposed)* `.planning/v7.2-DISPOSITION.md`, has one row per in-scope
-  item (32) plus any item added during v7.2, each FIXED with its test or check, or ACCEPTED with its ruling. A
+  item (32) plus any item added during v7.2 (the 18 CDFIX-04 findings: 50 rows, D85-04), each FIXED with its test or check, or ACCEPTED with its ruling. A
   successor of ENDCHK, *(proposed)* `v7.2-END-DISPOSITION-CHECK.py.txt`, checks it, built RED first and fixing:
   - CR83-IN-04 (repeated ruling headings);
   - CR83G-WR-01 (an empty selection is refused);
@@ -130,7 +135,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   - CR83G-WR-03 (a self-test that tells the reads apart);
   - CR83G-IN-01 (an isolated plant per `closed_evidence` clause).
 
-  Enforced by `--self-test` in full and `--check` printing `ROWS 32` and `PROBLEMS 0`.
+  Enforced by `--self-test` in full and `--check` printing `ROWS 50` and `PROBLEMS 0`.
 
 ## Out of Scope
 
@@ -154,6 +159,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 | CDFIX-01 | Phase 85 | Pending |
 | CDFIX-02 | Phase 85 | Pending |
 | CDFIX-03 | Phase 85 | Pending |
+| CDFIX-04 | Phase 85 | Pending |
 | CDEND-01 | Phase 86 | Pending |
 | CDEND-02 | Phase 86 | Pending |
 | CDEND-03 | Phase 86 | Pending |
@@ -165,3 +171,4 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   and CR83G-IN-01 (CDEND-03).
 
 That is 1 + 4 + 12 = 17. The 15 proposed ACCEPT items are asked at Phase 84 (CDDISP-01): 17 + 15 = 32.
+Added 2026-12-12 (D85-03/D85-04): the 18 CDFIX-04 findings, Phase 85, FIX. 32 + 18 = 50.

@@ -638,7 +638,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
   checkpoint, and each declined item is routed to a later phase as a FIX (CDREC-01, CDREC-02, CDDISP-01, CDDISP-02)
 - [ ] **Phase 85: Suite Precheck & Code Fixes** - The dangling-link test defect is fixed, and the precheck scripts
   become durable. The demo5 read model and the real-render driver refuse malformed input with a code, each fix RED
-  first (CDFIX-01, CDFIX-02, CDFIX-03)
+  first; the 18 carried Phase 84 review findings are fixed (CDFIX-01, CDFIX-02, CDFIX-03, CDFIX-04)
 - [ ] **Phase 86: End Suite & Disposition Closure** - Successor checkers fix the CHECK83 and ENDCHK findings before
   the freeze. The governed suite runs once with no unregistered red and shard-3 handled under the Re-sharding rule. A
   32-row disposition table maps each item to its fix or its ruling (CDEND-01, CDEND-02, CDEND-03)
@@ -3892,7 +3892,7 @@ deep nesting in the consumption record with a coded refusal (AUD71-6, CR83-IN-01
 closed with a tested exit code on resolve, listing, input-build and manifest-parse errors (CR83-IN-02). Each fix is
 RED first. Any item declined at the Phase 84 sitting and routed here is fixed the same way.
 **Depends on**: Phase 84 (the sitting fixes the item set; the recurrence check judges this phase's SUMMARYs)
-**Requirements**: CDFIX-01, CDFIX-02, CDFIX-03
+**Requirements**: CDFIX-01, CDFIX-02, CDFIX-03, CDFIX-04
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
   1. A named test fails if the AUD71-5 test leaves a dangling link, and it was shown red before the fix. The verify
      set includes `tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record`. After
@@ -3903,6 +3903,9 @@ RED first. Any item declined at the Phase 84 sitting and routed here is fixed th
      each shown red before the fix (CDFIX-03).
   4. No new or renamed `run_service_*` module, no `CLAUDE.md` or `.gitignore` edit, and every new test file is
      assigned to a shard.
+  5. Each of the 18 carried Phase 84 review findings has a named in-memory plant shown red before its fix; DEBT72
+     and SIT84 `--check-record` over the unchanged ruled records still print `PROBLEMS 0` (CDFIX-04; added
+     2026-12-12, D85-03).
 **Plans**: TBD
 
 ### Phase 86: End Suite & Disposition Closure
@@ -3913,7 +3916,7 @@ RED first. Any item declined at the Phase 84 sitting and routed here is fixed th
 
 The governed six-shard suite then runs once at a frozen commit, in the background, by the orchestrator. The 11 v7.1
 reds are pre-registered with their reasons. If shard-3 exceeds 3600 s, the Re-sharding rule applies, with
-`measure-record` and a pass 2 (Q5). A disposition table accounts for all 32 in-scope items.
+`measure-record` and a pass 2 (Q5). A disposition table accounts for all 50 in-scope items (32, plus the 18 CDFIX-04 findings; D85-04).
 **Depends on**: Phase 85 (no freeze before the last fix)
 **Requirements**: CDEND-01, CDEND-02, CDEND-03
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
@@ -3922,7 +3925,7 @@ reds are pre-registered with their reasons. If shard-3 exceeds 3600 s, the Re-sh
   2. The successor checker prints `FINDINGS 0` over the committed node record. The three real-render store legs and
      every FIXED item's named test are PASSED, not skipped. `tests/suite_shards.json` carries measured seconds, with
      no shard at or over 3600 s after the rule is applied (CDEND-02).
-  3. The disposition checker's `--self-test` passes in full and its `--check` prints `ROWS 32` and `PROBLEMS 0`.
+  3. The disposition checker's `--self-test` passes in full and its `--check` prints `ROWS 50` and `PROBLEMS 0`.
      ENDCHK is byte-identical to 7a31b0fd21 (CDEND-03).
   4. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
 **Plans**: TBD

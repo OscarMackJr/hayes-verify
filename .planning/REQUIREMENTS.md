@@ -227,7 +227,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined driver
   - **CR78-IN-03**: `test_a_missing_module_file_is_shadowed`.
 
   [CR78-WR-01..04, CR78-IN-01, CR78-IN-03]
-- [ ] **CLDRV-02**: `tests/test_demo5_real_render.py` checks what it claims:
+- [x] **CLDRV-02**: `tests/test_demo5_real_render.py` checks what it claims:
   - **CR78-WR-05**: `test_the_inputs_are_unchanged_by_the_render` renders between a before-listing and an
     after-listing. This is a store leg, so it runs in the suite only (D78-10).
   - **CR78-IN-02**: `test_each_imported_detector_is_called`, a non-store leg.
@@ -257,7 +257,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
   `tests/test_run_service_entry_gates.py`, `tests/test_ems_v2_output_regen.py`,
   `tests/test_run_service_applicability_pin.py`, and the closing packets that read the file. [CR72-IN-01, CR72-IN-02,
   CR72-IN-07, CR72-IN-08, CR72-WR-03]
-- [ ] **CLRS-03**: the Phase 79 baseline findings ruled "Fix in Phase 82 (Recommended)" at the Phase 80 sitting
+- [x] **CLRS-03**: the Phase 79 baseline findings ruled "Fix in Phase 82 (Recommended)" at the Phase 80 sitting
   have their stale pins updated against the Phase 76 demo5 modules. Each named node passes in the Phase 83
   suite:
   - **R66-C07** (R80-33): `tests/test_demo1a_profile_boundaries.py::test_the_module_scope_figures_are_the_measured_set`.
@@ -269,7 +269,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 
 ### CLEND — End suite and disposition closure (Phase 83)
 
-- [ ] **CLEND-01**: after the last fix, the full governed six-shard suite runs again, in the background, at a frozen
+- [x] **CLEND-01**: after the last fix, the full governed six-shard suite runs again, in the background, at a frozen
   commit (Q5). It is compared node for node with the CLBASE-01 baseline. Every red must be one of:
   - pre-registered at CLBASE-01;
   - a baseline finding ruled at Phase 80;
@@ -278,7 +278,7 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
   No red may be unregistered (Q6). Enforced by the committed node record and the CLASS comparison output, which
   prints 0 unregistered findings. Each test named in CLD5, CLDRV and CLRS shows PASSED. This closes the second half
   of OA-SUITE. [Q5, Q6]
-- [ ] **CLEND-02**: a disposition table, for example `.planning/v7.1-DISPOSITION.md`, accounts for all 65 in-scope
+- [x] **CLEND-02**: a disposition table, for example `.planning/v7.1-DISPOSITION.md`, accounts for all 65 in-scope
   rows of RESEARCH.md § 3, plus any baseline finding. Each row gives one of:
   - FIXED, with its fixing commit and named test;
   - ACCEPTED, with its Phase 80 ruling commit and verbatim selection;
@@ -319,11 +319,11 @@ Rows the developer accepts at Phase 80 drop out of this section. Declined CR72 r
 | CLD5-04 | Phase 81 | Complete |
 | CLGOV-01 | Phase 81 | Complete |
 | CLDRV-01 | Phase 82 | Complete |
-| CLDRV-02 | Phase 82 | Pending (delivered in Phase 82; enforced by the Phase 83 suite) |
+| CLDRV-02 | Phase 82 | Complete (delivered in Phase 82; enforced by the Phase 83 end suite, 83-VERIFICATION.md passed 3/3, 4b6203e35f SC1) |
 | CLRS-01 | Phase 82 | Complete |
-| CLRS-03 | Phase 82 | Pending (delivered in Phase 82; each node must pass in the Phase 83 suite) |
-| CLEND-01 | Phase 83 | Pending |
-| CLEND-02 | Phase 83 | Pending |
+| CLRS-03 | Phase 82 | Complete (delivered in Phase 82; each node PASSED in the Phase 83 end suite, 83-VERIFICATION.md passed 3/3, 4b6203e35f SC1) |
+| CLEND-01 | Phase 83 | Complete |
+| CLEND-02 | Phase 83 | Complete |
 
 **Row coverage (65).** The 32 FIX rows:
 - Phase 79: OA-SUITE (first half), OA-D7810 and SHARD3-RESHARD, 3 rows. GI-07(a) is also measured here, but its row

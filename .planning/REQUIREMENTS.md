@@ -46,7 +46,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 
 ### CDREC — Record-only retirement and recurrence check (Phase 84)
 
-- [ ] **CDREC-01**: a forward recurrence check exists **before the first SUMMARY of any phase >= 84 is committed**
+- [x] **CDREC-01**: a forward recurrence check exists **before the first SUMMARY of any phase >= 84 is committed**
   (Q4, which supersedes D80-09). New file *(proposed)* `tests/test_planning_record_frontmatter.py`, reading HEAD
   blobs. Its rules:
   - **R-SUM:** each SUMMARY has a `requirements-completed: [...]` list, with ids that exist in REQUIREMENTS.md.
@@ -59,7 +59,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 
   The file is assigned to a shard by § A new test file between measurements, with the D5GOV-01 verify-set four.
   Enforced by the new file's tests, plus `tests/test_suite_shard_partition.py`.
-- [ ] **CDREC-02**: one record, *(proposed)* `.planning/v7.2-RECORD-DEBT-RULINGS.md`, states the measured extent of
+- [x] **CDREC-02**: one record, *(proposed)* `.planning/v7.2-RECORD-DEBT-RULINGS.md`, states the measured extent of
   AUD71-1 (META-71), AUD71-2 (Nyquist 79/80/83), AUD71-3 (instants) and AUD71-4 (the three errata). Each extent is
   re-measured at HEAD by a committed read-only check, *(proposed)* `v7.2-RECORD-DEBT-CHECK.py.txt`, with a self-test.
   Each item's acceptance is asked at the CDDISP-01 sitting. No cited file is edited. Enforced by the check's `--check`
@@ -68,7 +68,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 
 ### CDDISP — Disposition sitting (Phase 84, BLOCKING)
 
-- [ ] **CDDISP-01**: the developer rules every proposed acceptance at a blocking sitting. The orchestrator asks the
+- [x] **CDDISP-01**: the developer rules every proposed acceptance at a blocking sitting. The orchestrator asks the
   questions through its own `AskUserQuestion`, with no subagent relay. It is never auto-approved. The 15 proposed
   acceptances are:
   - AUD71-1..4;
@@ -79,7 +79,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   The record is committed alone, and each selection is verbatim. Enforced by a committed sitting check with a
   self-test and an answered-form rehearsal, printing `UNRULED 0` and `PROBLEMS 0`. The checkpoint is
   `checkpoint:human-verify`.
-- [ ] **CDDISP-02**: an item the developer declines to accept becomes a FIX routed to Phase 85, or to Phase 86 if it
+- [x] **CDDISP-02**: an item the developer declines to accept becomes a FIX routed to Phase 85, or to Phase 86 if it
   is a checker item. The routing is recorded in the sitting record. Enforced by the sitting check's routing leg.
 
 ### CDFIX — Suite precheck and code fixes (Phase 85)
@@ -147,10 +147,10 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 
 | Requirement | Phase | Status |
 |---|---|---|
-| CDREC-01 | Phase 84 | Pending |
-| CDREC-02 | Phase 84 | Pending |
-| CDDISP-01 | Phase 84 | Pending |
-| CDDISP-02 | Phase 84 | Pending |
+| CDREC-01 | Phase 84 | Complete |
+| CDREC-02 | Phase 84 | Complete |
+| CDDISP-01 | Phase 84 | Complete |
+| CDDISP-02 | Phase 84 | Complete |
 | CDFIX-01 | Phase 85 | Pending |
 | CDFIX-02 | Phase 85 | Pending |
 | CDFIX-03 | Phase 85 | Pending |

@@ -633,7 +633,7 @@ red (Q3, Q5, Q6). The work is fixture-only.
 Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7.2-MILESTONE-START-RULINGS.md`
 (Q1, Q3-Q8); triage at `.planning/research/v7.2/RESEARCH.md` (agent-written, not binding).
 
-- [ ] **Phase 84: Records, Recurrence Check & Disposition Sitting** - The forward recurrence check lands first. One
+- [x] **Phase 84: Records, Recurrence Check & Disposition Sitting** - The forward recurrence check lands first. One
   record retires AUD71-1..4 with measured extents. The developer rules every proposed acceptance at a blocking
   checkpoint, and each declined item is routed to a later phase as a FIX (CDREC-01, CDREC-02, CDDISP-01, CDDISP-02)
 - [ ] **Phase 85: Suite Precheck & Code Fixes** - The dangling-link test defect is fixed, and the precheck scripts
@@ -3868,22 +3868,22 @@ CR83-IN-03 and CR83G-IN-02. Each is asked through the orchestrator's own `AskUse
 
 Plans:
 **Wave 1**
-- [ ] 84-01-PLAN.md -- recurrence test committed first, shard-1 entry, verify set, SUMMARY judged
+- [x] 84-01-PLAN.md -- recurrence test committed first, shard-1 entry, verify set, SUMMARY judged
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 84-02-PLAN.md -- record-debt check + draft, re-measure pass, 16-row packet, sitting check
+- [x] 84-02-PLAN.md -- record-debt check + draft, re-measure pass, 16-row packet, sitting check
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 84-03-PLAN.md -- orchestrator-only blocking sitting, 16 questions, record committed alone
+- [x] 84-03-PLAN.md -- orchestrator-only blocking sitting, 16 questions, record committed alone
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 84-04-PLAN.md -- debt record final, routing by hand, VALIDATION compliant before verification
+- [x] 84-04-PLAN.md -- debt record final, routing by hand, VALIDATION compliant before verification
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 84-05-PLAN.md -- gap closure (R84-E1): CR-01..07 fixed additively with in-memory plants, VALIDATION DEBT72 claim corrected
+- [x] 84-05-PLAN.md -- gap closure (R84-E1): CR-01..07 fixed additively with in-memory plants, VALIDATION DEBT72 claim corrected
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 84-06-PLAN.md -- gap closure (R84-E2): CR84G-CR-01 is_midnight judges the UTC instant (plant inst-midnight-utc-in-offset), CR84G-WR-01 floor count via coarse_verification; IN-01 to Phase 85
+- [x] 84-06-PLAN.md -- gap closure (R84-E2): CR84G-CR-01 is_midnight judges the UTC instant (plant inst-midnight-utc-in-offset), CR84G-WR-01 floor count via coarse_verification; IN-01 to Phase 85
 
 ### Phase 85: Suite Precheck & Code Fixes
 **Goal**: The AUD71-5 test no longer leaves dangling links under the basetemp. The dangling-link walk and the shard
@@ -4020,7 +4020,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 81. demo5 Contract Hardening | v7.1 | 3/3 | Complete | 2026-12-09 |
 | 82. Driver & Run-Service Test Hardening | v7.1 | 4/4 | Complete | 2026-12-10 |
 | 83. End Suite & Disposition Closure | v7.1 | 11/11 | Complete | 2026-12-11 |
-| 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 0/TBD | Not started | - |
+| 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 6/6 | Complete | 2026-12-12 |
 | 85. Suite Precheck & Code Fixes | v7.2 | 0/TBD | Not started | - |
 | 86. End Suite & Disposition Closure | v7.2 | 0/TBD | Not started | - |
 

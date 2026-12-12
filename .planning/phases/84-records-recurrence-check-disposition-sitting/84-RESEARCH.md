@@ -796,20 +796,26 @@ The CHECK83 commands for the packet (redirect, never pipe):
 | A4 | The Decline routes, test names and plant names in § Sitting rows (all "(proposed)") | Sitting rows | The planner may rename; renames recorded under REQUIREMENTS § Enforcement |
 | A5 | Each plan in Phase 84 (including orchestrator-only 84-03) writes a SUMMARY | Pattern 1 / Pitfall 3 | If 84-03 writes none, R-SUM judges three files; no failure |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does 84-03 (orchestrator-only) write `84-03-SUMMARY.md`?**
    - The precedents 80-03 and 83-09 did. If it does, its frontmatter needs `requirements-completed` and/or
      `requirements-contributed`, with ids drawn from 84-03-PLAN's `requirements:` list.
    - Recommendation: yes, `requirements-completed: []` and `requirements-contributed: [CDDISP-01, CDDISP-02]`. 84-04
      completes CDDISP-01/02 and CDREC-02 once both checks print `PROBLEMS 0`.
+   - RESOLVED: 84-03 writes `84-03-SUMMARY.md` with `requirements-completed: []` and
+     `requirements-contributed: [CDDISP-01, CDDISP-02]` (adopted in 84-03).
 2. **The R-VAL "not draft" status word.**
    - 81/82 use `approved`. DEBTCHECK v7.1 counted only `complete` as compliant.
    - Recommendation: R-VAL refuses `draft` and a missing status only, as D84-02 says, and the 84-VALIDATION uses
      `approved`.
+   - RESOLVED: the status word is `approved`; R-VAL refuses `draft` or a missing status (adopted in 84-04 Task 3
+     and in the 84-01 `val` rule).
 3. **The CHECK83-PIN wording in REQUIREMENTS/ROADMAP.**
    - D84-09 cites `PROBLEMS 1`. The record should disclose the measured 5 (or 6) with its cause, as an errata note.
      Locked decisions are not edited.
+   - RESOLVED: the CHECK83-PIN errata, with the figure measured at the packet's own commit, goes in the 84-02
+     packet's `## Errata` section; 84-CONTEXT.md is not edited (adopted in 84-02).
 
 ## Environment Availability
 

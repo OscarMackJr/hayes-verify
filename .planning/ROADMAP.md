@@ -3864,7 +3864,20 @@ CR83-IN-03 and CR83G-IN-02. Each is asked through the orchestrator's own `AskUse
      partial ruling closes only what it names (CDDISP-01).
   4. Every declined item names the phase where it becomes a FIX: Phase 85 for code or tests, Phase 86 for a checker
      (CDDISP-02).
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+**Wave 1**
+- [ ] 84-01-PLAN.md -- recurrence test committed first, shard-1 entry, verify set, SUMMARY judged
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 84-02-PLAN.md -- record-debt check + draft, re-measure pass, 16-row packet, sitting check
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 84-03-PLAN.md -- orchestrator-only blocking sitting, 16 questions, record committed alone
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 84-04-PLAN.md -- debt record final, routing by hand, VALIDATION compliant before verification
 
 ### Phase 85: Suite Precheck & Code Fixes
 **Goal**: The AUD71-5 test no longer leaves dangling links under the basetemp. The dangling-link walk and the shard

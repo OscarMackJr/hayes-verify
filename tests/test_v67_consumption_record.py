@@ -35,6 +35,7 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import runpy
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -65,6 +66,7 @@ MARKER_RELATIVE_PATHS: Final[tuple[str, ...]] = (
     ".planning/milestones/" + MARKER_NAME,
 )
 SRC_STORE: Final[Path] = Path(store.__spec__.origin)
+SCRIPTS_DIR: Final[Path] = Path(__file__).resolve().parents[1] / "scripts"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -174,6 +176,20 @@ def test_the_close_marker_and_record_checks_see_files_and_dangling_links(tmp_pat
             pytest.skip(reason)
         assert not path.exists() and path.is_symlink()
         assert check(repository_root=root) is True, relative
+
+
+def test_the_aud71_5_test_leaves_no_dangling_link(tmp_path: Path) -> None:
+    """D85-11: the AUD71-5 test above leaves no dangling link under its own `tmp_path`."""
+    dangling_count = runpy.run_path(str(SCRIPTS_DIR / "suite_dangling_walk.py"))["dangling_count"]
+    inner = tmp_path / "aud71-5"
+    inner.mkdir()
+    try:
+        test_the_close_marker_and_record_checks_see_files_and_dangling_links(inner)
+        assert dangling_count(inner) == 0
+    finally:
+        for entry in sorted(inner.rglob("*"), reverse=True):
+            if entry.is_symlink() and not entry.exists():
+                entry.unlink()
 
 
 # ---------------------------------------------------------------------------------------------

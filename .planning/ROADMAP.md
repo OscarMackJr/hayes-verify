@@ -636,7 +636,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 84: Records, Recurrence Check & Disposition Sitting** - The forward recurrence check lands first. One
   record retires AUD71-1..4 with measured extents. The developer rules every proposed acceptance at a blocking
   checkpoint, and each declined item is routed to a later phase as a FIX (CDREC-01, CDREC-02, CDDISP-01, CDDISP-02)
-- [ ] **Phase 85: Suite Precheck & Code Fixes** - The dangling-link test defect is fixed, and the precheck scripts
+- [x] **Phase 85: Suite Precheck & Code Fixes** - The dangling-link test defect is fixed, and the precheck scripts
   become durable. The demo5 read model and the real-render driver refuse malformed input with a code, each fix RED
   first; the 18 carried Phase 84 review findings are fixed (CDFIX-01, CDFIX-02, CDFIX-03, CDFIX-04)
 - [ ] **Phase 86: End Suite & Disposition Closure** - Successor checkers fix the CHECK83 and ENDCHK findings before
@@ -3910,34 +3910,34 @@ RED first. Any item declined at the Phase 84 sitting and routed here is fixed th
 
 Plans:
 **Wave 1**
-- [ ] 85-01-PLAN.md -- CDFIX-01: committed walk and precheck with fixture-tree tests and in-memory controls, AUD71-5 fixed RED first
+- [x] 85-01-PLAN.md -- CDFIX-01: committed walk and precheck with fixture-tree tests and in-memory controls, AUD71-5 fixed RED first
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 85-02-PLAN.md -- CDFIX-02: coded refusals for missing run-record keys, deep consumption is case b
+- [x] 85-02-PLAN.md -- CDFIX-02: coded refusals for missing run-record keys, deep consumption is case b
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 85-03-PLAN.md -- CDFIX-03: driver fails closed with codes 7-10 (`error <stage>: <ExcType>`, OQ1 agent pick)
+- [x] 85-03-PLAN.md -- CDFIX-03: driver fails closed with codes 7-10 (`error <stage>: <ExcType>`, OQ1 agent pick)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 85-04-PLAN.md -- CDFIX-04: DEBT72 WR-05/06/07, IN-05 half (SELF-TEST 30/30)
+- [x] 85-04-PLAN.md -- CDFIX-04: DEBT72 WR-05/06/07, IN-05 half (SELF-TEST 30/30)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 85-05-PLAN.md -- CDFIX-04: SIT84 WR-03/04, IN-03, IN-05 half (SELF-TEST 46/46)
+- [x] 85-05-PLAN.md -- CDFIX-04: SIT84 WR-03/04, IN-03, IN-05 half (SELF-TEST 46/46)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 85-06-PLAN.md -- CDFIX-04: R-INST WR-01, IN-01, CR84G-IN-01, CR84G2-WR-01/02
+- [x] 85-06-PLAN.md -- CDFIX-04: R-INST WR-01, IN-01, CR84G-IN-01, CR84G2-WR-01/02
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 85-07-PLAN.md -- CDFIX-04: R-SUM WR-02, clause (c) IN-02
+- [x] 85-07-PLAN.md -- CDFIX-04: R-SUM WR-02, clause (c) IN-02
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 85-08-PLAN.md -- CDFIX-04: floor test IN-04, CR84G2-WR-03, CR84G2-IN-01/02; shard counts; phase gate; completes CDFIX-04
+- [x] 85-08-PLAN.md -- CDFIX-04: floor test IN-04, CR84G2-WR-03, CR84G2-IN-01/02; shard counts; phase gate; completes CDFIX-04
 
 **Wave 9** *(gap closure, R85-E3; blocked on Wave 8 completion)*
-- [ ] 85-09-PLAN.md -- CDFIX-01: precheck honours git return codes and a 40-hex frozen sha (CR85-WR-01/02), git-missing and non-ASCII N0 fail cleanly (CR85-IN-01/02)
+- [x] 85-09-PLAN.md -- CDFIX-01: precheck honours git return codes and a 40-hex frozen sha (CR85-WR-01/02), git-missing and non-ASCII N0 fail cleanly (CR85-IN-01/02)
 
 **Wave 10** *(gap closure, R85-E3; blocked on Wave 9 completion)*
-- [ ] 85-10-PLAN.md -- CDFIX-03/02: driver output-dir probe exits 7 without a traceback (CR85-WR-03), per-plant missing-key detail pinned additively (CR85-WR-04); shard counts 377/10072
+- [x] 85-10-PLAN.md -- CDFIX-03/02: driver output-dir probe exits 7 without a traceback (CR85-WR-03), per-plant missing-key detail pinned additively (CR85-WR-04); shard counts 377/10072
 
 ### Phase 86: End Suite & Disposition Closure
 **Goal**: Before the freeze, two successors are built RED first:
@@ -4055,7 +4055,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 82. Driver & Run-Service Test Hardening | v7.1 | 4/4 | Complete | 2026-12-10 |
 | 83. End Suite & Disposition Closure | v7.1 | 11/11 | Complete | 2026-12-11 |
 | 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 6/6 | Complete | 2026-12-12 |
-| 85. Suite Precheck & Code Fixes | v7.2 | 0/TBD | Not started | - |
+| 85. Suite Precheck & Code Fixes | v7.2 | 10/10 | Complete | 2026-12-13 |
 | 86. End Suite & Disposition Closure | v7.2 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

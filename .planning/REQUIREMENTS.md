@@ -86,7 +86,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 
 ### CDFIX — Suite precheck and code fixes (Phase 85)
 
-- [ ] **CDFIX-01** (AUD71-5): `tests/test_v67_consumption_record.py::test_the_close_marker_and_record_checks_see_files_and_dangling_links`
+- [x] **CDFIX-01** (AUD71-5): `tests/test_v67_consumption_record.py::test_the_close_marker_and_record_checks_see_files_and_dangling_links`
   no longer leaves dangling links under the basetemp. Two durable checks are committed under `scripts/`: the
   dangling-link walk and the shard precheck, now only at `C:/temp/v71-p83/83-dangling.py` and `83-precheck.sh`.
   Enforced by:
@@ -94,16 +94,16 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   - `tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record` in the verify set
     (research trap 3);
   - the committed walk printing `DANGLING 0` after the verify-set run.
-- [ ] **CDFIX-02** (AUD71-6, CR83-IN-01): the demo5 read model refuses a terminal missing `manifest_sha256`,
+- [x] **CDFIX-02** (AUD71-6, CR83-IN-01): the demo5 read model refuses a terminal missing `manifest_sha256`,
   `package_sha256` or `terminal_state`, and an accounting or package row missing `control_id`, with a coded refusal
   instead of an uncoded KeyError. `_parse_consumption` also catches `RecursionError`. Enforced by one named plant per
   key and for deep nesting, each RED first. `tests/test_demo5_purity.py` stays green. The real-render pin
   `tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256` is confirmed only by the end suite
   (D78-10).
-- [ ] **CDFIX-03** (CR83-IN-02): `scripts/demo5_real_render.py`'s `main` fails closed with a tested exit code on
+- [x] **CDFIX-03** (CR83-IN-02): `scripts/demo5_real_render.py`'s `main` fails closed with a tested exit code on
   `resolve()`, listing, `build_inputs` and manifest-parse errors. Enforced by legs in
   `tests/test_demo5_real_render_driver.py` over fixture stores, each RED first.
-- [ ] **CDFIX-04** (added 2026-12-12, D85-03; R84-E1/E2/E3): the 18 Phase 84 review findings carried to Phase 85
+- [x] **CDFIX-04** (added 2026-12-12, D85-03; R84-E1/E2/E3): the 18 Phase 84 review findings carried to Phase 85
   are fixed: 84-REVIEW.md WR-01..07 and IN-01..05, CR84G-IN-01 (84-REVIEW-GAPS.md), and CR84G2-WR-01..03 and CR84G2-IN-01..02 (84-REVIEW-GAPS-2.md). Enforced by one named in-memory plant per finding, each RED
   first; checker findings (DEBT72, SIT84) by a `--self-test` plant in that checker, with `--check-record` over the
   unchanged ruled records still `PROBLEMS 0` (D85-02).
@@ -157,10 +157,10 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 | CDREC-02 | Phase 84 | Complete |
 | CDDISP-01 | Phase 84 | Complete |
 | CDDISP-02 | Phase 84 | Complete |
-| CDFIX-01 | Phase 85 | Pending |
-| CDFIX-02 | Phase 85 | Pending |
-| CDFIX-03 | Phase 85 | Pending |
-| CDFIX-04 | Phase 85 | Pending |
+| CDFIX-01 | Phase 85 | Complete |
+| CDFIX-02 | Phase 85 | Complete |
+| CDFIX-03 | Phase 85 | Complete |
+| CDFIX-04 | Phase 85 | Complete |
 | CDEND-01 | Phase 86 | Pending |
 | CDEND-02 | Phase 86 | Pending |
 | CDEND-03 | Phase 86 | Pending |

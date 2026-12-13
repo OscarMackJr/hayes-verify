@@ -42,6 +42,13 @@ RELAY = "**Relay path:** orchestrator AskUserQuestion, main session, no subagent
 SEL_PREFIX = "**Selection (verbatim):** "
 RELAY_PREFIX = "**Relay path:**"
 QUESTION_PREFIX = "**Question as asked:** "
+PACKET_ROW_PREFIX = "**Packet row:** "
+OPTS_HEAD = "**Options offered, in order:**"
+NOTES_PREFIX = "**Free-text notes (verbatim):**"
+# CR-01 (86-REVIEW-SIT): a follow-up section asks this, J being the previous section's
+# selection exactly as written on its selection line (the JSON string, quotes included).
+FOLLOW_Q = ("Phase 86 sitting, {tag}, follow-up: you answered {j}. "
+            "Which of the two options do you choose?")
 BANNED = ("agent", "inferred", "assumed", "presumed", "unruled", "auto-approv", "on behalf")
 ITEM_IDS = ("CR85-IN-03", "CR85-IN-04", "CR85-IN-05", "CR85-IN-06", "CR85-IN-07", "CR85-IN-08",
             "CR85G-IN-01", "CR85G-IN-02", "CR85G-IN-03", "CR85G-IN-04", "CR85G-IN-05",
@@ -69,7 +76,8 @@ FIELDS = ("HEADER", "GROUP", "SOURCE", "EVIDENCE", "COST", "QUESTION", "OPTION 1
 PHASES = ("86",)
 SUBIDS = ("S.packet_ids", "S.packet_shape", "S.packet_marker", "S.unruled", "S.section_id",
           "S.selection_count", "S.not_offered", "S.agent_marker", "S.relay", "S.counts",
-          "S.options_drift", "S.route", "S.extra", "S.bytes", "S.question", "S.recommended")
+          "S.options_drift", "S.route", "S.extra", "S.bytes", "S.question", "S.recommended",
+          "S.section_shape")
 NOTEPAD = "C:/Windows/System32/notepad.exe"
 # A commit at which no Phase 86 sitting record exists (the plan's re-dispatch base).
 NO_RECORD_REV = "8e340fca6e0e962d7f788b18a0e80548dde97a9a"
@@ -95,6 +103,24 @@ def base_label(label: str) -> str:
 
 def tag_of(n: int) -> str:
     return f"P86-{n:02d} {ITEM_IDS[n - 1]}" if 1 <= n <= len(ITEM_IDS) else f"P86-{n:02d}"
+
+
+def followup_question(n: int, j: str) -> str:
+    """The question a follow-up section R86-NNa (b, ...) asks; j is the previous section's
+    selection exactly as written on its selection line, its quotes included."""
+    return FOLLOW_Q.format(tag=tag_of(n), j=j)
+
+
+def sel_text(raw: str) -> str | None:
+    """A selection line's value: one JSON string on that line (WR-01), else None. A
+    single-line answer without a quote or backslash is the plain "<answer>" form."""
+    if raw != raw.strip():
+        return None
+    try:
+        v = json.loads(raw)
+    except ValueError:
+        return None
+    return v if isinstance(v, str) else None
 
 
 # ---------------------------------------------------------------- packet parser (pure)
@@ -282,12 +308,34 @@ def parse_sitting(text: str) -> tuple[list[str], list[dict]]:
         s["packet_row"] = [x for x in body if x.startswith("**Packet row:** ")]
         s["questions"] = [x[len(QUESTION_PREFIX):] for x in body
                           if x.startswith(QUESTION_PREFIX)]
-        offered = []
-        for x in body:
-            om = re.match(r'^- `([^`]+)` -- "(.*)"$', x)
-            if om:
-                offered.append((om.group(1), om.group(2)))
+        # WR-01: option lines are read only between the options head and the selection
+        # line (or the notes line, when a selection line is missing); free-text notes
+        # run from their line up to the relay line and may hold any text. WR-02: every
+        # other non-blank line is one of the section's field lines.
+        offered: list[tuple[str, str]] = []
+        shape: list[str] = []
+        state = ""
+        for x in body[1:]:
+            if state == "notes" and not x.startswith(RELAY_PREFIX):
+                continue
+            if x.startswith((SEL_PREFIX, RELAY_PREFIX)):
+                state = ""
+                continue
+            if state == "opts" and not x.startswith(NOTES_PREFIX):
+                om = re.match(r'^- `([^`]+)` -- "(.*)"$', x)
+                if om:
+                    offered.append((om.group(1), om.group(2)))
+                elif x.strip():
+                    shape.append(x)
+                continue
+            if x == OPTS_HEAD:
+                state = "opts"
+            elif x.startswith(NOTES_PREFIX):
+                state = "notes"
+            elif x.strip() and not x.startswith((PACKET_ROW_PREFIX, QUESTION_PREFIX)):
+                shape.append(x)
         s["offered"] = offered
+        s["shape"] = shape
         secs.append(s)
     return pre, secs
 
@@ -326,6 +374,8 @@ def record_problems(raw: bytes, packet_text: str
         if not s["suffix"] and any(not t["suffix"] for t in by_num.get(n, [])):
             probs.append(("S.section_id", f"a second section for P86-{n:02d}"))
         by_num.setdefault(n, []).append(s)
+        for x in s["shape"]:
+            probs.append(("S.section_shape", f"{s['head']}: unexpected line {x[:40]!r}"))
         if len(s["sels"]) != 1:
             probs.append(("S.selection_count", f"{s['head']} has {len(s['sels'])} selections"))
         for r in s["relays"]:
@@ -337,9 +387,21 @@ def record_problems(raw: bytes, packet_text: str
         want = [e["options"][i] for i in sorted(e["options"])] if e else None
         if want is not None and s["offered"] != want:
             probs.append(("S.options_drift", f"{s['head']}: offered options differ from packet"))
-        # exactly one question line, equal to the packet entry's QUESTION
-        if e is not None and (len(s["questions"]) != 1 or s["questions"] != e["question"][:1]):
-            probs.append(("S.question", f"{s['head']}: question as asked differs from packet"))
+        # exactly one question line: a base section asks the packet entry's QUESTION; a
+        # follow-up asks FOLLOW_Q over the previous section's selection as written (CR-01).
+        # A follow-up with no base, or after an unparseable or offered-label answer, is
+        # already S.section_id or S.not_offered and is not judged here.
+        want_q = None if e is None else e["question"][:1]
+        if s["suffix"] and e is not None:
+            prev = by_num[n][-2] if len(by_num[n]) >= 2 else None
+            j = prev["sels"][0] if prev and len(prev["sels"]) == 1 else None
+            pv = None if j is None else sel_text(j)
+            labels_n = [o[0] for o in e["options"].values()]
+            want_q = (None if pv is None or pv in labels_n
+                      else [followup_question(n, j)])
+        if want_q is not None and s["questions"] != want_q:
+            probs.append(("S.question", f"{s['head']}: question as asked differs from the "
+                          + ("follow-up template" if s["suffix"] else "packet")))
     all_lines = text.split("\n")
     nsel = sum(1 for x in all_lines if x.startswith(SEL_PREFIX))
     nrel = sum(1 for x in all_lines if x.startswith(RELAY_PREFIX))
@@ -362,24 +424,22 @@ def record_problems(raw: bytes, packet_text: str
                 probs.append(("S.section_id", f"{t['head']}: follow-up suffix out of order"))
         offered_labels = ([o[0] for o in entries[n]["options"].values()]
                           if n in entries else [])
+        # CR-02: a free-text answer is the developer's own words; BANNED is not applied.
         for t in secs_n[:-1]:
             if len(t["sels"]) != 1:
                 continue
-            u = t["sels"][0]
-            if not (len(u) >= 2 and u[0] == u[-1] == '"'):
-                probs.append(("S.not_offered", f"{t['head']}: answer is not a quoted string"))
-            elif banned_in(u[1:-1]):
-                probs.append(("S.agent_marker", f"{t['head']}: answer {u[1:-1]!r}"))
-            elif u[1:-1] in offered_labels:
+            u = sel_text(t["sels"][0])
+            if u is None:
+                probs.append(("S.not_offered", f"{t['head']}: answer is not a JSON string"))
+            elif u in offered_labels:
                 probs.append(("S.section_id", f"{t['head']}: a follow-up after an offered label"))
         last = by_num[n][-1]
         if len(last["sels"]) != 1:
             continue
-        v = last["sels"][0]
-        if not (len(v) >= 2 and v[0] == v[-1] == '"'):
-            probs.append(("S.not_offered", f"{tag}: selection is not a quoted string"))
+        v = sel_text(last["sels"][0])
+        if v is None:
+            probs.append(("S.not_offered", f"{tag}: selection is not a JSON string"))
             continue
-        v = v[1:-1]
         if banned_in(v):
             probs.append(("S.agent_marker", f"{tag}: ruling selection {v!r}"))
             continue
@@ -523,15 +583,15 @@ def build_form(packet_text: str, choose, followups: dict | None = None,
     out = ["# Phase 86 sitting rulings (rehearsal form, in memory)", "",
            "Rehearsal only; built from the packet, it records no ruling.", ""]
 
-    def section(e: dict, suffix: str, rest: str, sel: str, notes: str) -> list[str]:
+    def section(e: dict, suffix: str, rest: str, sel: str, notes: str,
+                question: str | None = None) -> list[str]:
         n = e["num"]
+        q = question if question is not None else (e["question"][0] if e["question"] else "")
         s = [f"## R86-{n:02d}{suffix} -- {e['rid']} {rest}", "",
-             f"**Packet row:** P86-{n:02d}", "",
-             "**Question as asked:** " + (e["question"][0] if e["question"] else ""), "",
-             "**Options offered, in order:**"]
+             f"**Packet row:** P86-{n:02d}", "", QUESTION_PREFIX + q, "", OPTS_HEAD]
         s += [f'- `{e["options"][i][0]}` -- "{e["options"][i][1]}"' for i in sorted(e["options"])]
-        s += ["", SEL_PREFIX + '"' + sel + '"', "", "**Free-text notes (verbatim):** " + notes,
-              "", RELAY, ""]
+        s += ["", SEL_PREFIX + json.dumps(sel, ensure_ascii=False), "",
+              NOTES_PREFIX + " " + notes, "", RELAY, ""]
         return s
 
     for e in entries:
@@ -541,8 +601,9 @@ def build_form(packet_text: str, choose, followups: dict | None = None,
         label = e["options"][choose(n)][0]
         hdr = '(header "' + (e["header"][0] if e["header"] else "") + '")'
         if followups and n in followups:
+            j = json.dumps(followups[n], ensure_ascii=False)
             out += section(e, "", hdr, followups[n], followups[n])
-            out += section(e, "a", "(follow-up)", label, "none")
+            out += section(e, "a", "(follow-up)", label, "none", followup_question(n, j))
         else:
             out += section(e, "", hdr, label, "none")
     return "\n".join(out) + "\n"
@@ -747,9 +808,9 @@ def self_test() -> int:
          ["S.section_id"])
     case("S.section_id: follow-up suffix out of order",
          judge(once(d_form, "## R86-12a -- ", "## R86-12b -- ")), ["S.section_id"])
-    case("S.agent_marker: banned word in a base free-text answer",
-         judge(build_form(ptext, lambda n: 1, {12: "let the agent decide later"})),
-         ["S.agent_marker"])
+    # CR-02 (86-REVIEW-SIT): the BANNED list is not applied to the developer's own words.
+    case("CR-02: a banned word in a base free-text answer is the developer's, not policed",
+         judge(build_form(ptext, lambda n: 1, {12: "let the agent decide later"})), [])
     d_free = FORMS["D"][1][12]
     case("S.not_offered: unquoted base free-text answer",
          judge(once(d_form, SEL_PREFIX + '"' + d_free + '"', SEL_PREFIX + d_free)),
@@ -772,6 +833,76 @@ def self_test() -> int:
         rsids = {s for s, _ in record_problems(relabelled.encode("utf-8"), bad)[0]}
         case("a record over a relabelled packet",
              ["packet-checked"] if psids <= rsids else sorted(rsids), ["packet-checked"])
+
+    # ------------------------------------------------ 86-REVIEW-SIT CR-01, CR-02, WR-01, WR-02
+    fq = globals().get("followup_question")
+    notes0 = "**Free-text notes (verbatim):** none\n"
+
+    def fq_line(n: int, j: str) -> str | None:
+        return None if fq is None else QUESTION_PREFIX + fq(n, j)
+
+    def fu_judge(rec: str, n: int, free: str) -> list[str]:
+        """judge(rec), and the follow-up must ask the template over the recorded answer."""
+        line = fq_line(n, json.dumps(free, ensure_ascii=False))
+        if line is None or "\n" + line + "\n" not in rec:
+            return judge(rec) + ["the follow-up question is not the template"]
+        return judge(rec)
+
+    def set_q(rec: str, head: str, qline: str | None) -> str | None:
+        a, s, b = cut_section(rec, head)
+        ls = s.split("\n")
+        k = [i for i, y in enumerate(ls) if y.startswith(QUESTION_PREFIX)]
+        if not s or len(k) != 1 or qline is None:
+            return None
+        ls[k[0]] = qline
+        return a + "\n".join(ls) + b
+
+    case("CR-01: form D's R86-12a asks the follow-up template", fu_judge(d_form, 12, d_free), [])
+    r3_free = "Accept, but note the regex in the Phase 87 notes"
+    case("CR-01: a follow-up quoting a free-text answer is clean",
+         fu_judge(build_form(ptext, lambda n: 1, {5: r3_free}), 5, r3_free), [])
+    case("S.question: a follow-up carrying the packet question",
+         judge(set_q(d_form, "## R86-12a -- ", QUESTION_PREFIX + pent[12]["question"][0])),
+         ["S.question"])
+    case("S.question: a follow-up quoting a different free text",
+         judge(set_q(d_form, "## R86-12a -- ", fq_line(12, '"keep it as it is"'))),
+         ["S.question"])
+    for txt in ("Fix it, but let the agent write the test after the freeze",
+                "I assumed this was fixed in 85; fix it now",
+                "Leave the wording unruled; take option 1"):
+        rec = build_form(ptext, lambda n: 2 if n == 12 else 1, {12: txt})
+        case(f"CR-02: free text {txt[:30]!r} then a follow-up is clean",
+             fu_judge(rec, 12, txt), [])
+    ml = "Fix it.\nBut only the test, not the docstring"
+    case("WR-01: a multi-line answer as a JSON string, then a follow-up, is clean",
+         fu_judge(build_form(ptext, lambda n: 2 if n == 12 else 1, {12: ml}), 12, ml), [])
+    case("S.not_offered: a selection that is not a JSON string",
+         judge(once(d_form, SEL_PREFIX + '"' + d_free + '"', SEL_PREFIX + '"' + d_free + '\\q"')),
+         ["S.not_offered"])
+    a, s5, b = cut_section(a_form, "## R86-05 -- ")
+    case("WR-01: an option-shaped line in the free-text notes is clean",
+         judge(None if not s5 else a + (once(s5, notes0, notes0[:-5] + "see below\n"
+                                             '- `Accept` -- "my own words"\n') or "") + b), [])
+    o2 = next((y + "\n" for y in s5.split("\n") if y.startswith("- `Fix in Phase 86`")), "?")
+    s5x = once(s5, o2, "")
+    s5n = None if s5x is None else once(s5x, notes0, notes0 + o2)
+    case("S.options_drift: an option line moved into the notes",
+         judge(None if s5n is None else a + s5n + b), ["S.options_drift"])
+    sel5 = SEL_PREFIX + '"Accept (Recommended)"\n'
+    s5s = None if s5x is None else once(s5x, sel5, sel5 + o2)
+    case("an option line moved after the selection",
+         judge(None if s5s is None else a + s5s + b), ["S.options_drift", "S.section_shape"])
+    sel13 = SEL_PREFIX + '"Leave out (EXTRA 6) (Recommended)"\n'
+    case("S.section_shape: a ruling line inside R86-13",
+         judge(once(a_form, sel13, sel13 + "**Ruling on R84-16:** reopened; Fix in Phase 86\n")),
+         ["S.section_shape"])
+    _, s3, _ = cut_section(a_form, "## R86-03 -- ")
+    s3x = once(s3, "**Options offered, in order:**\n", "**Options offered, in order:**\n- see x\n")
+    case("S.section_shape: a stray line in the options block",
+         judge(None if not s3 or s3x is None else a_form.replace(s3, s3x, 1)),
+         ["S.section_shape"])
+    case("S.section_shape: text after the last section", judge(a_form + "Signed off.\n"),
+         ["S.section_shape"])
 
     # ------------------------------------------------ --routes
     out, rc = routes_lines(p_form.encode("utf-8"), ptext)

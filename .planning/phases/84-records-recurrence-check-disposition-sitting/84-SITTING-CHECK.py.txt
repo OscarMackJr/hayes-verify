@@ -51,7 +51,7 @@ Q_TAIL = ". Accept the proposed disposition, or decline with its follow-on?"
 PHASES = ("85", "86")
 SUBIDS = ("S.packet_ids", "S.packet_shape", "S.packet_marker", "S.unruled", "S.section_id",
           "S.selection_count", "S.not_offered", "S.agent_marker", "S.relay", "S.counts",
-          "S.options_drift", "S.route", "S.extra", "S.bytes")
+          "S.options_drift", "S.route", "S.extra", "S.bytes", "S.question")
 
 
 def interpreter_refusal(exe: str) -> str | None:
@@ -595,6 +595,56 @@ def self_test() -> int:
         if not (rc == 2 and buf.getvalue().startswith("REFUSED interpreter")):
             got.append("guard-missed " + argv[0])
     case("interpreter guard, all five modes", got, [])
+    # 85-05 legs (CDFIX-04; D85-02): WR-03, WR-04, IN-03, IN-05, each RED before its fix
+    pent = {e["num"]: e for e in parse_packet(ptext)[0]}
+    q5 = "**Question as asked:** " + pent[5]["question"][0] + "\n"
+    case("WR-03 question rewritten",
+         pjudge_rec(once(a_form, q5, "**Question as asked:** Shall we just accept everything?\n")),
+         ["S.question"])
+    case("WR-03 question deleted", pjudge_rec(once(a_form, q5, "")), ["S.question"])
+    i1, i2 = ptext.index("### P84-01 -- "), ptext.index("### P84-02 -- ")
+    e1 = once(ptext[i1:i2], "- OPTION 2: " + pent[1]["options"][2][0] + " || ",
+              "- OPTION 2: Defer -> Phase 85 || ")
+    bad = None if e1 is None else ptext[:i1] + e1 + ptext[i2:]
+    if bad is None or not packet_problems(bad)[0]:
+        case("WR-04 record over a relabelled packet", ["plant-precondition"], ["packet-checked"])
+        case("WR-04 routes over a relabelled packet", ["plant-precondition"],
+             ["rc 1", "REFUSED the record check is not clean"])
+    else:
+        relabelled = build_form(bad, lambda n: 2 if n == 1 else 1)
+        psids = {s for s, _ in packet_problems(bad)[0]}
+        rsids = {s for s, _ in record_problems(relabelled.encode("utf-8"), bad)[0]}
+        case("WR-04 record over a relabelled packet",
+             ["packet-checked"] if psids <= rsids else sorted(rsids), ["packet-checked"])
+        out, rc = routes_lines(relabelled.encode("utf-8"), bad)
+        case("WR-04 routes over a relabelled packet",
+             [f"rc {rc}", out[0].split(":")[0] if out else ""],
+             ["rc 1", "REFUSED the record check is not clean"])
+    h1 = f'## R84-01 -- {pent[1]["rid"]} (header "{pent[1]["header"][0]}")\n'
+    case("IN-03 header drift",
+         pjudge_rec(once(a_form, h1, f'## R84-01 -- {pent[1]["rid"]} (header "WRONG")\n')),
+         ["S.section_id"])
+    rev_argv = ["--check-record", PH84 + "/84-SITTING-RULINGS.md", "--packet", PACKET,
+                "--rev", "93e438c85ce6f8ad4e0ef80a9719b53ec2e45dd2"]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc1 = main(rev_argv)
+    out1 = [x for x in buf.getvalue().split("\n") if x]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc2 = main(rev_argv[:5] + ["4494856c2465f53758cedba4a72c15be5d899567"])
+    out2 = [x for x in buf.getvalue().split("\n") if x]
+    case("IN-05 --rev reads committed blobs",
+         [f"rc93 {rc1}", *out1[-10:], f"rc44 {rc2}",
+          " ".join(out2[0].split(" ")[:2]) if out2 else ""],
+         ["rc93 0", "ITEMS 16", "ROWS 15", "ASKS 1", "ACCEPT 16", "DECLINE 0", "ROUTE85 0",
+          "ROUTE86 0", "SECTIONS 16", "UNRULED 0", "PROBLEMS 0", "rc44 2", "REFUSED blob"])
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = main(rev_argv, exe=outside)
+    case("interpreter guard, --rev mode",
+         [] if (rc == 2 and buf.getvalue().startswith("REFUSED interpreter"))
+         else ["guard-missed --rev"], [])
     fails = 0
     for nm, g, w in cases:
         if g == w:

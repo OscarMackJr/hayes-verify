@@ -11,6 +11,11 @@ What this proves.
 * Each behaviour is a module-level checker; `test_each_precheck_check_is_load_bearing` runs each
   checker against an in-memory disarmed stand-in passed as an argument and requires an
   AssertionError. Nothing is patched and nothing is disarmed on disk.
+* Gap legs (85-09, R85-E3): a failing `git status` fails porcelain (CR85-WR-01); a failing
+  rev-parse fails head and a frozen sha that is not 40 lowercase hex is a usage error
+  (CR85-WR-02); a missing git fails its own check without a traceback (CR85-IN-01); a non-ASCII
+  digit N0 is a usage error (CR85-IN-02). Each has an in-memory load-bearing id in
+  `GAP_LOAD_BEARING_CASES`.
 
 No real git command runs and no process is killed: every repository root is a `tmp_path`
 fixture tree and every command goes to the fake runner.
@@ -329,5 +334,135 @@ _CASES_BY_ID: Final = {row[0]: row for row in LOAD_BEARING_CASES}
 @pytest.mark.parametrize("case_id", [row[0] for row in LOAD_BEARING_CASES])
 def test_each_precheck_check_is_load_bearing(case_id: str, tmp_path: Path) -> None:
     _, checker, _, disarmed = _CASES_BY_ID[case_id]
+    with pytest.raises(AssertionError):
+        checker(disarmed, tmp_path)
+
+
+# ---------------------------------------------------------------------------------------------
+# Gap legs (85-09, R85-E3): CR85-WR-01, CR85-WR-02, CR85-IN-01, CR85-IN-02
+# ---------------------------------------------------------------------------------------------
+
+
+def _guarded(
+    main: Callable, root: Path, runner: Callable, arguments: list[str]
+) -> tuple[object, list[str], str]:
+    """Call `main` with captured output; an escaped exception becomes its type name as the code."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = main(
+                arguments, runner=runner, own_pids=frozenset({OWN_PID}), repo_root=root
+            )
+        except Exception as error:  # noqa: BLE001
+            code = type(error).__name__
+    return code, out.getvalue().splitlines(), err.getvalue()
+
+
+def _check_porcelain_rc(fn: Callable, root: Path) -> None:
+    runner = FakeRunner(_answers(porcelain=(128, "")))
+    code, lines, _ = _guarded(fn, root, runner, [FROZEN, "0"])
+    assert lines[-1:] == ["PRECHECK_FAIL porcelain"], lines
+    assert code == 1
+    assert [argv for argv in runner.seen if argv[:2] == ["git", "diff"]] == []
+
+
+def _check_head_rc(fn: Callable, root: Path) -> None:
+    runner = FakeRunner(_answers(head=(128, FROZEN + "\n")))
+    code, lines, _ = _guarded(fn, root, runner, [FROZEN, str(N0)])
+    assert lines[-1:] == ["PRECHECK_FAIL head"], lines
+    assert code == 1
+    assert runner.seen == [["git", "rev-parse", "HEAD"]], runner.seen
+
+
+def _check_frozen_usage(fn: Callable, root: Path) -> None:
+    missed = []
+    for frozen in ("", "abc", "A" * 40, "g" * 40, FROZEN + "a", FROZEN[:39]):
+        runner = FakeRunner(_answers(head=(128, ""), porcelain=(128, "")))
+        code, lines, _ = _guarded(fn, root, runner, [frozen, "0"])
+        if code != 2 or lines != [PRECHECK["USAGE"]] or runner.seen != []:
+            missed.append((frozen, code, lines))
+    assert missed == [], f"frozen shas not refused: {missed}"
+
+
+def _check_n0_ascii(fn: Callable, root: Path) -> None:
+    missed = []
+    for n0 in ("\u00b2", "\u0663"):
+        runner = FakeRunner(_answers())
+        code, lines, _ = _guarded(fn, root, runner, [FROZEN, n0])
+        if code != 2 or lines != [PRECHECK["USAGE"]] or runner.seen != []:
+            missed.append((ascii(n0), code, lines))
+    assert missed == [], f"N0 values not refused: {missed}"
+
+
+def _check_git_missing(fn: Callable, root: Path) -> None:
+    missed = []
+    for check in ("head", "porcelain", "diff"):
+        runner = FakeRunner(_answers(**{check: FileNotFoundError("git")}))
+        code, lines, err = _guarded(fn, root, runner, [FROZEN, str(N0)])
+        traced = "Traceback" in "\n".join(lines) + err
+        if code != 1 or lines[-1:] != [f"PRECHECK_FAIL {check}"] or traced:
+            missed.append((check, code, lines[-1:]))
+    assert missed == [], f"git checks not failed closed: {missed}"
+
+
+def test_a_failing_git_status_fails_porcelain(tmp_path: Path) -> None:
+    _check_porcelain_rc(PRECHECK["main"], tmp_path)
+
+
+def test_a_failing_rev_parse_fails_head(tmp_path: Path) -> None:
+    _check_head_rc(PRECHECK["main"], tmp_path)
+
+
+def test_a_frozen_sha_that_is_not_40_hex_is_a_usage_error(tmp_path: Path) -> None:
+    _check_frozen_usage(PRECHECK["main"], tmp_path)
+
+
+def test_a_non_ascii_digit_n0_is_a_usage_error(tmp_path: Path) -> None:
+    _check_n0_ascii(PRECHECK["main"], tmp_path)
+
+
+def test_a_missing_git_fails_its_check_without_a_traceback(tmp_path: Path) -> None:
+    _check_git_missing(PRECHECK["main"], tmp_path)
+
+
+def _rc_zeroed(runner: Callable, prefix: list[str]) -> Callable:
+    """Forward to `runner`, reporting return code 0 for commands starting with `prefix`."""
+
+    def forward(argv) -> tuple[int, str]:
+        code, text = runner(argv)
+        return (0, text) if list(argv[:2]) == prefix else (code, text)
+
+    return forward
+
+
+def _main_status_rc_zeroed(argv=None, *, runner, **keywords) -> int:
+    return PRECHECK["main"](argv, runner=_rc_zeroed(runner, ["git", "status"]), **keywords)
+
+
+def _main_rev_parse_rc_zeroed(argv=None, *, runner, **keywords) -> int:
+    return PRECHECK["main"](argv, runner=_rc_zeroed(runner, ["git", "rev-parse"]), **keywords)
+
+
+def _main_with_a_valid_frozen(argv=None, **keywords) -> int:
+    return PRECHECK["main"]([FROZEN, *list(argv)[1:]], **keywords)
+
+
+def _main_with_an_ascii_n0(argv=None, **keywords) -> int:
+    return PRECHECK["main"]([*list(argv)[:1], str(N0)], **keywords)
+
+
+GAP_LOAD_BEARING_CASES: Final = (
+    ("porcelain-rc", _check_porcelain_rc, PRECHECK["main"], _main_status_rc_zeroed),
+    ("head-rc", _check_head_rc, PRECHECK["main"], _main_rev_parse_rc_zeroed),
+    ("frozen-usage", _check_frozen_usage, PRECHECK["main"], _main_with_a_valid_frozen),
+    ("n0-ascii", _check_n0_ascii, PRECHECK["main"], _main_with_an_ascii_n0),
+    ("git-missing", _check_git_missing, PRECHECK["main"], _main_always_ok),
+)
+_GAP_CASES_BY_ID: Final = {row[0]: row for row in GAP_LOAD_BEARING_CASES}
+
+
+@pytest.mark.parametrize("case_id", [row[0] for row in GAP_LOAD_BEARING_CASES])
+def test_each_gap_precheck_check_is_load_bearing(case_id: str, tmp_path: Path) -> None:
+    _, checker, _, disarmed = _GAP_CASES_BY_ID[case_id]
     with pytest.raises(AssertionError):
         checker(disarmed, tmp_path)

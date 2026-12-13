@@ -198,7 +198,8 @@ def last_threat_block(text: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- --measure
-def measure() -> tuple[list[str], dict[str, int]]:
+def measure(git_fn=None) -> tuple[list[str], dict[str, int]]:
+    run = git if git_fn is None else git_fn
     head = head_sha()
     paths = [p for p in tree_paths(head, ".planning/phases")
              if PHASE_PATH.match(p) and PHASE_PATH.match(p).group(1) in PHASES]
@@ -309,9 +310,9 @@ def measure() -> tuple[list[str], dict[str, int]]:
     out.append(f"FIGURE AUD71-4 THREAT-ROWS {rows} MITIGATE {mit}")
     # V71
     specs = v71_pathspecs()
-    files = len([x for x in git("ls-files", "-z", "--", *specs).stdout.split(b"\x00") if x])
-    dx = git("diff", "--quiet", PINNED, "HEAD", "--", *specs).returncode
-    fx = git("diff", "--quiet", PINNED, "HEAD", "--", *FROZEN).returncode
+    files = len([x for x in run("ls-files", "-z", "--", *specs).stdout.split(b"\x00") if x])
+    dx = run("diff", "--quiet", PINNED, "HEAD", "--", *specs).returncode
+    fx = run("diff", "--quiet", PINNED, "HEAD", "--", *FROZEN).returncode
     out.append(f"FIGURE V71 FILES {files} DIFF_EXIT {dx} FROZEN_EXIT {fx}")
     return out, {"files": files, "diff": dx, "frozen": fx}
 
@@ -549,6 +550,48 @@ def self_test() -> int:
         if not (rc == 2 and buf.getvalue().startswith("REFUSED interpreter")):
             got.append("guard-missed " + argv[0])
     case("interpreter guard, all four modes", got, [])
+    # 85-04 (CDFIX-04; D85-02): one plant each for 84-REVIEW WR-05, WR-06, WR-07 and IN-05
+    case("WR-05 unquoted label",
+         judge(draft + "\nThe developer chose Accept (Recommended) for each.\n", None),
+         ["D.selection_copy"])
+    bt = "`"
+    case("WR-05 backticked label",
+         judge(draft + "\nselected " + bt + "Decline -> Phase 85" + bt + ".\n", None),
+         ["D.selection_copy"])
+    case("WR-06 inexact selection",
+         judge(ruled_record(draft, {r: RETIRED for r in RULINGS}),
+               control_sitting({r: "Accept, inferred by agent" for r in RULINGS})),
+         ["D.state"])
+
+    def fake(*args: str, **kw) -> subprocess.CompletedProcess:
+        if args and args[0] == "ls-files":
+            invented = b"".join(f".planning/phases/79-x/invented-{i}-SUMMARY.md".encode("utf-8")
+                                + b"\x00" for i in range(99))
+            return subprocess.CompletedProcess(["git", *args], 0, invented, b"")
+        return git(*args, **kw)
+
+    case("WR-07 V71 from the HEAD tree",
+         [x for x in measure(git_fn=fake)[0] if x.startswith("FIGURE V71 ")],
+         ["FIGURE V71 FILES 38 DIFF_EXIT 0 FROZEN_EXIT 0"])
+    p84 = ".planning/phases/84-records-recurrence-check-disposition-sitting"
+    rev_argv = ["--check-record", ".planning/v7.2-RECORD-DEBT-RULINGS.md",
+                "--sitting", p84 + "/84-SITTING-RULINGS.md",
+                "--rev", "93e438c85ce6f8ad4e0ef80a9719b53ec2e45dd2"]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = main(rev_argv)
+    case("IN-05 --rev reads committed blobs",
+         [f"rc {rc}"] + [x for x in buf.getvalue().split("\n") if x],
+         ["rc 1"]
+         + [f"PROBLEM D.state AUD71-{n} state 'UNRULED -- pending R84-0{n}' for selection "
+            f"'Accept (Recommended)'" for n in range(1, 5)]
+         + ["RETIRED 0 OPEN 0", "ITEMS 4", "PROBLEMS 4"])
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = main(rev_argv, exe=outside)
+    case("interpreter guard, --rev mode",
+         [] if (rc == 2 and buf.getvalue().startswith("REFUSED interpreter"))
+         else ["guard-missed --rev"], [])
     fails = 0
     for name, g, w in cases:
         if g == w:

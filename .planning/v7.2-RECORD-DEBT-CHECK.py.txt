@@ -13,6 +13,8 @@
 #   ./.venv/Scripts/python.exe -B <this file> --measure
 #   ./.venv/Scripts/python.exe -B <this file> --check-draft <record.md>
 #   ./.venv/Scripts/python.exe -B <this file> --check-record <record.md> --sitting <sitting.md>
+#   ./.venv/Scripts/python.exe -B <this file> --check-record <record.md> --sitting <sitting.md> --rev <commit>
+#     (--rev judges the committed blobs at <commit>, read by `git cat-file blob`; 85-04, IN-05)
 #   ./.venv/Scripts/python.exe -B <this file> --self-test
 #
 # Exit codes: 0 for `PROBLEMS 0`, a clean measure or a full self-test; 1 otherwise;
@@ -20,6 +22,7 @@
 from __future__ import annotations
 
 import contextlib
+import fnmatch
 import io
 import re
 import subprocess
@@ -38,6 +41,9 @@ RETIRED = "RETIRED"
 OPEN = "OPEN -- FIX in Phase 85 (CDDISP-02)"
 DRAFT = "UNRULED -- pending R84-0n"
 SEL_PREFIX = "**Selection (verbatim):** "
+# The packet's offered option labels (85-04, WR-05/WR-06): never copied into the debt record, and
+# the only selections from which a state is derived.
+LABELS = ("Accept (Recommended)", "Decline -> Phase 85", "Decline -> Phase 86")
 ARCHIVE_PATH = ".planning/milestones/v7.1-ROADMAP.md"
 C63 = "c63cfc99df"
 THREAT_PLANS = ("79-01", "79-02", "79-03")
@@ -310,7 +316,12 @@ def measure(git_fn=None) -> tuple[list[str], dict[str, int]]:
     out.append(f"FIGURE AUD71-4 THREAT-ROWS {rows} MITIGATE {mit}")
     # V71
     specs = v71_pathspecs()
-    files = len([x for x in run("ls-files", "-z", "--", *specs).stdout.split(b"\x00") if x])
+    # 85-04 (WR-07): counted from the HEAD tree, never the index; the same phases and kinds as
+    # v71_pathspecs(), a set so a name matching two kinds counts once.
+    kinds = ("SUMMARY", "VALIDATION", "VERIFICATION", "REVIEW")
+    files = len({p for p in paths
+                 if any(fnmatch.fnmatchcase(PHASE_PATH.match(p).group(2), f"*{k}*.md")
+                        for k in kinds)})
     dx = run("diff", "--quiet", PINNED, "HEAD", "--", *specs).returncode
     fx = run("diff", "--quiet", PINNED, "HEAD", "--", *FROZEN).returncode
     out.append(f"FIGURE V71 FILES {files} DIFF_EXIT {dx} FROZEN_EXIT {fx}")
@@ -376,7 +387,7 @@ def compare(raw: bytes, sitting: str | None, measured: list[str], status: dict[s
     if tuple(h for _, h in heads) != ITEMS:
         probs.append(("D.item", "item headings " + ",".join(h for _, h in heads)))
     if (any(x.startswith(SEL_PREFIX) for x in lines) or '"Accept' in text
-            or '"Decline' in text):
+            or '"Decline' in text or any(lb in text for lb in LABELS)):
         probs.append(("D.selection_copy", "the debt record copies selection text"))
     rulings = sitting_rulings(sitting) if sitting is not None else {}
     tally = {"RETIRED": 0, "OPEN": 0}
@@ -419,8 +430,8 @@ def compare(raw: bytes, sitting: str | None, measured: list[str], status: dict[s
             else:
                 sel = v[1:-1]
         if sel is not None:
-            want = RETIRED if sel.startswith("Accept") else (
-                OPEN if sel.startswith("Decline") else None)
+            want = (RETIRED if sel == "Accept (Recommended)"
+                    else OPEN if sel == "Decline -> Phase 85" else None)
             if want is None or st != want:
                 probs.append(("D.state", f"{item} state {st!r} for selection {sel!r}"))
     if status.get("diff", 1) != 0 or status.get("files", 0) != V71_FILES:
@@ -431,10 +442,25 @@ def compare(raw: bytes, sitting: str | None, measured: list[str], status: dict[s
     return probs, len(heads), tally
 
 
-def judge_file(record: str, sitting: str | None) -> int:
+def judge_file(record: str, sitting: str | None, rev: str | None = None) -> int:
+    if rev is None:
+        rec_raw = Path(record).read_bytes()
+        sit_raw = None if sitting is None else Path(sitting).read_bytes()
+    else:
+        # 85-04 (IN-05): judge the committed blobs at rev, never the files on disk.
+        got: list[bytes] = []
+        for path in (record, sitting):
+            rel = path.replace("\\", "/")
+            rel = rel[2:] if rel.startswith("./") else rel
+            b = git("cat-file", "blob", f"{rev}:{rel}")
+            if b.returncode != 0:
+                print(f"REFUSED blob {rel} at {rev}")
+                return 2
+            got.append(b.stdout)
+        rec_raw, sit_raw = got
     measured, status = measure()
-    sit = None if sitting is None else Path(sitting).read_bytes().decode("utf-8", "replace")
-    probs, items, tally = compare(Path(record).read_bytes(), sit, measured, status)
+    sit = None if sit_raw is None else sit_raw.decode("utf-8", "replace")
+    probs, items, tally = compare(rec_raw, sit, measured, status)
     for sid, t in probs:
         print(f"PROBLEM {sid} {t}")
     if sitting is not None:
@@ -618,7 +644,7 @@ def _drop_phrase(text: str, phrase: str) -> str:
 
 # ---------------------------------------------------------------- main
 USAGE = ("usage: --measure | --check-draft <record.md> | --check-record <record.md>"
-         " --sitting <sitting.md> | --self-test")
+         " --sitting <sitting.md> [--rev <commit>] | --self-test")
 
 
 def main(argv: list[str], exe: str | None = None) -> int:
@@ -638,6 +664,9 @@ def main(argv: list[str], exe: str | None = None) -> int:
         return judge_file(argv[1], None)
     if len(argv) == 4 and argv[0] == "--check-record" and argv[2] == "--sitting":
         return judge_file(argv[1], argv[3])
+    if (len(argv) == 6 and argv[0] == "--check-record" and argv[2] == "--sitting"
+            and argv[4] == "--rev"):
+        return judge_file(argv[1], argv[3], argv[5])
     print(USAGE)
     return 2
 

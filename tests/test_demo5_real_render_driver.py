@@ -753,3 +753,120 @@ def test_deliver_leaves_no_partial_on_failure(driver_case, tmp_path, monkeypatch
     monkeypatch.setattr(Path, "replace", _failing_replace)
     assert _outcome(deliver, result, out_e, "r.md") == "OSError"
     assert _files(out_e) == []
+
+
+# Phase 85 plan 03 (CDFIX-03; D85-05, D85-06, D85-07): each stage fails closed, each RED first.
+
+
+def _assert_quiet(captured, tmp_path: Path) -> None:
+    for text in (captured.out, captured.err):
+        assert "Traceback" not in text
+        assert str(tmp_path) not in text
+
+
+def test_a_resolve_failure_exits_7_without_a_traceback(
+    driver_case, tmp_path, capsys, monkeypatch
+) -> None:
+    def failing_resolve(self, strict=False):
+        raise OSError(str(tmp_path))
+
+    out = tmp_path / "out"
+    monkeypatch.setattr(Path, "resolve", failing_resolve)
+    outcome = _outcome(_run_main, out, driver_case)
+    monkeypatch.undo()
+    captured = capsys.readouterr()
+    assert outcome == 7
+    assert _error_lines(captured.out) == ["error resolve: OSError"]
+    assert _files(out) == []
+    _assert_quiet(captured, tmp_path)
+
+
+def test_a_listing_failure_before_render_exits_8(
+    driver_case, tmp_path, capsys, monkeypatch
+) -> None:
+    def failing_rglob(self, pattern, *arguments, **keywords):
+        raise OSError(str(tmp_path))
+
+    out = tmp_path / "out"
+    monkeypatch.setattr(Path, "rglob", failing_rglob)
+    outcome = _outcome(_run_main, out, driver_case)
+    monkeypatch.undo()
+    captured = capsys.readouterr()
+    assert outcome == 8
+    assert _error_lines(captured.out) == ["error listing: OSError"]
+    assert _files(out) == []
+    _assert_quiet(captured, tmp_path)
+
+
+def test_a_listing_failure_after_render_exits_8(
+    driver_case, tmp_path, capsys, monkeypatch
+) -> None:
+    case = driver_case
+    original = Path.rglob
+    armed: list[int] = []
+    roots = {case.store_root, case.retained_parent}
+
+    def armed_rglob(self, pattern, *arguments, **keywords):
+        if armed and self in roots:
+            raise OSError(str(tmp_path))
+        return original(self, pattern, *arguments, **keywords)
+
+    def arming_render(**inputs: object) -> str:
+        text = report.render_report(**inputs)
+        armed.append(1)
+        return text
+
+    out = tmp_path / "out"
+    monkeypatch.setattr(Path, "rglob", armed_rglob)
+    outcome = _outcome(_run_main, out, case, render_fn=arming_render)
+    monkeypatch.undo()
+    captured = capsys.readouterr()
+    assert outcome == 8
+    assert _error_lines(captured.out) == ["error listing: OSError"]
+    assert _files(out) == []
+    _assert_quiet(captured, tmp_path)
+    assert armed != []
+
+
+def test_a_build_inputs_failure_exits_9(driver_case, tmp_path, capsys) -> None:
+    case = driver_case
+    empty = tmp_path / "empty-repository"
+    empty.mkdir()
+    raised = _outcome(
+        DRIVER["build_inputs"],
+        store_root=case.store_root,
+        retained_child=case.retained_parent / case.retained_child_name,
+        repository_root=empty,
+        run_id=case.run_id,
+    )
+    assert isinstance(raised, str), raised
+    out = tmp_path / "out"
+    outcome = _outcome(_run_main, out, case, repository_root=empty)
+    captured = capsys.readouterr()
+    assert outcome == 9
+    assert _error_lines(captured.out) == ["error build_inputs: " + raised]
+    assert _files(out) == []
+    _assert_quiet(captured, tmp_path)
+
+
+def test_a_manifest_parse_failure_exits_10(driver_case, tmp_path, capsys) -> None:
+    case = driver_case
+    document = json.loads(case.inputs["manifest"])
+    assert "retained_set_sha256" in document
+    keyless = {key: value for key, value in document.items() if key != "retained_set_sha256"}
+    calls: list[int] = []
+
+    def keyless_inputs(**keywords: object) -> dict:
+        calls.append(1)
+        inputs = dict(case.inputs)
+        inputs["manifest"] = json.dumps(keyless).encode("utf-8")
+        return inputs
+
+    out = tmp_path / "out"
+    outcome = _outcome(_run_main, out, case, build_inputs_fn=keyless_inputs)
+    captured = capsys.readouterr()
+    assert outcome == 10
+    assert _error_lines(captured.out) == ["error manifest: KeyError"]
+    assert _files(out) == []
+    _assert_quiet(captured, tmp_path)
+    assert calls == [1]

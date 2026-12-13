@@ -714,6 +714,26 @@ def test_r_sum_is_load_bearing(rules: tuple[tuple[str, Rule], ...] = RULES) -> N
     ):
         found = planted(*front_lines)
         assert any(kind in p for p in found), (front_lines, found)
+    # 85-07 plants (D85-01, WR-02): dropped or partly-done requirements without "contribut"
+    sum_missed: list[str] = []
+    for label, front_lines, kind in (
+        ("sum-completed-empty", ("requirements-completed: []",), "uncovered: CLEND-01"),
+        ("sum-partial-key",
+         ("requirements-completed: [CLEND-01]", "requirements-partial: [CLEND-01]"),
+         "form: forbidden key line"),
+        ("sum-status-not-complete",
+         ("requirements-completed: []",
+          "requirements_status: CLEND-01 partly done; not complete"),
+         "form: forbidden key line"),
+        ("sum-legacy-requirements",
+         ("requirements-completed: [CLEND-01]", "requirements: [CLEND-01]"),
+         "form: forbidden key line"),
+        ("sum-partial-word", ("requirements-completed: [CLEND-01]", "notes: partial"),
+         "form: partial or not-complete line"),
+    ):
+        if not any(kind in p for p in planted(*front_lines)):
+            sum_missed.append(label)
+    assert sum_missed == [], f"sum plants not caught: {sum_missed}"
 
 
 def test_r_val_is_load_bearing(rules: tuple[tuple[str, Rule], ...] = RULES) -> None:
@@ -864,6 +884,24 @@ def test_r_inst_is_load_bearing(clause: str, rules: tuple[tuple[str, Rule], ...]
         # disarm leg, not a RED (true at BASE and after the fix): the helper the floor test
         # calls at HEAD fires on a key-less secondary file outside INST_NO_KEY_ALLOWED
         assert unallowed_unjudged(judge(PINNED, PINNED_FLOOR, overlay=no_key)[2]) == [gaps]
+
+    if clause == "c":
+        # 85-07 plants (D85-01, IN-02): a 7-hex or uppercase citation of a later commit
+        only_c = tuple(rule for rule in rules if rule[0] == "inst_c")
+        review = _at_pinned("82-REVIEW.md")
+        review_text = View(PINNED, PINNED_FLOOR).text(review) or ""
+        cite_plants: tuple[tuple[str, str], ...] = (
+            ("cite-7-hex", "\nSee " + PINNED[:7] + ".\n"),
+            ("cite-upper-hex", "\nSee " + PINNED[:10].upper() + ".\n"),
+        )
+        missed = []
+        for label, line in cite_plants:
+            found, _, _ = judge(
+                PINNED, PINNED_FLOOR, rules=only_c, overlay={review: review_text + line}
+            )
+            if review not in problem_files(found, "inst_c"):
+                missed.append(label)
+        assert missed == [], f"plants not caught: {missed}"
 
 
 def test_placeholder_suffixes_are_subsumed_by_is_midnight() -> None:

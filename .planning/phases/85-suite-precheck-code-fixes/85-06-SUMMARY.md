@@ -11,7 +11,7 @@ affects: [86]
 tech-stack:
   added: []
   patterns:
-    - "mutant injected through a rule keyword (functools.partial(rule_inst_a, midnight=utc_only)), never monkeypatch"
+    - "mutant injected through the rule_inst_a keyword midnight=utc_only (bound with functools), never monkeypatch"
     - "plant loop wraps judge in try/except (ValueError, OverflowError) so a raise becomes the loop's assertion"
 key-files:
   created:
@@ -115,6 +115,10 @@ MUTANT-OWN-OFFSET rules=RULES reported=True
 2. **Rehearsal script prints more than the plan names.** Besides `HEAD problems <n>` and `PINNED <rule> <files>`,
    `85-06-rehearse.py` prints the judged counts, the unjudged list and every PINNED problem message, so the
    before/after `diff` is stricter than planned. It was identical.
+
+3. **SUMMARY re-committed once.** The first summary commit (2af7c871f4) had `functools.partial` in a frontmatter
+   pattern line, which tripped the plan's `partial|not complete` frontmatter grep (it printed `1`). The line was
+   reworded and the SUMMARY committed again, alone.
 
 No STOP fired. No existing assert line was removed, merged or rewritten; the `found, _, _ = judge(...)` line in the
 clause-(a) plant loop was moved inside a `try` as the plan directs.

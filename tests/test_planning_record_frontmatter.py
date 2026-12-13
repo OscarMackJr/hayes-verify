@@ -46,12 +46,12 @@ import functools
 import inspect
 import re
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 import pytest
 
@@ -649,6 +649,77 @@ def unallowed_unjudged(unjudged: list[str]) -> list[str]:
     return [path for path in unjudged if path not in INST_NO_KEY_ALLOWED]
 
 
+def coarse_scope_counts(
+    paths: Iterable[str], floor: int = FIRST_CHECKED_PHASE
+) -> tuple[int, int]:
+    """(SUMMARY files, REVIEW/VERIFICATION files) under phase directories N >= floor (85-08)."""
+    summaries = inst = 0
+    for path in paths:
+        parts = path.split("/")
+        if len(parts) != 4 or "/".join(parts[:2]) != PHASES_PREFIX:
+            continue
+        try:
+            number = float(parts[2].split("-")[0])
+        except ValueError:
+            continue
+        if number < floor:
+            continue
+        name = parts[3]
+        summaries += name.endswith("-SUMMARY.md")
+        inst += name.endswith(".md") and ("-VERIFICATION" in name or "-REVIEW" in name)
+    return summaries, inst
+
+
+PassedCounter = Callable[[str, int, dict[str, str] | None], int]
+
+
+def floor_counts(
+    commit: str,
+    floor: int,
+    overlay: dict[str, str] | None = None,
+    passed_counter: PassedCounter | None = None,
+) -> dict[str, Any]:
+    """The floor comparison's judged and coarse counts at `commit` (85-08, CR84G2-WR-03)."""
+    _, judged, unjudged = judge(commit, floor, overlay=overlay)
+    coarse_summaries, coarse_inst = coarse_scope_counts(tree_at(commit), floor)
+    if passed_counter is not None:
+        coarse_passed = passed_counter(commit, floor, overlay)
+    else:
+        coarse_passed = coarse_verification(commit, floor, overlay)[0]
+    passed, unknown = coarse_verification(commit, floor, overlay)
+    return {
+        "judged": judged,
+        "unjudged": unjudged,
+        "coarse_summaries": coarse_summaries,
+        "coarse_inst": coarse_inst,
+        "coarse_passed": coarse_passed,
+        "passed": passed,
+        "unknown": unknown,
+    }
+
+
+def substring_passed_count(
+    commit: str, floor: int, overlay: dict[str, str] | None = None
+) -> int:
+    """Mutant: the pre-84-06 floor counter, a body substring instead of the status (85-08)."""
+    count = 0
+    for path, (_, blob) in sorted(tree_at(commit).items()):
+        parts = path.split("/")
+        if len(parts) != 4 or "/".join(parts[:2]) != PHASES_PREFIX:
+            continue
+        try:
+            number = float(parts[2].split("-")[0])
+        except ValueError:
+            continue
+        if number < floor or not parts[3].endswith("-VERIFICATION.md"):
+            continue
+        text = (overlay or {}).get(path)
+        if text is None:
+            text = blob_text(blob)
+        count += "status: passed" in text
+    return count
+
+
 # --------------------------------------------------------------------------- the checks at HEAD
 
 
@@ -674,27 +745,15 @@ def test_the_recurrence_floor_is_pinned() -> None:
     assert any(Decimal(number) == 84 for number in view.phase_dirs().values()), (
         "no phase-84 directory is enumerated at HEAD"
     )
-    _, judged, unjudged = _head_judgement()
-    coarse_summaries = coarse_inst = 0
-    for path in tree_at(head):
-        parts = path.split("/")
-        if len(parts) != 4 or "/".join(parts[:2]) != PHASES_PREFIX:
-            continue
-        try:
-            number = float(parts[2].split("-")[0])
-        except ValueError:
-            continue
-        if number < 84:
-            continue
-        name = parts[3]
-        coarse_summaries += name.endswith("-SUMMARY.md")
-        coarse_inst += name.endswith(".md") and ("-VERIFICATION" in name or "-REVIEW" in name)
-    coarse_passed = coarse_verification(head, FIRST_CHECKED_PHASE)[0]  # 84-06, CR84G-WR-01
+    counts = floor_counts(head, FIRST_CHECKED_PHASE)
+    judged, unjudged = counts["judged"], counts["unjudged"]
+    coarse_summaries, coarse_inst = counts["coarse_summaries"], counts["coarse_inst"]
+    coarse_passed = counts["coarse_passed"]  # 84-06, CR84G-WR-01
     assert judged["sum"] == coarse_summaries
     assert judged["val"] == coarse_passed
     assert judged["inst_a"] == coarse_inst - len(unjudged), f"unjudged: {unjudged}"
     # 84-05 guards at HEAD (CR-03, CR-04); their helpers are shown to fire at PINNED below
-    passed, unknown = coarse_verification(head, FIRST_CHECKED_PHASE)
+    passed, unknown = counts["passed"], counts["unknown"]
     assert unknown == []
     assert judged["val"] == passed
     assert unallowed_unjudged(unjudged) == []

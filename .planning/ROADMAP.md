@@ -3947,7 +3947,7 @@ Plans:
 
 The governed six-shard suite then runs once at a frozen commit, in the background, by the orchestrator. The 11 v7.1
 reds are pre-registered with their reasons. If shard-3 exceeds 3600 s, the Re-sharding rule applies, with
-`measure-record` and a pass 2 (Q5). A disposition table accounts for all 50 in-scope items (32, plus the 18 CDFIX-04 findings; D85-04).
+`measure-record` and a pass 2 (Q5). A disposition table accounts for all 62 in-scope items (32, plus the 18 CDFIX-04 findings; D85-04; plus CR85-IN-03..08 and CR85G-IN-01..06; R85-C1).
 **Depends on**: Phase 85 (no freeze before the last fix)
 **Requirements**: CDEND-01, CDEND-02, CDEND-03
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
@@ -3956,7 +3956,7 @@ reds are pre-registered with their reasons. If shard-3 exceeds 3600 s, the Re-sh
   2. The successor checker prints `FINDINGS 0` over the committed node record. The three real-render store legs and
      every FIXED item's named test are PASSED, not skipped. `tests/suite_shards.json` carries measured seconds, with
      no shard at or over 3600 s after the rule is applied (CDEND-02).
-  3. The disposition checker's `--self-test` passes in full and its `--check` prints `ROWS 50` and `PROBLEMS 0`.
+  3. The disposition checker's `--self-test` passes in full and its `--check` prints `ROWS 62` (R85-C1) and `PROBLEMS 0`.
      ENDCHK is byte-identical to 7a31b0fd21 (CDEND-03).
   4. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
 **Plans**: TBD

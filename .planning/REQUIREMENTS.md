@@ -20,7 +20,8 @@ The v7.1 requirements are archived at `.planning/milestones/v7.1-REQUIREMENTS.md
 **Done rule (Q6).** v7.2 is done when each of the 32 in-scope items is disposed of: fixed with a named test or check,
 or accepted by a recorded developer ruling. The end suite must also show no unregistered red. An agent may propose
 an acceptance but cannot record one. The 18 Phase 84 review findings carried to Phase 85 (CDFIX-04) are added to
-the in-scope set on 2026-12-12 (D85-03/D85-04): 32 + 18 = 50.
+the in-scope set on 2026-12-12 (D85-03/D85-04): 32 + 18 = 50. The 12 Phase 85 review items carried to Phase 86
+(CR85-IN-03..08, CR85G-IN-01..06) are added on 2026-12-13 (R85-C1): 50 + 12 = 62.
 
 **Ids.** v7.2 ids carry a `CD` prefix (`CDREC`, `CDDISP`, `CDFIX`, `CDEND`). On 2026-12-12,
 `git grep --untracked -nE '(^|[^A-Za-z0-9-])CD[A-Z0-9]*-[0-9]'` printed nothing.
@@ -127,7 +128,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   `FINDINGS 0` over the committed node record. The three real-render legs must be PASSED, not skipped. Every FIXED
   item's named test must be PASSED.
 - [ ] **CDEND-03**: a v7.2 disposition table, *(proposed)* `.planning/v7.2-DISPOSITION.md`, has one row per in-scope
-  item (32) plus any item added during v7.2 (the 18 CDFIX-04 findings: 50 rows, D85-04), each FIXED with its test or check, or ACCEPTED with its ruling. A
+  item (32) plus any item added during v7.2 (the 18 CDFIX-04 findings, D85-04; and CR85-IN-03..08 and CR85G-IN-01..06, R85-C1: 62 rows), each FIXED with its test or check, or ACCEPTED with its ruling. A
   successor of ENDCHK, *(proposed)* `v7.2-END-DISPOSITION-CHECK.py.txt`, checks it, built RED first and fixing:
   - CR83-IN-04 (repeated ruling headings);
   - CR83G-WR-01 (an empty selection is refused);
@@ -135,7 +136,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   - CR83G-WR-03 (a self-test that tells the reads apart);
   - CR83G-IN-01 (an isolated plant per `closed_evidence` clause).
 
-  Enforced by `--self-test` in full and `--check` printing `ROWS 50` and `PROBLEMS 0`.
+  Enforced by `--self-test` in full and `--check` printing `ROWS 62` (R85-C1) and `PROBLEMS 0`.
 
 ## Out of Scope
 
@@ -172,3 +173,4 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 
 That is 1 + 4 + 12 = 17. The 15 proposed ACCEPT items are asked at Phase 84 (CDDISP-01): 17 + 15 = 32.
 Added 2026-12-12 (D85-03/D85-04): the 18 CDFIX-04 findings, Phase 85, FIX. 32 + 18 = 50.
+Added 2026-12-13 (R85-C1): CR85-IN-03..08 and CR85G-IN-01..06, Phase 86 table rows. 50 + 12 = 62.

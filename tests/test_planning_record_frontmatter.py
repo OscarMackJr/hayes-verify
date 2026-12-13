@@ -22,7 +22,7 @@ tree is never judged, so an uncommitted record is not judged.
 
 84-05 (R84-E1; CR-02..05): R-VAL and the passed-phase scan judge a normalised status (no `#`
 comment, quotes or case); R-VAL also refuses an empty value, draft, or a value that is not a bare
-word. R-INST (a) judges midnight on the parsed instant, in its own offset or in UTC, and reports a
+word. R-INST (a) judges midnight on the parsed instant in its own offset, and reports a
 secondary REVIEW/VERIFICATION file with no verified:/reviewed: line unless its path is in
 INST_NO_KEY_ALLOWED. The floor test counts VERIFICATION statuses independently.
 
@@ -656,7 +656,7 @@ def coarse_scope_counts(
     summaries = inst = 0
     for path in paths:
         parts = path.split("/")
-        if len(parts) != 4 or "/".join(parts[:2]) != PHASES_PREFIX:
+        if len(parts) < 4 or "/".join(parts[:2]) != PHASES_PREFIX:
             continue
         try:
             number = float(parts[2].split("-")[0])
@@ -664,9 +664,9 @@ def coarse_scope_counts(
             continue
         if number < floor:
             continue
-        name = parts[3]
-        summaries += name.endswith("-SUMMARY.md")
-        inst += name.endswith(".md") and ("-VERIFICATION" in name or "-REVIEW" in name)
+        name = parts[-1].lower()  # IN-04: any case, any depth under the phase directory
+        summaries += name.endswith("-summary.md")
+        inst += name.endswith(".md") and ("-verification" in name or "-review" in name)
     return summaries, inst
 
 
@@ -682,11 +682,12 @@ def floor_counts(
     """The floor comparison's judged and coarse counts at `commit` (85-08, CR84G2-WR-03)."""
     _, judged, unjudged = judge(commit, floor, overlay=overlay)
     coarse_summaries, coarse_inst = coarse_scope_counts(tree_at(commit), floor)
+    verified_passed, unknown = coarse_verification(commit, floor, overlay)  # CR84G2-IN-01
     if passed_counter is not None:
         coarse_passed = passed_counter(commit, floor, overlay)
     else:
-        coarse_passed = coarse_verification(commit, floor, overlay)[0]
-    passed, unknown = coarse_verification(commit, floor, overlay)
+        coarse_passed = verified_passed
+    passed = verified_passed
     return {
         "judged": judged,
         "unjudged": unjudged,
@@ -755,6 +756,7 @@ def test_the_recurrence_floor_is_pinned() -> None:
     # 84-05 guards at HEAD (CR-03, CR-04); their helpers are shown to fire at PINNED below
     passed, unknown = counts["passed"], counts["unknown"]
     assert unknown == []
+    # duplicates the coarse_passed assertion (CR84G2-IN-01); removal needs a ruling (T-84-58)
     assert judged["val"] == passed
     assert unallowed_unjudged(unjudged) == []
 

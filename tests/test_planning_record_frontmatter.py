@@ -995,3 +995,60 @@ def test_the_floor_is_load_bearing() -> None:
     problems, judged, unjudged = judge(PINNED, FIRST_CHECKED_PHASE)
     assert problems == [] and unjudged == []
     assert all(count == 0 for count in judged.values())
+
+
+# --------------------------------------------------------------------------- 85-08 plants
+
+
+def test_the_coarse_scope_count_sees_lowercase_and_nested_paths() -> None:
+    """IN-04: a lowercase or nested record is counted, so the floor equalities fail closed."""
+    paths = (
+        ".planning/phases/84-x/84-01-SUMMARY.md",
+        ".planning/phases/84-x/84-01-summary.md",
+        ".planning/phases/84-x/sub/84-01-SUMMARY.md",
+        ".planning/phases/84-x/84-review.md",
+        ".planning/phases/83-x/83-01-SUMMARY.md",
+    )
+    assert coarse_scope_counts(paths) == (3, 1)
+
+
+def test_the_floor_val_count_follows_the_frontmatter(
+    passed_counter: PassedCounter | None = None,
+) -> None:
+    """CR84G2-WR-03: the floor's passed count follows the status, not a body substring."""
+    verification = _at_pinned("82-VERIFICATION.md")
+    text = View(PINNED, PINNED_FLOOR).text(verification) or ""
+    line = "\nstatus: passed\n"
+    assert text.count(line) == 1
+    overlays = {
+        "quoted-passed": text.replace(line, '\nstatus: "passed"\n', 1),
+        "gaps-found-quoting-passed": text.replace(line, "\nstatus: gaps_found\n", 1)
+        + "\nEarlier text said `status: passed`.\n",
+    }
+    for label, planted in overlays.items():
+        counts = floor_counts(PINNED, PINNED_FLOOR, {verification: planted}, passed_counter)
+        assert counts["judged"]["val"] == counts["coarse_passed"], label
+
+
+def test_the_floor_comparison_calls_coarse_verification_once() -> None:
+    """CR84G2-IN-01: the floor's two passed values come from one coarse_verification call."""
+    calls = 0
+    for function in (floor_counts, test_the_recurrence_floor_is_pinned):
+        tree = ast.parse(inspect.getsource(function))
+        calls += sum(
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "coarse_verification"
+            for node in ast.walk(tree)
+        )
+    assert calls == 1
+
+
+def test_the_module_docstring_dates_the_utc_judgement_to_84_06() -> None:
+    """CR84G2-IN-02: only the 84-06 paragraph credits the UTC midnight judgement."""
+    paragraphs = (__doc__ or "").split("\n\n")
+    p05 = [p for p in paragraphs if p.startswith("84-05")]
+    p06 = [p for p in paragraphs if p.startswith("84-06")]
+    assert len(p05) == 1 and len(p06) == 1
+    assert "UTC" not in p05[0]
+    assert "UTC" in p06[0]

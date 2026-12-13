@@ -16,6 +16,10 @@ stopping at the first failure, prints the original's six check lines in the orig
 
 then `PRECHECK_OK` (exit 0); a failure prints `PRECHECK_FAIL <what>` (exit 1).
 
+The frozen sha must be 40 lowercase hex and N0 ASCII digits; otherwise the usage line is printed
+and the exit is 2, before any command runs. A git call that exits non-zero, or that cannot be run
+at all (OSError, e.g. git missing from PATH), fails its own check (head, porcelain or diff).
+
 The venv count drops `ps -W` lines whose WINPID (fourth column) is this process or its parent:
 run through `./.venv/Scripts/python.exe`, the venv launcher is the interpreter's parent and its
 own `ps -W` line names the venv python. When `ps` cannot be run the check fails closed.
@@ -24,6 +28,7 @@ own `ps -W` line names the venv python. When `ps` cannot be run the check fails 
 from __future__ import annotations
 
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -42,6 +47,8 @@ DIFF_PATHSPEC = (
 )
 CONFTEST_PATHS = ("conftest.py", "tests/conftest.py", "tests/__init__.py")
 USAGE = "usage: suite_precheck.py <frozen sha> <N0>"
+FROZEN_SHA = re.compile(r"[0-9a-f]{40}")
+ASCII_DIGITS = re.compile(r"[0-9]+")
 
 
 def run(argv: Sequence[str]) -> tuple[int, str]:
@@ -81,16 +88,24 @@ def main(
     repo_root: Path = REPO_ROOT,
 ) -> int:
     arguments = list(sys.argv[1:] if argv is None else argv)
-    if len(arguments) != 2 or not arguments[1].isdigit():
+    if (
+        len(arguments) != 2
+        or not FROZEN_SHA.fullmatch(arguments[0])
+        or not ASCII_DIGITS.fullmatch(arguments[1])
+    ):
         print(USAGE)
         return 2
     frozen, expected = arguments[0], int(arguments[1])
     pids = {os.getpid(), os.getppid()} if own_pids is None else set(own_pids)
     root = Path(repo_root)
 
-    head = runner(["git", "rev-parse", "HEAD"])[1].strip()
+    try:
+        head_code, head_text = runner(["git", "rev-parse", "HEAD"])
+    except OSError:
+        return _fail("head")
+    head = head_text.strip()
     print("CHECK head", head)
-    if head != frozen:
+    if head_code != 0 or head != frozen:
         return _fail("head")
 
     try:
@@ -104,13 +119,21 @@ def main(
     if venv != 0:
         return _fail("venv")
 
-    porcelain_text = runner(["git", "status", "--porcelain"])[1]
-    porcelain = len([line for line in porcelain_text.splitlines() if line.strip()])
+    try:
+        status_code, porcelain_text = runner(["git", "status", "--porcelain"])
+    except OSError:
+        return _fail("porcelain")
+    if status_code != 0:
+        return _fail("porcelain")
+    porcelain =len([line for line in porcelain_text.splitlines() if line.strip()])
     print("CHECK porcelain", porcelain)
     if porcelain != expected:
         return _fail("porcelain")
 
-    diff = runner(["git", "diff", "--quiet", "--", *DIFF_PATHSPEC])[0]
+    try:
+        diff = runner(["git", "diff", "--quiet", "--", *DIFF_PATHSPEC])[0]
+    except OSError:
+        return _fail("diff")
     print("CHECK diff", diff)
     if diff != 0:
         return _fail("diff")

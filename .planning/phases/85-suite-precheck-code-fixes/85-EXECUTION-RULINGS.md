@@ -41,3 +41,26 @@ a ruling.
 **Orchestrator evidence, reproduced before the question:** `C:/temp/v72-p85/85-07-rehearse-before.txt` and
 `-after.txt` both print `HEAD problems 0`, with `PINNED problem count 56` before and `131` after;
 `diff 85-07-rehearse-before-sets.txt 85-07-rehearse-after-sets.txt` is empty (SETS_SAME).
+
+## R85-E3 -- review findings (header "R85-E3")
+
+**Question as asked:** The Phase 85 code review (85-REVIEW.md, 8c57e24b42) found 0 Critical, 4 Warning and 8 Info. I reproduced two Warnings myself: the new shard precheck says PRECHECK_OK when git fails. WR-01: a failing `git status` with N0 0. WR-02: a failing rev-parse with an empty frozen sha. Phase 86 will pass N0 266 and a real sha, so it would still fail closed there. WR-03 is a driver path whose empty-dir check can escape as a traceback that prints the path (reproduced by the reviewer). WR-04 is a read-model test that doesn't pin each missing key's own text. A fix there adds an assertion. How should Phase 85 proceed?
+
+**Options offered, in order:**
+- `Gap plan now (Recommended)` -- "Before verification, /gsd-plan-phase 85 --gaps fixes WR-01..04 plus the precheck Info items IN-01/IN-02, RED first and additively. The other Info items (IN-03..08) carry to Phase 86's table. Precedent: R84-E1/E2."
+- `Verify now, carry to 86` -- "Verify Phase 85 as built. All 12 findings carry to Phase 86 as rows, so ROWS 50 becomes 62 (changes D85-04's figure). Phase 86 would fix the precheck before its suite run."
+- `Fix WR-01/02 only, then verify` -- "A small gap plan for the two reproduced precheck fail-opens (plus IN-01/02 in the same file). WR-03, WR-04 and the other Info items carry to Phase 86 (ROWS 50 -> 58)."
+
+**Selection (verbatim):** "Gap plan now (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Relay path:** orchestrator AskUserQuestion, main session, no subagent
+
+**Orchestrator evidence, reproduced before the question:** `C:/temp/v72-p85/review/orch-repro.py` printed `PRECHECK_OK`
+and returned 0 for both the WR-02 case (`main(["", "0"])`, rev-parse rc 128) and the WR-01 case (head `abc`, status
+rc 128, N0 0). WR-03, WR-04 and the Info items were not reproduced by the orchestrator.
+
+**Orchestrator note (not part of the ruling):** the selected option carries IN-03..08 (six items) to Phase 86's table,
+which implies a row count above D85-04's `ROWS 50`. The question did not name that figure, so the new count is not
+ruled here; it is to be put to the developer before the ROADMAP Phase 86 SC3 figure or CDEND-03's wording changes.

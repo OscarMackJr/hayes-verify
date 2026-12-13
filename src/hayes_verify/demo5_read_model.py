@@ -194,6 +194,16 @@ def _records_shape_problem(
         or not _is_list_of_dicts(terminal.get("control_accounting"))
     ):
         return "the terminal record is not an object with a text label and accounting rows"
+    if "manifest_sha256" not in terminal:
+        return "the terminal record lacks manifest_sha256"
+    if "package_sha256" not in terminal:
+        return "the terminal record lacks package_sha256"
+    if "terminal_state" not in terminal:
+        return "the terminal record lacks terminal_state"
+    if any("control_id" not in row for row in terminal["control_accounting"]):
+        return "an accounting row lacks control_id"
+    if package is not None and any("control_id" not in control for control in package["controls"]):
+        return "a package control lacks control_id"
     if not isinstance(events, list) or not all(isinstance(event, dict) for _name, event in events):
         return "an event record is not an object"
     if (
@@ -223,12 +233,16 @@ def _condition_code_problem(codes: object) -> str | None:
 
 
 def _parse_consumption(consumption: bytes | None) -> object:
-    """None stays None; bytes that are not JSON are passed on as they are, so they give case b."""
+    """None stays None; bytes that are not JSON are passed on as they are, so they give case b.
+
+    A record nested past the parser's recursion limit is passed on the same way (D85-09, as
+    `_loads` does for CR81-WR-01).
+    """
     if consumption is None:
         return None
     try:
         return json.loads(consumption)
-    except ValueError:
+    except (ValueError, RecursionError):
         return consumption
 
 

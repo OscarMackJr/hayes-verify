@@ -1565,6 +1565,44 @@ def test_a_deeply_nested_consumption_record_gives_case_b(
     assert outcome["run"]["run_label"] == reference
 
 
+def test_the_missing_key_refusals_are_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def no_shape_problem(*arguments: object) -> None:
+        return None
+
+    for plant in MISSING_KEY_PLANTS:
+        records = _missing_key_plant(plain, plant)
+        monkeypatch.setattr(read_model, "_records_shape_problem", no_shape_problem)
+        disarmed = _raised_by(_build, records)
+        assert type(disarmed) is KeyError, (plant, repr(disarmed))
+        monkeypatch.undo()
+        restored = _raised_by(_build, records)
+        assert type(restored) is read_model.ReadModelRefused, (plant, repr(restored))
+        assert restored.code == "READ_RECORDS_UNREADABLE", plant
+
+
+def test_the_deep_consumption_guard_is_load_bearing(
+    retained_replay: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reference = _build(retained_replay, consumption=b"not json")["run"]["run_label"]
+
+    def value_error_only(consumption: bytes | None) -> object:
+        if consumption is None:
+            return None
+        try:
+            return json.loads(consumption)
+        except ValueError:
+            return consumption
+
+    monkeypatch.setattr(read_model, "_parse_consumption", value_error_only)
+    assert _outcome(_build, retained_replay, consumption=DEEP_CONSUMPTION) == "RecursionError"
+    monkeypatch.undo()
+    restored = _outcome(_build, retained_replay, consumption=DEEP_CONSUMPTION)
+    assert isinstance(restored, dict), restored
+    assert restored["run"]["run_label"] == reference
+
+
 def test_the_unreadable_rules_are_load_bearing(
     plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
 ) -> None:

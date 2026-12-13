@@ -6,12 +6,15 @@ Three rules judge every phase directory N >= FIRST_CHECKED_PHASE, over committed
 - R-SUM (D84-01): each <N>-<MM>-SUMMARY.md carries exactly one flow-list line
   `requirements-completed: [...]` and at most one `requirements-contributed: [...]`, with no `#`
   on either and no other `contribut` form; every id exists in .planning/REQUIREMENTS.md and in the
-  plan's own `requirements:` list, both read at the SUMMARY's add commit, never at HEAD.
+  plan's own `requirements:` list, both read at the SUMMARY's add commit, never at HEAD. 85-07
+  (WR-02): no other frontmatter key starts `requirements`, no frontmatter line matches
+  `(?i)not complete|partial`, and a plan id in neither list is reported as `uncovered:`.
 - R-VAL (D84-02): a phase whose <N>-VERIFICATION.md is `status: passed` has <N>-VALIDATION.md with
   a status other than draft, `nyquist_compliant: true` and `wave_0_complete: true`.
 - R-INST (D84-03, D84-04): each verified:/reviewed: instant is (a) a full ISO-8601 instant that is
   not a midnight placeholder, (b) not later than the committer time of the latest commit that
   changed that line, and (c) not earlier than the committer time of every commit its body cites.
+  85-07 (IN-02): a citation is 7-40 hex in either case, lower-cased before it is resolved.
 
 D84-05: the tree at the judged commit comes from the four-verb reader (walk_blobs,
 read_blob_bytes); history comes from one `git log` pass and `git cat-file --batch`. The working
@@ -76,8 +79,10 @@ INST_NO_KEY_ALLOWED: Final = (
     ".planning/phases/83-end-suite-disposition-closure/83-REVIEW-RULINGS.md",
 )
 VALIDATION_STATUS_WORD: Final = re.compile(r"^[a-z][a-z0-9_-]*$")
-CITED_TOKEN: Final = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{10,40}(?![0-9A-Za-z])")
+CITED_TOKEN: Final = re.compile(r"(?<![0-9A-Za-z])[0-9a-fA-F]{7,40}(?![0-9A-Za-z])")
 CONTRIBUT: Final = re.compile(r"(?i)contribut")
+PARTIAL_LINE: Final = re.compile(r"(?i)not complete|partial")
+ALLOWED_REQUIREMENTS_KEYS: Final = ("requirements-completed", "requirements-contributed")
 
 
 # --------------------------------------------------------------------------- git, read-only
@@ -374,12 +379,20 @@ def _sum_messages(view: View, path: str) -> list[str]:
             messages.append(f"form: forbidden status line {line!r}")
         elif CONTRIBUT.search(line) and not line.startswith("requirements-contributed"):
             messages.append(f"form: free-text contribution line {line!r}")
+        # 85-07 (WR-02): any other requirements* key, and any partial or not-complete line
+        key = line.split(":", 1)[0]
+        if (
+            key.startswith("requirements")
+            and key not in ALLOWED_REQUIREMENTS_KEYS
+            and not line.startswith(("requirements_note", "requirements_completed"))
+        ):
+            messages.append(f"form: forbidden key line {line!r}")
+        if PARTIAL_LINE.search(line):
+            messages.append(f"form: partial or not-complete line {line!r}")
     both = sorted(set(ids["completed"]) & set(ids["contributed"]))
     if both:
         messages.append(f"form: ids both completed and contributed: {both}")
     every = ids["completed"] + ids["contributed"]
-    if not every:
-        return messages
     entries = view.history.get(path)
     if not entries:
         return [*messages, "form: no add commit in history"]
@@ -402,6 +415,8 @@ def _sum_messages(view: View, path: str) -> list[str]:
     for item in every:
         if item not in planned:
             messages.append(f"not-in-plan: {item} at {added[:10]}")
+    for item in sorted(planned - set(every)):
+        messages.append(f"uncovered: {item} at {added[:10]}")
     return messages
 
 
@@ -505,7 +520,7 @@ def rule_inst_c(view: View) -> list[str]:
         if not any(values for _, values in pairs):
             continue
         body = split_record(view.text(path) or "")[1]
-        cited = resolve_cited(sorted(set(CITED_TOKEN.findall(body))))
+        cited = resolve_cited(sorted({token.lower() for token in CITED_TOKEN.findall(body)}))
         for key, values in pairs:
             for value in values:
                 instant = parse_instant(value)

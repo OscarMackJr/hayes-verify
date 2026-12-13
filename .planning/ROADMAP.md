@@ -3933,6 +3933,12 @@ Plans:
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 85-08-PLAN.md -- CDFIX-04: floor test IN-04, CR84G2-WR-03, CR84G2-IN-01/02; shard counts; phase gate; completes CDFIX-04
 
+**Wave 9** *(gap closure, R85-E3; blocked on Wave 8 completion)*
+- [ ] 85-09-PLAN.md -- CDFIX-01: precheck honours git return codes and a 40-hex frozen sha (CR85-WR-01/02), git-missing and non-ASCII N0 fail cleanly (CR85-IN-01/02)
+
+**Wave 10** *(gap closure, R85-E3; blocked on Wave 9 completion)*
+- [ ] 85-10-PLAN.md -- CDFIX-03/02: driver output-dir probe exits 7 without a traceback (CR85-WR-03), per-plant missing-key detail pinned additively (CR85-WR-04); shard counts 377/10072
+
 ### Phase 86: End Suite & Disposition Closure
 **Goal**: Before the freeze, two successors are built RED first:
 - **A pre-registration checker** that succeeds CHECK83. It fixes CR83-CR-03/04, WR-01/03/04 and IN-05, and adds the

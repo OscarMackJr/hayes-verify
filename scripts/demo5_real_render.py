@@ -515,6 +515,12 @@ def summary_lines(
     return lines
 
 
+def _fail(stage: str, error: Exception, code: int) -> int:
+    """Print a failed stage as its step and class name only (D82-02) and return its code."""
+    print("error " + _error_entry(stage, error))
+    return code
+
+
 def main(
     argv: Sequence[str] | None = None,
     *,
@@ -531,40 +537,63 @@ def main(
     """Check everything, then write (D82-01); the keywords default to the module values (D82-04).
 
     The shadow check is bound to this file's own repository root, never the injected one.
+    A failure to resolve, list, build the inputs or parse the manifest returns 7, 8, 9 or 10
+    before any render is written (D85-05).
     """
     parser = argparse.ArgumentParser(description="The Phase 78 one-render driver.")
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
     arguments = parser.parse_args(argv)
     output_dir: Path = arguments.output_dir
-    if shadow_problems(module_file, REPO_ROOT):
+    try:
+        shadowed = shadow_problems(module_file, REPO_ROOT)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _fail("resolve", error, 7)
+    if shadowed:
         print("refusal: SHADOWED_PACKAGE")
         return 6
     if output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir())):
         print("refusal: OUTPUT_DIR_NOT_EMPTY")
         return 5
     roots = [store_root, retained_parent, repository_root]
-    if output_overlap_problems(output_dir, roots):
+    try:
+        overlapping = output_overlap_problems(output_dir, roots)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _fail("resolve", error, 7)
+    if overlapping:
         print("refusal: OUTPUT_DIR_OVERLAPS_INPUT")
         return 5
     retained_child = retained_parent / retained_child_name
-    listings = {
-        "store before": listing(store_root),
-        "retained before": listing(retained_parent),
-    }
+    try:
+        listings = {
+            "store before": listing(store_root),
+            "retained before": listing(retained_parent),
+        }
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _fail("listing", error, 8)
     build = build_inputs if build_inputs_fn is None else build_inputs_fn
-    inputs = build(
-        store_root=store_root,
-        retained_child=retained_child,
-        repository_root=repository_root,
-        run_id=run_id,
-    )
+    try:
+        inputs = build(
+            store_root=store_root,
+            retained_child=retained_child,
+            repository_root=repository_root,
+            run_id=run_id,
+        )
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _fail("build_inputs", error, 9)
+    try:
+        retained_set_sha256 = json.loads(inputs["manifest"])["retained_set_sha256"]
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _fail("manifest", error, 10)
     result = render_checked(inputs, store_roots=roots, figures=figures, render_fn=render_fn)
-    listings["store after"] = listing(store_root)
-    listings["retained after"] = listing(retained_parent)
+    try:
+        listings["store after"] = listing(store_root)
+        listings["retained after"] = listing(retained_parent)
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _fail("listing", error, 8)
     input_digests = {
         "consumption_sha256": _sha256(inputs["consumption"]),
         "fixture_manifest_sha256": _sha256(inputs["fixture_manifest"]),
-        "retained_set_sha256": json.loads(inputs["manifest"])["retained_set_sha256"],
+        "retained_set_sha256": retained_set_sha256,
     }
     for line in summary_lines(result, listings, input_digests):
         print(line)

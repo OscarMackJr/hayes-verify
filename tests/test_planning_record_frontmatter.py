@@ -38,12 +38,14 @@ Reproduce with:
 
 from __future__ import annotations
 
+import ast
 import functools
+import inspect
 import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Final
@@ -215,6 +217,17 @@ def is_midnight(value: str) -> bool:
         (m.hour, m.minute, m.second, m.microsecond) == (0, 0, 0, 0)
         for m in (moment, moment.astimezone(UTC))
     )
+
+
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def utc_only(value: str) -> bool:
+    """85-06 mutant of is_midnight (CR84G2-WR-02): midnight in UTC only, never its own offset."""
+    if not INSTANT.match(value):
+        return False
+    moment = datetime.fromisoformat(value)
+    return (moment - _EPOCH) % timedelta(days=1) == timedelta(0)
 
 
 def normalised_status(value: str) -> str:
@@ -414,7 +427,7 @@ def rule_val(view: View) -> list[str]:
 # --------------------------------------------------------------------------- R-INST
 
 
-def rule_inst_a(view: View) -> list[str]:
+def rule_inst_a(view: View, *, midnight: Callable[[str], bool] = is_midnight) -> list[str]:
     problems: list[str] = []
     for path, (key, values, primary) in view.inst_files().items():
         if primary and len(values) != 1:
@@ -427,7 +440,7 @@ def rule_inst_a(view: View) -> list[str]:
             if (
                 parse_instant(value) is None
                 or value.endswith(PLACEHOLDER_SUFFIXES)
-                or is_midnight(value)
+                or midnight(value)
             ):
                 problems.append(_problem("inst_a", path, f"(a) {key}: {value} is not an instant"))
     return problems
@@ -781,10 +794,22 @@ def test_r_inst_is_load_bearing(clause: str, rules: tuple[tuple[str, Rule], ...]
             ("inst-midnight-minus-zero", review, review_as("2026-12-10T00:00:00-00:00")),
             ("inst-midnight-tenths-Z", review, review_as("2026-12-10T00:00:00.0Z")),
             ("inst-midnight-utc-in-offset", review, review_as("2026-12-09T19:00:00-05:00")),
+            # 85-06 plants (D85-01): WR-01, IN-01, CR84G2-WR-01, CR84G2-WR-02
+            ("inst-secondary-both-keys", gaps,
+             {gaps: gaps_text.replace(
+                 gaps_line, "\nverified: 2026-12-12T12:00:00Z\nreviewed: 2026-12-10T00:00:00Z\n", 1
+             )}),
+            ("inst-impossible-date", review, review_as("2026-02-30T10:00:00Z")),
+            ("inst-overflow-own-midnight", review, review_as("0001-01-01T00:00:00+05:00")),
+            ("inst-midnight-own-offset", review, review_as("2026-12-10T00:00:00+05:00")),
         )
         missed: list[str] = []
         for label, path, overlay in inst_plants:
-            found, _, _ = judge(PINNED, PINNED_FLOOR, rules=only_a, overlay=overlay)
+            try:
+                found, _, _ = judge(PINNED, PINNED_FLOOR, rules=only_a, overlay=overlay)
+            except (ValueError, OverflowError) as exc:
+                missed.append(f"{label}: {type(exc).__name__}")
+                continue
             mine = [p for p in found if p.startswith(f"inst_a {path}: ")]
             if path not in problem_files(found, "inst_a") or not all(": (a) " in p for p in mine):
                 missed.append(label)
@@ -794,9 +819,41 @@ def test_r_inst_is_load_bearing(clause: str, rules: tuple[tuple[str, Rule], ...]
             PINNED, PINNED_FLOOR, rules=only_a, overlay=review_as("2026-12-10T00:00:01.000Z")
         )
         assert review not in problem_files(found, "inst_a")
+        # 85-06 quiet controls (CR84G2-WR-01): real instants judged without raising, not reported
+        quiet: list[str] = []
+        for label, value in (
+            ("quiet-0001-03h", "0001-01-01T03:00:00+05:00"),
+            ("quiet-9999-23h", "9999-12-31T23:00:00-05:00"),
+        ):
+            try:
+                found, _, _ = judge(PINNED, PINNED_FLOOR, rules=only_a, overlay=review_as(value))
+            except (ValueError, OverflowError) as exc:
+                quiet.append(f"{label}: {type(exc).__name__}")
+                continue
+            if review in problem_files(found, "inst_a"):
+                quiet.append(label)
+        assert quiet == [], f"quiet controls failed: {quiet}"
+        # 85-06 mutant leg (CR84G2-WR-02): a UTC-only is_midnight misses the own-offset plant,
+        # so inst-midnight-own-offset is what pins the own-offset leg
+        mutant = (("inst_a", functools.partial(rule_inst_a, midnight=utc_only)),)
+        found, _, _ = judge(
+            PINNED, PINNED_FLOOR, rules=mutant, overlay=review_as("2026-12-10T00:00:00+05:00")
+        )
+        assert review not in problem_files(found, "inst_a")
         # disarm leg, not a RED (true at BASE and after the fix): the helper the floor test
         # calls at HEAD fires on a key-less secondary file outside INST_NO_KEY_ALLOWED
         assert unallowed_unjudged(judge(PINNED, PINNED_FLOOR, overlay=no_key)[2]) == [gaps]
+
+
+def test_placeholder_suffixes_are_subsumed_by_is_midnight() -> None:
+    """85-06 (CR84G-IN-01): every placeholder suffix is midnight; rule_inst_a has no suffix test."""
+    assert all(is_midnight("2026-12-10" + suffix) for suffix in PLACEHOLDER_SUFFIXES)
+    tree = ast.parse(inspect.getsource(rule_inst_a))
+    named = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id == "PLACEHOLDER_SUFFIXES"
+    ]
+    assert named == [], "rule_inst_a still tests PLACEHOLDER_SUFFIXES beside is_midnight"
 
 
 def test_the_floor_is_load_bearing() -> None:

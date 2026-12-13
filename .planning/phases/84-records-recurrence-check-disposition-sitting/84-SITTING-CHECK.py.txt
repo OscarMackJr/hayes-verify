@@ -15,6 +15,9 @@
 #   ./.venv/Scripts/python.exe -B <this file> --check-packet <packet.md>
 #   ./.venv/Scripts/python.exe -B <this file> --questions <packet.md>
 #   ./.venv/Scripts/python.exe -B <this file> --check-record <sitting.md> --packet <packet.md>
+#   ./.venv/Scripts/python.exe -B <this file> --check-record <sitting.md> --packet <packet.md>
+#     --rev <commit>  (judges the committed blobs at <commit>, read by `git cat-file blob`;
+#     85-05, IN-05)
 #   ./.venv/Scripts/python.exe -B <this file> --routes <sitting.md> --packet <packet.md>
 #   ./.venv/Scripts/python.exe -B <this file> --self-test
 #
@@ -27,6 +30,7 @@ import contextlib
 import io
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -37,6 +41,7 @@ MARKER = "**Agent-written. Recommendations only; this packet rules on nothing.**
 RELAY = "**Relay path:** orchestrator AskUserQuestion, main session, no subagent"
 SEL_PREFIX = "**Selection (verbatim):** "
 RELAY_PREFIX = "**Relay path:**"
+QUESTION_PREFIX = "**Question as asked:** "
 BANNED = ("agent", "inferred", "assumed", "presumed", "unruled", "auto-approv", "on behalf")
 ITEM_IDS = ("AUD71-1", "AUD71-2", "AUD71-3", "AUD71-4", "AUD71-7a", "AUD71-7b", "AUD71-7c",
             "AUD71-7d", "AUD71-7e", "AUD71-7f", "AUD71-7g", "CR83-IN-03", "CR83G-IN-02",
@@ -223,6 +228,9 @@ def parse_sitting(text: str) -> tuple[list[str], list[dict]]:
         s["sels"] = [x[len(SEL_PREFIX):] for x in body if x.startswith(SEL_PREFIX)]
         s["relays"] = [x for x in body if x.startswith(RELAY_PREFIX)]
         s["packet_row"] = [x for x in body if x.startswith("**Packet row:** ")]
+        # 85-05 (WR-03): the question as asked, compared with the packet in record_problems
+        s["questions"] = [x[len(QUESTION_PREFIX):] for x in body
+                          if x.startswith(QUESTION_PREFIX)]
         offered = []
         for x in body:
             om = re.match(r'^- `([^`]+)` -- "(.*)"$', x)
@@ -236,7 +244,8 @@ def parse_sitting(text: str) -> tuple[list[str], list[dict]]:
 def record_problems(raw: bytes, packet_text: str
                     ) -> tuple[list[tuple[str, str]], dict, int]:
     """(problems, finals n -> (ruling id, selection, option index), section count)."""
-    probs: list[tuple[str, str]] = []
+    # 85-05 (WR-04): a record is judged only against a valid packet; its problems come first.
+    probs: list[tuple[str, str]] = list(packet_problems(packet_text)[0])
     if b"\r" in raw:
         probs.append(("S.bytes", "record holds CR"))
     try:
@@ -254,8 +263,10 @@ def record_problems(raw: bytes, packet_text: str
         bad_head = (n is None or not 1 <= n <= top or s["rid"] != ITEM_IDS[n - 1]
                     or "R84-" in s["rid"] + s["rest"] or "," in s["rid"] or " " in s["rid"]
                     or (s["suffix"] and s["rest"] != "follow-up)")
-                    or (not s["suffix"] and not re.fullmatch(r'header "[^"]{1,12}"\)',
-                                                             s["rest"]))
+                    # 85-05 (IN-03): the base heading's header is the packet entry's HEADER
+                    or (not s["suffix"] and not (n in entries and entries[n]["header"]
+                                                 and s["rest"] == 'header "'
+                                                 + entries[n]["header"][0] + '")'))
                     or s["packet_row"] != [f"**Packet row:** P84-{n:02d}"])
         if bad_head:
             probs.append(("S.section_id", f"heading or packet row: {s['head']}"))
@@ -275,6 +286,9 @@ def record_problems(raw: bytes, packet_text: str
         want = [e["options"][i] for i in sorted(e["options"])] if e else None
         if want is not None and s["offered"] != want:
             probs.append(("S.options_drift", f"{s['head']}: offered options differ from packet"))
+        # 85-05 (WR-03): exactly one question line, equal to the packet entry's QUESTION
+        if e is not None and (len(s["questions"]) != 1 or s["questions"] != e["question"][:1]):
+            probs.append(("S.question", f"{s['head']}: question as asked differs from packet"))
     all_lines = text.split("\n")
     nsel = sum(1 for x in all_lines if x.startswith(SEL_PREFIX))
     nrel = sum(1 for x in all_lines if x.startswith(RELAY_PREFIX))
@@ -328,7 +342,7 @@ def record_problems(raw: bytes, packet_text: str
         if idx is None:
             probs.append(("S.not_offered", f"{tag}: {v!r} is not a packet label"))
             continue
-        if v.startswith("Decline"):
+        if idx == 2:  # 85-05 (WR-04): a decline is option 2 by index, not by label prefix
             route = e["routes"].get(idx)
             desc = last["offered"][labels.index(v)][1]
             if (route is None or route[0] not in PHASES or len(route[1]) != 1
@@ -344,7 +358,7 @@ def tally(raw: bytes, packet_text: str) -> tuple[list[tuple[str, str]], dict, li
     probs, finals, nsec = record_problems(raw, packet_text)
     entries = {e["num"]: e for e in parse_packet(packet_text)[0]}
     asks = sum(1 for n in finals if n == len(ITEM_IDS))
-    dec = [n for n, v in finals.items() if v[1].startswith("Decline")]
+    dec = [n for n, v in finals.items() if v[2] == 2]  # 85-05 (WR-04): by option index
     r85 = sum(1 for n in dec if entries[n]["routes"][finals[n][2]][0] == "85")
     r86 = sum(1 for n in dec if entries[n]["routes"][finals[n][2]][0] == "86")
     un = sum(1 for s, _ in probs if s == "S.unruled")
@@ -367,16 +381,31 @@ def routes_lines(raw: bytes, packet_text: str) -> tuple[list[str], int]:
     entries = {e["num"]: e for e in parse_packet(packet_text)[0]}
     out: list[str] = []
     for n in sorted(finals):
-        rid, v, idx = finals[n]
-        if v.startswith("Decline"):
+        rid, _, idx = finals[n]
+        if idx == 2:  # 85-05 (WR-04): by option index
             ph, names = entries[n]["routes"][idx]
             out.append(f"ROUTE {tag_of(n)} PHASE {ph} CHECK {names[0]} RULING {rid}")
     out.append(f"ROUTES {len(out)}")
     return out, 0
 
 
-def check_record(sitting: str, packet: str) -> int:
-    out, rc = record_lines(Path(sitting).read_bytes(), Path(packet).read_bytes().decode("utf-8"))
+def check_record(sitting: str, packet: str, rev: str | None = None) -> int:
+    if rev is None:
+        out, rc = record_lines(Path(sitting).read_bytes(),
+                               Path(packet).read_bytes().decode("utf-8"))
+    else:
+        # 85-05 (IN-05): judge the committed blobs at rev, never the files on disk.
+        got: list[bytes] = []
+        for path in (sitting, packet):
+            rel = path.replace("\\", "/").removeprefix("./")
+            b = None if rev.startswith("-") else subprocess.run(
+                ["git", "cat-file", "blob", f"{rev}:{rel}"], cwd=ROOT, capture_output=True,
+                check=False)
+            if b is None or b.returncode != 0:
+                print(f"REFUSED blob {rel} at {rev}")
+                return 2
+            got.append(b.stdout)
+        out, rc = record_lines(got[0], got[1].decode("utf-8"))
     for x in out:
         print(x)
     return rc
@@ -664,7 +693,8 @@ def self_test() -> int:
 
 # ---------------------------------------------------------------- main
 USAGE = ("usage: --check-packet <packet> | --questions <packet> | --check-record <sitting>"
-         " --packet <packet> | --routes <sitting> --packet <packet> | --self-test")
+         " --packet <packet> [--rev <commit>] | --routes <sitting> --packet <packet>"
+         " | --self-test")
 
 
 def main(argv: list[str], exe: str | None = None) -> int:
@@ -680,6 +710,9 @@ def main(argv: list[str], exe: str | None = None) -> int:
         return questions(argv[1])
     if len(argv) == 4 and argv[2] == "--packet" and argv[0] == "--check-record":
         return check_record(argv[1], argv[3])
+    if (len(argv) == 6 and argv[0] == "--check-record" and argv[2] == "--packet"
+            and argv[4] == "--rev"):
+        return check_record(argv[1], argv[3], argv[5])
     if len(argv) == 4 and argv[2] == "--packet" and argv[0] == "--routes":
         return run_routes(argv[1], argv[3])
     print(USAGE)

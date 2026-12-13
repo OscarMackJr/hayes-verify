@@ -202,24 +202,36 @@ def key_values(front: list[str], key: str) -> list[str]:
     return [line[len(key) + 1 :].strip() for line in front if line.startswith(key + ":")]
 
 
-def parse_instant(value: str) -> float | None:
+_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+def _parse(value: str) -> datetime | None:
+    """The aware datetime of a full ISO-8601 instant; None when it does not match or is no date."""
     if not INSTANT.match(value):
         return None
-    return datetime.fromisoformat(value).timestamp()
+    try:
+        return datetime.fromisoformat(value)
+    except ValueError:  # 85-06, IN-01: 2026-02-30T10:00:00Z matches INSTANT but is no date
+        return None
+
+
+def parse_instant(value: str) -> float | None:
+    moment = _parse(value)
+    return None if moment is None else moment.timestamp()
 
 
 def is_midnight(value: str) -> bool:
-    """True when the parsed instant reads midnight in its own offset or in UTC, any precision."""
-    if not INSTANT.match(value):
+    """True when the parsed instant reads midnight in its own offset or in UTC, any precision.
+
+    85-06 (CR84G2-WR-01): the UTC reading is judged by arithmetic on aware values, never by
+    building a UTC datetime, so an instant whose UTC reading leaves years 1-9999 cannot raise.
+    The own-offset leg is kept and pinned by plant inst-midnight-own-offset (CR84G2-WR-02).
+    """
+    moment = _parse(value)
+    if moment is None:
         return False
-    moment = datetime.fromisoformat(value)
-    return any(
-        (m.hour, m.minute, m.second, m.microsecond) == (0, 0, 0, 0)
-        for m in (moment, moment.astimezone(UTC))
-    )
-
-
-_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+    own = (moment.hour, moment.minute, moment.second, moment.microsecond) == (0, 0, 0, 0)
+    return own or (moment - _EPOCH) % timedelta(days=1) == timedelta(0)
 
 
 def utc_only(value: str) -> bool:
@@ -286,9 +298,14 @@ class View:
                 passed.append((directory, number))
         return passed
 
-    def inst_files(self) -> dict[str, tuple[str, list[str], bool]]:
-        """path -> (key, values, primary) for every <N>-VERIFICATION*/<N>-REVIEW* .md file."""
-        found: dict[str, tuple[str, list[str], bool]] = {}
+    def inst_files(self) -> dict[str, tuple[list[tuple[str, list[str]]], bool]]:
+        """path -> (pairs, primary) for every <N>-VERIFICATION*/<N>-REVIEW* .md file.
+
+        pairs is a list of (key, values): a primary file has its one key, even with no values;
+        a secondary file has every present one of verified, reviewed in that order, or none
+        (85-06, WR-01: a secondary file carrying both keys is judged on both).
+        """
+        found: dict[str, tuple[list[tuple[str, list[str]]], bool]] = {}
         for path, (_, number, name) in sorted(self.files.items()):
             if not name.endswith(".md"):
                 continue
@@ -299,15 +316,12 @@ class View:
                 front = split_record(text)[0] or []
                 primary = name == f"{number}-{family}.md"
                 if primary:
-                    found[path] = (key, key_values(front, key), True)
+                    found[path] = ([(key, key_values(front, key))], True)
                 else:
-                    for other in ("verified", "reviewed"):
-                        values = key_values(front, other)
-                        if values:
-                            found[path] = (other, values, False)
-                            break
-                    else:
-                        found[path] = ("", [], False)
+                    pairs = [
+                        (other, key_values(front, other)) for other in ("verified", "reviewed")
+                    ]
+                    found[path] = ([(other, values) for other, values in pairs if values], False)
         return found
 
 
@@ -429,20 +443,21 @@ def rule_val(view: View) -> list[str]:
 
 def rule_inst_a(view: View, *, midnight: Callable[[str], bool] = is_midnight) -> list[str]:
     problems: list[str] = []
-    for path, (key, values, primary) in view.inst_files().items():
-        if primary and len(values) != 1:
-            problems.append(
-                _problem("inst_a", path, f"(a) {len(values)} {key}: lines, expected 1")
-            )
-        if not primary and not values and path not in INST_NO_KEY_ALLOWED:
+    for path, (pairs, primary) in view.inst_files().items():
+        for key, values in pairs:
+            if primary and len(values) != 1:
+                problems.append(
+                    _problem("inst_a", path, f"(a) {len(values)} {key}: lines, expected 1")
+                )
+        if not primary and not pairs and path not in INST_NO_KEY_ALLOWED:
             problems.append(_problem("inst_a", path, "(a) no verified: or reviewed: line"))
-        for value in values:
-            if (
-                parse_instant(value) is None
-                or value.endswith(PLACEHOLDER_SUFFIXES)
-                or midnight(value)
-            ):
-                problems.append(_problem("inst_a", path, f"(a) {key}: {value} is not an instant"))
+        for key, values in pairs:
+            for value in values:
+                # 85-06, CR84G-IN-01: is_midnight subsumes PLACEHOLDER_SUFFIXES
+                if parse_instant(value) is None or midnight(value):
+                    problems.append(
+                        _problem("inst_a", path, f"(a) {key}: {value} is not an instant")
+                    )
     return problems
 
 
@@ -457,47 +472,51 @@ def _setter(versions: list[tuple[str, int, str | None]]) -> tuple[str, int] | No
 
 def rule_inst_b(view: View) -> list[str]:
     problems: list[str] = []
-    for path, (key, values, _) in view.inst_files().items():
+    for path, (pairs, _) in view.inst_files().items():
         entries = view.history.get(path, [])
         texts = blobs_at([(sha, path) for sha, _ in entries])
-        for index, value in enumerate(values):
-            instant = parse_instant(value)
-            if instant is None:
-                problems.append(_problem("inst_b", path, f"(b) {key}: {value} unparseable"))
-                continue
-            versions = []
-            for sha, ct in entries:
-                text = texts[(sha, path)]
-                front = None if text is None else split_record(text)[0]
-                old = None if front is None else key_values(front, key)
-                versions.append((sha, ct, old[index] if old and index < len(old) else None))
-            found = _setter(versions)
-            if found is None:
-                problems.append(_problem("inst_b", path, f"(b) {key}: no setter in history"))
-            elif instant > found[1]:
-                problems.append(
-                    _problem("inst_b", path, f"(b) {key}: {value} later than setter {found[0]}")
-                )
+        for key, values in pairs:
+            for index, value in enumerate(values):
+                instant = parse_instant(value)
+                if instant is None:
+                    problems.append(_problem("inst_b", path, f"(b) {key}: {value} unparseable"))
+                    continue
+                versions = []
+                for sha, ct in entries:
+                    text = texts[(sha, path)]
+                    front = None if text is None else split_record(text)[0]
+                    old = None if front is None else key_values(front, key)
+                    versions.append((sha, ct, old[index] if old and index < len(old) else None))
+                found = _setter(versions)
+                if found is None:
+                    problems.append(_problem("inst_b", path, f"(b) {key}: no setter in history"))
+                elif instant > found[1]:
+                    problems.append(
+                        _problem(
+                            "inst_b", path, f"(b) {key}: {value} later than setter {found[0]}"
+                        )
+                    )
     return problems
 
 
 def rule_inst_c(view: View) -> list[str]:
     problems: list[str] = []
-    for path, (key, values, _) in view.inst_files().items():
-        if not values:
+    for path, (pairs, _) in view.inst_files().items():
+        if not any(values for _, values in pairs):
             continue
         body = split_record(view.text(path) or "")[1]
         cited = resolve_cited(sorted(set(CITED_TOKEN.findall(body))))
-        for value in values:
-            instant = parse_instant(value)
-            if instant is None:
-                problems.append(_problem("inst_c", path, f"(c) {key}: {value} unparseable"))
-                continue
-            for token, resolved in sorted(cited.items()):
-                if resolved is not None and instant < resolved[1]:
-                    problems.append(
-                        _problem("inst_c", path, f"(c) {key}: {value} before cited {token}")
-                    )
+        for key, values in pairs:
+            for value in values:
+                instant = parse_instant(value)
+                if instant is None:
+                    problems.append(_problem("inst_c", path, f"(c) {key}: {value} unparseable"))
+                    continue
+                for token, resolved in sorted(cited.items()):
+                    if resolved is not None and instant < resolved[1]:
+                        problems.append(
+                            _problem("inst_c", path, f"(c) {key}: {value} before cited {token}")
+                        )
     return problems
 
 
@@ -522,7 +541,9 @@ def judge(
     problems = [problem for _rule_id, rule in rules for problem in rule(view)]
     inst = view.inst_files()
     unjudged = sorted(
-        path for path, (_, values, primary) in inst.items() if not primary and not values
+        path
+        for path, (pairs, primary) in inst.items()
+        if not primary and not any(values for _, values in pairs)
     )
     inst_judged = len(inst) - len(unjudged)
     judged = {

@@ -1491,6 +1491,80 @@ def test_malformed_inputs_refuse_with_a_code(plain: runs.RunRecords, plant: str)
     assert read_model.READ_RECORDS_UNREADABLE == "READ_RECORDS_UNREADABLE"
 
 
+# ---------------------------------------------------------------------------------------------
+# Phase 85 plan 02 (CDFIX-02; AUD71-6, CR83-IN-01): a run record missing a key the binding check
+# reads is refused READ_RECORDS_UNREADABLE with a fixed detail (D85-08), and a consumption record
+# nested past the recursion limit gives case b like non-JSON bytes (D85-09). Plants in memory
+# (D85-10).
+# ---------------------------------------------------------------------------------------------
+
+MISSING_KEY_PLANTS: Final[tuple[str, ...]] = (
+    "terminal_no_manifest_sha256",
+    "terminal_no_package_sha256",
+    "terminal_no_terminal_state",
+    "accounting_row_no_control_id",
+    "package_control_no_control_id",
+)
+MISSING_TERMINAL_KEYS: Final[dict[str, str]] = {
+    "terminal_no_manifest_sha256": "manifest_sha256",
+    "terminal_no_package_sha256": "package_sha256",
+    "terminal_no_terminal_state": "terminal_state",
+}
+DEEP_CONSUMPTION: Final[bytes] = b"[" * 200000
+
+
+def _missing_key_plant(records: runs.RunRecords, plant: str) -> runs.RunRecords:
+    """One run record with one key the binding check reads removed, built in memory."""
+    if plant in MISSING_TERMINAL_KEYS:
+        terminal = json.loads(records.terminal)
+        planted = copy.deepcopy(terminal)
+        del planted[MISSING_TERMINAL_KEYS[plant]]
+        assert planted != terminal, plant
+        return records._replace(terminal=_dumps(planted))
+    if plant == "accounting_row_no_control_id":
+        terminal = json.loads(records.terminal)
+        planted = copy.deepcopy(terminal)
+        del planted["control_accounting"][0]["control_id"]
+        assert planted != terminal, plant
+        return records._replace(terminal=_dumps(planted))
+    assert plant == "package_control_no_control_id", plant
+    package = _package(records)
+    planted_package = copy.deepcopy(package)
+    del planted_package["controls"][0]["control_id"]
+    assert planted_package != package, plant
+    return _rebound(records, package=planted_package)
+
+
+def _outcome(call, *arguments, **keywords):
+    """The call's result, or the class name of what it raised; never raises itself."""
+    try:
+        return call(*arguments, **keywords)
+    except Exception as error:  # noqa: BLE001 -- the class name is the outcome under test
+        return type(error).__name__
+
+
+@pytest.mark.parametrize("plant", MISSING_KEY_PLANTS)
+def test_a_missing_run_record_key_refuses_with_a_code(plain: runs.RunRecords, plant: str) -> None:
+    assert _build(plain)["controls"]
+    records = _missing_key_plant(plain, plant)
+    raised = _raised_by(_build, records)
+    assert type(raised) is read_model.ReadModelRefused, (plant, repr(raised))
+    assert raised.code == "READ_RECORDS_UNREADABLE", plant
+    message = str(raised)
+    assert message.startswith(UNREADABLE_PREFIX), message
+    assert message[len(UNREADABLE_PREFIX) :] in _source_strings(), message
+
+
+def test_a_deeply_nested_consumption_record_gives_case_b(
+    retained_replay: runs.RunRecords,
+) -> None:
+    reference = _build(retained_replay, consumption=b"not json")["run"]["run_label"]
+    assert reference["case"] == labels.RUN_CASE_UNMATCHED
+    outcome = _outcome(_build, retained_replay, consumption=DEEP_CONSUMPTION)
+    assert isinstance(outcome, dict), outcome
+    assert outcome["run"]["run_label"] == reference
+
+
 def test_the_unreadable_rules_are_load_bearing(
     plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -526,6 +526,7 @@ def main(
     figures: dict | None = PRE_REGISTERED,
     module_file: str | None = _MODULE_FILE,
     render_fn=None,
+    build_inputs_fn=None,
 ) -> int:
     """Check everything, then write (D82-01); the keywords default to the module values (D82-04).
 
@@ -550,7 +551,8 @@ def main(
         "store before": listing(store_root),
         "retained before": listing(retained_parent),
     }
-    inputs = build_inputs(
+    build = build_inputs if build_inputs_fn is None else build_inputs_fn
+    inputs = build(
         store_root=store_root,
         retained_child=retained_child,
         repository_root=repository_root,

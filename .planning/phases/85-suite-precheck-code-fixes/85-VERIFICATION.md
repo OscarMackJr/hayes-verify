@@ -1,6 +1,6 @@
 ---
 phase: 85-suite-precheck-code-fixes
-verified: 2026-12-13T16:30:00Z
+verified: 2026-12-13T14:44:15Z
 status: passed
 score: 5/5 must-haves verified
 overrides_applied: 0
@@ -9,6 +9,10 @@ phase_base: a973cad7bf
 ---
 
 # Phase 85: Suite Precheck & Code Fixes Verification Report
+
+> Close note (orchestrator, 2026-12-13): `verified` was written as 16:30:00Z, later than this file's own commit
+> (6d91203ace, 14:44:15Z), so it could not be the real instant; it is set to that commit instant, an upper bound.
+> Caught by `test_new_verified_and_reviewed_instants_are_real`.
 
 **Phase Goal (ROADMAP.md, verbatim):** The AUD71-5 test no longer leaves dangling links under the basetemp. The
 dangling-link walk and the shard precheck become committed scripts under `scripts/`. The demo5 read model refuses a

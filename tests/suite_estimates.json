@@ -283,6 +283,11 @@
       "summary_line": "8 passed in 0.86s"
     },
     {
+      "path": "tests/test_suite_precheck_scripts.py",
+      "seconds": 0.29,
+      "summary_line": "26 passed in 0.29s"
+    },
+    {
       "path": "tests/test_suite_shard_completeness.py",
       "seconds": 58.78,
       "summary_line": "4 passed in 58.78s"

@@ -64,3 +64,25 @@ rc 128, N0 0). WR-03, WR-04 and the Info items were not reproduced by the orches
 **Orchestrator note (not part of the ruling):** the selected option carries IN-03..08 (six items) to Phase 86's table,
 which implies a row count above D85-04's `ROWS 50`. The question did not name that figure, so the new count is not
 ruled here; it is to be put to the developer before the ROADMAP Phase 86 SC3 figure or CDEND-03's wording changes.
+
+## R85-C1 -- gap re-review items and the Phase 86 row count (header "ROWS / CR85G")
+
+Asked after Phase 85 verified 5/5 (85-VERIFICATION.md, 6d91203ace) and the gap re-review (85-REVIEW-GAPS.md,
+b25d91e04b, 0C/0W/6I). This answers the question R85-E3's orchestrator note left open.
+
+**Question as asked:** Phase 85 has verified 5/5 and is ready to close. The gap re-review (85-REVIEW-GAPS.md) found 6 new info-level items, CR85G-IN-01..06. Examples: a precheck crash without a PRECHECK_FAIL line on an undecodable ps byte, an N0 of 4,301+ digits crashing int(), and a one-space formatting change at suite_precheck.py:128. Separately, R85-E3 already carries CR85-IN-03..08 to Phase 86's table, which takes it past D85-04's ROWS 50. What should happen to CR85G-IN-01..06, and what is Phase 86's row count?
+
+**Options offered, in order:**
+- `Carry all, ROWS 62 (Recommended)` -- "Close Phase 85 now. CR85-IN-03..08 and CR85G-IN-01..06 all go to Phase 86's table as rows: 50 + 6 + 6 = 62. ROADMAP Phase 86 SC3 and CDEND-03 change from 50 to 62."
+- `Fix CR85G now, ROWS 56` -- "Plan and run another gap plan (85-11) to fix CR85G-IN-01..06 before closing Phase 85. Only CR85-IN-03..08 go to Phase 86: 50 + 6 = 56."
+- `Fix CR85G-IN-01/02 now, ROWS 60` -- "Plan and run a small gap plan for the two precheck crash paths only. CR85-IN-03..08 and CR85G-IN-03..06 go to Phase 86: 50 + 6 + 4 = 60."
+
+**Selection (verbatim):** "Carry all, ROWS 62 (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Relay path:** orchestrator AskUserQuestion, main session, no subagent
+
+**Orchestrator note (not part of the ruling):** the 85-VERIFICATION.md open items not named in this question (the
+CR84G2-WR-03 mutant kill evidenced only by a scratch script, the 85-VALIDATION.md draft status, the stale
+suite_estimates precheck row) are not ruled here.

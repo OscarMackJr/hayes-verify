@@ -1560,6 +1560,7 @@ def test_a_missing_run_record_key_refuses_with_a_code(plain: runs.RunRecords, pl
     message = str(raised)
     assert message.startswith(UNREADABLE_PREFIX), message
     assert message[len(UNREADABLE_PREFIX) :] in _source_strings(), message
+    assert message[len(UNREADABLE_PREFIX) :] == EXPECTED_MISSING_KEY_DETAIL[plant], message
 
 
 def test_a_deeply_nested_consumption_record_gives_case_b(

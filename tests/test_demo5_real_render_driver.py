@@ -870,3 +870,28 @@ def test_a_manifest_parse_failure_exits_10(driver_case, tmp_path, capsys) -> Non
     assert _files(out) == []
     _assert_quiet(captured, tmp_path)
     assert calls == [1]
+
+
+# Phase 85 plan 10 (CDFIX-03; CR85-WR-03, R85-E3, D82-02): the output-dir probe fails closed.
+
+
+def test_an_unlistable_output_dir_exits_7_without_a_traceback(
+    driver_case, tmp_path, capsys, monkeypatch
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    original = Path.iterdir
+
+    def failing_iterdir(self):
+        if self == out:
+            raise PermissionError(str(tmp_path))
+        return original(self)
+
+    monkeypatch.setattr(Path, "iterdir", failing_iterdir)
+    outcome = _outcome(_run_main, out, driver_case)
+    monkeypatch.undo()
+    captured = capsys.readouterr()
+    assert outcome == 7
+    assert _error_lines(captured.out) == ["error resolve: PermissionError"]
+    assert _files(out) == []
+    _assert_quiet(captured, tmp_path)

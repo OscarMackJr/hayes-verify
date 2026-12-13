@@ -3959,7 +3959,26 @@ reds are pre-registered with their reasons. If shard-3 exceeds 3600 s, the Re-sh
   3. The disposition checker's `--self-test` passes in full and its `--check` prints `ROWS 62` (R85-C1) and `PROBLEMS 0`.
      ENDCHK is byte-identical to 7a31b0fd21 (CDEND-03).
   4. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
-**Plans**: TBD
+**Plans**: 6 plans (round 1 of 2, D86-11), waves 1-6 in sequence (planned 2026-12-13; research + validation 2c40deae2d; agent picks under Q8; plan-checker round 1 PASS, 0 blockers/0 warnings; 83 threat rows audited every-row). Round 2 (fix plan, pre-registration and freeze, governed run, table; CDEND-02) is planned after the sitting record and the round-1 review.
+
+Plans:
+**Wave 1**
+- [ ] 86-01-PLAN.md -- CDEND-03: sitting packet (12 R85-C1 items + CHECK83-PIN placement ask) and SIT86, committed alone (C86-K)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 86-02-PLAN.md -- CDEND-03: blocking disposition sitting, orchestrator only, record committed alone (C86-S)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 86-03-PLAN.md -- CDEND-01: CHECK83 successor part 1 (CR83-CR-03, WR-01, WR-03, IN-05), RED first
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 86-04-PLAN.md -- CDEND-01: CHECK83 successor part 2 (CR83-CR-04, WR-04, pass-2 form), RED first
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 86-05-PLAN.md -- CDEND-03: ENDCHK successor part 1 (frozen ids A32/B18/C12/EXTRA, CR83-IN-04, CR83G-WR-01..03, CR83G-IN-01), RED first
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 86-06-PLAN.md -- CDEND-03: ENDCHK successor part 2 (latest pass per node, CHECK evidence form) and the round-1 gate
 
 ## Progress
 
@@ -4056,7 +4075,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 83. End Suite & Disposition Closure | v7.1 | 11/11 | Complete | 2026-12-11 |
 | 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 6/6 | Complete | 2026-12-12 |
 | 85. Suite Precheck & Code Fixes | v7.2 | 10/10 | Complete | 2026-12-13 |
-| 86. End Suite & Disposition Closure | v7.2 | 0/TBD | Not started | - |
+| 86. End Suite & Disposition Closure | v7.2 | 0/6 | Planned (round 1) | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

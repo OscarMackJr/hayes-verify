@@ -1510,6 +1510,13 @@ MISSING_TERMINAL_KEYS: Final[dict[str, str]] = {
     "terminal_no_package_sha256": "package_sha256",
     "terminal_no_terminal_state": "terminal_state",
 }
+EXPECTED_MISSING_KEY_DETAIL: Final[dict[str, str]] = {
+    "terminal_no_manifest_sha256": "the terminal record lacks manifest_sha256",
+    "terminal_no_package_sha256": "the terminal record lacks package_sha256",
+    "terminal_no_terminal_state": "the terminal record lacks terminal_state",
+    "accounting_row_no_control_id": "an accounting row lacks control_id",
+    "package_control_no_control_id": "a package control lacks control_id",
+}
 DEEP_CONSUMPTION: Final[bytes] = b"[" * 200000
 
 
@@ -1580,6 +1587,42 @@ def test_the_missing_key_refusals_are_load_bearing(
         restored = _raised_by(_build, records)
         assert type(restored) is read_model.ReadModelRefused, (plant, repr(restored))
         assert restored.code == "READ_RECORDS_UNREADABLE", plant
+
+
+# Phase 85 plan 10 (CDFIX-02; CR85-WR-04, R85-E3, D85-08): each plant pins its own detail, shown
+# by the review's merged-check mutant, in memory (D85-10).
+
+
+def test_the_missing_key_details_are_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control_plant = "terminal_no_manifest_sha256"
+    assert set(EXPECTED_MISSING_KEY_DETAIL) == set(MISSING_KEY_PLANTS)
+    sources = _source_strings()
+    assert all(detail in sources for detail in EXPECTED_MISSING_KEY_DETAIL.values())
+    original = read_model._records_shape_problem
+
+    def merged(*arguments: object) -> str | None:
+        if original(*arguments) is None:
+            return None
+        return EXPECTED_MISSING_KEY_DETAIL[control_plant]
+
+    monkeypatch.setattr(read_model, "_records_shape_problem", merged)
+    survived: list[str] = []
+    control_raised = True
+    for plant in MISSING_KEY_PLANTS:
+        try:
+            test_a_missing_run_record_key_refuses_with_a_code(plain, plant)
+        except AssertionError:
+            continue
+        survived.append(plant)
+        if plant == control_plant:
+            control_raised = False
+    monkeypatch.undo()
+    assert not control_raised, control_plant
+    assert survived == [control_plant], f"mutant survives: {survived}"
+    for plant in MISSING_KEY_PLANTS:
+        test_a_missing_run_record_key_refuses_with_a_code(plain, plant)
 
 
 def test_the_deep_consumption_guard_is_load_bearing(

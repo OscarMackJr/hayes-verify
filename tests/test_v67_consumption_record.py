@@ -174,8 +174,11 @@ def test_the_close_marker_and_record_checks_see_files_and_dangling_links(tmp_pat
             reason = f"the OS refused to create a symlink: {type(exc).__name__}"
             print(reason)
             pytest.skip(reason)
-        assert not path.exists() and path.is_symlink()
-        assert check(repository_root=root) is True, relative
+        try:
+            assert not path.exists() and path.is_symlink()
+            assert check(repository_root=root) is True, relative
+        finally:
+            path.unlink()
 
 
 def test_the_aud71_5_test_leaves_no_dangling_link(tmp_path: Path) -> None:

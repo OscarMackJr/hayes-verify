@@ -538,7 +538,7 @@ def main(
 
     The shadow check is bound to this file's own repository root, never the injected one.
     A failure to resolve, list, build the inputs or parse the manifest returns 7, 8, 9 or 10
-    before any render is written (D85-05).
+    before any render is written (D85-05); the output-directory probe counts as resolve (7).
     """
     parser = argparse.ArgumentParser(description="The Phase 78 one-render driver.")
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
@@ -551,7 +551,11 @@ def main(
     if shadowed:
         print("refusal: SHADOWED_PACKAGE")
         return 6
-    if output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir())):
+    try:
+        occupied = output_dir.exists() and (not output_dir.is_dir() or any(output_dir.iterdir()))
+    except Exception as error:  # noqa: BLE001 -- a hit, never a traceback (D82-02)
+        return _fail("resolve", error, 7)
+    if occupied:
         print("refusal: OUTPUT_DIR_NOT_EMPTY")
         return 5
     roots = [store_root, retained_parent, repository_root]

@@ -16,6 +16,18 @@
 #   Source pins in --classify are judged at the record's own add commit (FROZEN), read through
 #   the GITF seam; CLASS72 stays pinned by its own constant. (A design property, not a fix of
 #   R84-16, which was accepted.)
+# Plan 86-04 (record side and pass 2, each built RED first):
+#   --check-record judges the record's bytes at the commit that added it (or --at), through
+#               the seam; no single add commit or no blob is REFUSED, exit 2. Problem lines
+#               carry sub-ids; P86.reason_missing; the fixed ledger (P86.ledger) binds
+#               expected_pass to the ledger's TEST evidence plus store_legs.
+#   Pass 2      86-PREREG-PASS2.json (record_kind ..._PASS2) and --freeze <FROZEN_R> --pass 2:
+#               frozen1 bound, FROZEN_R touches only PASS2_ALLOWED, no src/scripts change
+#               after lastfix (P86.pass2_paths), pins at FROZEN_R; --classify accepts it.
+#   CR83-CR-04  re-run registration: non-empty ids/commits, frozen1 = the record's add
+#               commit, each Fix ruling's node in a touched file or re-run shard.
+#   CR83-WR-04  effective copy: duplicate COUNTED, a path as name, an uncommitted or
+#               unclean registration are P86.effective_mismatch (D86-05, D86-06).
 # The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
 # no git call and reads no v7.2 record from disk.
 #
@@ -27,7 +39,7 @@
 #   ./.venv/Scripts/python.exe -B <this file> --check-record <86-PREREG.json> [--at <commit>]
 #   ./.venv/Scripts/python.exe -B <this file> --classify --prereg <86-PREREG.json>
 #       --pass-dir <dir> --baseline <node record> --run-rulings <md>
-#   ./.venv/Scripts/python.exe -B <this file> --freeze <FROZEN>
+#   ./.venv/Scripts/python.exe -B <this file> --freeze <FROZEN> [--pass 2]
 #   ./.venv/Scripts/python.exe -B <this file> --check-rerun <83-RERUN-PASS<k>.json>
 #       --run-rulings <md>
 #   ./.venv/Scripts/python.exe -B <this file> --check-effective --windows <file>
@@ -95,6 +107,16 @@ PH86 = ".planning/phases/86-end-suite-disposition-closure"
 RECORD_KIND = "V72_P86_PREREGISTRATION"
 RUN_RULINGS = PH86 + "/86-RUN-RULINGS.md"
 RECORD_FILES = (PH86 + "/86-PREREG.json", PH86 + "/86-PREREG-CHECK.py.txt")
+# plan 86-04: the pass-2 registration record and the only paths its freeze commit may touch
+P2_REL = PH86 + "/86-PREREG-PASS2.json"
+PASS2_ALLOWED = ("tests/suite_shards.json", "tests/suite_estimates.json",
+                 PH86 + "/86-ASSIGNMENT-WEIGHTS-PASS2.json", P2_REL)
+REC_KEYS = ("base79", "ceiling_seconds", "expected_absent", "expected_gone79", "expected_pass",
+            "expected_red", "expected_red_timeout_only", "fixed_ledger_path", "known_skips",
+            "lastfix", "manifest_at_freeze", "phase", "plan_base", "predictions",
+            "record_kind", "reference_79", "rerun_rule", "run_order", "run_rulings_path",
+            "schema_version", "sources", "store_legs", "store_paths", "watch")
+REC_KEYS_P2 = ("allowed_paths", "frozen1", "pass", "pass1_record")
 RENDER = "tests/test_demo5_real_render.py"
 STORE_LEGS = (
     "test_the_real_render_matches_the_pinned_sha256",
@@ -123,6 +145,7 @@ SUBIDS = (
     "P86.gone_unregistered", "P86.node_count", "P86.ruled_fix_still_red",
     "P86.ruling_malformed", "P86.rerun_mismatch", "P86.rerun_scope_unruled",
     "P86.effective_mismatch", "P86.reason_changed",
+    "P86.reason_missing", "P86.ledger", "P86.pass2_paths", "P86.record",
 )
 LOC_RE = re.compile(r"^(\S+?\.py):\d+: ")
 TALLY_KEYS = ("PRE", "PRE_TIMEOUT", "PASS_OK", "ABSENT_OK", "KNOWN_SKIP", "WATCH_OK", "RULED")
@@ -166,8 +189,11 @@ def _show(rev: str, rel: str) -> bytes | None:
     return p.stdout if p.returncode == 0 else None
 
 
-def _diff_quiet(rev: str, rels: list[str]) -> bool:
-    """Working tree and index equal `rev` for these paths; an untracked path counts."""
+def _diff_quiet(rev: str, rels: list[str] | str, rels2: list[str] | None = None) -> bool:
+    """Working tree and index equal `rev` for these paths; an untracked path counts. With a
+    second commit (plan 86-04: `(lastfix, FROZEN_R, rels)`) the two commits are compared."""
+    if isinstance(rels, str):
+        return git("diff", "--quiet", rev, rels, "--", *(rels2 or [])).returncode == 0
     if git("diff", "--quiet", rev, "--", *rels).returncode != 0:
         return False
     if git("diff", "--cached", "--quiet", rev, "--", *rels).returncode != 0:
@@ -180,6 +206,8 @@ GITF = {
     "diff_quiet": _diff_quiet,
     "log_adds": lambda rel: gout("log", "--diff-filter=A", "--format=%H", "--", rel),
     "rev_list": lambda rev: gout("rev-list", rev),
+    "name_status": lambda rev: gout("show", "--name-status", "--format=", rev),
+    "read": lambda rel: (ROOT / rel).read_bytes() if (ROOT / rel).is_file() else None,
 }
 
 
@@ -417,88 +445,152 @@ def fix_items(S: Src, probs: list[str]) -> list[tuple[str, str]]:
     return out
 
 
-def check_record(path: str, at: str | None) -> int:
-    probs: list[str] = []
-    S = Src(at)
-    c72 = load72()
-    raw = Path(path).read_bytes()
-    if b"\r" in raw:
-        probs.append("record holds CR")
-    rec = json.loads(raw.decode("ascii"))
-    canon = (json.dumps(rec, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode("ascii")
-    if canon != raw:
-        probs.append("record is not canonical JSON")
-    if rec.get("record_kind") != RECORD_KIND or rec.get("phase") != "86":
-        probs.append("record_kind or phase differs")
+def canon_bytes(rec: dict) -> bytes:
+    return (json.dumps(rec, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode("ascii")
+
+
+def reason_ok(reg: object) -> bool:
+    """The 86-03 registered-reason grammar: {exc_class, eline_sha256} (CR83-IN-05)."""
+    return (isinstance(reg, dict) and sorted(reg) == ["eline_sha256", "exc_class"]
+            and isinstance(reg["exc_class"], str) and reg["exc_class"] != ""
+            and re.fullmatch(r"[0-9a-f]{64}", str(reg["eline_sha256"])) is not None)
+
+
+def record_problems(rec: dict, at: str, gitf: dict) -> list[tuple[str, str]]:
+    """Plan 86-04: a pass-1 or pass-2 record judged at commit `at` through the seam -- its
+    bytes, shape, reasons, source pins, ledger binding and (pass 2) its freeze facts. The
+    RR/R71-E1 expected_red re-derivation is check_record's (it reads the sources at `at`)."""
+    probs: list[tuple[str, str]] = []
+
+    def p(sid: str, text: str) -> None:
+        probs.append(("P86." + sid, text))
+
+    two = rec.get("record_kind") == RECORD_KIND + "_PASS2"
+    rel = P2_REL if two else RECORD_FILES[0]
+    blob = gitf["show"](at, rel)
+    if blob is None:
+        p("record", f"{rel} is not present at {at}")
+    elif blob != canon_bytes(rec):
+        p("record", f"{rel} at {at} is not this record's canonical bytes")
+    if gitf["log_adds"](rel) != [at]:
+        p("record", f"{rel} is not added by exactly the commit {at}")
+    if rec.get("record_kind") not in (RECORD_KIND, RECORD_KIND + "_PASS2") \
+            or rec.get("phase") != "86":
+        p("record", "record_kind or phase differs")
+    want_keys = sorted(REC_KEYS + (REC_KEYS_P2 if two else ()))
+    if sorted(rec) != want_keys:
+        p("record", "key set differs: " + ", ".join(sorted(set(rec) ^ set(want_keys))))
     for k in ("plan_base", "lastfix", "base79"):
         if not re.fullmatch(r"[0-9a-f]{40}", str(rec.get(k, ""))):
-            probs.append(f"{k} is not a full commit id")
-    want, dprobs = rederive(S, rec, c72)
-    probs += dprobs
-    counts = {"expected_red": 11, "expected_red_timeout_only": 2, "expected_pass": 56,
-              "expected_absent": 3, "known_skips": 1, "watch": 1}
-    for key, n in counts.items():
-        if len(rec.get(key, [])) != n:
-            probs.append(f"{key}: record has {len(rec.get(key, []))}, expected {n}")
-        if len(want[key]) != n:
-            probs.append(f"{key}: re-derived {len(want[key])}, expected {n}")
-        if rec.get(key) != want[key]:
-            probs.append(f"{key}: record differs from the re-derivation")
-    pred = rec.get("predictions", {})
-    if want["param_count"] != pred.get("param_ids"):
-        probs.append(f"param ids: record {want['param_count']} vs predictions "
-                     f"{pred.get('param_ids')}")
-    if want["names"] != 34 or want["fix"] != 10:
-        probs.append(f"REQ_NAMES {want['names']} or FIXITEM {want['fix']} differ (34, 10)")
-    srcs = rec.get("sources", [])
-    if len(srcs) != 15 or {s["path"]: s["sha256"] for s in srcs} != SOURCE_PINS:
-        probs.append("sources: record pins differ from CHECK83's pins")
-    for rel, pin in SOURCE_PINS.items():
-        got = sha_bytes(S.raw(rel))
-        if got != pin:
-            probs.append(f"sources: {rel} sha256 {got} != {pin}")
-    base = final79(S.raw(PH79 + "/79-WREG-BASELINE.txt").decode("utf-8"), c72)
-    gone = rec.get("expected_gone79", [])
-    if len(gone) != pred.get("gone79"):
-        probs.append("expected_gone79 length differs from predictions.gone79")
-    for g in gone:
-        f, _, rest = g["node"].partition("::")
-        fn = rest.split("[")[0]
-        if g["node"] not in base:
-            probs.append(f"expected_gone79 node not in the 79 record: {g['node']}")
-        try:
-            still = f"def {fn}(" in S.txt(f)
-        except SystemExit:
-            still = False
-        if still:
-            probs.append(f"expected_gone79 function still exists: {g['node']}")
-        if not re.fullmatch(r"[0-9a-f]{40}", str(g.get("removed_by", ""))):
-            probs.append(f"expected_gone79 removed_by is not a commit id: {g['node']}")
-    if pred.get("whole_collected", 0) - (len(base) - len(gone)) != pred.get("new79"):
-        probs.append("predictions: whole_collected - (79 nodes - gone79) != new79")
-    man = json.loads(S.txt("tests/suite_shards.json"))
-    if rec.get("run_order") != [s["name"] for s in man["shards"]]:
-        probs.append("run_order differs from the manifest order")
-    mf = {"measured": man["measured"], "collected": [s["collected"] for s in man["shards"]],
-          "seconds": [s["seconds"] for s in man["shards"]]}
-    if rec.get("manifest_at_freeze") != mf:
-        probs.append("manifest_at_freeze differs from the manifest")
-    secs = [float(x.split("|")[5].strip()) for x in S.txt(PH79 + "/79-RUN-RECORD.md").split("\n")
-            if re.match(r"^\| shard-\d\.txt \|", x)]
-    if secs != REF79_SECONDS or rec.get("reference_79", {}).get("seconds") != secs:
-        probs.append("reference_79 seconds differ from the 79 run record")
-    if rec.get("ceiling_seconds") != 3600:
-        probs.append("ceiling_seconds is not 3600")
+            p("record", f"{k} is not a full commit id")
     if sorted(rec.get("rerun_rule", {})) != sorted(RERUN_KEYS):
-        probs.append("rerun_rule keys differ")
+        p("record", "rerun_rule keys differ")
     if rec.get("run_rulings_path") != RUN_RULINGS:
-        probs.append("run_rulings_path differs")
-    if rec.get("store_paths") != ["C:/temp/v67-run/store",
-                                  "C:/temp/v67-run/retained-parent/retained-riskmvp-42aa362c",
-                                  "C:/temp/v70-render"]:
-        probs.append("store_paths differ")
-    for p in probs:
-        print("PROBLEM " + p)
+        p("record", "run_rulings_path differs")
+    for e in rec.get("expected_red", []):
+        if not reason_ok(e.get("reason")):
+            p("reason_missing", f"expected_red {e.get('node')} has no well-formed reason")
+        if two and e.get("scope") not in ("pass-1", "pass-2"):
+            p("record", f"expected_red {e.get('node')} scope is neither pass-1 nor pass-2")
+    pins = {s.get("path"): s.get("sha256") for s in rec.get("sources", [])}
+    need = [CLASS72, "tests/suite_shards.json"] + (["tests/suite_estimates.json"] if two else [])
+    for rel_ in need:
+        if rel_ not in pins:
+            p("pin", f"sources do not pin {rel_}")
+    for rel_, pin in pins.items():
+        b = gitf["show"](at, rel_)
+        if b is None or sha_bytes(b) != pin:
+            p("pin", f"{rel_} at {at} does not hash to its pin")
+    mb = gitf["show"](at, "tests/suite_shards.json")
+    if mb is not None:
+        owner: dict[str, str] = {}
+        for s in json.loads(mb.decode("utf-8"))["shards"]:
+            for f in s["files"]:
+                if f in owner:
+                    p("duplicate", f"{f} is in {owner[f]} and {s['name']}")
+                owner.setdefault(f, s["name"])
+    legs = sorted(RENDER + "::" + n for n in STORE_LEGS)
+    if sorted(rec.get("store_legs", [])) != legs:
+        p("ledger", "store_legs are not the three store legs")
+    lb = gitf["show"](at, str(rec.get("fixed_ledger_path", "")))
+    try:
+        ents = json.loads(lb.decode("utf-8"))["entries"] if lb is not None else None
+    except (ValueError, KeyError, TypeError):
+        ents = None
+    if not isinstance(ents, list):
+        p("ledger", f"fixed ledger {rec.get('fixed_ledger_path')} unreadable at {at}")
+        ents = []
+    for e in ents:
+        if not isinstance(e, dict) or sorted(e) != ["evidence", "id", "kind", "section"] \
+                or e["section"] not in ("A", "B", "C", "D") \
+                or e["kind"] not in ("TEST", "CHECK"):
+            p("ledger", f"ledger entry malformed: {e!r}"[:200])
+    have = {e["evidence"] for e in ents if isinstance(e, dict) and e.get("kind") == "TEST"}
+    have |= set(rec.get("store_legs", []))
+    nodes = {e.get("node") for e in rec.get("expected_pass", [])}
+    for n in sorted(have - nodes):
+        p("ledger", f"{n} is FIXED in the ledger but not in expected_pass")
+    for n in sorted(nodes - have, key=str):
+        p("ledger", f"{n} is in expected_pass but no ledger entry names it")
+    if two:
+        if rec.get("pass") != 2 or rec.get("pass1_record") != RECORD_FILES[0] \
+                or rec.get("allowed_paths") != list(PASS2_ALLOWED):
+            p("record", "pass, pass1_record or allowed_paths differ")
+        if gitf["log_adds"](RECORD_FILES[0]) != [rec.get("frozen1")]:
+            p("pass2_paths", "frozen1 is not the commit that added " + RECORD_FILES[0])
+        touched = [x.split("\t")[-1] for x in gitf["name_status"](at)]
+        for t in touched:
+            if t not in PASS2_ALLOWED:
+                p("pass2_paths", f"freeze commit touches {t}, outside the allowed four")
+        if P2_REL not in touched:
+            p("pass2_paths", "freeze commit does not add the pass-2 record")
+        if not gitf["diff_quiet"](str(rec.get("lastfix")), at, ["src", "scripts"]):
+            p("pass2_paths", "src or scripts changed between lastfix and FROZEN_R")
+    return probs
+
+
+def derive_red(S: Src) -> list[tuple[str, str]]:
+    """(id, node) of the 10 REBASELINED/FAILED rows of RR plus R71-E1, read at S.at."""
+    rows = json.loads(S.txt(RR))["rows"]
+    out = [(r["ruling_id"], r["node"]) for r in rows
+           if re.fullmatch(r"R66-C(0[1-9]|1[0-2])", r["ruling_id"])
+           and (r["disposition"], r["expected_outcome"]) == ("REBASELINED", "FAILED")]
+    exp = S.txt(PH72 + "/72-WREG-EXPECTED.txt")
+    out += [("R71-E1", m.group(1))
+            for m in re.finditer(r"^PRIOR (\S+) ## R71-E1\b", exp, re.MULTILINE)]
+    return sorted(out)
+
+
+def check_record(path: str, at: str | None, gitf: dict = GITF) -> int:
+    """Plan 86-04: the record is judged as committed -- its bytes at AT (default: the commit
+    that added it), never the working tree. No single add commit, or no blob: REFUSED, 2."""
+    rel = repo_rel(path)
+    adds = gitf["log_adds"](rel)
+    AT = at or (adds[0] if len(adds) == 1 else None)
+    if AT is None:
+        print(f"REFUSED {rel} is added by {len(adds)} commits, needs exactly 1")
+        return 2
+    raw = gitf["show"](AT, rel)
+    if raw is None:
+        print(f"REFUSED {rel} is not present at {AT}")
+        return 2
+    try:
+        rec = json.loads(raw.decode("ascii"))
+    except ValueError:
+        print(f"REFUSED {rel} at {AT} is not ASCII JSON")
+        return 2
+    probs = record_problems(rec, AT, gitf)
+    try:
+        want = derive_red(Src(AT))
+    except SystemExit as e:
+        want = []
+        probs.append(("P86.record", str(e)))
+    got = sorted((e.get("id"), e.get("node")) for e in rec.get("expected_red", [])
+                 if e.get("scope", "pass-1") == "pass-1")
+    if got != want:
+        probs.append(("P86.record", "expected_red differs from the RR + R71-E1 derivation"))
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
     print(f"PROBLEMS {len(probs)}")
     return 0 if not probs else 1
 
@@ -706,12 +798,13 @@ def repo_rel(p: str) -> str:
 def binding_refusal(prereg_rel: str, raw: bytes, rulings_rel: str, gitf: dict = GITF
                     ) -> str | None:
     """CR83-CR-03: the prereg must be the committed record's bytes at HEAD, and the rulings
-    file the record's run_rulings_path with no uncommitted diff. None when bound."""
-    if prereg_rel != RECORD_FILES[0]:
-        return f"REFUSED prereg {prereg_rel} is not {RECORD_FILES[0]}"
-    head = gitf["show"]("HEAD", RECORD_FILES[0])
+    file the record's run_rulings_path with no uncommitted diff. None when bound. Plan
+    86-04: either committed record, pass 1 or the pass-2 registration, is a prereg."""
+    if prereg_rel not in (RECORD_FILES[0], P2_REL):
+        return f"REFUSED prereg {prereg_rel} is not {RECORD_FILES[0]} or {P2_REL}"
+    head = gitf["show"]("HEAD", prereg_rel)
     if head is None or head != raw:
-        return f"REFUSED prereg bytes are not the committed {RECORD_FILES[0]} at HEAD"
+        return f"REFUSED prereg bytes are not the committed {prereg_rel} at HEAD"
     try:
         rec = json.loads(raw.decode("ascii"))
     except ValueError:
@@ -739,9 +832,9 @@ def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
     if refusal:
         print(refusal)
         return 2
-    adds = gitf["log_adds"](RECORD_FILES[0])
+    adds = gitf["log_adds"](repo_rel(prereg))
     if len(adds) != 1:
-        print(f"REFUSED {RECORD_FILES[0]} is added by {len(adds)} commits, needs exactly 1")
+        print(f"REFUSED {repo_rel(prereg)} is added by {len(adds)} commits, needs exactly 1")
         return 2
     c72 = load72()
     rec = json.loads(raw.decode("ascii"))
@@ -804,6 +897,40 @@ def run_freeze(frozen: str) -> int:
     return 0 if good else 1
 
 
+def run_freeze_pass2(frozen: str, gitf: dict = GITF) -> int:
+    """Plan 86-04 --freeze <FROZEN_R> --pass 2: FROZEN_R adds the pass-2 record, touches only
+    PASS2_ALLOWED, changes no src or scripts after lastfix, and the record there is clean."""
+    raw = gitf["show"](frozen, P2_REL)
+    try:
+        rec = json.loads(raw.decode("ascii")) if raw is not None else {}
+    except ValueError:
+        rec = {}
+    d = 0 if rec and gitf["diff_quiet"](str(rec.get("lastfix")), frozen,
+                                       ["src", "scripts"]) else 1
+    print(f"DIFF_EXIT {d}")
+    adds = gitf["log_adds"](P2_REL)
+    cpr = adds[0] if len(adds) == 1 else ""
+    print(f"CPR {cpr or 'UNRESOLVED ' + str(len(adds))}")
+    anc = sum(1 for r in gitf["rev_list"](frozen) if cpr and r == cpr)
+    print(f"ANC {anc}")
+    ns_lines = gitf["name_status"](frozen)
+    print("NAMESTATUS")
+    for x in ns_lines:
+        print(x)
+    paths = [x.split("\t")[-1] for x in ns_lines]
+    ns_ok = set(paths) <= set(PASS2_ALLOWED) and P2_REL in paths
+    cur = gitf.get("read", lambda rel: gitf["show"]("HEAD", rel))(P2_REL)
+    blob_eq = raw is not None and cur == raw
+    print(f"BLOB_EQUAL {blob_eq}")
+    probs = record_problems(rec, frozen, gitf) if rec else [("P86.record", "no record")]
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    good = d == 0 and cpr == frozen and anc == 1 and ns_ok and blob_eq and not probs
+    if good:
+        print("FREEZE_OK")
+    return 0 if good else 1
+
+
 # ------------------------------------------------------------- --check-rerun
 def rerun_problems(reg: dict, facts: dict, rul: dict) -> list[tuple[str, str]]:
     probs: list[tuple[str, str]] = []
@@ -815,10 +942,25 @@ def rerun_problems(reg: dict, facts: dict, rul: dict) -> list[tuple[str, str]]:
         bad("touched_test_files differ from git diff --name-only over tests")
     for f in facts["unmapped"]:
         bad("touched test path in no FROZEN1 shard: " + f)
+    # CR83-CR-04 (plan 86-04): non-empty ids and commits, frozen1 bound to the record's add
+    # commit, and every Fix ruling's node inside a touched test file or a re-run shard.
+    if not reg.get("ruling_ids"):
+        bad("ruling_ids is empty")
+    if not reg.get("fix_commits"):
+        bad("fix_commits is empty")
+    if not facts.get("record_add") or reg.get("frozen1") != facts.get("record_add"):
+        bad("frozen1 is not the commit that added the pre-registration record")
+    touched = set(reg.get("touched_test_files", []))
     for rid in reg.get("ruling_ids", []):
         r = rul.get(rid)
         if r is None or r["kind"] != "Fix":
             bad(f"ruling {rid} is not a run-rulings section selecting Fix")
+            continue
+        node = r.get("node") or ""
+        shard = facts.get("node_shard", {}).get(node)
+        if node.split("::")[0] not in touched and shard not in reg.get("rerun_shards", []):
+            probs.append(("P86.rerun_scope_unruled",
+                          f"ruling {rid} node {node or 'None'} is outside the re-run shards"))
     for c, ok in facts["fix_state"].items():
         if not ok:
             bad(f"fix commit {c} is not an ancestor of FROZEN_k after FROZEN1")
@@ -877,7 +1019,12 @@ def check_rerun(path: str, rr_path: str) -> int:
         tt = sorted(gout("diff", "--name-only", f1, fk, "--", "tests"))
         tc = sorted(gout("diff", "--name-only", f1, fk, "--", "src", "scripts"))
         revs_k, revs_1 = set(gout("rev-list", fk)), set(gout("rev-list", f1))
+        radds = gout("log", "--diff-filter=A", "--format=%H", "--", RECORD_FILES[0])
+        rmap = {r["id"]: r for r in rulings}
+        nodes = [rmap[i].get("node") or "" for i in reg["ruling_ids"] if i in rmap]
         facts = {
+            "record_add": radds[0] if len(radds) == 1 else "",
+            "node_shard": {n: where.get(n.split("::")[0]) for n in nodes},
             "touched_test": tt, "touched_code": tc,
             "unmapped": [f for f in tt if f not in where],
             "computed": sorted({where[f] for f in tt if f in where}),
@@ -894,11 +1041,21 @@ def check_rerun(path: str, rr_path: str) -> int:
 
 # ------------------------------------------------------------- --check-effective
 def effective_problems(counted: list[tuple[int, str, str]], outputs: dict, eff: dict,
-                       regs: dict, all_shards: list[str]) -> list[tuple[str, str]]:
+                       regs: dict, all_shards: list[str], reg_state: dict | None = None
+                       ) -> list[tuple[str, str]]:
+    """reg_state {k: {"committed": bool, "check_clean": bool}} for each re-run pass k >= 2
+    (CR83-WR-04); check_effective always supplies it."""
     sid = "P86.effective_mismatch"
     probs: list[tuple[str, str]] = []
     top: dict[str, tuple[int, str]] = {}
+    seen: set[tuple[int, str]] = set()
     for k, shard, name in counted:
+        if (k, shard) in seen:
+            probs.append((sid, f"two COUNTED lines for pass-{k} {shard}"))
+            continue
+        seen.add((k, shard))
+        if "/" in name or "\\" in name or ".." in name:
+            probs.append((sid, f"COUNTED name {name!r} is a path; it is never opened"))
         if shard not in top or k > top[shard][0]:
             top[shard] = (k, name)
     for shard in all_shards:
@@ -906,18 +1063,46 @@ def effective_problems(counted: list[tuple[int, str, str]], outputs: dict, eff: 
             probs.append((sid, f"{shard} has no COUNTED line"))
             continue
         k, name = top[shard]
+        if k >= 2 and shard not in (regs.get(k) or []):
+            probs.append((sid, f"{shard} re-ran in pass {k} but is not in its registration"))
+        if "/" in name or "\\" in name or ".." in name:
+            continue
         want = outputs.get((k, name))
         if want is None:
             probs.append((sid, f"{shard} counted output pass-{k}/{name} is missing"))
         elif eff.get(shard) != want:
             probs.append((sid, f"{shard} effective copy differs from pass-{k}/{name}"))
-        if k >= 2 and shard not in (regs.get(k) or []):
-            probs.append((sid, f"{shard} re-ran in pass {k} but is not in its registration"))
     for k, shards in sorted(regs.items()):
         for shard in shards or []:
             if not any(kk == k and ss == shard for kk, ss, _ in counted):
                 probs.append((sid, f"registered pass {k} shard {shard} has no COUNTED line"))
+        if reg_state is not None:
+            st = reg_state.get(k) or {}
+            if not st.get("committed"):
+                probs.append((sid, f"pass {k} registration is not committed"))
+            elif not st.get("check_clean"):
+                probs.append((sid, f"pass {k} registration fails its check"))
     return probs
+
+
+def pass_registration(k: int, gitf: dict = GITF) -> tuple[list | None, dict]:
+    """Pass k's registration (D86-05: an all-six pass 2 is 86-PREREG-PASS2.json) and its
+    state: committed (added by one commit, no diff against HEAD) and its check clean."""
+    rel = PH86 + f"/86-RERUN-PASS{k}.json"
+    if k == 2 and (ROOT / P2_REL).exists():
+        rel = P2_REL
+    if not (ROOT / rel).exists():
+        return None, {"committed": False, "check_clean": False}
+    reg = json.loads((ROOT / rel).read_text(encoding="utf-8"))
+    committed = len(gitf["log_adds"](rel)) == 1 and gitf["diff_quiet"]("HEAD", [rel])
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        if rel == P2_REL:
+            rc = check_record(str(ROOT / rel), None)
+        else:
+            rc = check_rerun(str(ROOT / rel), str(ROOT / RUN_RULINGS))
+    shards = reg.get("run_order") if rel == P2_REL else reg.get("rerun_shards")
+    return shards, {"committed": committed, "check_clean": rc == 0}
 
 
 def check_effective(windows: str, pass_root: str, eff_dir: str) -> int:
@@ -928,6 +1113,8 @@ def check_effective(windows: str, pass_root: str, eff_dir: str) -> int:
             counted.append((int(m.group(1)), m.group(2), m.group(3)))
     outputs = {}
     for k, _, name in counted:
+        if "/" in name or "\\" in name or ".." in name:
+            continue
         f = Path(pass_root) / f"pass-{k}" / name
         if f.exists():
             outputs[(k, name)] = f.read_bytes()
@@ -935,13 +1122,11 @@ def check_effective(windows: str, pass_root: str, eff_dir: str) -> int:
     for s in {s for _, s, _ in counted}:
         f = Path(eff_dir) / f"{s}.txt"
         eff[s] = f.read_bytes() if f.exists() else None
-    regs = {}
+    regs, state = {}, {}
     for k in {k for k, _, _ in counted if k >= 2}:
-        f = ROOT / PH83 / f"83-RERUN-PASS{k}.json"
-        regs[k] = json.loads(f.read_text(encoding="utf-8")).get("rerun_shards") \
-            if f.exists() else None
+        regs[k], state[k] = pass_registration(k)
     rec = disk_record()
-    probs = effective_problems(counted, outputs, eff, regs, rec["run_order"])
+    probs = effective_problems(counted, outputs, eff, regs, rec["run_order"], reg_state=state)
     for sid, t in probs:
         print(f"PROBLEM {sid} {t}")
     print("EFFECTIVE_OK" if not probs else f"PROBLEMS {len(probs)}")
@@ -1267,10 +1452,13 @@ def self_test() -> int:
     # re-run registration and effective-copy rules (pure functions)
     fx = {"touched_test": ["tests/a.py"], "touched_code": [], "unmapped": [],
           "computed": ["shard-2"], "all_shards": [f"shard-{i}" for i in range(1, 7)],
-          "fix_state": {"c1": True}, "adds": ["A\tpath.json"], "want_add": "A\tpath.json"}
+          "fix_state": {"c1": True}, "adds": ["A\tpath.json"], "want_add": "A\tpath.json",
+          "record_add": SYN_FROZEN, "node_shard": {"tests/a.py::test_fixed": "shard-2"}}
     rg = {"touched_test_files": ["tests/a.py"], "ruling_ids": ["R83-E08"],
-          "rerun_shards": ["shard-2"], "touched_code_files": []}
-    fixrul = {r_["id"]: r_ for r_ in good}
+          "rerun_shards": ["shard-2"], "touched_code_files": [], "frozen1": SYN_FROZEN,
+          "fix_commits": ["c1"]}
+    # plan 86-04 (CR83-CR-04): a fully formed clean registration names its Fix ruling's node
+    fixrul = {r_["id"]: dict(r_, node=r_["node"] or "tests/a.py::test_fixed") for r_ in good}
     def rp(reg=rg, facts=fx, rul=fixrul):
         return sorted(s for s, _ in rerun_problems(reg, facts, rul))
 
@@ -1386,6 +1574,206 @@ def self_test() -> int:
     for rid in ("R66-C03", "R66-C01"):
         r["shard-6"][SYN_NODES[rid]] = "FAILED"
     case("classify: real-value reasons match", judge(r, rmod=real_reds), [])
+    # ---- plan 86-04 cases (CR83-CR-04, CR83-WR-04, record side, ledger, pass-2 form). Names
+    # a later step writes are reached through globals().get(...); an absent name fails.
+    fx4 = dict(fx, record_add=SYN_FROZEN,
+               node_shard={"tests/a.py::test_fixed": "shard-2",
+                           "tests/z.py::test_far": "shard-5"})
+    rg4 = dict(rg, frozen1=SYN_FROZEN, fix_commits=["c1"], ruling_ids=["R86-E13"],
+               **{"pass": 2})
+    rul4 = {"R86-E13": {"id": "R86-E13", "node": "tests/a.py::test_fixed",
+                        "selection": "Fix it", "kind": "Fix"},
+            "R86-E14": {"id": "R86-E14", "node": "tests/z.py::test_far",
+                        "selection": "Fix it", "kind": "Fix"}}
+
+    def rp4(reg: dict, facts: dict = fx4) -> list[str]:
+        got_ = sorted(s for s, _ in rerun_problems(reg, facts, rul4))
+        if rerun_problems(rg4, fx4, rul4):
+            got_.append("clean control flagged")
+        return got_
+
+    case("rerun: empty ruling_ids", rp4(dict(rg4, ruling_ids=[])), ["P86.rerun_mismatch"])
+    case("rerun: empty fix_commits", rp4(dict(rg4, fix_commits=[]), dict(fx4, fix_state={})),
+         ["P86.rerun_mismatch"])
+    case("rerun: self-declared frozen1", rp4(dict(rg4, frozen1="e" * 40)),
+         ["P86.rerun_mismatch"])
+    case("rerun: fix ruling node outside the re-run shards",
+         rp4(dict(rg4, ruling_ids=["R86-E13", "R86-E14"])), ["P86.rerun_scope_unruled"])
+    okst = {2: {"committed": True, "check_clean": True}}
+
+    def ep4(cn_: list, outs_: dict, state: dict) -> list[str]:
+        co = effective_problems.__code__
+        if "reg_state" not in co.co_varnames[:co.co_argcount + co.co_kwonlyargcount]:
+            if state != okst:
+                return ["absent reg_state"]
+            return sorted(s for s, _ in effective_problems(cn_, outs_, effs, ok_regs, shards))
+        got_ = sorted(s for s, _ in effective_problems(cn_, outs_, effs, ok_regs, shards,
+                                                         reg_state=state))
+        if effective_problems(cn, outs, effs, ok_regs, shards, reg_state=okst):
+            got_.append("clean control flagged")
+        return got_
+
+    outs5 = dict(outs)
+    outs5[(2, "shard-2-again.txt")] = b"a second pass-2 window"
+    case("effective: duplicate COUNTED",
+         ep4(cn + [(2, "shard-2", "shard-2-again.txt")], outs5, okst),
+         ["P86.effective_mismatch"])
+    outs6 = dict(outs)
+    outs6[(2, "../shard-2.txt")] = outs[(2, "shard-2.txt")]
+    case("effective: path in name", ep4(cn[:-1] + [(2, "shard-2", "../shard-2.txt")], outs6, okst),
+         ["P86.effective_mismatch"])
+    case("effective: uncommitted registration",
+         ep4(cn, outs, {2: {"committed": False, "check_clean": True}}),
+         ["P86.effective_mismatch"])
+    case("effective: registration fails --check-rerun",
+         ep4(cn, outs, {2: {"committed": True, "check_clean": False}}),
+         ["P86.effective_mismatch"])
+    # record side: record_problems(rec, at, gitf) judges a record at commit `at` through the
+    # seam (record bytes, pins, ledger, pass-2 freeze facts); rederive is not part of it.
+    rp_fn = globals().get("record_problems")
+    ledger_rel = PH86 + "/86-FIXED-LEDGER.json"
+    legs = [RENDER + "::" + n for n in STORE_LEGS]
+
+    def canon(r_: dict) -> bytes:
+        return (json.dumps(r_, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode()
+
+    def manifest(files: dict) -> bytes:
+        return canon({"shards": [{"files": f, "name": s} for s, f in files.items()]})
+
+    def ledger_b(extra: list | None = None) -> bytes:
+        ents = [{"evidence": e["node"], "id": f"F{i:02d}", "kind": "TEST", "section": "A"}
+                for i, e in enumerate(rec["expected_pass"])]
+        ents.append({"evidence": "a named command", "id": "F99", "kind": "CHECK",
+                     "section": "D"})
+        return canon({"entries": ents + (extra or [])})
+
+    cls_b = b"synthetic CLASS72 bytes at the add commit\n"
+    man1_b = manifest({s: [f"tests/t_{s}.py"] for s in shards})
+    rec1 = copy.deepcopy(rec)
+    rec1["fixed_ledger_path"] = ledger_rel
+    rec1["store_legs"] = list(legs)
+    rec1["expected_pass"] += [{"ids": ["STORE"], "node": n, "shard": "shard-6",
+                               "source": "synthetic"} for n in legs]
+    rec1["sources"] = [{"path": CLASS72, "sha256": sha_bytes(cls_b)},
+                       {"path": "tests/suite_shards.json", "sha256": sha_bytes(man1_b)}]
+
+    def b1(r_: dict, led: bytes | None = None) -> dict:
+        return {RECORD_FILES[0]: canon(r_), CLASS72: cls_b, "tests/suite_shards.json": man1_b,
+                ledger_rel: led or ledger_b()}
+
+    def seam(blobs: dict, at: str = SYN_FROZEN, adds: dict | None = None, names=(),
+             quiet: bool = True, elsewhere: dict | None = None) -> dict:
+        def show(rev: str, rel: str) -> bytes | None:
+            return (blobs if rev == at else (elsewhere or blobs)).get(rel)
+
+        return {"show": show, "diff_quiet": lambda *a: quiet,
+                "log_adds": lambda rel: list((adds or {RECORD_FILES[0]: [at]}).get(rel, [])),
+                "rev_list": lambda rev: [rev], "name_status": lambda rev: list(names)}
+
+    def judge_rec(r_: dict, gf: dict, at: str = SYN_FROZEN) -> list[str]:
+        if rp_fn is None:
+            return ["absent record_problems"]
+        return sorted(s for s, _ in rp_fn(r_, at, gf))
+
+    case("record: clean synthetic pass-1 record at its add commit",
+         judge_rec(rec1, seam(b1(rec1))), [])
+    r = copy.deepcopy(rec1)
+    del r["expected_red"][0]["reason"]
+    case("record: expected red without a registered reason", judge_rec(r, seam(b1(r))),
+         ["P86.reason_missing"])
+    case("record: source pin judged at the add commit",
+         judge_rec(rec1, seam(dict(b1(rec1), **{CLASS72: b"not the pinned bytes"}),
+                              elsewhere=b1(rec1))), ["P86.pin"])
+    led = ledger_b([{"evidence": "tests/t_syn_fixed.py::test_extra", "id": "F50",
+                     "kind": "TEST", "section": "B"}])
+    case("ledger: a FIXED test missing from expected_pass",
+         judge_rec(rec1, seam(b1(rec1, led))), ["P86.ledger"])
+    r = copy.deepcopy(rec1)
+    r["expected_pass"].append({"ids": ["SYN"], "node": "tests/t_syn_typed.py::test_typed",
+                               "shard": "shard-1", "source": "synthetic"})
+    case("ledger: an expected_pass node no ledger entry names", judge_rec(r, seam(b1(r))),
+         ["P86.ledger"])
+    r = copy.deepcopy(rec1)
+    r["expected_pass"] = [e for e in r["expected_pass"] if e["node"] != legs[0]]
+    case("ledger: a store leg missing from expected_pass", judge_rec(r, seam(b1(r))),
+         ["P86.ledger"])
+    f1s, fr = "4" * 40, "5" * 40
+    p2_rel = PH86 + "/86-PREREG-PASS2.json"
+    w_rel = PH86 + "/86-ASSIGNMENT-WEIGHTS-PASS2.json"
+    allowed = ["tests/suite_shards.json", "tests/suite_estimates.json", w_rel, p2_rel]
+    names2 = ["M\ttests/suite_shards.json", "M\ttests/suite_estimates.json", "A\t" + w_rel,
+              "A\t" + p2_rel]
+    adds2 = {RECORD_FILES[0]: [f1s], p2_rel: [fr]}
+    man_r = {s: [f"tests/t_{s}.py"] for s in shards}
+    man_r["shard-1"], man_r["shard-2"] = man_r["shard-2"], man_r["shard-1"]
+    manr_b = manifest(man_r)
+    est_b = b'{"estimates": "synthetic, measured at FROZEN_R"}\n'
+    rec2 = copy.deepcopy(rec1)
+    rec2.update({"record_kind": RECORD_KIND + "_PASS2", "pass": 2, "frozen1": f1s,
+                 "lastfix": "2" * 40, "pass1_record": RECORD_FILES[0], "allowed_paths": allowed})
+    for e in rec2["expected_red"]:
+        e["scope"] = "pass-1"
+
+    def pins2(man: bytes) -> list[dict]:
+        return [{"path": CLASS72, "sha256": sha_bytes(cls_b)},
+                {"path": "tests/suite_shards.json", "sha256": sha_bytes(man)},
+                {"path": "tests/suite_estimates.json", "sha256": sha_bytes(est_b)}]
+
+    rec2["sources"] = pins2(manr_b)
+
+    def b2(r_: dict, man: bytes = manr_b) -> dict:
+        return {p2_rel: canon(r_), CLASS72: cls_b, "tests/suite_shards.json": man,
+                "tests/suite_estimates.json": est_b, ledger_rel: ledger_b(), w_rel: b"{}\n"}
+
+    def seam2(r_: dict, man: bytes = manr_b, names=tuple(names2), quiet: bool = True) -> dict:
+        else2 = dict(b2(r_, man), **{"tests/suite_shards.json": man1_b})
+        return seam(b2(r_, man), at=fr, adds=adds2, names=names, quiet=quiet, elsewhere=else2)
+
+    case("pass-2: clean synthetic pass-2 record", judge_rec(rec2, seam2(rec2), fr), [])
+    case("pass-2: freeze commit touches a path outside the allowed four",
+         judge_rec(rec2, seam2(rec2, names=tuple(names2 + ["M\tsrc/hayes_verify/x.py"])), fr),
+         ["P86.pass2_paths"])
+    case("pass-2: src or scripts changed between the last fix and FROZEN_R",
+         judge_rec(rec2, seam2(rec2, quiet=False), fr), ["P86.pass2_paths"])
+    r = copy.deepcopy(rec2)
+    r["sources"] = pins2(man1_b)
+    case("pass-2: manifest pin judged at FROZEN_R", judge_rec(r, seam2(r), fr), ["P86.pin"])
+    r = copy.deepcopy(rec2)
+    r["expected_red"].append({"id": "P2-EST", "node": "tests/test_suite_estimates.py::test_m",
+                              "scope": "pass-2", "shard": "shard-1", "source": "synthetic"})
+    case("pass-2: pass-2 expected red without a reason", judge_rec(r, seam2(r), fr),
+         ["P86.reason_missing"])
+    dup = dict(man_r, **{"shard-3": man_r["shard-3"] + man_r["shard-4"]})
+    dup_b = manifest(dup)
+    r = copy.deepcopy(rec2)
+    r["sources"] = pins2(dup_b)
+    case("pass-2: node in two shards of the FROZEN_R manifest",
+         judge_rec(r, seam2(r, man=dup_b), fr), ["P86.duplicate"])
+    r = copy.deepcopy(rec2)
+    r["frozen1"] = "e" * 40
+    case("pass-2: self-declared frozen1", judge_rec(r, seam2(r), fr), ["P86.pass2_paths"])
+    fz = globals().get("run_freeze_pass2")
+
+    def freeze2(gf: dict) -> list[str]:
+        if fz is None:
+            return ["absent run_freeze_pass2"]
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc_ = fz(fr, gf)
+        ok_ = "FREEZE_OK" in buf.getvalue().split("\n")
+        got_ = ["FREEZE_OK" if ok_ else "NOT_OK"]
+        if (rc_ == 0) != ok_:
+            got_.append(f"exit {rc_} disagrees")
+        return got_
+
+    case("freeze --pass 2: FREEZE_OK on the allowed four", freeze2(seam2(rec2)), ["FREEZE_OK"])
+    case("freeze --pass 2: refused with a fifth path",
+         freeze2(seam2(rec2, names=tuple(names2 + ["M\tscripts/x.py"]))), ["NOT_OK"])
+    got = ["REFUSED"] if binding_refusal(p2_rel, canon(rec2), RUN_RULINGS, seam2(rec2)) else []
+    case("classify: the committed pass-2 record is accepted as prereg", got, [])
+    gone = {k: v for k, v in b1(rec1).items() if k != RECORD_FILES[0]}
+    case("record: record bytes absent at its add commit", judge_rec(rec1, seam(gone)),
+         ["P86.record"])
     outside = "C:/Windows/System32/notepad.exe"
     got = []
     modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],
@@ -1418,7 +1806,8 @@ def self_test() -> int:
 
 # ------------------------------------------------------------- main
 USAGE = ("usage: --self-test | --check-record <json> [--at <commit>] | --classify --prereg <json>"
-         " --pass-dir <dir> --baseline <node record> --run-rulings <md> | --freeze <FROZEN> |"
+         " --pass-dir <dir> --baseline <node record> --run-rulings <md> |"
+         " --freeze <FROZEN> [--pass 2] |"
          " --check-rerun <json> --run-rulings <md> | --check-effective --windows <file>"
          " --pass-root <dir> --effective-dir <dir>")
 
@@ -1453,6 +1842,8 @@ def main(argv: list[str], exe: str | None = None) -> int:
         return check_record(argv[1], argv[3])
     if len(argv) == 2 and argv[0] == "--freeze":
         return run_freeze(argv[1])
+    if len(argv) == 4 and argv[0] == "--freeze" and argv[2:] == ["--pass", "2"]:
+        return run_freeze_pass2(argv[1])
     if argv and argv[0] == "--classify":
         o = classify_opts(argv)
         if o is None:

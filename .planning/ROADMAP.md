@@ -3906,7 +3906,32 @@ RED first. Any item declined at the Phase 84 sitting and routed here is fixed th
   5. Each of the 18 carried Phase 84 review findings has a named in-memory plant shown red before its fix; DEBT72
      and SIT84 `--check-record` over the unchanged ruled records still print `PROBLEMS 0` (CDFIX-04; added
      2026-12-12, D85-03).
-**Plans**: TBD
+**Plans**: 8 plans, waves 1-8 in sequence (planned 2026-12-12; research + validation 31688b0c16, pattern map cfff7983eb; agent picks on research OQ1-OQ5 under Q8; plan-checker round 1 2 blockers/3 warnings, all fixed; round 2 PASS; 67 threat rows audited every-row)
+
+Plans:
+**Wave 1**
+- [ ] 85-01-PLAN.md -- CDFIX-01: committed walk and precheck with fixture-tree tests and in-memory controls, AUD71-5 fixed RED first
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 85-02-PLAN.md -- CDFIX-02: coded refusals for missing run-record keys, deep consumption is case b
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 85-03-PLAN.md -- CDFIX-03: driver fails closed with codes 7-10 (`error <stage>: <ExcType>`, OQ1 agent pick)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 85-04-PLAN.md -- CDFIX-04: DEBT72 WR-05/06/07, IN-05 half (SELF-TEST 30/30)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 85-05-PLAN.md -- CDFIX-04: SIT84 WR-03/04, IN-03, IN-05 half (SELF-TEST 46/46)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 85-06-PLAN.md -- CDFIX-04: R-INST WR-01, IN-01, CR84G-IN-01, CR84G2-WR-01/02
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 85-07-PLAN.md -- CDFIX-04: R-SUM WR-02, clause (c) IN-02
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 85-08-PLAN.md -- CDFIX-04: floor test IN-04, CR84G2-WR-03, CR84G2-IN-01/02; shard counts; phase gate; completes CDFIX-04
 
 ### Phase 86: End Suite & Disposition Closure
 **Goal**: Before the freeze, two successors are built RED first:

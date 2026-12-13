@@ -728,7 +728,7 @@ are not repository state.
 | A6 | `ps -W` is on PATH when the precheck is started from Git Bash | CDFIX-01 | Medium: missing `ps` must fail closed (`PRECHECK_FAIL venv`) rather than crash |
 | A7 | Estimates rows for new/changed test files do not need refreshing for files whose tests were only added to | Pitfall 6 | Low: only the new file's row is required; the rest are advisory timings |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **D85-06 wording versus `_error_entry`.**
    - What we know: CONTEXT says the line is `error <stage> <ExcType>: <msg>` "through the existing `_error_entry`
@@ -738,14 +738,21 @@ are not repository state.
    - Recommendation: follow the helper (`error resolve: OSError`); a literal message would leak paths and break the
      `str(tmp_path) not in out` assertions. Planner records this reading explicitly; if the developer wanted a message,
      it is a ruling, not an agent pick.
+   - RESOLVED (orchestrator agent pick under v7.2 Q8, not a developer ruling): 85-03 Task 2 prints the helper form `error <stage>: <ExcType>` through `_error_entry`;
+     85-03-SUMMARY.md states the deviation from the literal `<msg>`.
 2. **Fixture route to the code-10 leg.** `read_run` validates the manifest names its run; confirm by a one-off probe
    which manifest bytes survive. Fallback: a `build_inputs_fn`-style keyword on `main` (D82-04 precedent).
+   RESOLVED (orchestrator agent pick under v7.2 Q8, not a developer ruling): 85-03 Task 1 probes first (Step A) and adds the `build_inputs_fn` seam only if no variant survives
+   `read_run` (Step B).
 3. **Pathspec of the ported `CHECK diff`.** The scratch form includes `.planning/STATE.md`; the procedure text omits it.
    Recommendation: port the scratch list verbatim; note STATE.md is rewritten by the context-monitor hook at about 75%
    context (project memory), which would make `CHECK diff 1` a real failure to disclose, not a script bug.
+   RESOLVED (orchestrator agent pick under v7.2 Q8, not a developer ruling): 85-01 Task 1 ports the scratch pathspec verbatim, including `.planning/STATE.md`.
 4. **WR-02 regex scope** (A4 above). Rehearse over all committed SUMMARYs at HEAD/84 and PINNED/79 before deciding.
+   RESOLVED (orchestrator agent pick under v7.2 Q8, not a developer ruling): 85-07 Task 2 applies the rule to every frontmatter line; a rehearsal false positive is a STOP.
 5. **Which plan is "last" for CDFIX-04** (Pitfall 5): fixed by the wave order proposed below; the orchestrator should
    confirm before dispatch.
+   RESOLVED (orchestrator agent pick under v7.2 Q8, not a developer ruling): 85-08 Task 3 writes `requirements-completed: [CDFIX-04]` in 85-08-SUMMARY.md.
 
 ## Environment Availability
 

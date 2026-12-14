@@ -84,11 +84,25 @@
 #             branch of baseline_refusal the pin would turn an 86-12 case over synthetic bytes red.
 #   R3-IN-04  the source pin table was unenforced from 86-09 (080bc2f136) to 86-13. check_record
 #             now judges each DERIVE_SOURCES blob at AT against its pin (P86.pin); enforce, not
-#             delete, is an agent pick (not a ruling). 79-PREREG.json gains a pin. --freeze
-#             --pass 2 does not run the check (a chosen limit, agent pick); the pass-2 record's
-#             --check-record does. The other ten entries pin files no CHECK86 path reads; they
-#             stay as the 86-03 record, not enforced, and two (REQUIREMENTS.md,
-#             tests/suite_shards.json) no longer equal HEAD.
+#             delete, is an agent pick (not a ruling). 79-PREREG.json gains a pin. Since plan
+#             86-14, --freeze --pass 2 and --classify run the same check (below). The other
+#             ten entries pin files that are not read through this table (CLASS72 by
+#             CLASS72_SHA256, suite_shards.json by the record's sources); they stay as the
+#             86-03 record, not enforced, and two (REQUIREMENTS.md, tests/suite_shards.json)
+#             no longer equal HEAD.
+# Plan 86-14 (gap; 86-REVIEW-R4 R4-WR-01, R4-WR-02, R4-IN-01, R4-IN-02; R86-R4-V01..V04):
+#   R4-WR-02  --freeze --pass 2 (first, before any other read) and --classify (directly after
+#             the 83 pin) judge each derivation source against its pin and refuse (REFUSED,
+#             exit 2) when one is absent or moved: no FREEZE_OK, no classification. Neither
+#             presumes an earlier --check-record. Their pins seams (and --classify's pin83)
+#             are passed only by the self-test; main passes none, so the table applies.
+#   R4-WR-01  self-test cases take the default path (no pins) over off-pin synthetic sources
+#             in derive_pin_problems, check_record, --freeze --pass 2 and --classify.
+#   R4-IN-01  one case pins all six derivation pin values. The default 83 pin over the real
+#             blob is shown by the real-value run, not a case: the self-test makes no git call.
+#   Lock-in   (R86-R4-V04, intended) the enforced pins make any later edit of a pinned
+#             derivation source fail closed; a plan that edits one must re-pin this checker in
+#             the same plan.
 # The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
 # no git call and reads no v7.2 record from disk.
 #
@@ -111,7 +125,8 @@
 #
 # Exit codes: 0 for `FINDINGS 0`, `PROBLEMS 0`, `FREEZE_OK`, `EFFECTIVE_OK` or a full
 # self-test; 1 otherwise; 2 for a usage error, an interpreter refusal (`REFUSED interpreter`
-# outside the repository's .venv) or a --classify binding refusal (`REFUSED ...`).
+# outside the repository's .venv), a --classify binding refusal, or an off-pin derivation
+# source at --classify or --freeze --pass 2 (`REFUSED ...`, plan 86-14).
 from __future__ import annotations
 
 import ast
@@ -958,7 +973,8 @@ def baseline_pin_refusal(at: str, gitf: dict, pin: str | None = None) -> str | N
 
 
 def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
-                 gitf: dict = GITF, rd=None) -> int:
+                 gitf: dict = GITF, rd=None, pins: dict | None = None,
+                 pin83: str | None = None) -> int:
     rd = rd or (lambda p: Path(p).read_bytes())
     raw = rd(prereg)
     refusal = binding_refusal(repo_rel(prereg), raw, repo_rel(run_rulings), gitf)
@@ -976,9 +992,14 @@ def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
     if refusal:
         print(refusal)
         return 2
-    refusal = baseline_pin_refusal(adds[0], gitf)
+    refusal = baseline_pin_refusal(adds[0], gitf, pin83)
     if refusal:
         print(refusal)
+        return 2
+    dpp = derive_pin_problems(adds[0], gitf, pins)
+    for t in dpp:
+        print(f"REFUSED {t}")
+    if dpp:
         return 2
     texts = {}
     for name in rec["run_order"]:
@@ -1039,9 +1060,14 @@ def run_freeze(frozen: str) -> int:
     return 0 if good else 1
 
 
-def run_freeze_pass2(frozen: str, gitf: dict = GITF) -> int:
+def run_freeze_pass2(frozen: str, gitf: dict = GITF, pins: dict | None = None) -> int:
     """Plan 86-04 --freeze <FROZEN_R> --pass 2: FROZEN_R adds the pass-2 record, touches only
     PASS2_ALLOWED, changes no src or scripts after lastfix, and the record there is clean."""
+    dpp = derive_pin_problems(frozen, gitf, pins)
+    for t in dpp:
+        print(f"REFUSED {t}")
+    if dpp:
+        return 2
     raw = gitf["show"](frozen, P2_REL)
     try:
         rec = json.loads(raw.decode("ascii")) if raw is not None else {}
@@ -1911,13 +1937,25 @@ def self_test() -> int:
     r["frozen1"] = "e" * 40
     case("pass-2: self-declared frozen1", judge_rec(r, seam2(r), fr), ["P86.pass2_paths"])
     fz = globals().get("run_freeze_pass2")
+    # plan 86-14 (R4-WR-02): freeze cases read RR and a pin table equal to their own sources
+    rr2 = b"synthetic ruled reds\n"
+
+    def with_rr(gf: dict) -> dict:
+        return dict(gf, show=lambda rev, rel: rr2 if rel == RR else gf["show"](rev, rel))
+
+    def pins_at(gf: dict, at: str) -> dict:
+        return {r_: sha_bytes(gf["show"](at, r_) or b"") for r_ in DERIVE_SOURCES}
 
     def freeze2(gf: dict) -> list[str]:
         if fz is None:
             return ["absent run_freeze_pass2"]
         buf = io.StringIO()
+        gx_ = with_rr(gf)
         with contextlib.redirect_stdout(buf):
-            rc_ = fz(fr, gf)
+            if "pins" in fz.__code__.co_varnames:
+                rc_ = fz(fr, gx_, pins=pins_at(gx_, fr))
+            else:
+                rc_ = fz(fr, gf)
         ok_ = "FREEZE_OK" in buf.getvalue().split("\n")
         got_ = ["FREEZE_OK" if ok_ else "NOT_OK"]
         if (rc_ == 0) != ok_:
@@ -2195,6 +2233,71 @@ def self_test() -> int:
         t_ = [x for x in buf_.getvalue().split("\n") if "does not hash to its pin" in x]
     case("check-record: a moved derivation source is a P86.pin problem line", t_,
          [f"PROBLEM P86.pin {S76} at {SYN_FROZEN} does not hash to its pin"])
+    # ---- plan 86-14 cases (86-REVIEW-R4 R4-WR-01, R4-WR-02, R4-IN-01; R86-R4-V01..V03)
+    case("derive: the default pins are the source pin table",
+         ["absent derive_pin_problems"] if dp is None
+         else [t.split()[0] for t in dp(SYN_FROZEN, seam(bq))], sorted(ds_))
+    buf_ = io.StringIO()
+    with contextlib.redirect_stdout(buf_):
+        check_record(str(ROOT / RECORD_FILES[0]), SYN_FROZEN, seam(bq),
+                     derive=lambda S: sorted((e["id"], e["node"]) for e in rec1["expected_red"]))
+    case("check-record: the default path reports every off-pin derivation source",
+         [x.split()[2] for x in buf_.getvalue().split("\n")
+          if x.startswith("PROBLEM P86.pin ") and x.split()[2] in ds_], sorted(ds_))
+    pin6_ = [
+        "v6.6-RULED-REDS.json b4012ba0e3de83a16fed17aeffd8063ba529443dff63fbbd2b52eae4f945ffc1",
+        "72-WREG-EXPECTED.txt 2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444",
+        "76-03-SUMMARY.md 6a982c5bc25c2d6a60dcd9cb7f174dd4af0dca999395e4d63b8bd9764eb44469",
+        "suite_shard_tools.py 61dd8b0276fc93de3074422e052b71f835cbe4329789441fd53a36ae7968a0fc",
+        "79-PREREG.json 43fb8e3acfa3a04ac151657526d6cc5b49e15bf9683130a9d48236fd3131f57b",
+        "79-WREG-BASELINE.txt 4ed1571aaf06d5073699ad4877c29170aedf82ce3bd9d54b9be984e5b5f50826",
+    ]
+    case("derive: the six derivation pins are their committed sha256 values",
+         [k_.rsplit("/", 1)[-1] + " " + SOURCE_PINS.get(k_, "absent")
+          for k_ in (RR, PH72 + "/72-WREG-EXPECTED.txt", S76, "scripts/suite_shard_tools.py",
+                     PH79 + "/79-PREREG.json", PH79 + "/79-WREG-BASELINE.txt")], sorted(pin6_))
+    gz_ = with_rr(seam2(rec2))
+
+    def fzl(**kw) -> list[str]:
+        if fz is None or (kw and "pins" not in fz.__code__.co_varnames):
+            return ["absent pins seam"]
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = fz(fr, gz_, **kw)
+        out_ = buf_.getvalue().split("\n")
+        return ([x.split()[1] for x in out_ if x.startswith("REFUSED ")]
+                + [x for x in out_ if x == "FREEZE_OK"] + [f"rc {rc_}"])
+
+    case("freeze --pass 2: the default pins refuse off-pin derivation sources", fzl(),
+         sorted(list(ds_) + ["rc 2"]))
+    case("freeze --pass 2: an off-pin derivation source is refused",
+         fzl(pins=dict(pins_at(gz_, fr), **{S76: "0" * 64})), sorted([S76, "rc 2"]))
+    case("freeze --pass 2: derivation sources on their pins reach FREEZE_OK",
+         fzl(pins=pins_at(gz_, fr)), ["FREEZE_OK", "rc 0"])
+    sbq = seam(dict(bq, **{bl_rel: syn83}))
+    p83 = sha_bytes(syn83)
+
+    def cll(gf_=sbq, b83_=syn83, **kw) -> list[str]:
+        if not {"pins", "pin83"} <= set(run_classify.__code__.co_varnames):
+            return ["absent pins seam"]
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = run_classify(pre_, str(ROOT / PH86 / "synthetic-absent-pass-dir"),
+                               "synthetic-baseline", str(ROOT / RUN_RULINGS), gf_,
+                               rd={pre_: canon(rec1), "synthetic-baseline": b83_}.get, **kw)
+        out_ = buf_.getvalue().split("\n")
+        return ([x.split()[1] for x in out_ if x.startswith("REFUSED ")]
+                + ["classified" for x in out_ if x.startswith("FINDINGS ")]
+                + (["rc 2"] if rc_ == 2 else []))
+
+    case("classify: the default pins refuse off-pin derivation sources", cll(pin83=p83),
+         sorted(list(ds_) + ["rc 2"]))
+    case("classify: an off-pin derivation source is refused", cll(pins=pq_bad, pin83=p83),
+         sorted([S76, "rc 2"]))
+    case("classify: derivation sources on their pins are classified",
+         cll(pins=pq, pin83=p83), ["classified"])
+    case("classify: an edited committed v7.1 end-suite record is refused with on-pin sources",
+         cll(gf_=seam(dict(bq, **{bl_rel: miss})), b83_=miss, pins=pq), sorted([bl_rel, "rc 2"]))
     outside = "C:/Windows/System32/notepad.exe"
     got = []
     modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],

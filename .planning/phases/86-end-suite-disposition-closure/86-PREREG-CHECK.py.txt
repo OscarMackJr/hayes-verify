@@ -28,6 +28,15 @@
 #               commit, each Fix ruling's node in a touched file or re-run shard.
 #   CR83-WR-04  effective copy: duplicate COUNTED, a path as name, an uncommitted or
 #               unclean registration are P86.effective_mismatch (D86-05, D86-06).
+# Plan 86-08 (gap; 86-REVIEW WR-01, WR-02, WR-03; R86-V03, R86-V04), each built RED first:
+#   WR-01  run-ruling sections start at `## R8[36]-E\d\d[a-z]? -- ` and end at the next `## `
+#          line; any other `## R<digits>-` heading is a run-rulings problem (P86.ruling_malformed
+#          downstream). Accepting R83 beside R86 is a planner pick, not a ruling: the existing
+#          self-test cases are numbered R83, Phase 86 files use R86.
+#   WR-02  a ruling id heading seen more than once is one problem and neither section is used,
+#          so --check-rerun cannot let the last one win.
+#   WR-03  the name_status seam runs `git show --name-status --no-renames`, and the pass-2 path
+#          rule (record_problems, --freeze --pass 2) checks every tab-separated path field.
 # The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
 # no git call and reads no v7.2 record from disk.
 #
@@ -206,7 +215,8 @@ GITF = {
     "diff_quiet": _diff_quiet,
     "log_adds": lambda rel: gout("log", "--diff-filter=A", "--format=%H", "--", rel),
     "rev_list": lambda rev: gout("rev-list", rev),
-    "name_status": lambda rev: gout("show", "--name-status", "--format=", rev),
+    # plan 86-08 (WR-03): a rename is read as its D and A lines, so both sides are judged
+    "name_status": lambda rev: gout("show", "--name-status", "--no-renames", "--format=", rev),
     "read": lambda rel: (ROOT / rel).read_bytes() if (ROOT / rel).is_file() else None,
 }
 
@@ -225,15 +235,33 @@ def first_eline(sec: list[str] | None) -> str | None:
 
 
 # ------------------------------------------------------------- run-rulings parser (shared)
+# plan 86-08 (WR-01): R83 and R86 run-ruling headings are accepted (planner pick, not a ruling)
+RUN_HEAD_RE = re.compile(r"^## (R8[36]-E\d\d[a-z]?) -- ")
+
+
 def parse_run_rulings(text: str) -> tuple[list[dict], list[str]]:
     lines = text.replace("\r", "").split("\n")
-    heads = [k for k, x in enumerate(lines) if re.match(r"^## R83-E\d\d[a-z]? -- ", x)]
+    heads = [k for k, x in enumerate(lines) if RUN_HEAD_RE.match(x)]
     out: list[dict] = []
     problems: list[str] = []
-    for n, k in enumerate(heads):
-        end = heads[n + 1] if n + 1 < len(heads) else len(lines)
+    # plan 86-08 (WR-01): any other `## R<digits>-` heading is reported, never silently skipped
+    for x in lines:
+        if re.match(r"^## R\d+-", x) and not RUN_HEAD_RE.match(x):
+            problems.append("run-rulings: heading is not a run-ruling heading: " + x[:80])
+    # plan 86-08 (WR-02): ids are collected first; a repeated id is one problem and every
+    # section carrying it is skipped, so no reader can let the last one win
+    ids = [lines[k][3:].split(" -- ", 1)[0] for k in heads]
+    dups = {i for i in ids if ids.count(i) > 1}
+    for i in sorted(dups, key=ids.index):
+        problems.append(f"run-rulings: {i} heading seen more than once")
+    for k in heads:
+        # plan 86-08: a section ends at the next `## ` line of any kind
+        end = next((j for j in range(k + 1, len(lines)) if lines[j].startswith("## ")),
+                   len(lines))
         body = lines[k:end]
         rid = lines[k][3:].split(" -- ", 1)[0]
+        if rid in dups:
+            continue
         sels = [x for x in body if x.startswith(SEL)]
         nodes = [x[len(NODE_PFX):].strip() for x in body if x.startswith(NODE_PFX)]
         if len(sels) != 1:
@@ -538,7 +566,8 @@ def record_problems(rec: dict, at: str, gitf: dict) -> list[tuple[str, str]]:
             p("record", "pass, pass1_record or allowed_paths differ")
         if gitf["log_adds"](RECORD_FILES[0]) != [rec.get("frozen1")]:
             p("pass2_paths", "frozen1 is not the commit that added " + RECORD_FILES[0])
-        touched = [x.split("\t")[-1] for x in gitf["name_status"](at)]
+        # plan 86-08 (WR-03): every tab-separated path field, both sides of any rename
+        touched = [t for x in gitf["name_status"](at) for t in x.split("\t")[1:]]
         for t in touched:
             if t not in PASS2_ALLOWED:
                 p("pass2_paths", f"freeze commit touches {t}, outside the allowed four")
@@ -917,7 +946,7 @@ def run_freeze_pass2(frozen: str, gitf: dict = GITF) -> int:
     print("NAMESTATUS")
     for x in ns_lines:
         print(x)
-    paths = [x.split("\t")[-1] for x in ns_lines]
+    paths = [t for x in ns_lines for t in x.split("\t")[1:]]  # plan 86-08 (WR-03)
     ns_ok = set(paths) <= set(PASS2_ALLOWED) and P2_REL in paths
     cur = gitf.get("read", lambda rel: gitf["show"]("HEAD", rel))(P2_REL)
     blob_eq = raw is not None and cur == raw
@@ -1774,6 +1803,38 @@ def self_test() -> int:
     gone = {k: v for k, v in b1(rec1).items() if k != RECORD_FILES[0]}
     case("record: record bytes absent at its add commit", judge_rec(rec1, seam(gone)),
          ["P86.record"])
+    # ---- plan 86-08 cases (86-REVIEW WR-01, WR-02, WR-03; R86-V03, R86-V04)
+    g, p = parse_run_rulings(ruling_md("R86-E01", tx, "Accept (Recommended)"))
+    case("run rulings: an R86-E section is parsed",
+         [f"{x['id']}={x['kind']}:{x['node']}" for x in g] + p, ["R86-E01=Accept:" + tx])
+    _, p = parse_run_rulings("## R86-X01 -- y\n\n" + SEL + '"Accept"\n' + RELAY + "\n")
+    case("run rulings: an unknown R heading is reported", judge(base_rows(), rprobs=p),
+         ["P86.ruling_malformed"] if p else ["not refused"])
+    r = base_rows()
+    r["shard-2"][tx] = "FAILED"
+    g, p = parse_run_rulings(ruling_md("R86-E01", tx, "Accept (Recommended)"))
+    case("classify: an R86 Accept on a new red is not a finding", judge(r, rulings=g, rprobs=p),
+         [])
+    g, p = parse_run_rulings(ruling_md("R86-E13", "tests/a.py::test_fixed", "Fix it")
+                             + ruling_md("R86-E14", "tests/z.py::test_far", "Fix it"))
+    case("rerun: the R86 rulings built through the parser equal the literal cases",
+         ["equal"] if {x["id"]: x for x in g} == rul4 and not p else ["differs"], ["equal"])
+    dd, pp = parse_run_rulings(ruling_md("R83-E01", tx, "Accept (Recommended)")
+                               + ruling_md("R83-E01", red[0], "Fix it"))
+    case("run rulings: one id on two sections is reported and neither is used",
+         [x["id"] for x in dd] + pp, ["run-rulings: R83-E01 heading seen more than once"])
+    md = (ruling_md("R83-E13", "tests/z.py::test_far", "Fix it")
+          + ruling_md("R83-E13", "tests/a.py::test_fixed", "Fix it"))
+    rul = {x["id"]: x for x in parse_run_rulings(md)[0]}
+    case("rerun: a repeated ruling id does not let the last one win",
+         sorted(s for s, _ in rerun_problems(dict(rg4, ruling_ids=["R83-E13"]), fx4, rul)),
+         ["P86.rerun_mismatch"])
+    ren = tuple(names2[:2] + ["R087\ttests/test_demo5_real_render.py\t" + w_rel,
+                              "A\t" + p2_rel])
+    case("pass-2: a rename out of tests/ into an allowed path",
+         judge_rec(rec2, seam2(rec2, names=ren), fr), ["P86.pass2_paths"])
+    case("freeze --pass 2: refused over a rename out of tests/",
+         freeze2(seam2(rec2, names=ren)), ["NOT_OK"])
     outside = "C:/Windows/System32/notepad.exe"
     got = []
     modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],

@@ -58,6 +58,15 @@
 #   (Recommended)": the new79 arithmetic is not re-derived (the v7.2 record has no
 #   whole_collected; NEW79 is measured against registered at --classify) and the shard field
 #   of exemption entries is not judged. rederive and fix_items are deleted.
+# Plan 86-11 (gap; 86-REVIEW-R2 R2-CR-02, R2-IN-02; R86-R2-V02, R86-R2-V04), built RED first:
+#   R2-CR-02  every expected_red entry is bound in every record kind. record_problems reports
+#             P86.record for a pass-1 record's entry whose scope is not pass-1; check_record
+#             compares with the RR + R71-E1 derivation every entry that is not a pass-2 red of
+#             a pass-2 record (its derivation has a `derive` seam, a planner pick); classify83
+#             treats as PRE only an entry whose scope the record kind allows, so any other
+#             entry is judged as an unlisted node (planner pick).
+#   R2-IN-02  one helper, pass2_touched, gives the pass-2 path fields (both sides of a rename)
+#             to record_problems and to --freeze --pass 2.
 # The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
 # no git call and reads no v7.2 record from disk.
 #
@@ -482,6 +491,12 @@ def reason_ok(reg: object) -> bool:
             and re.fullmatch(r"[0-9a-f]{64}", str(reg["eline_sha256"])) is not None)
 
 
+def pass2_touched(ns_lines: list[str]) -> list[str]:
+    """Plan 86-11 (R2-IN-02): every tab-separated path field of name-status lines, both sides
+    of any rename; the one pass-2 path rule of record_problems and run_freeze_pass2."""
+    return [t for x in ns_lines for t in x.split("\t")[1:]]
+
+
 def record_problems(rec: dict, at: str, gitf: dict) -> list[tuple[str, str]]:
     """Plan 86-04: a pass-1 or pass-2 record judged at commit `at` through the seam -- its
     bytes, shape, reasons, source pins, ledger binding, (pass 2) its freeze facts and (plan
@@ -519,6 +534,9 @@ def record_problems(rec: dict, at: str, gitf: dict) -> list[tuple[str, str]]:
             p("reason_missing", f"expected_red {e.get('node')} has no well-formed reason")
         if two and e.get("scope") not in ("pass-1", "pass-2"):
             p("record", f"expected_red {e.get('node')} scope is neither pass-1 nor pass-2")
+        if not two and e.get("scope", "pass-1") != "pass-1":
+            why = "is not allowed in a pass-1 record"
+            p("record", f"expected_red {e.get('node')} scope {e.get('scope')!r} {why}")
     pins = {s.get("path"): s.get("sha256") for s in rec.get("sources", [])}
     need = [CLASS72, "tests/suite_shards.json"] + (["tests/suite_estimates.json"] if two else [])
     for rel_ in need:
@@ -566,7 +584,7 @@ def record_problems(rec: dict, at: str, gitf: dict) -> list[tuple[str, str]]:
         if gitf["log_adds"](RECORD_FILES[0]) != [rec.get("frozen1")]:
             p("pass2_paths", "frozen1 is not the commit that added " + RECORD_FILES[0])
         # plan 86-08 (WR-03): every tab-separated path field, both sides of any rename
-        touched = [t for x in gitf["name_status"](at) for t in x.split("\t")[1:]]
+        touched = pass2_touched(gitf["name_status"](at))
         for t in touched:
             if t not in PASS2_ALLOWED:
                 p("pass2_paths", f"freeze commit touches {t}, outside the allowed four")
@@ -592,7 +610,7 @@ def derive_red(S: Src) -> list[tuple[str, str]]:
     return sorted(out)
 
 
-def check_record(path: str, at: str | None, gitf: dict = GITF) -> int:
+def check_record(path: str, at: str | None, gitf: dict = GITF, derive=None) -> int:
     """Plan 86-04: the record is judged as committed -- its bytes at AT (default: the commit
     that added it), never the working tree. No single add commit, or no blob: REFUSED, 2."""
     rel = repo_rel(path)
@@ -612,12 +630,14 @@ def check_record(path: str, at: str | None, gitf: dict = GITF) -> int:
         return 2
     probs = record_problems(rec, AT, gitf)
     try:
-        want = derive_red(Src(AT))
+        want = (derive or derive_red)(Src(AT))
     except SystemExit as e:
         want = []
         probs.append(("P86.record", str(e)))
+    # plan 86-11 (R2-CR-02): only a pass-2 red of a pass-2 record stays out (86-09 binds it)
+    two = rec.get("record_kind") == RECORD_KIND + "_PASS2"
     got = sorted((e.get("id"), e.get("node")) for e in rec.get("expected_red", [])
-                 if e.get("scope", "pass-1") == "pass-1")
+                 if not (two and e.get("scope") == "pass-2"))
     if got != want:
         probs.append(("P86.record", "expected_red differs from the RR + R71-E1 derivation"))
     for sid, t in probs:
@@ -718,7 +738,12 @@ def classify83(rec: dict, texts: dict, c72: dict, actual: dict, cls72_sha: str,
         else:
             finds.append((text, sid))
 
+    # plan 86-11 (R2-CR-02): an entry whose scope the record kind does not allow exempts nothing
+    red_scopes = ("pass-1", "pass-2") if rec.get("record_kind") == RECORD_KIND + "_PASS2" \
+        else ("pass-1",)
     for e in rec["expected_red"]:
+        if e.get("scope", "pass-1") not in red_scopes:
+            continue
         n = e["node"]
         listed.add(n)
         o = outcome.get(n, "ABSENT")
@@ -948,7 +973,7 @@ def run_freeze_pass2(frozen: str, gitf: dict = GITF) -> int:
     print("NAMESTATUS")
     for x in ns_lines:
         print(x)
-    paths = [t for x in ns_lines for t in x.split("\t")[1:]]  # plan 86-08 (WR-03)
+    paths = pass2_touched(ns_lines)  # plan 86-11 (R2-IN-02): one shared helper
     ns_ok = set(paths) <= set(PASS2_ALLOWED) and P2_REL in paths
     cur = gitf.get("read", lambda rel: gitf["show"]("HEAD", rel))(P2_REL)
     blob_eq = raw is not None and cur == raw
@@ -1929,6 +1954,54 @@ def self_test() -> int:
     r["expected_red"].append(dict(pr2, source="synthetic"))
     case("derived: a pass-2 red whose source is not the run rulings",
          judge_rec(r, seam2x(r, {RUN_RULINGS: acc_b}), fr), ["P86.derived"])
+    # ---- plan 86-11 cases (86-REVIEW-R2 R2-CR-02, R2-IN-02; R86-R2-V02, R86-R2-V04)
+    hid = "tests/t_any.py::test_hidden_red"
+    hid_e = {"id": "ANY", "node": hid, "reason": reason_of("AssertionError: assert 1 == 2"),
+             "scope": "pass-2", "shard": "shard-2", "source": "self-declared"}
+
+    def cr_lines(path_: str, at_: str, gf_: dict, pairs_: list) -> list[str]:
+        if "derive" not in check_record.__code__.co_varnames:
+            return ["absent derive seam"]
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            check_record(path_, at_, gf_, derive=lambda S: pairs_)
+        return [x for x in buf_.getvalue().split("\n") if "RR + R71-E1 derivation" in x]
+
+    r = copy.deepcopy(rec1)
+    r["expected_red"].append(dict(hid_e))
+    case("record: pass-1 record with a pass-2-scoped red", judge_rec(r, seam(b1(r))),
+         ["P86.record"])
+    r_u = copy.deepcopy(rec1)
+    r_u["expected_red"].append(dict(hid_e, scope="whatever"))
+    case("record: pass-1 record with an unknown scope", judge_rec(r_u, seam(b1(r_u))),
+         ["P86.record"])
+    case("check-record: a pass-1 record's pass-2-scoped red enters the RR comparison",
+         cr_lines(str(ROOT / RECORD_FILES[0]), SYN_FROZEN, seam(b1(r)),
+                  sorted((e["id"], e["node"]) for e in rec1["expected_red"])),
+         ["PROBLEM P86.record expected_red differs from the RR + R71-E1 derivation"])
+    r2b = copy.deepcopy(rec2)
+    r2b["expected_red"].append(dict(pr2))
+    case("check-record: a pass-2 record's pass-2 red stays out of the RR comparison",
+         cr_lines(str(ROOT / p2_rel), fr, seam2x(r2b, {RUN_RULINGS: acc_b}),
+                  sorted((e["id"], e["node"]) for e in rec2["expected_red"])), [])
+    rr_ = base_rows()
+    rr_["shard-2"][hid] = "FAILED"
+    case("classify: a pass-1 record's pass-2-scoped red is not PRE",
+         judge(rr_, rmod=lambda x: x["expected_red"].append(dict(hid_e))),
+         ["P86.red_unregistered"])
+    case("classify: a pass-1 record's red with an unknown scope is not PRE",
+         judge(rr_, rmod=lambda x: x["expected_red"].append(dict(hid_e, scope="whatever"))),
+         ["P86.red_unregistered"])
+
+    def p2_kind(x: dict) -> None:
+        x["record_kind"] = RECORD_KIND + "_PASS2"
+        x["expected_red"].append(dict(hid_e))
+
+    case("classify: a pass-2 record's pass-2-scoped red is PRE", judge(rr_, rmod=p2_kind), [])
+    pt_ = globals().get("pass2_touched")
+    case("pass-2: the touched-path helper reads both sides of a rename",
+         ["absent pass2_touched"] if pt_ is None else pt_(["R087\ta\tb", "M\tc"]),
+         ["a", "b", "c"])
     outside = "C:/Windows/System32/notepad.exe"
     got = []
     modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],

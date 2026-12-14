@@ -76,6 +76,19 @@
 #             file; planner pick). run_classify gains an `rd` read seam (planner pick).
 #             Disclosed limit (R86-R2-G01): 86-09's expected_gone79 check still reads
 #             79-WREG-BASELINE.txt; both sides fail closed.
+# Plan 86-13 (gap; 86-REVIEW-R3 R3-WR-01, R3-IN-04; R86-R3-V01, R86-R3-V03), built RED first:
+#   R3-WR-01  BASELINE_SHA256 pins the bound 83-WREG-END.txt blob (its one commit, 49616e7869).
+#             baseline_pin_refusal refuses a blob at the add commit that does not hash to it;
+#             run_classify calls it after baseline_refusal, so an edit committed before the add
+#             commit is REFUSED (exit 2). A separate helper is an agent pick (not a ruling): as a
+#             branch of baseline_refusal the pin would turn an 86-12 case over synthetic bytes red.
+#   R3-IN-04  the source pin table was unenforced from 86-09 (080bc2f136) to 86-13. check_record
+#             now judges each DERIVE_SOURCES blob at AT against its pin (P86.pin); enforce, not
+#             delete, is an agent pick (not a ruling). 79-PREREG.json gains a pin. --freeze
+#             --pass 2 does not run the check (a chosen limit, agent pick); the pass-2 record's
+#             --check-record does. The other ten entries pin files no CHECK86 path reads; they
+#             stay as the 86-03 record, not enforced, and two (REQUIREMENTS.md,
+#             tests/suite_shards.json) no longer equal HEAD.
 # The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
 # no git call and reads no v7.2 record from disk.
 #
@@ -132,28 +145,45 @@ SOURCE_PINS = {
     RR: "b4012ba0e3de83a16fed17aeffd8063ba529443dff63fbbd2b52eae4f945ffc1",
     PH72 + "/72-WREG-EXPECTED.txt":
         "2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     PH72 + "/72-COMPARE.md":
         "67516e92c674f18cb955903dae764f3cb8cd688b57cfc8abfafe39ea6c86460c",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     CLASS72: CLASS72_SHA256,
     S76: "6a982c5bc25c2d6a60dcd9cb7f174dd4af0dca999395e4d63b8bd9764eb44469",
     PH79 + "/79-WREG-BASELINE.txt":
         "4ed1571aaf06d5073699ad4877c29170aedf82ce3bd9d54b9be984e5b5f50826",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     R80: "3bfa02227f37151dfee0fc5aabe01d14c6f8f983baaeb6f1e1e564c775203293",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     SIT_R: "1d341f3cd710ab995e62ed079636c285ff3935455e9e6e1577539ca565b2c0b5",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     SIT_P: "b80a9ddf114e89affce43d1d6014ce27e2cd36f076a4f2cfb26eb0d6665aff90",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     SIT_C: "88db3ba59ce8e8a5eb189e95c0390658ad2ff8219df3e58f840e11c8907ab6cb",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     PH83 + "/83-FIX-RULINGS.md":
         "f57a496c8fced0afbb6d4f06067ae69467cc339cd8c1286dead49d8d8aa53cac",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     REQ: "676dc5bb95623412d7076bb120686c39d3b707709936f68bbac3f2a47cd481dc",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     "tests/suite_shards.json":
         "2cf1402ea4006b0e33f1dda8335638324fcaf46e5faf9387242b3e14f65ca663",
     "scripts/suite_shard_tools.py":
         "61dd8b0276fc93de3074422e052b71f835cbe4329789441fd53a36ae7968a0fc",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
     PH79 + "/79-RUN-RECORD.md":
         "20a91058a5f0b50f15f8776c0df35c8cc373fcc441aa527917de79dbf663040f",
+    PH79 + "/79-PREREG.json":
+        "43fb8e3acfa3a04ac151657526d6cc5b49e15bf9683130a9d48236fd3131f57b",
 }
+# plan 86-13 (R3-IN-04): the sources derive_lists and derive_red read, each judged
+# against its pin in the source pin table at the record commit by check_record
+DERIVE_SOURCES = (RR, PH72 + "/72-WREG-EXPECTED.txt", S76, "scripts/suite_shard_tools.py",
+                  PH79 + "/79-PREREG.json", PH79 + "/79-WREG-BASELINE.txt")
 PH86 = ".planning/phases/86-end-suite-disposition-closure"
 BASELINE_REL = PH83 + "/83-WREG-END.txt"
+BASELINE_SHA256 = "b60cf40bfd01a334ba7d57295b19edda047501e130cd0605eaef99391fb22f15"
 RECORD_KIND = "V72_P86_PREREGISTRATION"
 RUN_RULINGS = PH86 + "/86-RUN-RULINGS.md"
 RECORD_FILES = (PH86 + "/86-PREREG.json", PH86 + "/86-PREREG-CHECK.py.txt")
@@ -620,7 +650,21 @@ def derive_red(S: Src) -> list[tuple[str, str]]:
     return sorted(out)
 
 
-def check_record(path: str, at: str | None, gitf: dict = GITF, derive=None) -> int:
+def derive_pin_problems(at: str, gitf: dict, pins: dict | None = None) -> list[str]:
+    """R3-IN-04 (plan 86-13): each DERIVE_SOURCES blob at `at` hashes to its pin."""
+    want = SOURCE_PINS if pins is None else pins
+    out: list[str] = []
+    for rel in DERIVE_SOURCES:
+        b = gitf["show"](at, rel)
+        if b is None:
+            out.append(f"{rel} absent at {at}, cannot check its pin")
+        elif sha_bytes(b) != want.get(rel):
+            out.append(f"{rel} at {at} does not hash to its pin")
+    return out
+
+
+def check_record(path: str, at: str | None, gitf: dict = GITF, derive=None,
+                 pins=None) -> int:
     """Plan 86-04: the record is judged as committed -- its bytes at AT (default: the commit
     that added it), never the working tree. No single add commit, or no blob: REFUSED, 2."""
     rel = repo_rel(path)
@@ -639,6 +683,7 @@ def check_record(path: str, at: str | None, gitf: dict = GITF, derive=None) -> i
         print(f"REFUSED {rel} at {AT} is not ASCII JSON")
         return 2
     probs = record_problems(rec, AT, gitf)
+    probs += [("P86.pin", t) for t in derive_pin_problems(AT, gitf, pins)]
     try:
         want = (derive or derive_red)(Src(AT))
     except SystemExit as e:
@@ -902,6 +947,16 @@ def baseline_refusal(base_raw: bytes | None, at: str, gitf: dict) -> str | None:
     return None
 
 
+def baseline_pin_refusal(at: str, gitf: dict, pin: str | None = None) -> str | None:
+    """R3-WR-01 (plan 86-13): the committed BASELINE_REL blob at `at` hashes to its pin."""
+    b83 = gitf["show"](at, BASELINE_REL)
+    if b83 is None:
+        return f"REFUSED {BASELINE_REL} absent at {at}, no pin to check"
+    if sha_bytes(b83) != (BASELINE_SHA256 if pin is None else pin):
+        return f"REFUSED {BASELINE_REL} at {at} does not hash to its pin"
+    return None
+
+
 def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
                  gitf: dict = GITF, rd=None) -> int:
     rd = rd or (lambda p: Path(p).read_bytes())
@@ -918,6 +973,10 @@ def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
     rec = json.loads(raw.decode("ascii"))
     base_raw = rd(baseline)
     refusal = baseline_refusal(base_raw, adds[0], gitf)
+    if refusal:
+        print(refusal)
+        return 2
+    refusal = baseline_pin_refusal(adds[0], gitf)
     if refusal:
         print(refusal)
         return 2
@@ -2068,6 +2127,74 @@ def self_test() -> int:
                     | {f"rc {rc_}"})
     case("classify: run_classify refuses a baseline missing one gone node", t_,
          ["REFUSED", "rc 2"])
+    # ---- plan 86-13 cases (86-REVIEW-R3 R3-WR-01, R3-IN-04; R86-R3-V01, R86-R3-V03)
+    bp = globals().get("baseline_pin_refusal")
+    sm = seam(dict(b1(rec1), **{bl_rel: miss}))
+    dp = globals().get("derive_pin_problems")
+    ds_ = tuple(globals().get("DERIVE_SOURCES", ()))
+    bq = dict(b1(rec1), **{RR: b"synthetic ruled reds\n"})
+    pq = {r_: sha_bytes(bq[r_]) for r_ in ds_ if r_ in bq}
+    pq_bad = dict(pq, **{S76: "0" * 64})
+    bq_no = {k_: v_ for k_, v_ in bq.items() if k_ != RR}
+
+    def dpl(blobs_, pins_):
+        if dp is None:
+            return ["absent derive_pin_problems"]
+        return [t.split()[0] + (" absent" if " absent at " in t else " moved")
+                for t in dp(SYN_FROZEN, seam(blobs_), pins=pins_)]
+
+    case("classify: the v7.1 end-suite record pin is its committed sha256",
+         [globals().get("BASELINE_SHA256", "absent")],
+         ["b60cf40bfd01a334ba7d57295b19edda047501e130cd0605eaef99391fb22f15"])
+    pre_ = str(ROOT / RECORD_FILES[0])
+    buf_ = io.StringIO()
+    with contextlib.redirect_stdout(buf_):
+        rc_ = run_classify(pre_, str(ROOT / PH86 / "synthetic-absent-pass-dir"),
+                           "synthetic-baseline", str(ROOT / RUN_RULINGS), sm,
+                           rd={pre_: canon(rec1), "synthetic-baseline": miss}.get)
+    t_ = sorted({x.split()[0] for x in buf_.getvalue().split("\n") if x.split()}
+                | {f"rc {rc_}"})
+    case("classify: an edited committed v7.1 end-suite record is refused", t_,
+         ["REFUSED", "rc 2"])
+    case("classify: the pin helper refuses an edited committed v7.1 end-suite record",
+         ["absent baseline_pin_refusal"] if bp is None
+         else (["REFUSED"] if bp(SYN_FROZEN, sm) else []), ["REFUSED"])
+    if bp is None:
+        t_ = ["absent baseline_pin_refusal"]
+    else:
+        t_b = bp(SYN_FROZEN, sb, pin=sha_bytes(syn83))
+        t_ = [] if t_b is None else [str(t_b)[:60]]
+    case("classify: a committed record that hashes to the pin is bound", t_, [])
+    if bp is None:
+        t_ = ["absent baseline_pin_refusal"]
+    else:
+        t_b = bp(SYN_FROZEN, seam(b1(rec1)))
+        t_ = ["REFUSED absent"] if " absent at " in str(t_b) else [str(t_b)[:60]]
+    case("classify: a pinned record absent at the add commit is refused", t_,
+         ["REFUSED absent"])
+    case("derive: the pinned sources are the six derivation inputs", sorted(ds_),
+         sorted([RR, PH72 + "/72-WREG-EXPECTED.txt", S76, "scripts/suite_shard_tools.py",
+                 PH79 + "/79-PREREG.json", PH79 + "/79-WREG-BASELINE.txt"]))
+    case("derive: the 79-PREREG.json pin is its committed sha256",
+         [SOURCE_PINS.get(PH79 + "/79-PREREG.json", "absent")],
+         ["43fb8e3acfa3a04ac151657526d6cc5b49e15bf9683130a9d48236fd3131f57b"])
+    case("derive: a derivation source that moved is a pin problem", dpl(bq, pq_bad),
+         [S76 + " moved"])
+    case("derive: derivation sources equal to their pins are clean", dpl(bq, pq), [])
+    case("derive: a derivation source absent at the record commit is a pin problem",
+         dpl(bq_no, pq), [RR + " absent"])
+    if "pins" not in check_record.__code__.co_varnames:
+        t_ = ["absent pins seam"]
+    else:
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            check_record(str(ROOT / RECORD_FILES[0]), SYN_FROZEN, seam(bq),
+                         derive=lambda S: sorted((e["id"], e["node"])
+                                                 for e in rec1["expected_red"]),
+                         pins=pq_bad)
+        t_ = [x for x in buf_.getvalue().split("\n") if "does not hash to its pin" in x]
+    case("check-record: a moved derivation source is a P86.pin problem line", t_,
+         [f"PROBLEM P86.pin {S76} at {SYN_FROZEN} does not hash to its pin"])
     outside = "C:/Windows/System32/notepad.exe"
     got = []
     modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],

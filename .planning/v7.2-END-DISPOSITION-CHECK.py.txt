@@ -28,6 +28,10 @@
 # shard-<n>` with k a positive integer without a leading zero and n in 1..6; any other `# run:`
 # line is a malformed run header (END.node_record). The live seams of --check are the module
 # constant LIVE_SEAMS (input_equal is head_equal), applied by load_env and pinned by self-test.
+# Plan 86-13 (gap; 86-REVIEW-R3 R3-WR-02; R86-R3-V02): every LIVE_SEAMS entry is pinned. One
+# self-test case per entry checks it is the real function (input_equal by the 86-10 case), one
+# pins the key set to the seven seams, and one checks that load_env applies every entry, so the
+# sentence above now holds for all seven seams, not only input_equal.
 #
 # Standard library only.
 #
@@ -1078,6 +1082,20 @@ def self_test() -> int:
     else:
         got = str(load_env(read=lambda rel: "")["input_equal"] is head_equal)
     flag("inputs: load_env applies the live input seam", got, "True")
+    # -------------------------------------------- every live seam pinned (86-13, R3-WR-02)
+    ls_ = globals().get("LIVE_SEAMS", {})
+    for k_, f_ in (("gov", gov_changed), ("resolves", git_resolves),
+                   ("touches", commit_touches), ("def_count", def_count),
+                   ("head_equal", head_equal), ("selftest", run_selftest)):
+        flag(f"inputs: the live seam {k_} is {f_.__name__}", str(ls_.get(k_) is f_), "True")
+    flag("inputs: the live seams are exactly the seven named seams", " ".join(sorted(ls_)),
+         "def_count gov head_equal input_equal resolves selftest touches")
+    if "read" not in load_env.__code__.co_varnames:
+        got = "absent read seam"
+    else:
+        env_ = load_env(read=lambda rel: "")
+        got = " ".join(k for k in sorted(ls_) if env_.get(k) is not ls_[k]) or "all"
+    flag("inputs: load_env applies every live seam", got, "all")
 
     for sub in SUBIDS:
         if sub not in fired:

@@ -12,14 +12,22 @@
 # FIXED rows (a .py.txt checker plant under .planning/ that one of the row's commits changed,
 # equal to HEAD, whose --self-test prints `ok <label>` once and is full). FLAG: the CHECK form
 # is a planner reading of CDEND-03's "FIXED with its test or check", not a ruling.
-# Plan 86-07 (gap; 86-REVIEW CR-01, WR-04; R86-V01, R86-V04): if the highest pass K >= 2 of the
-# node record has `# run: pass-K shard-N` headers for all six shards, pass K alone decides, so a
-# node it did not run is absent (END.test_not_passed) and no earlier pass is stated for it
+# Plan 86-07 (gap; 86-REVIEW CR-01, WR-04; R86-V01, R86-V04): if the highest all-six pass K >= 2
+# of the node record (a pass with `# run: pass-K shard-N` headers for all six shards) exists, no
+# pass below K decides, so a node that pass K and later passes did not run is absent
+# (END.test_not_passed) and no earlier pass is stated for it
 # (D86-07). Limit, ruled and disclosed (R86-G01 "All-six only, carry rest (Recommended)",
 # PH/86-GAP-RULINGS.md): a node absent from a *partial* later pass keeps its earlier outcome.
 # --check also watches its four working-tree inputs (INPUT_PATHS: the 84 and 86 sitting
 # rulings, the 86 packet and the node record); each not committed or differing from HEAD is
 # END.input_stale.
+# Plan 86-10 (gap; 86-REVIEW-R2 R2-CR-01, R2-WR-01, R2-WR-02; R86-R2-V01, R86-R2-V03): the
+# highest all-six pass K >= 2 is a floor: a node whose deciding pass is below K is dropped, and
+# a partial pass above K still decides the nodes it ran, so a partial pass 3 after an all-six
+# pass 2 no longer revives a pass-1 PASSED. A run header counts only as `# run: pass-<k>
+# shard-<n>` with k a positive integer without a leading zero and n in 1..6; any other `# run:`
+# line is a malformed run header (END.node_record). The live seams of --check are the module
+# constant LIVE_SEAMS (input_equal is head_equal), applied by load_env and pinned by self-test.
 #
 # Standard library only.
 #
@@ -235,7 +243,7 @@ def load_sit84(raw: bytes | None = None) -> dict:
     return _load_pinned(SIT84, SIT84_SHA256, "SIT84", raw)
 
 
-RUN_RE = re.compile(r"^# run: pass-(\d+) shard-(\d+)$")
+RUN_RE = re.compile(r"^# run: pass-([1-9]\d*) shard-([1-6])$")
 ALL_SHARDS = frozenset(range(1, 7))
 
 
@@ -275,11 +283,15 @@ def parse_nodes(text: str, c72: dict) -> tuple[dict[str, tuple[int, str]], list[
         seen[(k, node)] = word
         if node not in nodes or nodes[node][0] <= k:
             nodes[node] = (k, word)
-    # D86-07 (86-07, CR-01): if the highest pass K >= 2 re-ran all six shards, pass K alone
-    # decides; a node it did not run is dropped (absent). A partial later pass drops nothing.
-    top = max(ran, default=0)
-    if top >= 2 and ALL_SHARDS <= ran[top]:
-        nodes = {nd: kv for nd, kv in nodes.items() if kv[0] == top}
+    # D86-07 (86-07 CR-01, 86-10 R2-CR-01): the highest pass K >= 2 that re-ran all six shards
+    # is the floor; a node whose deciding pass is below K is dropped (absent), and a partial
+    # pass above K still decides the nodes it ran. With no all-six pass K >= 2, a partial later
+    # pass drops nothing.
+    # D3 role: the 2 bound is D86-07's "pass 2"; nothing indexes ran, so no header, no KeyError.
+    full = [k for k, s in ran.items() if k >= 2 and ALL_SHARDS <= s]
+    if full:
+        floor = max(full)
+        nodes = {nd: kv for nd, kv in nodes.items() if kv[0] >= floor}
     return nodes, probs
 
 
@@ -367,12 +379,15 @@ def _base_env(extra=()) -> dict:
     }
 
 
-def load_env() -> dict:
+LIVE_SEAMS = dict(gov=gov_changed, resolves=git_resolves, touches=commit_touches,
+                  def_count=def_count, head_equal=head_equal, selftest=run_selftest,
+                  input_equal=head_equal)
+
+
+def load_env(read=read_text) -> dict:
     env = _base_env()
-    set_nodes(env, read_text(NODES), load_class72())
-    env.update(gov=gov_changed, resolves=git_resolves, touches=commit_touches,
-               def_count=def_count, head_equal=head_equal, selftest=run_selftest,
-               input_equal=head_equal)
+    set_nodes(env, read(NODES), load_class72())
+    env.update(LIVE_SEAMS)
     return env
 
 
@@ -989,6 +1004,33 @@ def self_test() -> int:
          lp_nodes([six1[0]] + ab + six1[1:]),
          "tests/a.py::t1=1:PASSED tests/b.py::t2=1:PASSED")
 
+    # -------------------------------------------- the highest all-six pass floors (86-10, R2-CR-01)
+    p3o = ["# run: pass-3 shard-2", lp_rest[0]]
+    lp_case("latest pass: a partial pass 3 does not revive a pass-1 PASSED over an all-six pass 2",
+            a6 + p3o, ["END.test_not_passed"])
+    f2 = [six1[0]] + lp_rest + [pn] + six1[1:] + [six2[0]] + lp_rest + [fn] + six2[1:]
+    lp_case("latest pass: a pass-2 FAILED that a partial pass 3 did not re-run is not passed",
+            f2 + p3o, ["END.test_not_passed"])
+    lp_case("latest pass: a partial pass 3 PASSED after an all-six pass 2 FAILED is passed",
+            f2 + ["# run: pass-3 shard-2", pn], [])
+    flag("latest pass: an all-six pass 2 under a partial pass 3 keeps the nodes of passes 2 and 3",
+         lp_nodes([six1[0]] + ab + six2[:3] + [p2b] + six2[3:]
+                  + ["# run: pass-3 shard-1", "PASSED tests/c.py::t3"]),
+         "tests/b.py::t2=2:PASSED tests/c.py::t3=3:PASSED")
+
+    # -------------------------------------------- run-header grammar (86-10, R2-WR-01)
+    for hn, hdr, hwant in (
+            ("run header: pass-0 is END.node_record", "# run: pass-0 shard-1",
+             ["END.node_record"]),
+            ("run header: shard-0 is END.node_record", "# run: pass-1 shard-0",
+             ["END.node_record"]),
+            ("run header: shard-7 is END.node_record", "# run: pass-1 shard-7",
+             ["END.node_record"]),
+            ("run header: a zero-padded pass number is END.node_record", "# run: pass-02 shard-1",
+             ["END.node_record"]),
+            ("run header: a multi-digit pass number is accepted", "# run: pass-10 shard-6", [])):
+        lp_case(hn, [h1] + lp_rest + [pn, hdr], hwant)
+
     # -------------------------------------------- CHECK evidence form (CDEND-03 reading, 86-06)
     ck_path = ".planning/synthetic/SYN-CHECK.py.txt"
     ck_label = "synthetic plant"
@@ -1028,6 +1070,14 @@ def self_test() -> int:
     flag("inputs: the watched inputs are the rulings, the packet and the node record",
          " ".join(sorted(globals().get("INPUT_PATHS", ()))),
          " ".join(sorted((R84_FILE, R86_FILE, PACKET86, NODES))))
+    # -------------------------------------------- live seams pinned (86-10, R2-WR-02)
+    flag("inputs: the live seams bind input_equal to head_equal",
+         str(globals().get("LIVE_SEAMS", {}).get("input_equal") is head_equal), "True")
+    if "read" not in load_env.__code__.co_varnames:
+        got = "absent read seam"
+    else:
+        got = str(load_env(read=lambda rel: "")["input_equal"] is head_equal)
+    flag("inputs: load_env applies the live input seam", got, "True")
 
     for sub in SUBIDS:
         if sub not in fired:

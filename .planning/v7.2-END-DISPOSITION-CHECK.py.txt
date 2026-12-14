@@ -12,6 +12,14 @@
 # FIXED rows (a .py.txt checker plant under .planning/ that one of the row's commits changed,
 # equal to HEAD, whose --self-test prints `ok <label>` once and is full). FLAG: the CHECK form
 # is a planner reading of CDEND-03's "FIXED with its test or check", not a ruling.
+# Plan 86-07 (gap; 86-REVIEW CR-01, WR-04; R86-V01, R86-V04): if the highest pass K >= 2 of the
+# node record has `# run: pass-K shard-N` headers for all six shards, pass K alone decides, so a
+# node it did not run is absent (END.test_not_passed) and no earlier pass is stated for it
+# (D86-07). Limit, ruled and disclosed (R86-G01 "All-six only, carry rest (Recommended)",
+# PH/86-GAP-RULINGS.md): a node absent from a *partial* later pass keeps its earlier outcome.
+# --check also watches its four working-tree inputs (INPUT_PATHS: the 84 and 86 sitting
+# rulings, the 86 packet and the node record); each not committed or differing from HEAD is
+# END.input_stale.
 #
 # Standard library only.
 #
@@ -52,6 +60,8 @@ R86_FILE = PH + "/86-SITTING-RULINGS.md"
 PACKET86 = PH + "/86-SITTING-PACKET.md"
 NODES = PH + "/86-WREG-END.txt"
 GOV_PATHS = (".planning/v7.1-DISPOSITION-CHECK.py.txt", "CLAUDE.md", ".gitignore")
+# The four inputs --check reads from the working tree, each watched against HEAD (86-07, WR-04).
+INPUT_PATHS = (R84_FILE, R86_FILE, PACKET86, NODES)
 RELAY = "**Relay path:** orchestrator AskUserQuestion, main session, no subagent"
 SEL_PREFIX = "**Selection (verbatim):** "
 TYPES = ("FIXED", "ACCEPTED", "CLOSED")
@@ -98,7 +108,8 @@ SUBIDS = ("END.a_ids", "END.b_ids", "END.c_ids", "END.d_ids", "END.duplicate",
           "END.accept_no_ruling", "END.selection_not_verbatim", "END.relay_missing",
           "END.banned_word", "END.type_disagrees", "END.closed_wrong", "END.format",
           "END.gov_changed", "END.ruling_subject", "END.commit_form", "END.closed_evidence",
-          "END.node_record", "END.check_commit", "END.check_stale", "END.check_not_passed")
+          "END.node_record", "END.check_commit", "END.check_stale", "END.check_not_passed",
+          "END.input_stale")
 
 
 def interpreter_refusal(exe: str) -> str | None:
@@ -225,6 +236,7 @@ def load_sit84(raw: bytes | None = None) -> dict:
 
 
 RUN_RE = re.compile(r"^# run: pass-(\d+) shard-(\d+)$")
+ALL_SHARDS = frozenset(range(1, 7))
 
 
 def parse_nodes(text: str, c72: dict) -> tuple[dict[str, tuple[int, str]], list[str]]:
@@ -236,6 +248,7 @@ def parse_nodes(text: str, c72: dict) -> tuple[dict[str, tuple[int, str]], list[
     nodes: dict[str, tuple[int, str]] = {}
     seen: dict[tuple[int, str], str] = {}
     probs: list[str] = []
+    ran: dict[int, set[int]] = {}
     cur: int | None = None
     for n, x in enumerate(c72["norm"](text).split("\n"), 1):
         if x.startswith("# run:"):
@@ -243,6 +256,8 @@ def parse_nodes(text: str, c72: dict) -> tuple[dict[str, tuple[int, str]], list[
             cur = int(m.group(1)) if m else None
             if not m:
                 probs.append(f"line {n}: malformed run header {x}")
+            else:
+                ran.setdefault(cur, set()).add(int(m.group(2)))
             continue
         if x.startswith("#"):
             continue
@@ -260,6 +275,11 @@ def parse_nodes(text: str, c72: dict) -> tuple[dict[str, tuple[int, str]], list[
         seen[(k, node)] = word
         if node not in nodes or nodes[node][0] <= k:
             nodes[node] = (k, word)
+    # D86-07 (86-07, CR-01): if the highest pass K >= 2 re-ran all six shards, pass K alone
+    # decides; a node it did not run is dropped (absent). A partial later pass drops nothing.
+    top = max(ran, default=0)
+    if top >= 2 and ALL_SHARDS <= ran[top]:
+        nodes = {nd: kv for nd, kv in nodes.items() if kv[0] == top}
     return nodes, probs
 
 
@@ -351,7 +371,8 @@ def load_env() -> dict:
     env = _base_env()
     set_nodes(env, read_text(NODES), load_class72())
     env.update(gov=gov_changed, resolves=git_resolves, touches=commit_touches,
-               def_count=def_count, head_equal=head_equal, selftest=run_selftest)
+               def_count=def_count, head_equal=head_equal, selftest=run_selftest,
+               input_equal=head_equal)
     return env
 
 
@@ -362,6 +383,7 @@ def synthetic_env(extra=()) -> dict:
     nodes.update({f"{SYN_TESTS}::test_param[{k}]": "PASSED" for k in "ab"})
     env.update(nodes=nodes, passes={n: 1 for n in nodes}, node_probs=[], gov=lambda: False,
                head_equal=lambda path: False, selftest=lambda path: "",
+               input_equal=lambda path: True,
                resolves=lambda sha: sha != "deadbeef00",
                touches=lambda sha, path: path.startswith("synthetic/"),
                def_count=lambda path, name: 1 if path == SYN_TESTS and (
@@ -454,6 +476,10 @@ def check_table(text: str, env: dict) -> tuple[int, int, list[tuple[str, str, st
             row_problems(key, r, env, env["tally"], add)
     if env["gov"]():
         add("END.gov_changed", "-", "CHECK80, CLAUDE.md or .gitignore differs from HEAD")
+    for rel in INPUT_PATHS:
+        if not env["input_equal"](rel):
+            add("END.input_stale", "-",
+                rel + " is not committed or differs from HEAD in the working tree")
     return len(secs["A"]) + len(secs["B"]) + len(secs["C"]), len(secs["D"]), probs
 
 
@@ -932,6 +958,37 @@ def self_test() -> int:
     flag("latest pass: the deciding pass is stated", got,
          f"NODEPASS {lp_row['id']} {lp_node} PASS 2 PASSED")
 
+    # -------------------------------------------- an all-six pass 2 alone decides (86-07, CR-01)
+    six1 = [f"# run: pass-1 shard-{n}" for n in range(1, 7)]
+    six2 = [f"# run: pass-2 shard-{n}" for n in range(1, 7)]
+    a6 = ([six1[0]] + lp_rest + [pn] + six1[1:] + [six2[0]] + lp_rest
+          + ["ERROR " + SYN_TESTS] + six2[1:])
+    lp_case("latest pass: a node absent from an all-six pass 2 is not passed", a6,
+            ["END.test_not_passed"])
+    lp_case("latest pass: a node absent from a partial pass 2 keeps its pass-1 outcome",
+            [h1] + lp_rest + [pn, h2] + lp_rest, [])
+    e6 = lp_env(a6)
+    got = "absent set_nodes"
+    if e6 is not None:
+        check_table(render(secs0), e6)
+        got = next((x for x in e6.get("nodepass", ()) if x.split()[2:3] == [lp_node]), "none")
+    flag("latest pass: no pass-1 NODEPASS when an all-six pass 2 decides", got, "none")
+
+    def lp_nodes(lines: list[str]) -> str:
+        nodes, _ = parse_nodes("\n".join(lines) + "\n", c72)
+        return " ".join(sorted(f"{n}={k}:{o}" for n, (k, o) in nodes.items()))
+
+    ab = ["PASSED tests/a.py::t1", "PASSED tests/b.py::t2"]
+    p2b = "PASSED tests/b.py::t2"
+    flag("latest pass: an all-six pass 2 keeps only the nodes it ran",
+         lp_nodes([six1[0]] + ab + six2[:3] + [p2b] + six2[3:]), "tests/b.py::t2=2:PASSED")
+    flag("latest pass: five pass-2 shards are not all six",
+         lp_nodes([six1[0]] + ab + six2[:3] + [p2b] + six2[3:5]),
+         "tests/a.py::t1=1:PASSED tests/b.py::t2=2:PASSED")
+    flag("latest pass: an all-six pass 1 alone drops nothing",
+         lp_nodes([six1[0]] + ab + six1[1:]),
+         "tests/a.py::t1=1:PASSED tests/b.py::t2=1:PASSED")
+
     # -------------------------------------------- CHECK evidence form (CDEND-03 reading, 86-06)
     ck_path = ".planning/synthetic/SYN-CHECK.py.txt"
     ck_label = "synthetic plant"
@@ -962,6 +1019,15 @@ def self_test() -> int:
         got_paths.append(" ".join(subids(render(secs), e)) or "-")
     case("check evidence: path not a .py.txt under .planning", got_paths,
          ["END.test_missing"] * 3)
+
+    # -------------------------------------------- watched inputs (86-07, WR-04)
+    plant("inputs: a sitting ruling file that differs from HEAD", "END.input_stale",
+          emut=lambda e: e.update(input_equal=lambda p: p != R86_FILE))
+    plant("inputs: an uncommitted node record", "END.input_stale",
+          emut=lambda e: e.update(input_equal=lambda p: p != NODES))
+    flag("inputs: the watched inputs are the rulings, the packet and the node record",
+         " ".join(sorted(globals().get("INPUT_PATHS", ()))),
+         " ".join(sorted((R84_FILE, R86_FILE, PACKET86, NODES))))
 
     for sub in SUBIDS:
         if sub not in fired:

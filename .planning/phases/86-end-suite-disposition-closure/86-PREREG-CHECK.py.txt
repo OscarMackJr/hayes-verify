@@ -67,6 +67,15 @@
 #             entry is judged as an unlisted node (planner pick).
 #   R2-IN-02  one helper, pass2_touched, gives the pass-2 path fields (both sides of a rename)
 #             to record_problems and to --freeze --pass 2.
+# Plan 86-12 (gap; 86-REVIEW-R2 R2-WR-03; R86-R2-V03, R86-R2-G01), built RED first:
+#   R2-WR-03  --classify --baseline is bound: the --baseline bytes must equal the committed
+#             blob of the v7.1 end-suite node record (83-WREG-END.txt, as R86-R2-G01 selected)
+#             read through the git seam at the record's add commit, else REFUSED (exit 2),
+#             before the source pins or any pass output is read. The read commit is the add
+#             commit, not the record's base79 (an 83-shaped base79 holds neither candidate
+#             file; planner pick). run_classify gains an `rd` read seam (planner pick).
+#             Disclosed limit (R86-R2-G01): 86-09's expected_gone79 check still reads
+#             79-WREG-BASELINE.txt; both sides fail closed.
 # The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
 # no git call and reads no v7.2 record from disk.
 #
@@ -144,6 +153,7 @@ SOURCE_PINS = {
         "20a91058a5f0b50f15f8776c0df35c8cc373fcc441aa527917de79dbf663040f",
 }
 PH86 = ".planning/phases/86-end-suite-disposition-closure"
+BASELINE_REL = PH83 + "/83-WREG-END.txt"
 RECORD_KIND = "V72_P86_PREREGISTRATION"
 RUN_RULINGS = PH86 + "/86-RUN-RULINGS.md"
 RECORD_FILES = (PH86 + "/86-PREREG.json", PH86 + "/86-PREREG-CHECK.py.txt")
@@ -881,9 +891,21 @@ def frozen_pins(rec: dict, gitf: dict, frozen: str) -> dict[str, str | None]:
     return out
 
 
+def baseline_refusal(base_raw: bytes | None, at: str, gitf: dict) -> str | None:
+    """R2-WR-03 (plan 86-12): the baseline must be the committed BASELINE_REL blob at the
+    record's add commit. None when bound."""
+    blob = gitf["show"](at, BASELINE_REL)
+    if blob is None:
+        return f"REFUSED {BASELINE_REL} absent at {at}"
+    if base_raw != blob:
+        return f"REFUSED baseline bytes are not {BASELINE_REL} at {at}"
+    return None
+
+
 def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
-                 gitf: dict = GITF) -> int:
-    raw = Path(prereg).read_bytes()
+                 gitf: dict = GITF, rd=None) -> int:
+    rd = rd or (lambda p: Path(p).read_bytes())
+    raw = rd(prereg)
     refusal = binding_refusal(repo_rel(prereg), raw, repo_rel(run_rulings), gitf)
     if refusal:
         print(refusal)
@@ -894,13 +916,18 @@ def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
         return 2
     c72 = load72()
     rec = json.loads(raw.decode("ascii"))
+    base_raw = rd(baseline)
+    refusal = baseline_refusal(base_raw, adds[0], gitf)
+    if refusal:
+        print(refusal)
+        return 2
     texts = {}
     for name in rec["run_order"]:
         f = Path(pass_dir) / f"{name}.txt"
         texts[name] = c72["norm"](f.read_bytes().decode("utf-8", "replace")) if f.exists() else ""
     actual = frozen_pins(rec, gitf, adds[0])
     print(f"INFO PINS at FROZEN {adds[0]}")
-    base79 = final79(Path(baseline).read_bytes().decode("utf-8"), c72)
+    base79 = final79(base_raw.decode("utf-8"), c72)
     rulings: list[dict] = []
     rprobs: list[str] = []
     if Path(run_rulings).exists():
@@ -2002,6 +2029,45 @@ def self_test() -> int:
     case("pass-2: the touched-path helper reads both sides of a rename",
          ["absent pass2_touched"] if pt_ is None else pt_(["R087\ta\tb", "M\tc"]),
          ["a", "b", "c"])
+    # ---- plan 86-12 cases (86-REVIEW-R2 R2-WR-03; R86-R2-V03, R86-R2-G01)
+    br = globals().get("baseline_refusal")
+    bl_rel = PH83 + "/83-WREG-END.txt"
+    syn83 = (b"# record: synthetic v7.1 end\n# run: pass-1 shard-1\n"
+             b"PASSED tests/t_syn_old.py::test_gone_in_79\n"
+             b"PASSED tests/t_syn_keep.py::test_keep\n")
+    miss = syn83.replace(b"PASSED tests/t_syn_old.py::test_gone_in_79\n", b"", 1)
+    sb = seam(dict(b1(rec1), **{bl_rel: syn83}))
+    case("classify: the bound baseline is the v7.1 end-suite node record",
+         [globals().get("BASELINE_REL", "absent")], [bl_rel])
+    case("classify: a baseline missing one gone node is refused",
+         ["absent baseline_refusal"] if br is None
+         else (["REFUSED"] if br(miss, SYN_FROZEN, sb) else []), ["REFUSED"])
+    if br is None:
+        t_ = ["absent baseline_refusal"]
+    else:
+        t_b = br(syn83, SYN_FROZEN, sb)
+        t_ = [] if t_b is None else [str(t_b)[:60]]
+    case("classify: the committed v7.1 end-suite record as baseline is bound", t_, [])
+    if br is None:
+        t_ = ["absent baseline_refusal"]
+    else:
+        t_b = br(syn83, SYN_FROZEN, seam(b1(rec1)))
+        t_ = ["REFUSED absent"] if " absent at " in str(t_b) else [str(t_b)[:60]]
+    case("classify: a baseline absent at the add commit is refused", t_, ["REFUSED absent"])
+    if "rd" not in run_classify.__code__.co_varnames:
+        t_ = ["absent rd seam"]
+    else:
+        pre_ = str(ROOT / RECORD_FILES[0])
+        blobs_ = {pre_: canon(rec1), "synthetic-baseline": miss}
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = run_classify(pre_, str(ROOT / PH86 / "synthetic-absent-pass-dir"),
+                               "synthetic-baseline", str(ROOT / RUN_RULINGS), sb,
+                               rd=blobs_.get)
+        t_ = sorted({x.split()[0] for x in buf_.getvalue().split("\n") if x.split()}
+                    | {f"rc {rc_}"})
+    case("classify: run_classify refuses a baseline missing one gone node", t_,
+         ["REFUSED", "rc 2"])
     outside = "C:/Windows/System32/notepad.exe"
     got = []
     modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],

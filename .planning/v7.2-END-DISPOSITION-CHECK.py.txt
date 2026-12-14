@@ -4,7 +4,14 @@
 # never edited. Agent-written by the executor of plan 86-05; it rules on nothing: a row is
 # ACCEPTED only by a developer's verbatim selection recorded in a ruling section, and a FIXED
 # row only by a PASSED node in the end-suite record. Closes CR83-IN-04, CR83G-WR-01,
-# CR83G-WR-02, CR83G-WR-03 and CR83G-IN-01. Plan 86-06 adds D86-07 and the CHECK evidence form.
+# CR83G-WR-02, CR83G-WR-03 and CR83G-IN-01.
+# Plan 86-06 (CDEND-03; D86-07): the latest pass that ran a node decides it, read from the node
+# record's `# run: pass-K shard-N` headers; a node twice in one pass, or an outcome line before
+# any run header, is END.node_record; --check states the deciding pass in one NODEPASS line per
+# node judged for a FIXED row. It also adds the `CHECK <path>::<plant label>` evidence form for
+# FIXED rows (a .py.txt checker plant under .planning/ that one of the row's commits changed,
+# equal to HEAD, whose --self-test prints `ok <label>` once and is full). FLAG: the CHECK form
+# is a planner reading of CDEND-03's "FIXED with its test or check", not a ruling.
 #
 # Standard library only.
 #
@@ -13,8 +20,9 @@
 #   ./.venv/Scripts/python.exe -B <this file> --self-test
 #   ./.venv/Scripts/python.exe -B <this file> --rehearse
 #
-# Every problem prints `PROBLEM <sub-id> <row id> <text>`; --check prints `ROWS <n>`, `EXTRA <n>`
-# and, last, `PROBLEMS <n>`. Exit codes: 0 for PROBLEMS 0, a full self-test or a clean rehearsal;
+# Every problem prints `PROBLEM <sub-id> <row id> <text>`; --check prints `ROWS <n>`, `EXTRA <n>`,
+# `NODEPASS <row id> <node id> PASS <k> <OUTCOME>` lines and, last, `PROBLEMS <n>`.
+# Exit codes: 0 for PROBLEMS 0, a full self-test or a clean rehearsal;
 # 1 otherwise; 2 for a usage, missing-table or interpreter refusal (`REFUSED interpreter`
 # outside the .venv).
 from __future__ import annotations
@@ -89,7 +97,8 @@ SUBIDS = ("END.a_ids", "END.b_ids", "END.c_ids", "END.d_ids", "END.duplicate",
           "END.type_unknown", "END.commit_unresolved", "END.test_missing", "END.test_not_passed",
           "END.accept_no_ruling", "END.selection_not_verbatim", "END.relay_missing",
           "END.banned_word", "END.type_disagrees", "END.closed_wrong", "END.format",
-          "END.gov_changed", "END.ruling_subject", "END.commit_form", "END.closed_evidence")
+          "END.gov_changed", "END.ruling_subject", "END.commit_form", "END.closed_evidence",
+          "END.node_record", "END.check_commit", "END.check_stale", "END.check_not_passed")
 
 
 def interpreter_refusal(exe: str) -> str | None:
@@ -139,6 +148,38 @@ def gov_changed() -> bool:
     return r.returncode != 0
 
 
+def head_equal(path: str) -> bool:
+    """The file exists at HEAD and the working tree equals HEAD for it."""
+    r = subprocess.run(["git", "cat-file", "-e", "HEAD:" + path], cwd=ROOT,
+                       capture_output=True, check=False)
+    if r.returncode != 0:
+        return False
+    r = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", path], cwd=ROOT,
+                       capture_output=True, check=False)
+    return r.returncode == 0
+
+
+def run_selftest(path: str) -> str:
+    """Stdout of `<this interpreter> -B <path> --self-test`, read-only, cached per path."""
+    key = ("selftest", path)
+    if key not in _CACHE:
+        try:
+            r = subprocess.run([sys.executable, "-B", str(ROOT / path), "--self-test"],
+                               cwd=ROOT, capture_output=True, check=False, timeout=1800)
+            _CACHE[key] = r.stdout.decode("utf-8", "replace").replace("\r", "")
+        except (OSError, subprocess.TimeoutExpired):
+            _CACHE[key] = ""
+    return _CACHE[key]
+
+
+def check_path_ok(path: str) -> bool:
+    """A CHECK path is a relative .py.txt that resolves inside ROOT/.planning."""
+    if not path.endswith(".py.txt") or Path(path).is_absolute() or "\\" in path:
+        return False
+    plan = (ROOT / ".planning").resolve()
+    return plan in (ROOT / path).resolve().parents
+
+
 def banned_in(text: str, banned: tuple) -> bool:
     low = text.lower()
     return any(b in low for b in banned)
@@ -183,16 +224,51 @@ def load_sit84(raw: bytes | None = None) -> dict:
     return _load_pinned(SIT84, SIT84_SHA256, "SIT84", raw)
 
 
-def parse_nodes(text: str, c72: dict) -> dict[str, str]:
+RUN_RE = re.compile(r"^# run: pass-(\d+) shard-(\d+)$")
+
+
+def parse_nodes(text: str, c72: dict) -> tuple[dict[str, tuple[int, str]], list[str]]:
+    """nodes[node] = (k, outcome) from the highest pass K that ran it, wherever its block sits
+    (D86-07); a node twice under one pass, an outcome line before any run header, or a
+    malformed `# run:` line is a problem. An outcome line outside any pass counts as pass 0."""
     outcomes = c72["OUTCOMES"]
-    out: dict[str, str] = {}
-    for x in c72["norm"](text).split("\n"):
+    strength = c72.get("STRENGTH", {})
+    nodes: dict[str, tuple[int, str]] = {}
+    seen: dict[tuple[int, str], str] = {}
+    probs: list[str] = []
+    cur: int | None = None
+    for n, x in enumerate(c72["norm"](text).split("\n"), 1):
+        if x.startswith("# run:"):
+            m = RUN_RE.match(x)
+            cur = int(m.group(1)) if m else None
+            if not m:
+                probs.append(f"line {n}: malformed run header {x}")
+            continue
         if x.startswith("#"):
             continue
         word, _, rest = x.partition(" ")
-        if word in outcomes and rest:
-            out[rest.strip()] = word
-    return out
+        if word not in outcomes or not rest:
+            continue
+        node = rest.strip()
+        k = 0 if cur is None else cur
+        if cur is None:
+            probs.append(f"line {n}: outcome line before any run header {node}")
+        if (k, node) in seen:
+            probs.append(f"line {n}: node twice in pass {k} {node}")
+            if strength.get(word, 9) <= strength.get(seen[(k, node)], 9):
+                continue
+        seen[(k, node)] = word
+        if node not in nodes or nodes[node][0] <= k:
+            nodes[node] = (k, word)
+    return nodes, probs
+
+
+def set_nodes(env: dict, text: str, c72: dict) -> None:
+    """Fill env from a node record: latest-pass outcomes, deciding passes, record problems."""
+    nodes, probs = parse_nodes(text, c72)
+    env["nodes"] = {n: o for n, (_k, o) in nodes.items()}
+    env["passes"] = {n: k for n, (k, _o) in nodes.items()}
+    env["node_probs"] = [("END.node_record", "-", p) for p in probs]
 
 
 def parse_rulings(text: str, kind: str) -> tuple[dict[str, dict], list[str]]:
@@ -273,8 +349,9 @@ def _base_env(extra=()) -> dict:
 
 def load_env() -> dict:
     env = _base_env()
-    env.update(nodes=parse_nodes(read_text(NODES), load_class72()), gov=gov_changed,
-               resolves=git_resolves, touches=commit_touches, def_count=def_count)
+    set_nodes(env, read_text(NODES), load_class72())
+    env.update(gov=gov_changed, resolves=git_resolves, touches=commit_touches,
+               def_count=def_count, head_equal=head_equal, selftest=run_selftest)
     return env
 
 
@@ -283,7 +360,8 @@ def synthetic_env(extra=()) -> dict:
     env = _base_env(extra)
     nodes = {f"{SYN_TESTS}::test_row_{i:02d}": "PASSED" for i in range(90)}
     nodes.update({f"{SYN_TESTS}::test_param[{k}]": "PASSED" for k in "ab"})
-    env.update(nodes=nodes, gov=lambda: False,
+    env.update(nodes=nodes, passes={n: 1 for n in nodes}, node_probs=[], gov=lambda: False,
+               head_equal=lambda path: False, selftest=lambda path: "",
                resolves=lambda sha: sha != "deadbeef00",
                touches=lambda sha, path: path.startswith("synthetic/"),
                def_count=lambda path, name: 1 if path == SYN_TESTS and (
@@ -354,8 +432,11 @@ def check_table(text: str, env: dict) -> tuple[int, int, list[tuple[str, str, st
     def add(sub: str, rid: str, msg: str) -> None:
         probs.append((sub, rid, msg))
 
+    env["nodepass"] = []
     for rid, msg in bad:
         add("END.format", rid, msg)
+    for sub, rid, msg in env["node_probs"]:
+        add(sub, rid, msg)
     for sid in env["dups"]:
         add("END.duplicate", "-", "ruling heading " + sid + " seen more than once")
     for key, want, sub in WANT_IDS:
@@ -406,6 +487,30 @@ def closed_ok(r: dict, ev: dict[str, str], env: dict) -> bool:
         and all(env["touches"](c, ev[c]) for c in r["commits"])
 
 
+SELFTEST_RE = re.compile(r"^SELF-TEST (\d+)/(\d+)$")
+
+
+def check_cell(rid: str, commits: list[str], spec: str, env: dict, add) -> None:
+    """A `CHECK <path>::<plant label>` cell (86-06, a planner reading of CDEND-03)."""
+    path, _, label = spec.partition("::")
+    path, label = path.strip(), label.strip()
+    if not label or not check_path_ok(path):
+        add("END.test_missing", rid, "CHECK " + spec + " is not a .py.txt plant under .planning")
+        return
+    if not any(env["touches"](c, path) for c in commits):
+        add("END.check_commit", rid, "no row commit changed " + path)
+    if not env["head_equal"](path):
+        add("END.check_stale", rid, path + " differs from HEAD in the working tree")
+    lines = [x for x in env["selftest"](path).replace("\r", "").split("\n") if x.strip()]
+    hits = sum(1 for x in lines if x == "ok " + label)
+    if hits != 1:
+        add("END.test_missing", rid, f"{path} prints `ok {label}` {hits} times")
+        return
+    m = SELFTEST_RE.match(lines[-1]) if lines else None
+    if not m or m.group(1) != m.group(2) or any(x.startswith("FAIL") for x in lines):
+        add("END.check_not_passed", rid, path + " --self-test is not full")
+
+
 def row_problems(key: str, r: dict, env: dict, tally: dict, add) -> None:
     rid, t = r["id"], r["type"]
     if t not in TYPES:
@@ -422,12 +527,18 @@ def row_problems(key: str, r: dict, env: dict, tally: dict, add) -> None:
         if not r["tests"]:
             add("END.test_missing", rid, "a FIXED row names no test")
         for test in r["tests"]:
+            if test.startswith("CHECK "):
+                check_cell(rid, r["commits"], test[len("CHECK "):], env, add)
+                continue
             path, _, name = test.partition("::")
             base = name.split("::")[-1].split("[")[0]
             if env["def_count"](path, base) != 1:
                 add("END.test_missing", rid, test + " has not exactly one def at HEAD")
                 continue
             hits = passed_nodes(test, env["nodes"])
+            for n in hits:
+                env["nodepass"].append(
+                    f"NODEPASS {rid} {n} PASS {env['passes'].get(n, '?')} {env['nodes'][n]}")
             bad = [n for n in hits if env["nodes"][n] != "PASSED"]
             if not hits or bad:
                 add("END.test_not_passed", rid, test + (" absent" if not hits else " not PASSED"))
@@ -493,6 +604,8 @@ def run_check(path: str) -> int:
     rows, extra, probs = check_table(p.read_bytes().decode("utf-8"), env)
     print(f"ROWS {rows}")
     print(f"EXTRA {extra}")
+    for line in env["nodepass"]:
+        print(line)
     for sub, rid, msg in probs:
         print(f"PROBLEM {sub} {rid} {msg}")
     print(f"PROBLEMS {len(probs)}")
@@ -778,6 +891,77 @@ def self_test() -> int:
         except SystemExit:
             got = "refused"
         flag(nm + " pin runs real bytes", got, "ok")
+
+    # -------------------------------------------- latest pass per node (D86-07, plan 86-06)
+    c72 = load_class72()
+    lp_row = fx(secs0)
+    lp_node = lp_row["tests"][0]
+    lp_rest = ["PASSED " + n for n in env0["nodes"] if n != lp_node]
+
+    def lp_env(lines: list[str]) -> dict | None:
+        sn = globals().get("set_nodes")
+        if sn is None:
+            return None
+        e = copy.deepcopy(env0)
+        sn(e, "\n".join(["# record: synthetic"] + lines) + "\n", c72)
+        return e
+
+    def lp_case(name: str, lines: list[str], want: list[str]) -> None:
+        e = lp_env(lines)
+        case(name, ["absent set_nodes"] if e is None else subids(render(secs0), e), want)
+
+    h1, h1b, h2 = "# run: pass-1 shard-1", "# run: pass-1 shard-2", "# run: pass-2 shard-1"
+    pn, fn, sk = "PASSED " + lp_node, "FAILED " + lp_node, "SKIPPED " + lp_node
+    lp_case("latest pass: a pass-2 FAILED printed before pass 1's PASSED is not passed",
+            ["# run: pass-2 shard-2", fn, h1] + lp_rest + [h1b, pn], ["END.test_not_passed"])
+    lp_case("latest pass: node twice in one pass", [h1] + lp_rest + [pn, h1b, pn],
+            ["END.node_record"])
+    lp_case("latest pass: an outcome line before any run header", [pn, h1] + lp_rest,
+            ["END.node_record"])
+    lp_case("latest pass: PASSED then FAILED is not passed", [h1] + lp_rest + [pn, h2, fn],
+            ["END.test_not_passed"])
+    lp_case("latest pass: FAILED then PASSED is passed", [h1] + lp_rest + [fn, h2, pn], [])
+    lp_case("latest pass: SKIPPED in pass 2 is not passed", [h1] + lp_rest + [pn, h2, sk],
+            ["END.test_not_passed"])
+    e2 = lp_env([h1] + lp_rest + [fn, h2, pn])
+    got = "absent set_nodes"
+    if e2 is not None:
+        check_table(render(secs0), e2)
+        got = next((x for x in e2.get("nodepass", ()) if x.split()[2:3] == [lp_node]),
+                   "absent")
+    flag("latest pass: the deciding pass is stated", got,
+         f"NODEPASS {lp_row['id']} {lp_node} PASS 2 PASSED")
+
+    # -------------------------------------------- CHECK evidence form (CDEND-03 reading, 86-06)
+    ck_path = ".planning/synthetic/SYN-CHECK.py.txt"
+    ck_label = "synthetic plant"
+    ck_out = "ok " + ck_label + "\nok another plant\nSELF-TEST 2/2\n"
+
+    def ck(cell=None, touches=None, head=True, out=ck_out):
+        def f(s, e):
+            fx(s)["tests"] = [cell or f"CHECK {ck_path}::{ck_label}"]
+            e["touches"] = touches or (lambda sha, path: sha == C_FIX and path == ck_path)
+            e["head_equal"] = lambda path: head
+            e["selftest"] = lambda path: out
+        return f
+    plant("check evidence: clean", [], ck())
+    plant("check evidence: no row commit changed the file", "END.check_commit",
+          ck(touches=lambda sha, path: False))
+    plant("check evidence: working tree differs from HEAD", "END.check_stale", ck(head=False))
+    plant("check evidence: plant label absent", "END.test_missing",
+          ck(out="ok another plant\nSELF-TEST 1/1\n"))
+    plant("check evidence: plant label twice", "END.test_missing",
+          ck(out=f"ok {ck_label}\nok {ck_label}\nSELF-TEST 2/2\n"))
+    plant("check evidence: self-test not full", "END.check_not_passed",
+          ck(out=f"ok {ck_label}\nFAIL another plant: got x want y\nSELF-TEST 1/2\n"))
+    got_paths = []
+    for bp in ("scripts/evil.py.txt", ".planning/synthetic/evil.py",
+               ".planning/../scripts/evil.py.txt"):
+        secs, e = copy.deepcopy(secs0), copy.deepcopy(env0)
+        ck(cell=f"CHECK {bp}::{ck_label}", touches=lambda sha, path: True)(secs, e)
+        got_paths.append(" ".join(subids(render(secs), e)) or "-")
+    case("check evidence: path not a .py.txt under .planning", got_paths,
+         ["END.test_missing"] * 3)
 
     for sub in SUBIDS:
         if sub not in fired:

@@ -4,7 +4,7 @@ review: 86-REVIEW.md (a63fd6f7b0)
 ruled: 2026-12-14
 ---
 
-# Phase 86 review route rulings
+# Phase 86 review route rulings (86-ROUTE-RULINGS.md; named outside the REVIEW* record family)
 
 The developer gave these rulings through AskUserQuestion on 2026-12-14. They answer the route questions about
 86-REVIEW.md, as 86-06-PLAN.md § Orchestrator step requires. Each selection below is copied verbatim. The

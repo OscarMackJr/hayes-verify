@@ -1,0 +1,570 @@
+{
+  "entries": [
+    {
+      "evidence": "tests/test_v67_consumption_record.py::test_the_aud71_5_test_leaves_no_dangling_link",
+      "id": "AUD71-5",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[accounting_row_no_control_id]",
+      "id": "AUD71-6",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[package_control_no_control_id]",
+      "id": "AUD71-6",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_manifest_sha256]",
+      "id": "AUD71-6",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_package_sha256]",
+      "id": "AUD71-6",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_terminal_state]",
+      "id": "AUD71-6",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: node ruled twice",
+      "id": "CR83-CR-03",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: prereg is not the committed record",
+      "id": "CR83-CR-03",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: rulings from an unpinned path",
+      "id": "CR83-CR-03",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: uncommitted rulings",
+      "id": "CR83-CR-03",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::rerun: empty fix_commits",
+      "id": "CR83-CR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::rerun: empty ruling_ids",
+      "id": "CR83-CR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::rerun: fix ruling node outside the re-run shards",
+      "id": "CR83-CR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::rerun: self-declared frozen1",
+      "id": "CR83-CR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_deeply_nested_consumption_record_gives_case_b",
+      "id": "CR83-IN-01",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_real_render_driver.py::test_a_build_inputs_failure_exits_9",
+      "id": "CR83-IN-02",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_real_render_driver.py::test_a_listing_failure_after_render_exits_8",
+      "id": "CR83-IN-02",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_real_render_driver.py::test_a_listing_failure_before_render_exits_8",
+      "id": "CR83-IN-02",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_real_render_driver.py::test_a_manifest_parse_failure_exits_10",
+      "id": "CR83-IN-02",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_demo5_real_render_driver.py::test_a_resolve_failure_exits_7_without_a_traceback",
+      "id": "CR83-IN-02",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::duplicate ruling heading",
+      "id": "CR83-IN-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::duplicate ruling heading across files",
+      "id": "CR83-IN-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: real-value reasons match",
+      "id": "CR83-IN-05",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: registered red failing for a new reason",
+      "id": "CR83-IN-05",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: registered red failing with a new exception class",
+      "id": "CR83-IN-05",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::section: chained TimeoutExpired then AssertionError is not PRE_TIMEOUT",
+      "id": "CR83-WR-01",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::section: same function name in two files",
+      "id": "CR83-WR-01",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::section: two-underscore header is found",
+      "id": "CR83-WR-01",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::classify: no baseline is a usage error",
+      "id": "CR83-WR-03",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::effective: duplicate COUNTED",
+      "id": "CR83-WR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::effective: path in name",
+      "id": "CR83-WR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::effective: registration fails --check-rerun",
+      "id": "CR83-WR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/phases/86-end-suite-disposition-closure/86-PREREG-CHECK.py.txt::effective: uncommitted registration",
+      "id": "CR83-WR-04",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::closed_evidence: CLOSED with a ruling cell",
+      "id": "CR83G-IN-01",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::closed_evidence: CLOSED with a test cell",
+      "id": "CR83G-IN-01",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::T selection emptied with ruling cell '-'",
+      "id": "CR83G-WR-01",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::T selection names both FIXED and ACCEPTED",
+      "id": "CR83G-WR-01",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::pinned loader executes the hashed bytes",
+      "id": "CR83G-WR-02",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": ".planning/v7.2-END-DISPOSITION-CHECK.py.txt::pinned loader executes the hashed bytes",
+      "id": "CR83G-WR-03",
+      "kind": "CHECK",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_closed_new_phases_have_a_compliant_validation",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_new_summaries_carry_a_requirements_completed_list",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_new_verified_and_reviewed_instants_are_real",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[a]",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[b]",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[c]",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_sum_is_load_bearing",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_val_is_load_bearing",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_the_floor_is_load_bearing",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_the_recurrence_floor_is_pinned",
+      "id": "D80-09",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_suite_shard_partition.py::test_every_measured_shard_is_under_the_sixty_minute_ceiling",
+      "id": "SHARD3-CEILING",
+      "kind": "TEST",
+      "section": "A"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[a]",
+      "id": "CR84-IN-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[b]",
+      "id": "CR84-IN-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[c]",
+      "id": "CR84-IN-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[a]",
+      "id": "CR84-IN-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[b]",
+      "id": "CR84-IN-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[c]",
+      "id": "CR84-IN-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/phases/84-records-recurrence-check-disposition-sitting/84-SITTING-CHECK.py.txt::IN-03 header drift",
+      "id": "CR84-IN-03",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_the_coarse_scope_count_sees_lowercase_and_nested_paths",
+      "id": "CR84-IN-04",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/phases/84-records-recurrence-check-disposition-sitting/84-SITTING-CHECK.py.txt::IN-05 --rev reads committed blobs",
+      "id": "CR84-IN-05",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/v7.2-RECORD-DEBT-CHECK.py.txt::IN-05 --rev reads committed blobs",
+      "id": "CR84-IN-05",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[a]",
+      "id": "CR84-WR-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[b]",
+      "id": "CR84-WR-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[c]",
+      "id": "CR84-WR-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_sum_is_load_bearing",
+      "id": "CR84-WR-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/phases/84-records-recurrence-check-disposition-sitting/84-SITTING-CHECK.py.txt::WR-03 question deleted",
+      "id": "CR84-WR-03",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/phases/84-records-recurrence-check-disposition-sitting/84-SITTING-CHECK.py.txt::WR-03 question rewritten",
+      "id": "CR84-WR-03",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/phases/84-records-recurrence-check-disposition-sitting/84-SITTING-CHECK.py.txt::WR-04 record over a relabelled packet",
+      "id": "CR84-WR-04",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/phases/84-records-recurrence-check-disposition-sitting/84-SITTING-CHECK.py.txt::WR-04 routes over a relabelled packet",
+      "id": "CR84-WR-04",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/v7.2-RECORD-DEBT-CHECK.py.txt::WR-05 backticked label",
+      "id": "CR84-WR-05",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/v7.2-RECORD-DEBT-CHECK.py.txt::WR-05 unquoted label",
+      "id": "CR84-WR-05",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/v7.2-RECORD-DEBT-CHECK.py.txt::WR-06 inexact selection",
+      "id": "CR84-WR-06",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": ".planning/v7.2-RECORD-DEBT-CHECK.py.txt::WR-07 V71 from the HEAD tree",
+      "id": "CR84-WR-07",
+      "kind": "CHECK",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_placeholder_suffixes_are_subsumed_by_is_midnight",
+      "id": "CR84G-IN-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_the_floor_comparison_calls_coarse_verification_once",
+      "id": "CR84G2-IN-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_the_module_docstring_dates_the_utc_judgement_to_84_06",
+      "id": "CR84G2-IN-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[a]",
+      "id": "CR84G2-WR-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[b]",
+      "id": "CR84G2-WR-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[c]",
+      "id": "CR84G2-WR-01",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[a]",
+      "id": "CR84G2-WR-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[b]",
+      "id": "CR84G2-WR-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[c]",
+      "id": "CR84G2-WR-02",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_planning_record_frontmatter.py::test_the_floor_val_count_follows_the_frontmatter",
+      "id": "CR84G2-WR-03",
+      "kind": "TEST",
+      "section": "B"
+    },
+    {
+      "evidence": "tests/test_suite_precheck_scripts.py::test_a_missing_git_fails_its_check_without_a_traceback",
+      "id": "CR85-IN-01",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_suite_precheck_scripts.py::test_a_non_ascii_digit_n0_is_a_usage_error",
+      "id": "CR85-IN-02",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_suite_precheck_scripts.py::test_a_failing_git_status_fails_porcelain",
+      "id": "CR85-WR-01",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_suite_precheck_scripts.py::test_a_failing_rev_parse_fails_head",
+      "id": "CR85-WR-02",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_suite_precheck_scripts.py::test_a_frozen_sha_that_is_not_40_hex_is_a_usage_error",
+      "id": "CR85-WR-02",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_demo5_real_render_driver.py::test_an_unlistable_output_dir_exits_7_without_a_traceback",
+      "id": "CR85-WR-03",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[accounting_row_no_control_id]",
+      "id": "CR85-WR-04",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[package_control_no_control_id]",
+      "id": "CR85-WR-04",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_manifest_sha256]",
+      "id": "CR85-WR-04",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_package_sha256]",
+      "id": "CR85-WR-04",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_terminal_state]",
+      "id": "CR85-WR-04",
+      "kind": "TEST",
+      "section": "D"
+    },
+    {
+      "evidence": "tests/test_demo5_read_model.py::test_the_missing_key_details_are_load_bearing",
+      "id": "CR85-WR-04",
+      "kind": "TEST",
+      "section": "D"
+    }
+  ],
+  "ledger_kind": "V72_P86_FIXED_LEDGER",
+  "schema_version": 1
+}

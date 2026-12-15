@@ -103,6 +103,17 @@
 #   Lock-in   (R86-R4-V04, intended) the enforced pins make any later edit of a pinned
 #             derivation source fail closed; a plan that edits one must re-pin this checker in
 #             the same plan.
+# Plan 86-15 (gap; 86-REVIEW-R5 R5-WR-01, R5-WR-02, R5-IN-01; R86-R5-V01..V03):
+#   R5-WR-01  self-test cases give the git seam other derivation bytes at FROZEN_R (or at the
+#             add commit) than at every other revision, and keep the `at <rev>` text of each
+#             REFUSED line, so judging the pins at HEAD or at a fixed revision fails a case.
+#   R5-WR-02  three self-test cases rebind the module's pin table to synthetic on-pin values
+#             and run the default path (no pins) of derive_pin_problems, --freeze --pass 2
+#             and --classify, so a default other than that table fails a case.
+#   R5-IN-01  run_classify reads the run-rulings file through an `rr` seam (default
+#             run_rulings_text: the file's text, or None when it is absent). main passes no
+#             rr; every self-test --classify call that gets past the refusals passes a
+#             synthetic reader, so the next line holds once 86-RUN-RULINGS.md exists.
 # The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
 # no git call and reads no v7.2 record from disk.
 #
@@ -972,9 +983,14 @@ def baseline_pin_refusal(at: str, gitf: dict, pin: str | None = None) -> str | N
     return None
 
 
+def run_rulings_text(p: str) -> str | None:
+    """Plan 86-15 (R5-IN-01): the --classify run-rulings file's text, None when absent."""
+    return Path(p).read_text(encoding="utf-8") if Path(p).exists() else None
+
+
 def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
                  gitf: dict = GITF, rd=None, pins: dict | None = None,
-                 pin83: str | None = None) -> int:
+                 pin83: str | None = None, rr=None) -> int:
     rd = rd or (lambda p: Path(p).read_bytes())
     raw = rd(prereg)
     refusal = binding_refusal(repo_rel(prereg), raw, repo_rel(run_rulings), gitf)
@@ -1010,8 +1026,9 @@ def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
     base79 = final79(base_raw.decode("utf-8"), c72)
     rulings: list[dict] = []
     rprobs: list[str] = []
-    if Path(run_rulings).exists():
-        rulings, rprobs = parse_run_rulings(Path(run_rulings).read_text(encoding="utf-8"))
+    rtext = (rr or run_rulings_text)(run_rulings)
+    if rtext is not None:
+        rulings, rprobs = parse_run_rulings(rtext)
     else:
         print("INFO RUN-RULINGS none (file absent)")
     out, finds, st = classify83(rec, texts, c72, actual, sha_file(CLASS72), base79, rulings,
@@ -2277,16 +2294,18 @@ def self_test() -> int:
     sbq = seam(dict(bq, **{bl_rel: syn83}))
     p83 = sha_bytes(syn83)
 
-    def cll(gf_=sbq, b83_=syn83, **kw) -> list[str]:
+    def cll(gf_=sbq, b83_=syn83, raw_=False, **kw) -> list[str]:
         if not {"pins", "pin83"} <= set(run_classify.__code__.co_varnames):
             return ["absent pins seam"]
+        if "rr" in run_classify.__code__.co_varnames:  # plan 86-15 (R5-IN-01)
+            kw.setdefault("rr", lambda p: None)
         buf_ = io.StringIO()
         with contextlib.redirect_stdout(buf_):
             rc_ = run_classify(pre_, str(ROOT / PH86 / "synthetic-absent-pass-dir"),
                                "synthetic-baseline", str(ROOT / RUN_RULINGS), gf_,
                                rd={pre_: canon(rec1), "synthetic-baseline": b83_}.get, **kw)
         out_ = buf_.getvalue().split("\n")
-        return ([x.split()[1] for x in out_ if x.startswith("REFUSED ")]
+        return ([x if raw_ else x.split()[1] for x in out_ if x.startswith("REFUSED ")]
                 + ["classified" for x in out_ if x.startswith("FINDINGS ")]
                 + (["rc 2"] if rc_ == 2 else []))
 
@@ -2298,6 +2317,75 @@ def self_test() -> int:
          cll(pins=pq, pin83=p83), ["classified"])
     case("classify: an edited committed v7.1 end-suite record is refused with on-pin sources",
          cll(gf_=seam(dict(bq, **{bl_rel: miss})), b83_=miss, pins=pq), sorted([bl_rel, "rc 2"]))
+    # ---- plan 86-15 cases (86-REVIEW-R5 R5-WR-01, R5-WR-02, R5-IN-01; R86-R5-V01..V03)
+    on2_ = b2(rec2)
+    mv2_ = dict(on2_, **{S76: on2_[S76] + b"\n"})
+    sh1_ = {"tests/suite_shards.json": man1_b}
+    gfa_ = with_rr(seam(on2_, at=fr, adds=adds2, names=tuple(names2),
+                        elsewhere=dict(mv2_, **sh1_)))
+    gfb_ = with_rr(seam(mv2_, at=fr, adds=adds2, names=tuple(names2),
+                        elsewhere=dict(on2_, **sh1_)))
+
+    def fzr(gf_: dict, **kw) -> list[str]:
+        if fz is None or "pins" not in fz.__code__.co_varnames:
+            return ["absent pins seam"]
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = fz(fr, gf_, **kw)
+        out_ = buf_.getvalue().split("\n")
+        return ([x[8:] for x in out_ if x.startswith("REFUSED ")]
+                + [x for x in out_ if x == "FREEZE_OK"] + [f"rc {rc_}"])
+
+    case("freeze --pass 2: derivation sources are judged at FROZEN_R, not HEAD",
+         fzr(gfa_, pins=pins_at(gfa_, fr)), ["FREEZE_OK", "rc 0"])
+    case("freeze --pass 2: a source moved at FROZEN_R is refused with its revision",
+         fzr(gfb_, pins=pins_at(gfa_, fr)),
+         sorted([f"{S76} at {fr} does not hash to its pin", "rc 2"]))
+    ad_ = "a" * 40
+    on3_ = dict(bq, **{bl_rel: syn83})
+    mv3_ = dict(on3_, **{S76: on3_[S76] + b"\n"})
+
+    def clr(blobs_: dict, else_: dict) -> list[str]:
+        g_ = seam(blobs_, at=ad_, adds={RECORD_FILES[0]: [ad_]}, elsewhere=else_)
+        return [x[8:] if x.startswith("REFUSED ") else x
+                for x in cll(gf_=g_, pins=pq, pin83=p83, raw_=True)]
+
+    case("classify: derivation sources are judged at the add commit, not HEAD",
+         clr(on3_, mv3_), ["classified"])
+    case("classify: a source moved at the add commit is refused with its revision",
+         clr(mv3_, on3_), sorted([f"{S76} at {ad_} does not hash to its pin", "rc 2"]))
+    saved_ = SOURCE_PINS
+    try:
+        globals()["SOURCE_PINS"] = {**saved_, **pq}
+        case("derive: the default pins accept sources on the pin table",
+             ["absent derive_pin_problems"] if dp is None else dp(SYN_FROZEN, seam(bq)), [])
+        case("classify: the default pins accept sources on the pin table", cll(pin83=p83),
+             ["classified"])
+        globals()["SOURCE_PINS"] = {**saved_, **pins_at(gz_, fr)}
+        case("freeze --pass 2: the default pins accept sources on the pin table", fzl(),
+             ["FREEZE_OK", "rc 0"])
+    finally:
+        globals()["SOURCE_PINS"] = saved_
+    case("derive: the pin table is restored after the default-path cases",
+         [str(SOURCE_PINS is saved_)], ["True"])
+    seen_ = []
+
+    def rr_seen(p: str) -> None:
+        seen_.append(repo_rel(p))
+
+    case("classify: the run rulings are read through the rr seam, not from disk",
+         ["absent rr seam"] if "rr" not in run_classify.__code__.co_varnames
+         else cll(pins=pq, pin83=p83, rr=rr_seen) + ["read " + s for s in seen_],
+         sorted(["classified", "read " + RUN_RULINGS]))
+    rt_ = globals().get("run_rulings_text")
+    if rt_ is None:
+        t_ = ["absent run_rulings_text"]
+    else:
+        tp_ = rt_(str(ROOT / CLASS72))
+        t_ = ["text" if isinstance(tp_, str) and tp_ else repr(tp_),
+              repr(rt_(str(ROOT / PH86 / "synthetic-absent-pass-dir" / "86-RUN-RULINGS.md")))]
+    case("classify: the default run-rulings reader gives a file's text, or None if absent",
+         t_, ["None", "text"])
     outside = "C:/Windows/System32/notepad.exe"
     got = []
     modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],

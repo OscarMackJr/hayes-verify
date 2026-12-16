@@ -11,7 +11,7 @@ key-files:
     - .planning/phases/86-end-suite-disposition-closure/86-PREREG.json
   modified: []
 requirements-completed: []
-requirements-contributed: [CDEND-02]
+requirements-contributed: [CDEND-02, CDEND-01]
 decisions:
   - "agent pick (not a ruling): base79 and reference_79 inherited unchanged from 83-PREREG.json"
   - "agent pick (not a ruling): expected_pass entry shape {ids, node, shard, source}, one per ledger TEST node plus the three store legs (ids [D79-03])"
@@ -166,3 +166,6 @@ first run's collect did not use `-B`, which 86-WHOLE-RULING.md records. The re-r
 
 - FOUND `.planning/phases/86-end-suite-disposition-closure/86-PREREG.json` (cmp equal to scratch)
 - FOUND commit 732965c3afdf7ef5d08f6a3df83a494459c9d03c (HEAD, one `A` line)
+
+- R86-P2-13 (86-REQCOV-RULING.md): the frontmatter line reads `requirements-contributed: [CDEND-02, CDEND-01]`,
+  not the plan's pinned `[CDEND-02]`, so the CDREC-01 frontmatter gate sees no `uncovered` id; nothing is ticked.

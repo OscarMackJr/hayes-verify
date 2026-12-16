@@ -297,3 +297,10 @@ through the orchestrator's own AskUserQuestion, one trigger per question:
 - Pass-2 `SHARD shard-n task` lines were written after each shard ended (task ids are recorded; the launch
   order is the run order).
 
+## Correction (R86-R7-V02, 2026-12-15)
+
+Appended after review 86-REVIEW-R7.md R7-WR-02; the text above is not edited. The keep-awake line says the task was
+stopped "after the last test process". That is false for the A1 confirmation. Keep-awake was stopped at epoch
+1797380145 (2026-12-15T19:15:45-05:00). The four confirmation processes (`86-19-confirm-manifest.py` and three
+pytest launches) ran after it; their `.exit` files are stamped 19:18:33, 19:18:38, 19:18:48 and 19:19:01. That is the
+order 86-19-PLAN.md Part B step 1 prescribes.

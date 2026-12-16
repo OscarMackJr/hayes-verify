@@ -147,3 +147,10 @@ Key sweep `EXIT=0`, `1 passed in 3.00s` (process check 0 first).
 ## Self-Check: PASSED
 
 The table and this SUMMARY exist, and C86-T 7ba5036991 resolves.
+
+## Correction (R86-R7-V02, 2026-12-15)
+
+Appended after review 86-REVIEW-R7.md R7-WR-01; the text above is not edited. The first bullet of "Rulings applied
+(not agent picks)" overstates its rulings. R86-P2-03 rules SHARD3-CEILING's FIXED evidence (the A1 confirmation) and
+R86-P2-Q2A rules how the manifest closes. No ruling names the row's Commit(s) cell: writing it as FROZEN_R 3186ef00ca
+and C86-M 1f9bb9e0db is an agent pick, as this SUMMARY's frontmatter already says.

@@ -1504,11 +1504,37 @@ MISSING_KEY_PLANTS: Final[tuple[str, ...]] = (
     "terminal_no_terminal_state",
     "accounting_row_no_control_id",
     "package_control_no_control_id",
+    # Phase 87 (RCKEY-01; D87-03, D87-07): the eleven residue keys, in RCKEY-01 order.
+    "terminal_no_reason_code",
+    "terminal_no_stopped_at",
+    "terminal_no_cause_code",
+    "terminal_no_known_limitations",
+    "accounting_row_no_accounting_state",
+    "accounting_row_no_outcome",
+    "accounting_row_no_unresolved_condition",
+    "accounting_row_no_reason_code",
+    "package_control_no_evaluator_output",
+    "package_control_no_cited_records",
+    "package_no_fixture_statement",
 )
 MISSING_TERMINAL_KEYS: Final[dict[str, str]] = {
     "terminal_no_manifest_sha256": "manifest_sha256",
     "terminal_no_package_sha256": "package_sha256",
     "terminal_no_terminal_state": "terminal_state",
+    "terminal_no_reason_code": "reason_code",
+    "terminal_no_stopped_at": "stopped_at",
+    "terminal_no_cause_code": "cause_code",
+    "terminal_no_known_limitations": "known_limitations",
+}
+MISSING_ACCOUNTING_ROW_KEYS: Final[dict[str, str]] = {
+    "accounting_row_no_accounting_state": "accounting_state",
+    "accounting_row_no_outcome": "outcome",
+    "accounting_row_no_unresolved_condition": "unresolved_condition",
+    "accounting_row_no_reason_code": "reason_code",
+}
+MISSING_PACKAGE_CONTROL_KEYS: Final[dict[str, str]] = {
+    "package_control_no_evaluator_output": "evaluator_output",
+    "package_control_no_cited_records": "cited_records",
 }
 EXPECTED_MISSING_KEY_DETAIL: Final[dict[str, str]] = {
     "terminal_no_manifest_sha256": "the terminal record lacks manifest_sha256",
@@ -1516,6 +1542,17 @@ EXPECTED_MISSING_KEY_DETAIL: Final[dict[str, str]] = {
     "terminal_no_terminal_state": "the terminal record lacks terminal_state",
     "accounting_row_no_control_id": "an accounting row lacks control_id",
     "package_control_no_control_id": "a package control lacks control_id",
+    "terminal_no_reason_code": "the terminal record lacks reason_code",
+    "terminal_no_stopped_at": "the terminal record lacks stopped_at",
+    "terminal_no_cause_code": "the terminal record lacks cause_code",
+    "terminal_no_known_limitations": "the terminal record lacks known_limitations",
+    "accounting_row_no_accounting_state": "an accounting row lacks accounting_state",
+    "accounting_row_no_outcome": "an accounting row lacks outcome",
+    "accounting_row_no_unresolved_condition": "an accounting row lacks unresolved_condition",
+    "accounting_row_no_reason_code": "an accounting row lacks reason_code",
+    "package_control_no_evaluator_output": "a package control lacks evaluator_output",
+    "package_control_no_cited_records": "a package control lacks cited_records",
+    "package_no_fixture_statement": "the package lacks fixture_statement",
 }
 DEEP_CONSUMPTION: Final[bytes] = b"[" * 200000
 
@@ -1528,6 +1565,24 @@ def _missing_key_plant(records: runs.RunRecords, plant: str) -> runs.RunRecords:
         del planted[MISSING_TERMINAL_KEYS[plant]]
         assert planted != terminal, plant
         return records._replace(terminal=_dumps(planted))
+    if plant in MISSING_ACCOUNTING_ROW_KEYS:
+        terminal = json.loads(records.terminal)
+        planted = copy.deepcopy(terminal)
+        del planted["control_accounting"][0][MISSING_ACCOUNTING_ROW_KEYS[plant]]
+        assert planted != terminal, plant
+        return records._replace(terminal=_dumps(planted))
+    if plant in MISSING_PACKAGE_CONTROL_KEYS:
+        package = _package(records)
+        planted_package = copy.deepcopy(package)
+        del planted_package["controls"][0][MISSING_PACKAGE_CONTROL_KEYS[plant]]
+        assert planted_package != package, plant
+        return _rebound(records, package=planted_package)
+    if plant == "package_no_fixture_statement":
+        package = _package(records)
+        planted_package = copy.deepcopy(package)
+        del planted_package["fixture_statement"]
+        assert planted_package != package, plant
+        return _rebound(records, package=planted_package)
     if plant == "accounting_row_no_control_id":
         terminal = json.loads(records.terminal)
         planted = copy.deepcopy(terminal)

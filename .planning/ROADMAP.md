@@ -661,7 +661,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v8
 (Q1-Q9) and `.planning/v8.0-RESEARCH-RULINGS.md` (OQ-1, OQ-4, OQ-9); research at
 `.planning/research/v8.0/RESEARCH.md` (agent-written, not binding).
 
-- [ ] **Phase 87: Read-Model Residue Keys** - The 11 residue keys yield coded `READ_RECORDS_UNREADABLE` refusals,
+- [x] **Phase 87: Read-Model Residue Keys** - The 11 residue keys yield coded `READ_RECORDS_UNREADABLE` refusals,
   each plant RED first; residue beyond the 11 is listed and carried (RCKEY-01, RCKEY-02)
 - [ ] **Phase 88: Console Core & Fixture-Only Boundary** - Workspace, sandbox root, request/authorization/approval
   builders, run start and listing, with no HTTP; the Q5 closure and journey tests and the module-count pin bump
@@ -4065,11 +4065,15 @@ literal detail when missing, using the AUD71-6 pattern, with no new import in th
   2. The demo5 closure pins in `tests/test_demo5_purity.py` pass unchanged (RCKEY-01).
   3. The phase record lists every uncoded `KeyError` site beyond the 11 from research § 3 by name, as carried
      (RCKEY-02).
-**Plans**: 1 plan (planned 2026-12-16; research + validation bf33854a5a; agent picks under Q8; plan-checker round 1 PASS, 0 blockers/1 warning fixed; 12 threat rows audited every-row)
+**Plans**: 1 plan (planned 2026-12-16; research + validation bf33854a5a; agent picks under Q8; plan-checker round 1 PASS, 0 blockers/1 warning fixed; 12 threat rows audited every-row); gap plan 87-02, wave 2 (developer ruling 2026-12-16 "write gap plan 87-02", 87-REVIEW WR-01; plan-checker round 2 PASS; 13 threat rows T-87-13..25 audited every-row)
+Closed by hand 2026-12-16: 2 plans executed (87-01; gap plan 87-02 for 87-REVIEW WR-01). 87-VERIFICATION.md passed 13/13 (d4e87368de), re-verified passed 20/20 after 87-02 (a14b598f6d). Review IN-01..IN-04 not fixed (out of 87-02 scope).
 
 Plans:
 **Wave 1**
-- [ ] 87-01-PLAN.md -- RCKEY-01/02: 11 in-memory plants RED by AssertionError first, then 11 presence checks; residue carried by name in the SUMMARY
+- [x] 87-01-PLAN.md -- RCKEY-01/02: 11 in-memory plants RED by AssertionError first, then 11 presence checks; residue carried by name in the SUMMARY
+
+**Wave 2** *(gap closure, 87-REVIEW WR-01; blocked on Wave 1 completion)*
+- [x] 87-02-PLAN.md -- RCKEY-01 (D87-01): last-row plants for the eight row checks and a per-check row-0-only mutant leg, test-only, 83/83
 
 ### Phase 88: Console Core & Fixture-Only Boundary
 **Goal**: A pure console core, with no HTTP, can create a workspace, build a sandbox repository root, prepare a
@@ -4224,7 +4228,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 6/6 | Complete | 2026-12-12 |
 | 85. Suite Precheck & Code Fixes | v7.2 | 10/10 | Complete | 2026-12-13 |
 | 86. End Suite & Disposition Closure | v7.2 | 20/20 | Complete | 2026-12-15 |
-| 87. Read-Model Residue Keys | v8.0 | 0/1 | Planned | - |
+| 87. Read-Model Residue Keys | v8.0 | 2/2 | Complete | 2026-12-16 |
 | 88. Console Core & Fixture-Only Boundary | v8.0 | 0/TBD | Not started | - |
 | 89. Server & Preparation Screens | v8.0 | 0/TBD | Not started | - |
 | 90. Inspection Screens | v8.0 | 0/TBD | Not started | - |

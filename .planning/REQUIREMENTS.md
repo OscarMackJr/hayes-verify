@@ -30,14 +30,14 @@ research; the plan may rename it, and must record the rename.
 
 ### Read-model residue (Q4, first)
 
-- [ ] **RCKEY-01**: Each of the 11 residue keys (terminal `reason_code`, `stopped_at`, `cause_code`,
+- [x] **RCKEY-01**: Each of the 11 residue keys (terminal `reason_code`, `stopped_at`, `cause_code`,
   `known_limitations`; accounting `accounting_state`, `outcome`, `unresolved_condition`, `reason_code`;
   package-control `evaluator_output`, `cited_records`; package `fixture_statement`) yields a coded
   `READ_RECORDS_UNREADABLE` refusal with a literal detail when missing, not an uncoded `KeyError`. Enforced by one
   in-memory plant per key added to the existing missing-key plant table in `tests/test_demo5_read_model.py`, each
   shown RED by `AssertionError` before the fix, and by the two existing load-bearing legs extended to cover them.
   The demo5 closure pins stay unchanged (no new import).
-- [ ] **RCKEY-02**: Uncoded `KeyError` sites beyond the 11 that the research recorded (§ 3) are listed by name in
+- [x] **RCKEY-02**: Uncoded `KeyError` sites beyond the 11 that the research recorded (§ 3) are listed by name in
   the phase record and carried, not fixed. Enforced by the phase VERIFICATION checking the list against RESEARCH § 3.
 
 ### Fixture-only boundary (Q5, OQ-1)
@@ -113,8 +113,8 @@ research; the plan may rename it, and must record the rename.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| RCKEY-01 | 87 | Pending |
-| RCKEY-02 | 87 | Pending |
+| RCKEY-01 | 87 | Complete |
+| RCKEY-02 | 87 | Complete |
 | RCBND-01 | 88 | Pending |
 | RCBND-02 | 88 | Pending |
 | RCBND-03 | 88 | Pending |

@@ -12,6 +12,9 @@ unmarked and is refused, never reopened.
 from __future__ import annotations
 
 import re
+import secrets
+import threading
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, NamedTuple
 
@@ -33,6 +36,15 @@ SANDBOX_FILES: Final[tuple[str, ...]] = (
     *entry.PINNED_BOUND_FILE_SHA256S,
     entry.PINNED_APPLICABILITY_RELATIVE_PATH,
 )
+
+# Agent pick (Q8): the file names inside one review's directory.
+REVIEW_FILE_NAME: Final[str] = "review.json"
+APPROVAL_FILE_NAME: Final[str] = "approval.json"
+REQUEST_FILE_NAME: Final[str] = "request.json"
+AUTHORIZATION_FILE_NAME: Final[str] = "authorization.json"
+
+# D88-06: one start at a time; a start that finds it held is refused, never queued.
+_START_LOCK: Final[threading.Lock] = threading.Lock()
 
 _COMMIT_PATTERN: Final[str] = "[0-9a-f]{40}"
 _REF_PREFIX: Final[str] = "ref: "
@@ -199,3 +211,42 @@ def read_commit(git_dir: Path) -> str | None:
         return None
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def _utc_now() -> datetime:
+    """The core's only clock: the current UTC instant, whole seconds."""
+    return datetime.now(UTC).replace(microsecond=0)
+
+
+def _mint_hex() -> str:
+    """The core's only entropy: eight uppercase hex characters (D88-08)."""
+    return secrets.token_hex(4).upper()
+
+
+def create_review(
+    workspace: Workspace, *, target_repository: str, commit_sha: str, corpus: str
+) -> records.ConsoleResult:
+    """Create one review with a freshly minted authorization id (D88-08, D88-13)."""
+    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton
+
+
+def approve_review(workspace: Workspace, review_id: str, *, approver: str) -> records.ConsoleResult:
+    """Record the write-once console approval of a review (D88-10, D88-11, D88-12)."""
+    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton
+
+
+def _spent_id_problem(workspace: Workspace, authorization_id: object) -> str | None:
+    """The spent-id detail of an authorization id, or None (D88-09)."""
+    return None  # 88-03 skeleton
+
+
+def start_run(
+    workspace: Workspace, review_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """Start one fixture run of an approved review through the run service (D88-04, D88-06)."""
+    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton
+
+
+def list_runs(workspace: Workspace) -> records.ConsoleResult:
+    """List the workspace store's runs, each read through the store (D88-15)."""
+    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton

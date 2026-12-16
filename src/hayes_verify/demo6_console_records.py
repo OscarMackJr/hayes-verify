@@ -16,7 +16,12 @@ authorization pattern; the console-specific rule lives only in the spent-id pred
 
 from __future__ import annotations
 
+import json
+import re
+from datetime import UTC, datetime, timedelta
 from typing import Final, NamedTuple
+
+from hayes_verify import run_service_request as request_contract
 
 
 class ConsoleResult(NamedTuple):
@@ -123,80 +128,197 @@ NOT_CONSOLE_MINTED_DETAIL: Final[str] = (
 LEDGERED_DETAIL: Final[str] = "an id in the workspace ledger"
 
 
+def _require_utc(moment) -> None:
+    if moment.utcoffset() != timedelta(0):
+        raise ValueError("the moment must be an aware UTC datetime")
+
+
 def stamp_text(moment) -> str:
-    return ""  # 88-01 skeleton
+    """The `yyyymmddThhmmss` stamp of an aware UTC moment (D88-08)."""
+    _require_utc(moment)
+    return moment.strftime("%Y%m%dT%H%M%S")
 
 
 def instant_text(moment) -> str:
-    return ""  # 88-01 skeleton
+    """The `Z` instant text of an aware UTC moment, the form `is_utc_instant` accepts."""
+    _require_utc(moment)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _require_stamp_and_suffix(stamp: object, suffix: object) -> None:
+    if not (
+        type(stamp) is str
+        and type(suffix) is str
+        and re.fullmatch(STAMP_PATTERN, stamp) is not None
+        and re.fullmatch(SUFFIX_PATTERN, suffix) is not None
+    ):
+        raise ValueError("the stamp or the suffix is malformed")
 
 
 def console_authorization_id(stamp: str, suffix: str) -> str:
-    return ""  # 88-01 skeleton
+    """`RSA-CONSOLE-<stamp>-<suffix>`, 36 characters (D88-08)."""
+    _require_stamp_and_suffix(stamp, suffix)
+    return CONSOLE_ID_PREFIX + stamp + "-" + suffix
 
 
 def review_id_for(stamp: str, suffix: str) -> str:
-    return ""  # 88-01 skeleton
+    """`REVIEW-<stamp>-<suffix>`, the review id paired with the minted authorization id."""
+    _require_stamp_and_suffix(stamp, suffix)
+    return REVIEW_ID_PREFIX + stamp + "-" + suffix
 
 
 def build_review(
     *, review_id, authorization_id, target_repository, commit_sha, corpus, created_at
 ) -> dict:
-    return {}  # 88-01 skeleton
+    """The seven-field review record, values as given."""
+    return {
+        "record_kind": CONSOLE_REVIEW_KIND,
+        "review_id": review_id,
+        "authorization_id": authorization_id,
+        "target_repository": target_repository,
+        "commit_sha": commit_sha,
+        "corpus": corpus,
+        "created_at": created_at,
+    }
+
+
+def _matches(pattern: str, value: object) -> bool:
+    return type(value) is str and re.fullmatch(pattern, value) is not None
 
 
 def review_problem(record: object) -> str | None:
-    return None  # 88-01 skeleton
+    """The first defect of a review record as a fixed detail, or None."""
+    if type(record) is not dict:
+        return "the review is not an object"
+    if set(record) != REVIEW_FIELDS:
+        return "the review fields are not the review record's fields"
+    if record["record_kind"] != CONSOLE_REVIEW_KIND:
+        return "the review record kind is wrong"
+    if not _matches(REVIEW_ID_PATTERN, record["review_id"]):
+        return "the review id is malformed"
+    if not _matches(request_contract.AUTHORIZATION_ID_PATTERN, record["authorization_id"]):
+        return "the authorization id is malformed"
+    if record["corpus"] not in CORPUS_NAMES:
+        return "the corpus is not a known corpus"
+    if not request_contract.is_utc_instant(record["created_at"]):
+        return "the creation instant is malformed"
+    if request_contract.check_request(build_request(record)) is not None:
+        return "the review does not make a valid run request"
+    return None
 
 
 def build_approval(*, approver, approved_at, review_id, authorization_id) -> dict:
-    return {}  # 88-01 skeleton
-
-
-def approval_problem(record: object) -> str | None:
-    return None  # 88-01 skeleton
+    """The five-field approval record; every value is stored exactly as given (D88-10)."""
+    return {
+        "record_kind": CONSOLE_APPROVAL_KIND,
+        "approver": approver,
+        "approved_at": approved_at,
+        "review_id": review_id,
+        "authorization_id": authorization_id,
+    }
 
 
 def _approval_keys_problem(record: object) -> bool:
-    return False  # 88-01 skeleton
+    return set(record) != APPROVAL_FIELDS
+
+
+def approval_problem(record: object) -> str | None:
+    """The first defect of an approval record as a fixed detail, or None (D88-12). It checks
+    by hand what `schemas/console_approval.schema.json` states."""
+    if type(record) is not dict:
+        return "the approval is not an object"
+    if _approval_keys_problem(record):
+        return "the approval fields are not the approval record's fields"
+    if record["record_kind"] != CONSOLE_APPROVAL_KIND:
+        return "the approval record kind is wrong"
+    approver = record["approver"]
+    if type(approver) is not str or re.search(r"\S", approver) is None:
+        return "the approver is missing"
+    if not request_contract.is_utc_instant(record["approved_at"]):
+        return "the approval instant is malformed"
+    if not _matches(REVIEW_ID_PATTERN, record["review_id"]):
+        return "the review id is malformed"
+    if not _matches(request_contract.AUTHORIZATION_ID_PATTERN, record["authorization_id"]):
+        return "the authorization id is malformed"
+    return None
 
 
 def build_request(review: dict) -> dict:
-    return {}  # 88-01 skeleton
+    """The run request a review stands for, pinned to the approved profile and EMS pin."""
+    return {
+        "target_repository": review["target_repository"],
+        "commit_sha": review["commit_sha"],
+        "profile_digest": request_contract.APPROVED_PROFILE_DIGEST,
+        "control_ids": list(request_contract.APPROVED_CONTROL_IDS),
+        "ems_authority_pin": {
+            "ems_commit": request_contract.CONFIRMED_EMS_COMMIT,
+            "authority_path": request_contract.AUTHORITY_PATH,
+            "authority_blob": request_contract.CONFIRMED_AUTHORITY_BLOB,
+        },
+        "run_authorization_id": review["authorization_id"],
+    }
 
 
 def build_authorization(review: dict, approval: dict) -> dict:
-    return {}  # 88-01 skeleton
+    """The run authorization: the window opens at the approval instant and closes one hour
+    later (D88-11). The run service's own check enforces it; nothing here does."""
+    start = approval["approved_at"]
+    opened = datetime.strptime(start, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    end = instant_text(opened + timedelta(seconds=APPROVAL_WINDOW_SECONDS))
+    return {
+        "record_kind": request_contract.AUTHORIZATION_RECORD_KIND,
+        "authorization_id": approval["authorization_id"],
+        "window_start_utc": start,
+        "window_end_utc": end,
+        "scope": {
+            "target_repository": review["target_repository"],
+            "commit_sha": review["commit_sha"],
+            "profile_digest": request_contract.APPROVED_PROFILE_DIGEST,
+        },
+    }
 
 
 def spent_id_problem(
     authorization_id: object, *, v67_id: str, ledger: frozenset[str]
 ) -> str | None:
-    return None  # 88-01 skeleton
+    """The detail of the first spent-id rule the id meets, or None (D88-09)."""
+    if _is_v67_id(authorization_id, v67_id):
+        return SPENT_V67_DETAIL
+    if _is_v66_draft_id(authorization_id):
+        return SPENT_V66_DRAFT_DETAIL
+    if _is_not_console_minted(authorization_id):
+        return NOT_CONSOLE_MINTED_DETAIL
+    if _is_ledgered(authorization_id, ledger):
+        return LEDGERED_DETAIL
+    return None
 
 
 def _is_v67_id(value: object, v67_id: str) -> bool:
-    return False  # 88-01 skeleton
+    return value == v67_id
 
 
 def _is_v66_draft_id(value: object) -> bool:
-    return False  # 88-01 skeleton
+    return value == V66_DRAFT_AUTHORIZATION_ID
 
 
 def _is_not_console_minted(value: object) -> bool:
-    return False  # 88-01 skeleton
+    return type(value) is not str or re.fullmatch(CONSOLE_ID_PATTERN, value) is None
 
 
 def _is_ledgered(value: object, ledger: frozenset[str]) -> bool:
-    return False  # 88-01 skeleton
+    return value in ledger
 
 
 def stage_error(stage: str, error: BaseException) -> str:
-    return ""  # 88-01 skeleton
+    """The C7 form `error <stage>: <ExcType>`: never the message, a path or a value (D88-07)."""
+    return "error " + stage + ": " + type(error).__name__
 
 
 def record_bytes(record: object) -> bytes:
-    return b""  # 88-01 skeleton
+    """Sorted-key, 2-space, ASCII-escaped JSON with one trailing LF."""
+    return (json.dumps(record, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode(
+        "ascii"
+    )
 
 
 MARKER_BYTES: Final[bytes] = record_bytes(

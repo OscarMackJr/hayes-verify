@@ -4106,6 +4106,9 @@ Plans:
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 88-04-PLAN.md -- RCBND-01/03/04: closure, denylist, journey recorders, spent ids, run spy, module set; 14 tests, 19 in-memory RED legs; RCBND-01 narrowings disclosed in the SUMMARY
 
+**Gap closure** *(R88-C2, CR88-WR-01; planned 2026-12-16, plan-checker round 2 PASS, threat rows T-88-76..91 audited every-row)*
+- [ ] 88-05-PLAN.md -- RCBND-02/04: workspace path guard compares resolved paths (8.3 short name, ancestor junction refused; subst expected, not proven); 11 tests, shard-6 1791->1802
+
 ### Phase 89: Server & Preparation Screens
 **Goal**: A stdlib `http.server` adapter, bound to loopback with Host and per-launch token checks and full escaping,
 serves New Review, Target/Classification, Review Plan and Authorization over the Phase 88 core (Q2, Q3, OQ-4).

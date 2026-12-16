@@ -110,7 +110,7 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 
 ### CDEND — End suite and disposition closure (Phase 86)
 
-- [ ] **CDEND-01**: a v7.2 pre-registration checker succeeds CHECK83 *(proposed `86-PREREG-CHECK.py.txt`)*.
+- [x] **CDEND-01**: a v7.2 pre-registration checker succeeds CHECK83 *(proposed `86-PREREG-CHECK.py.txt`)*.
   CHECK83 itself is unchanged. It is built RED first, **before the freeze**, and fixes:
   - CR83-CR-03 (bind `--run-rulings` and `--prereg` to the record);
   - CR83-CR-04 (non-empty `ruling_ids`/`fix_commits`);
@@ -121,13 +121,13 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
   - the pass-2 registration form.
 
   Enforced by one named self-test plant per finding, plus `--self-test` passing in full.
-- [ ] **CDEND-02**: the governed six-shard suite runs once at a frozen commit after Phase 85, in the background, by
+- [x] **CDEND-02**: the governed six-shard suite runs once at a frozen commit after Phase 85, in the background, by
   the orchestrator (Q5). Its pre-registration lists the 11 v7.1 reds (R66-C01..06, R66-C09..12, R71-E1) with their
   reasons. If shard-3 exceeds 3600 s, the Re-sharding rule applies with `measure-record` and a pass 2 under the
   CDEND-01 form (research trap 5). Shard-3 then closes as SHARD3-CEILING. Enforced by the successor checker printing
   `FINDINGS 0` over the committed node record. The three real-render legs must be PASSED, not skipped. Every FIXED
   item's named test must be PASSED.
-- [ ] **CDEND-03**: a v7.2 disposition table, *(proposed)* `.planning/v7.2-DISPOSITION.md`, has one row per in-scope
+- [x] **CDEND-03**: a v7.2 disposition table, *(proposed)* `.planning/v7.2-DISPOSITION.md`, has one row per in-scope
   item (32) plus any item added during v7.2 (the 18 CDFIX-04 findings, D85-04; and CR85-IN-03..08 and CR85G-IN-01..06, R85-C1: 62 rows), each FIXED with its test or check, or ACCEPTED with its ruling. A
   successor of ENDCHK, *(proposed)* `v7.2-END-DISPOSITION-CHECK.py.txt`, checks it, built RED first and fixing:
   - CR83-IN-04 (repeated ruling headings);
@@ -161,9 +161,9 @@ No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
 | CDFIX-02 | Phase 85 | Complete |
 | CDFIX-03 | Phase 85 | Complete |
 | CDFIX-04 | Phase 85 | Complete |
-| CDEND-01 | Phase 86 | Pending |
-| CDEND-02 | Phase 86 | Pending |
-| CDEND-03 | Phase 86 | Pending |
+| CDEND-01 | Phase 86 | Complete |
+| CDEND-02 | Phase 86 | Complete |
+| CDEND-03 | Phase 86 | Complete |
 
 **Item coverage (32).** Proposed FIX (17):
 - Phase 84: D80-09, by CDREC-01.

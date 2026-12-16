@@ -83,26 +83,68 @@ def _resolved(path: Path) -> Path:
     return path.resolve(strict=False)
 
 
+def _identity(path: Path) -> tuple[int, int] | None:
+    """The file identity of `path` (links followed), or None when a part of it is missing.
+
+    GC-01, R88-C5: the volume serial and file index the file system reports, which do not depend
+    on how the path is spelled (a UNC administrative share, a mapped drive, an 8.3 name, a
+    junction). Any other error propagates, so the caller fails closed.
+    """
+    try:
+        status = path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    return (status.st_dev, status.st_ino)
+
+
+def _identity_overlap(candidate: Path, root: Path) -> bool:
+    """True when `candidate` and `root` are at or under one another by file identity.
+
+    GC-01, R88-C5 ("st_dev/st_ino ... over the existing ancestors, both directions, fail
+    closed"). Candidate under the root: some existing ancestor of the candidate (itself included)
+    has the root's identity. Root under the candidate: the existing candidate has the identity of
+    an ancestor of the root. Agent pick (R88-C5 not ruled), not a ruling: a root that cannot be
+    identified counts as overlapping. Errors propagate to `_resolved_overlap`, which refuses.
+    """
+    root_id = _identity(root)
+    if root_id is None:
+        return True
+    for ancestor in (candidate, *candidate.parents):
+        if _identity(ancestor) == root_id:
+            return True
+    candidate_id = _identity(candidate)
+    if candidate_id is None:
+        return False
+    return any(_identity(ancestor) == candidate_id for ancestor in root.parents)
+
+
 def _resolved_overlap(path: str | Path, real_root: Path) -> bool:
     """True when `path` and `real_root`, both resolved, are at or under one another.
 
     CR88-WR-01, R88-C2: added to the lexical check, never replacing it. Agent pick (R88-C2 not
     ruled), not a ruling: a path that cannot be resolved is treated as overlapping, so it is
     refused (fail closed).
+
+    GC-01, R88-C5: after the resolved text, the file identity is compared over the existing
+    ancestors in both directions; an identity read that fails is refused the same way. Agent
+    pick (R88-C5 not ruled), not a ruling: the lexical and resolved-text checks stay alongside it.
     """
     try:
         candidate = _resolved(Path(path))
         root = _resolved(real_root)
+        if entry.paths_overlap(str(candidate), str(root)):
+            return True
+        return _identity_overlap(candidate, root)
     except (OSError, ValueError, RuntimeError):
         return True
-    return entry.paths_overlap(str(candidate), str(root))
 
 
 def _workspace_path_problem(path: object, real_root: Path) -> str | None:
     """The refusal code of a workspace path, or None (D88-01).
 
     The overlap with the real repository is checked on the text and on the resolved path
-    (CR88-WR-01, R88-C2), so an 8.3 short name or an ancestor junction is refused.
+    (CR88-WR-01, R88-C2), so an 8.3 short name or an ancestor junction is refused. It is also
+    checked by file identity (GC-01, R88-C5), so a UNC administrative-share alias is refused.
 
     Agent pick (Q8): links are checked on the workspace path and its created children only, not
     on every ancestor; the resolved check is what sees an ancestor junction.
@@ -139,7 +181,8 @@ def _sandbox_problem(workspace: Workspace, real_root: Path) -> str | None:
 
     CR88-WR-01, R88-C2: the root, the sandbox and the store are also checked resolved. Agent pick
     (R88-C2 not ruled), not a ruling: a root resolving into the repository is reported under the
-    same fixed overlap detail.
+    same fixed overlap detail. The overlap is also checked by file identity (GC-01, R88-C5), so a
+    UNC administrative-share alias is refused.
     """
     for directory in (workspace.sandbox, workspace.store):
         if entry.paths_overlap(str(directory), str(real_root)):

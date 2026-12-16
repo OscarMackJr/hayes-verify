@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
-  "measured": false,
-  "unsharded_collected": null,
+  "measured": true,
+  "unsharded_collected": 10117,
   "shards": [
     {
       "name": "shard-1",
@@ -56,8 +56,8 @@
         "tests/test_suite_shard_phase45_measurement.py",
         "tests/test_v67_consumption_record.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1194,
+      "seconds": 2062.52
     },
     {
       "name": "shard-2",
@@ -117,8 +117,8 @@
         "tests/test_v66_run_package.py",
         "tests/test_v67_run_package.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1272,
+      "seconds": 2681.43
     },
     {
       "name": "shard-3",
@@ -178,8 +178,8 @@
         "tests/test_v66_ruled_reds.py",
         "tests/test_v67_outcome_record.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 2290,
+      "seconds": 2129.42
     },
     {
       "name": "shard-4",
@@ -242,8 +242,8 @@
         "tests/test_suite_shard_six_measurement.py",
         "tests/test_v6_closing_gate.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 2401,
+      "seconds": 1803.02
     },
     {
       "name": "shard-5",
@@ -305,8 +305,8 @@
         "tests/test_v67_repin.py",
         "tests/test_v6_closing_packet.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1247,
+      "seconds": 1803.57
     },
     {
       "name": "shard-6",
@@ -369,8 +369,8 @@
         "tests/test_v61_closing_packet.py",
         "tests/test_v66_gate_records.py"
       ],
-      "collected": null,
-      "seconds": null
+      "collected": 1713,
+      "seconds": 1747.43
     }
   ]
 }

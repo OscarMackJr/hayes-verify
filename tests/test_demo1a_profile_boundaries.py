@@ -1536,7 +1536,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
     five demo5 modules demo5_semantics.py (ff0fd01539, 76-03), demo5_labels.py (4847ce7a97,
     76-04), demo5_read_model.py (e2cd9c0f1a, 76-06), demo5_citations.py (5f8e0587a4, 77-01) and
     demo5_report.py (44b5b80e32, 77-02) join new_since_phase_23; the tracked count goes from 62
-    to 67, and the count outside new_since_phase_23 stays 35."""
+    to 67, and the count outside new_since_phase_23 stays 35.
+
+    Phase 88 (OQ-9, ruling "Bump per phase, named (Recommended)"; plan 88-01):
+    demo6_console_records.py joins new_since_phase_23; the tracked count goes from 67 to 68, and
+    the count outside new_since_phase_23 stays 35."""
     tracked = _tracked_module_names()
     all_source = set(_all_source_module_names()) & tracked
     globbed = set(_all_module_names()) & tracked
@@ -1575,10 +1579,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo5_read_model.py",
             "demo5_citations.py",
             "demo5_report.py",
+            "demo6_console_records.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 67
+    assert len(outside) == 68
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

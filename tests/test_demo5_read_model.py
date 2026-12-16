@@ -1681,6 +1681,95 @@ def test_the_missing_key_details_are_load_bearing(
         test_a_missing_run_record_key_refuses_with_a_code(plain, plant)
 
 
+# Phase 87 plan 02 (RCKEY-01; D87-01, 87-REVIEW WR-01): a row-level key missing from the last row
+# or control only, row 0 intact, refuses with its own detail; a row-0-only mutant of each of the
+# eight row checks, swapped in memory, is killed by its last-row plant.
+
+LAST_ROW_ACCOUNTING_KEYS: Final[dict[str, str]] = {
+    "accounting_row_no_control_id": "control_id",
+    **MISSING_ACCOUNTING_ROW_KEYS,
+}
+LAST_ROW_PACKAGE_CONTROL_KEYS: Final[dict[str, str]] = {
+    "package_control_no_control_id": "control_id",
+    **MISSING_PACKAGE_CONTROL_KEYS,
+}
+LAST_ROW_PLANTS: Final[tuple[str, ...]] = (
+    *LAST_ROW_ACCOUNTING_KEYS,
+    *LAST_ROW_PACKAGE_CONTROL_KEYS,
+)
+
+
+def _last_row_plant(records: runs.RunRecords, plant: str) -> runs.RunRecords:
+    """One row-level key removed from the last row or control only, row 0 intact, in memory."""
+    if plant in LAST_ROW_ACCOUNTING_KEYS:
+        key = LAST_ROW_ACCOUNTING_KEYS[plant]
+        terminal = json.loads(records.terminal)
+        planted = copy.deepcopy(terminal)
+        rows = planted["control_accounting"]
+        assert len(rows) > 1, (plant, len(rows))
+        del rows[-1][key]
+        assert key in rows[0], plant
+        assert planted != terminal, plant
+        return records._replace(terminal=_dumps(planted))
+    key = LAST_ROW_PACKAGE_CONTROL_KEYS[plant]
+    package = _package(records)
+    planted_package = copy.deepcopy(package)
+    controls = planted_package["controls"]
+    assert len(controls) > 1, (plant, len(controls))
+    del controls[-1][key]
+    assert key in controls[0], plant
+    assert planted_package != package, plant
+    return _rebound(records, package=planted_package)
+
+
+def _row_zero_only(original, plant: str):
+    """The shape check with the plant's own row check reading row 0 only; the rest unchanged."""
+    accounting = plant in LAST_ROW_ACCOUNTING_KEYS
+    key = (LAST_ROW_ACCOUNTING_KEYS if accounting else LAST_ROW_PACKAGE_CONTROL_KEYS)[plant]
+
+    def mutant(package, manifest, terminal, events, fixture):
+        if accounting:
+            terminal = copy.deepcopy(terminal)
+            for row in terminal["control_accounting"][1:]:
+                row.setdefault(key, None)
+        else:
+            package = copy.deepcopy(package)
+            for control in package["controls"][1:]:
+                control.setdefault(key, None)
+        return original(package, manifest, terminal, events, fixture)
+
+    return mutant
+
+
+@pytest.mark.parametrize("plant", LAST_ROW_PLANTS)
+def test_a_key_missing_from_the_last_row_refuses_with_a_code(
+    plain: runs.RunRecords, plant: str
+) -> None:
+    raised = _raised_by(_build, _last_row_plant(plain, plant))
+    assert type(raised) is read_model.ReadModelRefused, (plant, repr(raised))
+    assert raised.code == "READ_RECORDS_UNREADABLE", plant
+    assert str(raised) == UNREADABLE_PREFIX + EXPECTED_MISSING_KEY_DETAIL[plant], str(raised)
+
+
+def test_the_every_row_checks_are_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert len(LAST_ROW_PLANTS) == 8
+    assert set(LAST_ROW_PLANTS) <= set(MISSING_KEY_PLANTS)
+    original = read_model._records_shape_problem
+    for plant in LAST_ROW_PLANTS:
+        records = _last_row_plant(plain, plant)
+        monkeypatch.setattr(read_model, "_records_shape_problem", _row_zero_only(original, plant))
+        test_a_missing_run_record_key_refuses_with_a_code(plain, plant)
+        mutated = _raised_by(_build, records)
+        monkeypatch.undo()
+        assert type(mutated) is KeyError, (plant, repr(mutated))
+        key = {**LAST_ROW_ACCOUNTING_KEYS, **LAST_ROW_PACKAGE_CONTROL_KEYS}[plant]
+        assert mutated.args == (key,), (plant, repr(mutated))
+        test_a_key_missing_from_the_last_row_refuses_with_a_code(plain, plant)
+    assert read_model._records_shape_problem is original
+
+
 def test_the_deep_consumption_guard_is_load_bearing(
     retained_replay: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
 ) -> None:

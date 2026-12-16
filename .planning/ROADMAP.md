@@ -19,7 +19,7 @@
 - ✅ **v6.7 — RiskMVP One Live Run** — Phases 70–74 (shipped 2026-12-06)
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
 - ✅ **v7.1 — Post-Demo Cleanup** — Phases 79–83 (shipped 2026-12-12)
-- 🚧 **v7.2 — Carried-Debt Cleanup** — Phases 84–86 (in progress, opened 2026-12-12)
+- ✅ **v7.2 — Carried-Debt Cleanup** — Phases 84–86 (shipped 2026-12-16)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -612,7 +612,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
   baseline, with no unregistered red. A 65-row disposition table maps each row to its fix and test, its ruling, or its
   closing commit (CLEND-01, CLEND-02)
 
-### 🚧 v7.2 — Carried-Debt Cleanup (Phases 84–86, opened 2026-12-12)
+### ✅ v7.2 — Carried-Debt Cleanup (Phases 84–86, shipped 2026-12-16)
 
 **Milestone Goal:** Dispose of every item that the v7.1 archive carries: 32 in-scope items. Each item is fixed with a
 named test or check, or accepted by a recorded developer ruling. One governed suite at the end shows no unregistered

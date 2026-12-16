@@ -1,5 +1,58 @@
 # Milestones
 
+## v7.2 Carried-Debt Cleanup (Shipped: 2026-12-16)
+
+**Phases completed:** 3 phases (84, 85, 86), 36 plans
+**Requirements:** 11/11 ticked (CDREC-01, CDREC-02, CDDISP-01, CDDISP-02, CDFIX-01, CDFIX-02, CDFIX-03, CDFIX-04, CDEND-01, CDEND-02, CDEND-03)
+**Timeline:** 2026-12-12 → 2026-12-16, 195 commits from `v7.1` to 1dbe536730 (the close commit not counted; the first v7.2 commit is 26bbc23764 of 2026-12-12); close commit: this close, tag v7.2 (local, annotated, not pushed)
+**Audit:** one round, `v7.2-MILESTONE-AUDIT.md` (audited at 411542f6d7, committed at 6ad9815204) — status `tech_debt`, no gaps; phases 3/3 passed (84 4/4, 85 5/5, 86 4/4); requirements 11/11 `[x]` and Complete, 11/11 SATISFIED in a passed VERIFICATION (strict 3-source matrix 8/11 satisfied, 3/11 partial on SUMMARY metadata only, CDEND-01..03, AUD72-4); integration 11/11; flows 3/3; Nyquist compliant; five items needing a ruling (AUD72-1..5), ruled C5-C9 (4e1ea657c7)
+
+**Delivered:** every item the v7.1 archive carried, 32 in-scope items, disposed of, plus the 18 Phase 84 review
+findings (CDFIX-04) and the 12 Phase 85 review items (R85-C1): 62 rows, 35 FIXED with a named test or check and 27
+ACCEPTED by a recorded developer ruling, with no unregistered red in one end-of-milestone governed suite. Fixtures and
+records only. Phase 84 committed the forward recurrence check `tests/test_planning_record_frontmatter.py`
+(a9caac1cb3) before the first phase-84 SUMMARY, retired AUD71-1..4 in `v7.2-RECORD-DEBT-RULINGS.md` (1d6ed5a44f), and
+held the blocking sitting, 16 questions through the orchestrator's own `AskUserQuestion` (R84-01..R84-16, 93e438c85c),
+all accepted; gap plans 84-05/84-06 closed CR-01..07, CR84G-CR-01 and CR84G-WR-01 (R84-E1/E2). Phase 85 committed the dangling-link
+walk and shard precheck under `scripts/`, fixed AUD71-5 RED first (fa8b36230e), made the demo5 read model refuse five
+missing keys and deep nesting with a code (e50e3cd215) and the real-render driver fail closed with exits 7-10
+(90d4285222), and fixed the 18 Phase 84 findings; gap plans 85-09/85-10 under R85-E3. Phase 86 built the CHECK83
+successor CHECK86 and the ENDCHK successor END72 RED first (self-tests 151/151 and 106/106 after gap plans 86-07..86-15 from review rounds 1-5;
+R86-STOP-01 stopped 86-16), held the disposition sitting R86-01..R86-13 (25d5251c83), and ran the
+governed suite once: pass 1 at FROZEN1 732965c3af `FINDINGS 0` with shard-3 at 3686.40 s, so the D86-05 pass 2 ran at
+FROZEN_R 3186ef00ca (max shard 2681.43 s); run rulings R86-E01..E03; classification `FINDINGS 0`, FIXED_PASSED 35/35
+(2d751be9e0). The disposition table `v7.2-DISPOSITION.md` (7ba5036991) prints `ROWS 62`, `EXTRA 6`, `PROBLEMS 0`
+under END72, with an uncounted § E of 43 carried ids. Source changes: demo5_read_model and
+`scripts/demo5_real_render.py` modified, `scripts/suite_dangling_walk.py` and `scripts/suite_precheck.py` added; no
+`run_service_*` path. No run, fetch, network access, push, merge, dispatch, activation or promotion.
+
+**Rulings:** start Q1 and Q3-Q8 (26bbc23764); requirements approved as drafted as an agent pick under Q8 (CDFIX-04
+added by D85-03, ROWS 62 by R85-C1); roadmap "Approve (Recommended)" (e72cfd3154); phase rulings in each phase's
+records, among them the sitting R84-01..R84-16, R84-E1..E3, R85-E1..E3, R85-C1, the sitting R86-01..R86-13, the review
+routes R86-V01..V04, R86-R2..R7 and R86-STOP-01, the plan-check rulings R86-G01/G02 and R86-R2-G01, R86-P2-01..13 and
+R86-P2-Q2A, and the run rulings R86-E01..E03. Close rulings (411542f6d7): C1 instruction, read as the by-hand
+precedent with a local annotated tag v7.2; C2 "Audit first (Recommended)"; C3 not used; C4 "Note in rulings only
+(Recommended)". Audit rulings (4e1ea657c7): C5 AUD72-1 "Carry to Known Gaps (Recommended)"; C6 AUD72-2 "Known
+residual, carry (Recommended)"; C7 AUD72-3 "Ratify implemented form (Recommended)"; C8 AUD72-4 "Note, no backfill
+(Recommended)"; C9 AUD72-5 "Accept as residuals (Recommended)". C10 "Mark shipped, two lines (Recommended)" (1dbe536730).
+
+**Known gaps at close** (to the next milestone; none is open): AUD72-1, R7-IN-01..06 (86-REVIEW-R7.md, carried to
+the audit by R86-R7-V03) and the 43 uncounted § E ids of `v7.2-DISPOSITION.md` (C5); AUD72-2, the read-model residue,
+11 keys that still raise an uncoded KeyError when missing (85-02-SUMMARY § Residue), carried to a later demo5
+hardening pass (C6). Ruled, not carried: C7 ratifies the driver error form `error <stage>: <ExcType>`, superseding
+D85-06's message part; C8 notes the Phase 86 SUMMARYs' `requirements-completed: []` with no backfill; C9 accepts
+AUD72-5 (a)-(d) as disclosed residuals. Accepted by ruling in the disposition table: section A's 15 (R84-01..R84-15
+"Accept (Recommended)") and section C's 12 (R86-01..06, R86-10, R86-11 "Accept (Recommended)"; R86-07, R86-08,
+R86-09, R86-12 "Accept", declining the recommended Fix); CHECK83-PIN (R84-16, left out by R86-13); the two pass-2 reds
+(R86-E02/E03 "Accept"). Also as the audit records them: the 11 pre-registered reds still red (R66-C01..06,
+R66-C09..12, R71-E1); `measure-record` not called, the manifest written by A1 (R86-P2-Q2A) and the in-suite ceiling
+test vacuous at FROZEN_R; the estimates precheck row reading 26 passed of 36 (R86-P2-07); the synthetic-evidence
+question for 14 of 21 v6.7 controls (DEMO-8). Every carry named in the v7.1 archive was disposed in v7.2 (fixed or
+accepted by R84-01..R84-15) or classified as a record note by the research. The 14 audit-open items, none from v7.2,
+are listed in `v7.2-CLOSE-RULINGS.md` only (C4). The full list is in the archive.
+
+**Archive:** `milestones/v7.2-ROADMAP.md`, `milestones/v7.2-REQUIREMENTS.md`; close and audit rulings `v7.2-CLOSE-RULINGS.md`; audit `v7.2-MILESTONE-AUDIT.md`; disposition table `v7.2-DISPOSITION.md`; record-debt record `v7.2-RECORD-DEBT-RULINGS.md`. Next milestone: none open.
+
 ## v7.1 Post-Demo Cleanup (Shipped: 2026-12-12)
 
 **Phases completed:** 5 phases (79, 80, 81, 82, 83), 24 plans

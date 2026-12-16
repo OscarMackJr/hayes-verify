@@ -2,7 +2,7 @@
 phase: 87
 slug: read-model-residue-keys
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-12-16
 ---
@@ -37,9 +37,13 @@ created: 2026-12-16
 
 ## Per-Task Verification Map
 
+`$SP` is the plan's SCRATCH directory (default `C:/temp/v80-p87`). Pytest commands are issued from the repo root.
+
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| *(planner fills)* | | | | | | | | | ⬜ pending |
+| 87-01-T1 | 01 | 1 | RCKEY-01 | T-87-01, T-87-05, T-87-07, T-87-10 | Each of the 11 new plants (in memory, on `plain`) is RED by its own `AssertionError` (node id + `E   AssertionError: ('<id>', "KeyError(...")` line), forbidden-failure grep `0`, run `13 failed, 61 passed`; test-file deletions `0`; source untouched (D87-07) | unit (parametrised) + load-bearing legs, RED | `./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock tests/test_demo5_read_model.py` to `$SP/87-01-red.txt`, then the plan's Task 1 per-plant grep loop | yes (tables extended by this task) | ⬜ pending |
+| 87-01-T2 | 01 | 1 | RCKEY-01 | T-87-01..T-87-06, T-87-08, T-87-09, T-87-10 | The 11 checks refuse `READ_RECORDS_UNREADABLE` with the D87-03 literal details in the D87-04 order (`ORDER True`), every-row form (D87-01), presence only (D87-02); src numstat `22 0`, no import/constant; read model + purity `88 passed`; both legs cover 16 plants | unit + structural + sweep | `./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock tests/test_demo5_read_model.py tests/test_demo5_purity.py`, then the D87-08 set (plus `tests/test_lint_line_length_regression.py`, agent pick Q8) to `$SP/87-01-set.txt` | yes | ⬜ pending |
+| 87-01-T2 (record) | 01 | 1 | RCKEY-02 | T-87-12 | `87-01-SUMMARY.md` § Carried names every § 3 residue site with file:line, plus the D87-06 wrong-typed class as a disclosed addition (D87-05, D87-06) | written record + grep | the plan's Task 2 `awk '/^## Carried/...'` loop (each name count at least 1); one-to-one comparison against `.planning/research/v8.0/RESEARCH.md` § 3 by the phase VERIFICATION | n/a (created by Task 2) | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -64,11 +68,11 @@ created: 2026-12-16
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
 - [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
+- [x] No watch-mode flags
 - [ ] Feedback latency < 10s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending

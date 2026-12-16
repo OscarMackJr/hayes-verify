@@ -6,6 +6,9 @@
   empty directory is adopted; anything else unmarked is refused and left untouched.
 * D88-03: the sandbox holds exactly the directories and the six pinned files `main` reads.
 * D88-05: the commit is read from `.git` as plain files.
+* CR88-WR-01 (R88-C2): an 8.3 short name or an ancestor junction naming the real repository is
+  refused by the path guard and by the sandbox guard; every alias test checks the pure guard
+  before it could write.
 
 Every workspace, junction and stand-in repository root sits under `tempfile.TemporaryDirectory()`,
 outside the repository: pytest's own temporary base lives inside it, and D88-01 refuses that.
@@ -186,6 +189,164 @@ def test_a_junction_workspace_is_refused() -> None:
             assert result.code == records.CONSOLE_WORKSPACE_PATH_LINK
             assert result.value is None
             assert list(target.iterdir()) == []
+        finally:
+            _remove_registered_links(_LINKS)
+
+
+# ---------------------------------------------------------------------------------------------
+# CR88-WR-01: an alias of the repository (R88-C2)
+# ---------------------------------------------------------------------------------------------
+
+ALIAS_NAME: Final[str] = "console-alias-ws-never-created"
+ALIAS_MISSING_PARENT: Final[str] = "console-alias-missing-parent"
+
+ALIAS_REFUSAL_IDS: Final[tuple[str, ...]] = (
+    "short_name_of_repository",
+    "short_name_parent_missing",
+    "junction_at_ancestor",
+)
+SANDBOX_ALIAS_IDS: Final[tuple[str, ...]] = (
+    "short_name_root",
+    "short_name_sandbox",
+    "short_name_store",
+    "junction_root",
+    "junction_sandbox",
+    "junction_store",
+)
+
+
+def _short_name(path: Path) -> str:
+    """The 8.3 short form of `path` as the file system reports it, or "" when none is given."""
+    import ctypes
+
+    buffer = ctypes.create_unicode_buffer(1024)
+    length = ctypes.windll.kernel32.GetShortPathNameW(str(path), buffer, 1024)
+    if 0 < length < 1024:
+        return buffer.value
+    return ""
+
+
+def _alias_of_repository(kind: str, outside: Path) -> Path:
+    """A path naming the real repository root through an alias that the text does not show.
+
+    `short_name`: the 8.3 short form of the root. `junction`: a junction under `outside` (system
+    temp) pointing at the root; creating it writes nothing inside the repository.
+    """
+    if kind == "short_name":
+        short = _short_name(REPO_ROOT)
+        if short == "" or short.casefold() == str(REPO_ROOT).casefold():
+            pytest.skip(
+                "8.3 short-name generation yields no distinct short form of the repository root"
+                " on this volume, so the short-name alias cannot be built"
+            )
+        return Path(short)
+    return _make_junction(REPO_ROOT, outside / "repo-alias", registry=_LINKS)
+
+
+def _never_overlaps(*arguments: object) -> bool:
+    return False
+
+
+def _raise_os_error(*arguments: object) -> Path:
+    raise OSError("unresolvable")
+
+
+@pytest.mark.parametrize("case", ALIAS_REFUSAL_IDS)
+def test_an_alias_of_the_repository_is_refused(case: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        try:
+            before = sorted(os.listdir(REPO_ROOT))
+            kind = "junction" if case == "junction_at_ancestor" else "short_name"
+            alias = _alias_of_repository(kind, Path(tmp_dir))
+            if case == "short_name_parent_missing":
+                path = alias / ALIAS_MISSING_PARENT / ALIAS_NAME
+            else:
+                path = alias / ALIAS_NAME
+            assert not entry.paths_overlap(str(path), str(REPO_ROOT))
+            assert (
+                console._workspace_path_problem(str(path), console._REAL_ROOT)
+                == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+            )
+            result = console.open_workspace(str(path))
+            assert result.code == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+            assert result.value is None
+            assert not (REPO_ROOT / ALIAS_NAME).exists()
+            assert not (REPO_ROOT / ALIAS_MISSING_PARENT).exists()
+            assert sorted(os.listdir(REPO_ROOT)) == before
+        finally:
+            _remove_registered_links(_LINKS)
+
+
+@pytest.mark.parametrize("case", SANDBOX_ALIAS_IDS)
+def test_the_sandbox_guard_sees_an_alias_of_the_repository(case: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        try:
+            kind, member = case.rsplit("_", 1)
+            alias = _alias_of_repository(kind, Path(tmp_dir))
+            outside_ws = _workspace_of(Path(tmp_dir) / "ws")
+            aliased = _workspace_of(alias / ALIAS_NAME)
+            workspace = outside_ws._replace(**{member: getattr(aliased, member)})
+            assert not entry.paths_overlap(str(getattr(workspace, member)), str(REPO_ROOT))
+            assert console._sandbox_problem(workspace, console._REAL_ROOT) == (
+                console._OVERLAP_DETAIL
+            )
+            assert not (REPO_ROOT / ALIAS_NAME).exists()
+        finally:
+            _remove_registered_links(_LINKS)
+
+
+def test_an_unresolvable_workspace_path_fails_closed(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        path = Path(tmp_dir) / "ws"
+        monkeypatch.setattr(console, "_resolved", _raise_os_error, raising=False)
+        assert (
+            console._workspace_path_problem(str(path), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+        assert console._sandbox_problem(_workspace_of(path), console._REAL_ROOT) == (
+            console._OVERLAP_DETAIL
+        )
+        result = console.open_workspace(str(path))
+        assert result.code == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        assert not path.exists()
+        monkeypatch.undo()
+        assert console._workspace_path_problem(str(path), console._REAL_ROOT) is None
+
+
+def test_the_resolved_overlap_check_is_load_bearing(monkeypatch, capsys) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        try:
+            alias = _alias_of_repository("junction", Path(tmp_dir))
+            path = alias / ALIAS_NAME
+            aliased = _workspace_of(path)
+            assert (
+                console._workspace_path_problem(str(path), console._REAL_ROOT)
+                == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+            )
+            assert console._sandbox_problem(aliased, console._REAL_ROOT) == console._OVERLAP_DETAIL
+
+            # Disarmed in memory only; never reach the workspace opener while disarmed.
+            monkeypatch.setattr(console, "_resolved_overlap", _never_overlaps, raising=False)
+            disarmed = console._workspace_path_problem(str(path), console._REAL_ROOT)
+            with pytest.raises(AssertionError):
+                assert disarmed == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+            assert disarmed is None
+            with capsys.disabled():
+                print("\nRED resolved_overlap_path_guard AssertionError")
+
+            sandbox_disarmed = console._sandbox_problem(aliased, console._REAL_ROOT)
+            with pytest.raises(AssertionError):
+                assert sandbox_disarmed == console._OVERLAP_DETAIL
+            assert sandbox_disarmed == console._MISSING_DETAIL
+            with capsys.disabled():
+                print("\nRED resolved_overlap_sandbox_guard AssertionError")
+
+            monkeypatch.undo()
+            assert (
+                console._workspace_path_problem(str(path), console._REAL_ROOT)
+                == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+            )
+            assert console._sandbox_problem(aliased, console._REAL_ROOT) == console._OVERLAP_DETAIL
         finally:
             _remove_registered_links(_LINKS)
 

@@ -639,7 +639,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 85: Suite Precheck & Code Fixes** - The dangling-link test defect is fixed, and the precheck scripts
   become durable. The demo5 read model and the real-render driver refuse malformed input with a code, each fix RED
   first; the 18 carried Phase 84 review findings are fixed (CDFIX-01, CDFIX-02, CDFIX-03, CDFIX-04)
-- [ ] **Phase 86: End Suite & Disposition Closure** - Successor checkers fix the CHECK83 and ENDCHK findings before
+- [x] **Phase 86: End Suite & Disposition Closure** - Successor checkers fix the CHECK83 and ENDCHK findings before
   the freeze. The governed suite runs once with no unregistered red and shard-3 handled under the Re-sharding rule. A
   32-row disposition table maps each item to its fix or its ruling (CDEND-01, CDEND-02, CDEND-03)
 
@@ -3960,25 +3960,68 @@ reds are pre-registered with their reasons. If shard-3 exceeds 3600 s, the Re-sh
      ENDCHK is byte-identical to 7a31b0fd21 (CDEND-03).
   4. No run, fetch, network access, push, merge, dispatch, activation or promotion occurs.
 **Plans**: 6 plans (round 1 of 2, D86-11), waves 1-6 in sequence (planned 2026-12-13; research + validation 2c40deae2d; agent picks under Q8; plan-checker round 1 PASS, 0 blockers/0 warnings; 83 threat rows audited every-row). Round 2 (fix plan, pre-registration and freeze, governed run, table; CDEND-02) is planned after the sitting record and the round-1 review.
+Closed by hand 2026-12-15: 20 plans executed, namely 86-01..06, gap plans 86-07..15 after review rounds 1-5, and round 2 86-17..21 (D86-11; the sitting ruled TALLY FIX 0, so round 2 has no fix plan). 86-16 was stopped before any file existed (R86-STOP-01, R86-R6-V02). Review R7 rulings R86-R7-V01..V03; 86-VERIFICATION.md passed 4/4 (cce8dc9eb7).
 
 Plans:
 **Wave 1**
-- [ ] 86-01-PLAN.md -- CDEND-03: sitting packet (12 R85-C1 items + CHECK83-PIN placement ask) and SIT86, committed alone (C86-K)
+- [x] 86-01-PLAN.md -- CDEND-03: sitting packet (12 R85-C1 items + CHECK83-PIN placement ask) and SIT86, committed alone (C86-K)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 86-02-PLAN.md -- CDEND-03: blocking disposition sitting, orchestrator only, record committed alone (C86-S)
+- [x] 86-02-PLAN.md -- CDEND-03: blocking disposition sitting, orchestrator only, record committed alone (C86-S)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 86-03-PLAN.md -- CDEND-01: CHECK83 successor part 1 (CR83-CR-03, WR-01, WR-03, IN-05), RED first
+- [x] 86-03-PLAN.md -- CDEND-01: CHECK83 successor part 1 (CR83-CR-03, WR-01, WR-03, IN-05), RED first
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 86-04-PLAN.md -- CDEND-01: CHECK83 successor part 2 (CR83-CR-04, WR-04, pass-2 form), RED first
+- [x] 86-04-PLAN.md -- CDEND-01: CHECK83 successor part 2 (CR83-CR-04, WR-04, pass-2 form), RED first
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 86-05-PLAN.md -- CDEND-03: ENDCHK successor part 1 (frozen ids A32/B18/C12/EXTRA, CR83-IN-04, CR83G-WR-01..03, CR83G-IN-01), RED first
+- [x] 86-05-PLAN.md -- CDEND-03: ENDCHK successor part 1 (frozen ids A32/B18/C12/EXTRA, CR83-IN-04, CR83G-WR-01..03, CR83G-IN-01), RED first
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 86-06-PLAN.md -- CDEND-03: ENDCHK successor part 2 (latest pass per node, CHECK evidence form) and the round-1 gate
+- [x] 86-06-PLAN.md -- CDEND-03: ENDCHK successor part 2 (latest pass per node, CHECK evidence form) and the round-1 gate
+
+**Wave 7** *(gap closure, R86-V01..V04; blocked on Wave 6 completion)*
+- [x] 86-07-PLAN.md -- CDEND-03: END72 CR-01 (all-six pass 2 alone decides) and WR-04 (watched inputs), 87/87
+
+**Wave 8** *(gap closure, R86-V01..V04; blocked on Wave 7 completion)*
+- [x] 86-08-PLAN.md -- CDEND-01: CHECK86 WR-01..03 (run-ruling headings, repeated ruling id, rename-safe pass-2 paths), 91/91
+
+**Wave 9** *(gap closure, R86-V01..V04; blocked on Wave 8 completion)*
+- [x] 86-09-PLAN.md -- CDEND-01: CHECK86 CR-02 (--check-record re-derives every exemption list at the add commit), 107/107
+
+**Wave 10** *(gap closure, R86-R2-V01..V04; blocked on Wave 9 completion)*
+- [x] 86-10-PLAN.md -- CDEND-03: END72 R2-CR-01, R2-WR-01/02 (highest all-six pass floors the decision), 98/98
+
+**Wave 11** *(gap closure, R86-R2-V01..V04; blocked on Wave 10 completion)*
+- [x] 86-11-PLAN.md -- CDEND-01: CHECK86 R2-CR-02, R2-IN-02 (expected_red scopes bound; shared pass-2 path helper), 115/115
+
+**Wave 12** *(gap closure, R86-R2-V01..V04, R86-R2-G01; blocked on Wave 11 completion)*
+- [x] 86-12-PLAN.md -- CDEND-01: CHECK86 R2-WR-03 (--classify --baseline bound to the v7.1 end-suite record), 120/120
+
+**Wave 13** *(gap closure, R86-R3-V01..V04; blocked on Wave 12 completion)*
+- [x] 86-13-PLAN.md -- CDEND-01/03: R3-WR-01/02, R3-IN-04 pins (END72 106/106, CHECK86 131/131)
+
+**Wave 14** *(gap closure, R86-R4-V01..V04; blocked on Wave 13 completion)*
+- [x] 86-14-PLAN.md -- CDEND-01: CHECK86 R4-WR-01/02, R4-IN-01/02 (default-path pin cases; off-pin derivations refused), 141/141
+
+**Wave 15** *(gap closure, R86-R5-V01..V03; blocked on Wave 14 completion)*
+- [x] 86-15-PLAN.md -- CDEND-01: CHECK86 R5-WR-01/02, R5-IN-01 (pins judged at FROZEN_R and the add commit; default table pinned), 151/151
+
+**Wave 16** *(round 2, D86-11; blocked on Wave 15 completion)*
+- [x] 86-17-PLAN.md -- CDEND-02/03: FIXED-evidence ledger (ENTRIES 94, IDS 41)
+
+**Wave 17** *(round 2, D86-11; blocked on Wave 16 completion)*
+- [x] 86-18-PLAN.md -- CDEND-02: pre-registration committed alone as FROZEN1 732965c3af (whole 10117, R86-P2-12)
+
+**Wave 18** *(round 2, D86-11; blocked on Wave 17 completion)*
+- [x] 86-19-PLAN.md -- CDEND-02: governed six-shard run, pass 1 FINDINGS 0 and D86-05 pass 2 (max 2681.43 s); run rulings R86-E01..E03; blocking, orchestrator inline
+
+**Wave 19** *(round 2, D86-11; blocked on Wave 18 completion)*
+- [x] 86-20-PLAN.md -- CDEND-02: end-suite node record and classification FINDINGS 0, FIXED_PASSED 35/35
+
+**Wave 20** *(round 2, D86-11; blocked on Wave 19 completion)*
+- [x] 86-21-PLAN.md -- CDEND-03: `.planning/v7.2-DISPOSITION.md`, ROWS 62, EXTRA 6, PROBLEMS 0, uncounted section E (R86-P2-01)
 
 ## Progress
 
@@ -4075,7 +4118,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 83. End Suite & Disposition Closure | v7.1 | 11/11 | Complete | 2026-12-11 |
 | 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 6/6 | Complete | 2026-12-12 |
 | 85. Suite Precheck & Code Fixes | v7.2 | 10/10 | Complete | 2026-12-13 |
-| 86. End Suite & Disposition Closure | v7.2 | 0/6 | Planned (round 1) | - |
+| 86. End Suite & Disposition Closure | v7.2 | 20/20 | Complete | 2026-12-15 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

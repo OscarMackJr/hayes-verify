@@ -20,6 +20,7 @@
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
 - ✅ **v7.1 — Post-Demo Cleanup** — Phases 79–83 (shipped 2026-12-12)
 - ✅ **v7.2 — Carried-Debt Cleanup** — Phases 84–86 (shipped 2026-12-16)
+- 🚧 **v8.0 — DEMO-6 Review Console** — Phases 87–91 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -642,6 +643,36 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
 - [x] **Phase 86: End Suite & Disposition Closure** - Successor checkers fix the CHECK83 and ENDCHK findings before
   the freeze. The governed suite runs once with no unregistered red and shard-3 handled under the Re-sharding rule. A
   32-row disposition table maps each item to its fix or its ruling (CDEND-01, CDEND-02, CDEND-03)
+
+### 🚧 v8.0 — DEMO-6 Review Console (Phases 87–91, in progress)
+
+**Milestone Goal:** A non-developer can prepare, run and inspect an assessment in a local browser console, without
+PowerShell or raw JSON, over fixture stores only (Q1, Q3).
+
+- The 11 read-model residue keys get coded refusals first, because the console reads through that model (Q4).
+- The fixture-only boundary and its named tests land before any HTTP code, so every later phase inherits a green Q5
+  gate. Runs start only in a console-built sandbox repository root (OQ-1); approvals are a separate console record
+  (OQ-4).
+- stdlib `http.server`, loopback only, as a new `-m` module; `cli.py` and `pyproject.toml` unedited (Q2).
+- One governed suite at the end, the v7.2 end suite as baseline (Q7). Unattended, stopping at gates (Q8).
+- CLAUDE.md § Scope governs in full and is not amended. R7-IN-01..06 and the 43 section-E ids stay carried (Q4).
+
+Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v8.0-MILESTONE-START-RULINGS.md`
+(Q1-Q9) and `.planning/v8.0-RESEARCH-RULINGS.md` (OQ-1, OQ-4, OQ-9); research at
+`.planning/research/v8.0/RESEARCH.md` (agent-written, not binding).
+
+- [ ] **Phase 87: Read-Model Residue Keys** - The 11 residue keys yield coded `READ_RECORDS_UNREADABLE` refusals,
+  each plant RED first; residue beyond the 11 is listed and carried (RCKEY-01, RCKEY-02)
+- [ ] **Phase 88: Console Core & Fixture-Only Boundary** - Workspace, sandbox root, request/authorization/approval
+  builders, run start and listing, with no HTTP; the Q5 closure and journey tests and the module-count pin bump
+  (RCBND-01..04)
+- [ ] **Phase 89: Server & Preparation Screens** - The stdlib adapter (loopback, Host and token checks, escaping) and
+  New Review, Target/Classification, Review Plan and Authorization, tested without sockets (RCSRV-01..03,
+  RCPREP-01, RCPREP-02)
+- [ ] **Phase 90: Inspection Screens** - Run Status, Results, Control Detail and Export, with coded-refusal views
+  (RCVIEW-01, RCVIEW-02)
+- [ ] **Phase 91: Human Journey Checkpoint & End Suite** - The developer performs the browser-journey checkpoint;
+  then one governed six-shard suite against the v7.2 baseline (RCEND-01, RCEND-02)
 
 ## Phase Details
 
@@ -4023,6 +4054,75 @@ Plans:
 **Wave 20** *(round 2, D86-11; blocked on Wave 19 completion)*
 - [x] 86-21-PLAN.md -- CDEND-03: `.planning/v7.2-DISPOSITION.md`, ROWS 62, EXTRA 6, PROBLEMS 0, uncounted section E (R86-P2-01)
 
+### Phase 87: Read-Model Residue Keys
+**Goal**: Each of the 11 read-model keys carried by v7.2 C6 yields a coded `READ_RECORDS_UNREADABLE` refusal with a
+literal detail when missing, using the AUD71-6 pattern, with no new import in the demo5 closure (Q4).
+**Depends on**: Nothing (first phase of v8.0)
+**Requirements**: RCKEY-01, RCKEY-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Eleven in-memory plants on the `plain` fixture, one per key, each shown RED by `AssertionError` before the fix
+     and green after; the two load-bearing legs in `tests/test_demo5_read_model.py` cover all of them (RCKEY-01).
+  2. The demo5 closure pins in `tests/test_demo5_purity.py` pass unchanged (RCKEY-01).
+  3. The phase record lists every uncoded `KeyError` site beyond the 11 from research § 3 by name, as carried
+     (RCKEY-02).
+
+### Phase 88: Console Core & Fixture-Only Boundary
+**Goal**: A pure console core, with no HTTP, can create a workspace, build a sandbox repository root, prepare a
+request, record a console approval, start a fixture run and list runs, and no code path can reach the network, a
+subprocess, a live acquisition or a spent authorization (Q5, OQ-1, OQ-4, OQ-9).
+**Depends on**: Phase 87
+**Requirements**: RCBND-01, RCBND-02, RCBND-03, RCBND-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `test_console_core_closure_reaches_no_network` and
+     `test_console_journey_opens_no_connection_and_starts_no_process` (or their recorded renames) pass, and each
+     in-memory load-bearing leg goes red when its rule is disarmed (RCBND-01).
+  2. A named test proves the sandbox root is never the real repository, the real repository's v6.7 start refusal
+     still fires, and no consumption record exists under the sandbox after a run (RCBND-02).
+  3. A named test proves the spent v4.1 and v6.7 ids and any ledgered id are refused, and the journey spy shows no
+     `retained_set_directory` and no `consumption=` (RCBND-03).
+  4. The module-count pin names every new module and passes; every new test file is in one shard and
+     `tests/test_suite_shard_partition.py` passes (RCBND-04).
+
+### Phase 89: Server & Preparation Screens
+**Goal**: A stdlib `http.server` adapter, bound to loopback with Host and per-launch token checks and full escaping,
+serves New Review, Target/Classification, Review Plan and Authorization over the Phase 88 core (Q2, Q3, OQ-4).
+**Depends on**: Phase 88
+**Requirements**: RCSRV-01, RCSRV-02, RCSRV-03, RCPREP-01, RCPREP-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `git diff --quiet <v8.0-open>..HEAD -- pyproject.toml src/hayes_verify/cli.py` exits 0, and the v2.1 byte pin
+     passes (RCSRV-01).
+  2. Socketless handler tests prove loopback-only binding, foreign-Host and bad-token rejection, and escaping of a
+     planted `<script>` value (RCSRV-02, RCSRV-03).
+  3. The preparation screens render from the request shape, the 2.0.3 profile and the pinned applicability records,
+     and state that the fixture corpus is evaluated whatever target is typed (RCPREP-01).
+  4. Approval writes a separate console record; a start without one is refused; approve and start are separate
+     requests (RCPREP-02).
+  5. The Phase 88 boundary tests still pass with the adapter in place (RCBND-01).
+
+### Phase 90: Inspection Screens
+**Goal**: Run Status, Results, Control Detail and Export render from the store, the read model, the label and
+citation helpers and the report, with the fixture-run label everywhere and a coded-refusal view instead of any
+traceback (Q3).
+**Depends on**: Phase 89
+**Requirements**: RCVIEW-01, RCVIEW-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Socketless handler tests render each inspection screen over a fixture run, and show the fixture-run label
+     (RCVIEW-01).
+  2. A planted refusal for each read-model and report refusal class renders the coded-refusal view (RCVIEW-01).
+  3. Export returns the `render_report` Markdown with `claim_mismatches == []` and the results JSON, writing no file
+     (RCVIEW-02).
+
+### Phase 91: Human Journey Checkpoint & End Suite
+**Goal**: The developer walks the full browser journey at a blocking `checkpoint:human-verify`; then one governed
+six-shard suite runs at a frozen commit against the v7.2 end-suite baseline (Q7, Q8).
+**Depends on**: Phase 90
+**Requirements**: RCEND-01, RCEND-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The checkpoint record holds the developer's verbatim ruling on the journey, accessibility and usability; no
+     part is agent-authored or auto-approved, and a partial ruling closes only what it names (RCEND-01).
+  2. Pre-registration is committed alone before the suite runs; classification shows no unregistered red against
+     `FINDINGS 0`, FROZEN_R 3186ef00ca (RCEND-02).
+
 ## Progress
 
 **Execution Order:**
@@ -4119,6 +4219,11 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 6/6 | Complete | 2026-12-12 |
 | 85. Suite Precheck & Code Fixes | v7.2 | 10/10 | Complete | 2026-12-13 |
 | 86. End Suite & Disposition Closure | v7.2 | 20/20 | Complete | 2026-12-15 |
+| 87. Read-Model Residue Keys | v8.0 | 0/TBD | Not started | - |
+| 88. Console Core & Fixture-Only Boundary | v8.0 | 0/TBD | Not started | - |
+| 89. Server & Preparation Screens | v8.0 | 0/TBD | Not started | - |
+| 90. Inspection Screens | v8.0 | 0/TBD | Not started | - |
+| 91. Human Journey Checkpoint & End Suite | v8.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

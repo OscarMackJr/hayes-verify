@@ -113,18 +113,18 @@ research; the plan may rename it, and must record the rename.
 
 | Requirement | Phase | Status |
 |---|---|---|
-| RCKEY-01 | TBD | Pending |
-| RCKEY-02 | TBD | Pending |
-| RCBND-01 | TBD | Pending |
-| RCBND-02 | TBD | Pending |
-| RCBND-03 | TBD | Pending |
-| RCBND-04 | TBD | Pending |
-| RCSRV-01 | TBD | Pending |
-| RCSRV-02 | TBD | Pending |
-| RCSRV-03 | TBD | Pending |
-| RCPREP-01 | TBD | Pending |
-| RCPREP-02 | TBD | Pending |
-| RCVIEW-01 | TBD | Pending |
-| RCVIEW-02 | TBD | Pending |
-| RCEND-01 | TBD | Pending |
-| RCEND-02 | TBD | Pending |
+| RCKEY-01 | 87 | Pending |
+| RCKEY-02 | 87 | Pending |
+| RCBND-01 | 88 | Pending |
+| RCBND-02 | 88 | Pending |
+| RCBND-03 | 88 | Pending |
+| RCBND-04 | 88 | Pending |
+| RCSRV-01 | 89 | Pending |
+| RCSRV-02 | 89 | Pending |
+| RCSRV-03 | 89 | Pending |
+| RCPREP-01 | 89 | Pending |
+| RCPREP-02 | 89 | Pending |
+| RCVIEW-01 | 90 | Pending |
+| RCVIEW-02 | 90 | Pending |
+| RCEND-01 | 91 | Pending |
+| RCEND-02 | 91 | Pending |

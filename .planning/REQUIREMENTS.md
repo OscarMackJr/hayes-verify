@@ -1,176 +1,130 @@
-# Requirements: Hayes Verify — Carried-Debt Cleanup
+# Requirements: Hayes Verify — DEMO-6 Review Console
 
-**Defined:** 2026-12-12
-**Milestone:** v7.2 Carried-Debt Cleanup
+**Defined:** 2026-12-16
+**Milestone:** v8.0 DEMO-6 Review Console
 **Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 
-The v7.1 requirements are archived at `.planning/milestones/v7.1-REQUIREMENTS.md`.
+The v7.2 requirements are archived at `.planning/milestones/v7.2-REQUIREMENTS.md`.
 
 ## Where these come from
 
 | Source | What is drawn from it |
 |---|---|
-| v7.2 start rulings Q1, Q3-Q8, `.planning/v7.2-MILESTONE-START-RULINGS.md` (26bbc23764) | **Binding.** Q1: carried-debt cleanup. Q3: all v7.1 carries in scope, the 14 audit-open items out. Q4: record-only debt retired by one ruling record with no cited file edited, plus a forward recurrence check. Q5: one governed suite at the end, with the v7.1 end suite as the baseline and AUD71-5 fixed first. Q6: every item disposed of. Q7: one triage research. Q8: unattended, stopping at gates |
-| `.planning/milestones/v7.1-ROADMAP.md` § Known Gaps at Close (7a31b0fd21) | The inventory Q3 refers to |
-| `.planning/research/v7.2/RESEARCH.md` (be3dfb386a) | Agent-written and not binding. It gives the 32 in-scope items reproduced at HEAD (§ 3-5), the traps (§ 2), the record-note classification (§ 6), the recurrence-check rules (§ 7) and the phase grouping (§ 8). The orchestrator re-checked the CHECK83 `PROBLEMS 1`, the read-model keys, the scratch-only scripts and the AUD71-1 phrase count |
-| `.planning/suite-runtime/SUITE-SHARD-PROCEDURE.md` | § A new test file between measurements, § Re-sharding rule |
-| CLAUDE.md § Scope | **Binding in full.** No run, fetch, network access, push, merge, dispatch, activation or evidence promotion. The v4.1 and v6.7 amendments are spent |
+| v8.0 start rulings Q1-Q9, `.planning/v8.0-MILESTONE-START-RULINGS.md` (310fc6bf5d) | **Binding.** Q1: DEMO-6 Review Console. Q2: stdlib `http.server` bound to localhost, no new dependency, no `pyproject.toml` edit. Q3: all eight screens; Run starts the run service over fixture stores; Authorization records an approval and cannot unlock a live run. Q4: the 11 read-model residue keys first; R7-IN-01..06 and the 43 section-E ids stay carried. Q5: fixture-only, enforced by a named test. Q7: one governed suite at the end, v7.2 end suite as baseline. Q8: unattended, stop at gates |
+| v8.0 research rulings OQ-1, OQ-4, OQ-9, `.planning/v8.0-RESEARCH-RULINGS.md` (a5c9668af4) | **Binding.** OQ-1: the console starts fixture runs in its own sandbox repository root, with a named test; no run-service change. OQ-4: a separate console approval record beside the unchanged authorization, ids that can never match a spent id, approve and start as two clicks. OQ-9: each phase that adds a src module bumps the `tests/test_demo1a_profile_boundaries.py` module-count pin and names the modules in its plan |
+| `.planning/research/v8.0/RESEARCH.md` (0d79232cc4) | Agent-written and not binding. The code map (§ 1-4), the server approach (§ 5), the Q5 test design (§ 6), the 17 governance checks a new module trips (§ 7) and the phase sketch (§ 8). OQ-2, OQ-3, OQ-5..OQ-8, OQ-10 and OQ-11 are unruled; each plan that meets one resolves it as an agent pick or asks |
+| CLAUDE.md § Scope | **Binding in full.** No run against a real target, fetch, network access, push, merge, dispatch, activation or evidence promotion. The v4.1 and v6.7 amendments are spent. § Scope is not amended |
 
-**Done rule (Q6).** v7.2 is done when each of the 32 in-scope items is disposed of: fixed with a named test or check,
-or accepted by a recorded developer ruling. The end suite must also show no unregistered red. An agent may propose
-an acceptance but cannot record one. The 18 Phase 84 review findings carried to Phase 85 (CDFIX-04) are added to
-the in-scope set on 2026-12-12 (D85-03/D85-04): 32 + 18 = 50. The 12 Phase 85 review items carried to Phase 86
-(CR85-IN-03..08, CR85G-IN-01..06) are added on 2026-12-13 (R85-C1): 50 + 12 = 62.
+**Done rule.** v8.0 is done when every requirement below is satisfied in a passed phase VERIFICATION, the developer
+has performed the RCEND-01 human checkpoint, and the end suite shows no unregistered red.
 
-**Ids.** v7.2 ids carry a `CD` prefix (`CDREC`, `CDDISP`, `CDFIX`, `CDEND`). On 2026-12-12,
-`git grep --untracked -nE '(^|[^A-Za-z0-9-])CD[A-Z0-9]*-[0-9]'` printed nothing.
+**Ids.** v8.0 ids carry an `RC` prefix (`RCKEY`, `RCBND`, `RCSRV`, `RCPREP`, `RCVIEW`, `RCEND`). On 2026-12-16,
+`git grep --untracked -nE '(^|[^A-Za-z0-9-])RC[A-Z0-9]*-[0-9]'` printed nothing.
 
 **Enforcement.** Every requirement names the check that enforces it. If the check does not exist yet, the plan that
 introduces the requirement creates it (CLAUDE.md threat-model rule). A name marked *(proposed)* comes from the
 research; the plan may rename it, and must record the rename.
-Phase 84 names as built (84-04): `tests/test_planning_record_frontmatter.py` holds
-`test_new_summaries_carry_a_requirements_completed_list` (R-SUM), `test_closed_new_phases_have_a_compliant_validation`
-(R-VAL), `test_new_verified_and_reviewed_instants_are_real` (R-INST), `test_the_recurrence_floor_is_pinned` (floor),
-and the load-bearing legs `test_r_sum_is_load_bearing`, `test_r_val_is_load_bearing`,
-`test_r_inst_is_load_bearing[a|b|c]` and `test_the_floor_is_load_bearing`, with no rename (84-01-SUMMARY.md); R-INST
-clause (b) is bounded by the commit that last set the line (D84-04), a refinement of the CDREC-01 wording "the commit
-that added the file"; and the record-debt check's judging modes are `--check-draft` and `--check-record <record>
---sitting <sitting record>`, where the CDREC-02 wording says `--check`.
 
-**Item ids** are those of RESEARCH.md § 3-5.
+## v8.0 Requirements
 
-**Frozen v7.1 records.** CHECK83 (`83-PREREG-CHECK.py.txt`), ENDCHK (`.planning/v7.1-END-DISPOSITION-CHECK.py.txt`),
-CHECK80, DEBTCHECK, SITCHECK83 and every v7.1 SUMMARY, VALIDATION, VERIFICATION and REVIEW file stay byte-unchanged.
-No test named in `.planning/v7.1-DISPOSITION.md` is renamed (research § 8.4).
+### Read-model residue (Q4, first)
 
-## v7.2 Requirements
+- [ ] **RCKEY-01**: Each of the 11 residue keys (terminal `reason_code`, `stopped_at`, `cause_code`,
+  `known_limitations`; accounting `accounting_state`, `outcome`, `unresolved_condition`, `reason_code`;
+  package-control `evaluator_output`, `cited_records`; package `fixture_statement`) yields a coded
+  `READ_RECORDS_UNREADABLE` refusal with a literal detail when missing, not an uncoded `KeyError`. Enforced by one
+  in-memory plant per key added to the existing missing-key plant table in `tests/test_demo5_read_model.py`, each
+  shown RED by `AssertionError` before the fix, and by the two existing load-bearing legs extended to cover them.
+  The demo5 closure pins stay unchanged (no new import).
+- [ ] **RCKEY-02**: Uncoded `KeyError` sites beyond the 11 that the research recorded (§ 3) are listed by name in
+  the phase record and carried, not fixed. Enforced by the phase VERIFICATION checking the list against RESEARCH § 3.
 
-### CDREC — Record-only retirement and recurrence check (Phase 84)
+### Fixture-only boundary (Q5, OQ-1)
 
-- [x] **CDREC-01**: a forward recurrence check exists **before the first SUMMARY of any phase >= 84 is committed**
-  (Q4, which supersedes D80-09). New file *(proposed)* `tests/test_planning_record_frontmatter.py`, reading HEAD
-  blobs. Its rules:
-  - **R-SUM:** each SUMMARY has a `requirements-completed: [...]` list, with ids that exist in REQUIREMENTS.md.
-  - **R-VAL:** a phase whose VERIFICATION is passed has a VALIDATION.md that is not draft, with
-    `nyquist_compliant: true` and `wave_0_complete: true`.
-  - **R-INST:** no `verified:`/`reviewed:` instant is a `T00:00:00Z` placeholder or later than the commit that added
-    the file.
-  - **Floor:** history is exempted only by a literal floor `FIRST_CHECKED_PHASE == 84`, with a vacuity leg and an
-    in-memory load-bearing leg for each rule (`test_<rule>_is_load_bearing`).
+- [ ] **RCBND-01**: No console code path reaches the network, a subprocess or a live acquisition. Enforced by
+  `test_console_core_closure_reaches_no_network` *(proposed)*: static import closure through the existing
+  `import_closure` / `network_reach_problems` helpers, a first-party denylist (`riskmvp_fetch`, `demo1b_` prefix,
+  `aa4_` prefix, `fixture_package_launcher`, git readers, `provenance`, `cli`, `run_service_retained`), an exact
+  closure pin, and the adapter's extra tops pinned to `{"http", "urllib"}`; and by
+  `test_console_journey_opens_no_connection_and_starts_no_process` *(proposed)*: the whole journey in-process with
+  recording (not raising) stubs on socket connect, `create_connection`, `getaddrinfo`, `urlopen` and
+  `subprocess.Popen`, every recorder empty. Each has an in-memory `_is_load_bearing` leg.
+- [ ] **RCBND-02**: Runs start only in a console-built sandbox repository root (OQ-1), never in the real repository,
+  and the real repository's v6.7 start refusal still fires. Enforced by `test_console_sandbox_root_is_never_the_repository`
+  *(proposed)*, which also asserts `store.v67_consumption_record_exists(repository_root=<sandbox>)` is False after a run.
+- [ ] **RCBND-03**: The console never passes a `retained_set_directory`, never passes `consumption=` to the read model
+  or report, never calls `publish_v67_consumption_record`, and never uses the v4.1 or v6.7 authorization ids or any
+  ledgered id. Enforced by `test_console_refuses_the_spent_authorization_ids` *(proposed)* and a spy on
+  `run_service_entry.run` in the RCBND-01 journey test.
+- [ ] **RCBND-04**: Every new src module is named in the module-count pin, bumped in the plan that adds it (OQ-9),
+  and every new test file is placed in one shard of `tests/suite_shards.json`. Enforced by the existing
+  `tests/test_demo1a_profile_boundaries.py` count assertion and `tests/test_suite_shard_partition.py`.
 
-  The file is assigned to a shard by § A new test file between measurements, with the D5GOV-01 verify-set four.
-  Enforced by the new file's tests, plus `tests/test_suite_shard_partition.py`.
-- [x] **CDREC-02**: one record, *(proposed)* `.planning/v7.2-RECORD-DEBT-RULINGS.md`, states the measured extent of
-  AUD71-1 (META-71), AUD71-2 (Nyquist 79/80/83), AUD71-3 (instants) and AUD71-4 (the three errata). Each extent is
-  re-measured at HEAD by a committed read-only check, *(proposed)* `v7.2-RECORD-DEBT-CHECK.py.txt`, with a self-test.
-  Each item's acceptance is asked at the CDDISP-01 sitting. No cited file is edited. Enforced by the check's `--check`
-  printing `PROBLEMS 0` and `git diff --quiet 7a31b0fd21 HEAD -- .planning/phases/79-* .planning/phases/8[0-3]-*`
-  restricted to SUMMARY, VALIDATION, VERIFICATION and REVIEW files.
+### Server (Q2)
 
-### CDDISP — Disposition sitting (Phase 84, BLOCKING)
+- [ ] **RCSRV-01**: The console is a new `python -m` module on stdlib `http.server`; `cli.py` and `pyproject.toml` are
+  unedited. Enforced by `git diff --quiet <milestone-open>..HEAD -- pyproject.toml src/hayes_verify/cli.py` exiting 0
+  and by the existing v2.1 byte pin in `tests/test_demo0_execution_path_reconciliation.py`.
+- [ ] **RCSRV-02**: The server binds loopback only and rejects a foreign Host header and a missing or wrong
+  per-launch token. Enforced by `test_console_binds_loopback_only` and `test_console_rejects_a_foreign_host_header`
+  *(proposed)*, driving the handler with no socket (the netblock blocks `bind`).
+- [ ] **RCSRV-03**: Every record value rendered into HTML is escaped. Enforced by
+  `test_console_escapes_every_record_value` *(proposed)* with a planted `<script>` fixture value.
 
-- [x] **CDDISP-01**: the developer rules every proposed acceptance at a blocking sitting. The orchestrator asks the
-  questions through its own `AskUserQuestion`, with no subagent relay. It is never auto-approved. The 15 proposed
-  acceptances are:
-  - AUD71-1..4;
-  - AUD71-7a..g;
-  - V79-W1 and V79-W2;
-  - CR83-IN-03 and CR83G-IN-02.
+### Preparation screens (Q3, OQ-4)
 
-  The record is committed alone, and each selection is verbatim. Enforced by a committed sitting check with a
-  self-test and an answered-form rehearsal, printing `UNRULED 0` and `PROBLEMS 0`. The checkpoint is
-  `checkpoint:human-verify`.
-- [x] **CDDISP-02**: an item the developer declines to accept becomes a FIX routed to Phase 85, or to Phase 86 if it
-  is a checker item. The routing is recorded in the sitting record. Enforced by the sitting check's routing leg.
+- [ ] **RCPREP-01**: New Review, Target/Classification and Review Plan screens render from the existing request
+  shape, the 2.0.3 approved profile and pinned applicability records, and state on screen that the fixture corpus is
+  evaluated regardless of the target typed. Enforced by named socketless handler tests in the plan.
+- [ ] **RCPREP-02**: The Authorization screen writes a separate console approval record (approver, time, review id)
+  beside an unchanged authorization; ids carry a console prefix that cannot match a spent id; approve and start are
+  two separate requests. Enforced by named tests in the plan, including one proving start without an approval
+  record is refused.
 
-### CDFIX — Suite precheck and code fixes (Phase 85)
+### Inspection screens (Q3)
 
-- [x] **CDFIX-01** (AUD71-5): `tests/test_v67_consumption_record.py::test_the_close_marker_and_record_checks_see_files_and_dangling_links`
-  no longer leaves dangling links under the basetemp. Two durable checks are committed under `scripts/`: the
-  dangling-link walk and the shard precheck, now only at `C:/temp/v71-p83/83-dangling.py` and `83-precheck.sh`.
-  Enforced by:
-  - a test that fails if the test leaves a dangling link (RED first);
-  - `tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record` in the verify set
-    (research trap 3);
-  - the committed walk printing `DANGLING 0` after the verify-set run.
-- [x] **CDFIX-02** (AUD71-6, CR83-IN-01): the demo5 read model refuses a terminal missing `manifest_sha256`,
-  `package_sha256` or `terminal_state`, and an accounting or package row missing `control_id`, with a coded refusal
-  instead of an uncoded KeyError. `_parse_consumption` also catches `RecursionError`. Enforced by one named plant per
-  key and for deep nesting, each RED first. `tests/test_demo5_purity.py` stays green. The real-render pin
-  `tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256` is confirmed only by the end suite
-  (D78-10).
-- [x] **CDFIX-03** (CR83-IN-02): `scripts/demo5_real_render.py`'s `main` fails closed with a tested exit code on
-  `resolve()`, listing, `build_inputs` and manifest-parse errors. Enforced by legs in
-  `tests/test_demo5_real_render_driver.py` over fixture stores, each RED first.
-- [x] **CDFIX-04** (added 2026-12-12, D85-03; R84-E1/E2/E3): the 18 Phase 84 review findings carried to Phase 85
-  are fixed: 84-REVIEW.md WR-01..07 and IN-01..05, CR84G-IN-01 (84-REVIEW-GAPS.md), and CR84G2-WR-01..03 and CR84G2-IN-01..02 (84-REVIEW-GAPS-2.md). Enforced by one named in-memory plant per finding, each RED
-  first; checker findings (DEBT72, SIT84) by a `--self-test` plant in that checker, with `--check-record` over the
-  unchanged ruled records still `PROBLEMS 0` (D85-02).
+- [ ] **RCVIEW-01**: Run Status, Results and Control Detail render from the store, `build_results` and the label and
+  citation helpers, show the fixture-run label on every screen, and show a coded-refusal view for every read-model
+  and report refusal instead of a traceback. Enforced by named socketless handler tests in the plan.
+- [ ] **RCVIEW-02**: Export serves the `render_report` Markdown (with `claim_mismatches == []`) and the results JSON
+  as downloads, writing no file. Enforced by a named test in the plan.
 
-### CDEND — End suite and disposition closure (Phase 86)
+### Close (Q7)
 
-- [x] **CDEND-01**: a v7.2 pre-registration checker succeeds CHECK83 *(proposed `86-PREREG-CHECK.py.txt`)*.
-  CHECK83 itself is unchanged. It is built RED first, **before the freeze**, and fixes:
-  - CR83-CR-03 (bind `--run-rulings` and `--prereg` to the record);
-  - CR83-CR-04 (non-empty `ruling_ids`/`fix_commits`);
-  - CR83-WR-01 (`HEAD_ANY_RE` does not match in-traceback separators);
-  - CR83-WR-03 (`--compare79`-equivalent baseline required);
-  - CR83-WR-04 (pass files committed and checked; duplicate shards refused);
-  - CR83-IN-05 (an expected red needs its registered reason);
-  - the pass-2 registration form.
-
-  Enforced by one named self-test plant per finding, plus `--self-test` passing in full.
-- [x] **CDEND-02**: the governed six-shard suite runs once at a frozen commit after Phase 85, in the background, by
-  the orchestrator (Q5). Its pre-registration lists the 11 v7.1 reds (R66-C01..06, R66-C09..12, R71-E1) with their
-  reasons. If shard-3 exceeds 3600 s, the Re-sharding rule applies with `measure-record` and a pass 2 under the
-  CDEND-01 form (research trap 5). Shard-3 then closes as SHARD3-CEILING. Enforced by the successor checker printing
-  `FINDINGS 0` over the committed node record. The three real-render legs must be PASSED, not skipped. Every FIXED
-  item's named test must be PASSED.
-- [x] **CDEND-03**: a v7.2 disposition table, *(proposed)* `.planning/v7.2-DISPOSITION.md`, has one row per in-scope
-  item (32) plus any item added during v7.2 (the 18 CDFIX-04 findings, D85-04; and CR85-IN-03..08 and CR85G-IN-01..06, R85-C1: 62 rows), each FIXED with its test or check, or ACCEPTED with its ruling. A
-  successor of ENDCHK, *(proposed)* `v7.2-END-DISPOSITION-CHECK.py.txt`, checks it, built RED first and fixing:
-  - CR83-IN-04 (repeated ruling headings);
-  - CR83G-WR-01 (an empty selection is refused);
-  - CR83G-WR-02 (the hashed bytes are the bytes executed);
-  - CR83G-WR-03 (a self-test that tells the reads apart);
-  - CR83G-IN-01 (an isolated plant per `closed_evidence` clause).
-
-  Enforced by `--self-test` in full and `--check` printing `ROWS 62` (R85-C1) and `PROBLEMS 0`.
+- [ ] **RCEND-01**: A `checkpoint:human-verify` for the full browser journey, accessibility and basic usability,
+  performed by the developer. Never auto-approved; an agent may prepare the packet but may not rule.
+- [ ] **RCEND-02**: One governed six-shard suite at a frozen commit, against the v7.2 end-suite baseline
+  (`FINDINGS 0`, FROZEN_R 3186ef00ca), with no unregistered red. Enforced by the pre-registration and classification
+  records the plan names.
 
 ## Out of Scope
 
 | Item | Why |
 |---|---|
-| The 14 audit-open items (UAT 14/35, `human_needed` 20/23/39/50/52/53/55, 65 `gaps_found`, three quick-task directories) | Q3 |
-| Editing CHECK83, ENDCHK or any v7.1 record file | Q4 and research § 4.1: superseded, not edited |
-| Backfilling SUMMARY, VALIDATION or VERIFICATION frontmatter of phases <= 83 | Q4 |
-| The synthetic-evidence question for 14 of the 21 v6.7 controls | a DEMO-8 readiness question |
-| DEMO-6 Review Console | Q1 |
-| Any run, fetch, push, merge, dispatch, activation or promotion | CLAUDE.md § Scope |
+| R7-IN-01..06, the 43 section-E ids of `.planning/v7.2-DISPOSITION.md` | Q4: stay carried |
+| Any live run, fetch or target access; amending § Scope | Q5, CLAUDE.md § Scope |
+| A web framework or any new dependency | Q2 |
+| A run-service change for console starts | OQ-1 |
+| An approver field in the authorization schema | OQ-4 |
+| Opening stores the console did not create (e.g. the sealed v6.7 store) | Q3 "fixture stores"; OQ-7 is unruled, so the default is refusal |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |---|---|---|
-| CDREC-01 | Phase 84 | Complete |
-| CDREC-02 | Phase 84 | Complete |
-| CDDISP-01 | Phase 84 | Complete |
-| CDDISP-02 | Phase 84 | Complete |
-| CDFIX-01 | Phase 85 | Complete |
-| CDFIX-02 | Phase 85 | Complete |
-| CDFIX-03 | Phase 85 | Complete |
-| CDFIX-04 | Phase 85 | Complete |
-| CDEND-01 | Phase 86 | Complete |
-| CDEND-02 | Phase 86 | Complete |
-| CDEND-03 | Phase 86 | Complete |
-
-**Item coverage (32).** Proposed FIX (17):
-- Phase 84: D80-09, by CDREC-01.
-- Phase 85: AUD71-5, AUD71-6, CR83-IN-01 and CR83-IN-02.
-- Phase 86: CR83-CR-03/04, WR-01/03/04 and IN-05 (CDEND-01); SHARD3-CEILING (CDEND-02); CR83-IN-04, CR83G-WR-01..03
-  and CR83G-IN-01 (CDEND-03).
-
-That is 1 + 4 + 12 = 17. The 15 proposed ACCEPT items are asked at Phase 84 (CDDISP-01): 17 + 15 = 32.
-Added 2026-12-12 (D85-03/D85-04): the 18 CDFIX-04 findings, Phase 85, FIX. 32 + 18 = 50.
-Added 2026-12-13 (R85-C1): CR85-IN-03..08 and CR85G-IN-01..06, Phase 86 table rows. 50 + 12 = 62.
+| RCKEY-01 | TBD | Pending |
+| RCKEY-02 | TBD | Pending |
+| RCBND-01 | TBD | Pending |
+| RCBND-02 | TBD | Pending |
+| RCBND-03 | TBD | Pending |
+| RCBND-04 | TBD | Pending |
+| RCSRV-01 | TBD | Pending |
+| RCSRV-02 | TBD | Pending |
+| RCSRV-03 | TBD | Pending |
+| RCPREP-01 | TBD | Pending |
+| RCPREP-02 | TBD | Pending |
+| RCVIEW-01 | TBD | Pending |
+| RCVIEW-02 | TBD | Pending |
+| RCEND-01 | TBD | Pending |
+| RCEND-02 | TBD | Pending |

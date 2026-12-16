@@ -11,6 +11,9 @@ unmarked and is refused, never reopened.
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import re
 import secrets
 import threading
@@ -53,6 +56,7 @@ _OVERLAP_DETAIL: Final[str] = "the sandbox or the store overlaps the repository"
 _LINK_DETAIL: Final[str] = "a workspace directory is a link"
 _MISSING_DETAIL: Final[str] = "the store or the reviews directory is missing"
 _NO_GIT_DETAIL: Final[str] = "the sandbox holds no .git directory"
+_NOT_A_RUN_DETAIL: Final[str] = "the directory name is not a run id"
 
 
 class Workspace(NamedTuple):
@@ -223,30 +227,216 @@ def _mint_hex() -> str:
     return secrets.token_hex(4).upper()
 
 
+def _review_directory(workspace: Workspace, review_id: object) -> Path | None:
+    """The review's directory, or None. Only a well-formed review id reaches a path join."""
+    if type(review_id) is not str or re.fullmatch(records.REVIEW_ID_PATTERN, review_id) is None:
+        return None
+    directory = workspace.reviews / review_id
+    if _is_link(directory) or not directory.is_dir():
+        return None
+    return directory
+
+
 def create_review(
     workspace: Workspace, *, target_repository: str, commit_sha: str, corpus: str
 ) -> records.ConsoleResult:
-    """Create one review with a freshly minted authorization id (D88-08, D88-13)."""
-    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton
+    """Create one review with a freshly minted authorization id (D88-08, D88-13).
+
+    One clock read and one entropy draw give both ids, so they share stamp and suffix.
+    """
+    try:
+        if type(corpus) is not str or corpus not in records.CORPUS_NAMES:
+            return _refused(records.CONSOLE_CORPUS_UNKNOWN)
+        moment = _utc_now()
+        suffix = _mint_hex()
+        stamp = records.stamp_text(moment)
+        review_id = records.review_id_for(stamp, suffix)
+        review = records.build_review(
+            review_id=review_id,
+            authorization_id=records.console_authorization_id(stamp, suffix),
+            target_repository=target_repository,
+            commit_sha=commit_sha,
+            corpus=corpus,
+            created_at=records.instant_text(moment),
+        )
+        problem = records.review_problem(review)
+        if problem is not None:
+            return _refused(records.CONSOLE_REVIEW_INVALID, problem)
+        directory = workspace.reviews / review_id
+        directory.mkdir()
+        (directory / REVIEW_FILE_NAME).write_bytes(records.record_bytes(review))
+        return records.ConsoleResult(records.CONSOLE_OK, "", review)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("review", error))
 
 
 def approve_review(workspace: Workspace, review_id: str, *, approver: str) -> records.ConsoleResult:
-    """Record the write-once console approval of a review (D88-10, D88-11, D88-12)."""
-    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton
+    """Record the write-once console approval of a review (D88-10, D88-11, D88-12).
+
+    The approver is stored exactly as given. Agent pick (Q8): approving does not check spent
+    ids; the start does.
+    """
+    try:
+        directory = _review_directory(workspace, review_id)
+        if directory is None:
+            return _refused(records.CONSOLE_REVIEW_UNKNOWN)
+        review = json.loads((directory / REVIEW_FILE_NAME).read_bytes())
+        problem = records.review_problem(review)
+        if problem is not None:
+            return _refused(records.CONSOLE_REVIEW_INVALID, problem)
+        if type(approver) is not str or re.search(r"\S", approver) is None:
+            return _refused(records.CONSOLE_APPROVER_MISSING)
+        path = directory / APPROVAL_FILE_NAME
+        if path.is_symlink() or path.exists():
+            return _refused(records.CONSOLE_APPROVAL_EXISTS)
+        approval = records.build_approval(
+            approver=approver,
+            approved_at=records.instant_text(_utc_now()),
+            review_id=review["review_id"],
+            authorization_id=review["authorization_id"],
+        )
+        problem = records.approval_problem(approval)
+        if problem is not None:
+            return _refused(records.CONSOLE_APPROVAL_INVALID, problem)
+        path.touch(exist_ok=False)
+        path.write_bytes(records.record_bytes(approval))
+        return records.ConsoleResult(records.CONSOLE_OK, "", approval)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("approval", error))
 
 
 def _spent_id_problem(workspace: Workspace, authorization_id: object) -> str | None:
     """The spent-id detail of an authorization id, or None (D88-09)."""
-    return None  # 88-03 skeleton
+    ledger = store.read_consumed_ids(store_root=workspace.store, repository_root=workspace.sandbox)
+    return records.spent_id_problem(
+        authorization_id, v67_id=entry.V67_RUN_AUTHORIZATION_ID, ledger=ledger
+    )
+
+
+def _envelope_of(text: str) -> dict | None:
+    """The one envelope line `main` wrote, or None when the capture is not exactly that."""
+    lines = text.splitlines()
+    if len(lines) != 1:
+        return None
+    envelope = json.loads(lines[0])
+    if type(envelope) is not dict or set(envelope) != set(entry.ENVELOPE_KEYS):
+        return None
+    return envelope
+
+
+def _start_checked(
+    workspace: Workspace, review_id: object, real_root: Path
+) -> records.ConsoleResult:
+    """The start's checks, then the one call of `main`; the caller holds the lock."""
+    directory = _review_directory(workspace, review_id)
+    if directory is None:
+        return _refused(records.CONSOLE_REVIEW_UNKNOWN)
+    review = json.loads((directory / REVIEW_FILE_NAME).read_bytes())
+    problem = records.review_problem(review)
+    if problem is not None:
+        return _refused(records.CONSOLE_REVIEW_INVALID, problem)
+    approval_path = directory / APPROVAL_FILE_NAME
+    if not approval_path.is_file():
+        return _refused(records.CONSOLE_APPROVAL_MISSING)
+    approval = json.loads(approval_path.read_bytes())
+    problem = records.approval_problem(approval)
+    if problem is None and (
+        approval["review_id"] != review["review_id"]
+        or approval["authorization_id"] != review["authorization_id"]
+    ):
+        problem = "the approval is not this review's approval"
+    if problem is not None:
+        return _refused(records.CONSOLE_APPROVAL_INVALID, problem)
+    detail = _sandbox_problem(workspace, real_root)
+    if detail is not None:
+        return _refused(records.CONSOLE_SANDBOX_REFUSED, detail)
+    detail = _spent_id_problem(workspace, review["authorization_id"])
+    if detail is not None:
+        return _refused(records.CONSOLE_AUTHORIZATION_SPENT, detail)
+    commit = read_commit(real_root / ".git")
+    if commit is None:
+        return _refused(records.CONSOLE_COMMIT_UNREADABLE)
+    request_path = directory / REQUEST_FILE_NAME
+    authorization_path = directory / AUTHORIZATION_FILE_NAME
+    request_path.write_bytes(records.record_bytes(records.build_request(review)))
+    authorization_path.write_bytes(
+        records.record_bytes(records.build_authorization(review, approval))
+    )
+    argv = [
+        "--request",
+        str(request_path),
+        "--authorization",
+        str(authorization_path),
+        "--fixture-dir",
+        str(real_root.joinpath("tests", "demo3_run_fixtures", review["corpus"])),
+        "--store-root",
+        str(workspace.store),
+        "--repository-root",
+        str(workspace.sandbox),
+        "--now",
+        records.instant_text(_utc_now()),
+        "--hayes-commit",
+        commit,
+    ]
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        code = entry.main(argv)
+    envelope = _envelope_of(buffer.getvalue())
+    if envelope is None:
+        return _refused(records.CONSOLE_ENVELOPE_MALFORMED)
+    return records.ConsoleResult(
+        records.CONSOLE_RUN_ANSWERED, "", {"exit_code": code, "envelope": envelope}
+    )
 
 
 def start_run(
     workspace: Workspace, review_id: str, *, real_root: Path = _REAL_ROOT
 ) -> records.ConsoleResult:
-    """Start one fixture run of an approved review through the run service (D88-04, D88-06)."""
-    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton
+    """Start one fixture run of an approved review through the run service (D88-04, D88-06).
+
+    A start that finds another in progress is refused CONSOLE_BUSY; nothing is queued. Every
+    pre-check of the run itself stays in service code.
+    """
+    if not _START_LOCK.acquire(blocking=False):
+        return _refused(records.CONSOLE_BUSY)
+    try:
+        return _start_checked(workspace, review_id, real_root)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("start", error))
+    finally:
+        _START_LOCK.release()
 
 
 def list_runs(workspace: Workspace) -> records.ConsoleResult:
-    """List the workspace store's runs, each read through the store (D88-15)."""
-    return records.ConsoleResult("CONSOLE_SKELETON", "", None)  # 88-03 skeleton
+    """List the workspace store's runs, each read through the store (D88-15).
+
+    A directory the store refuses is listed with its refusal, never hidden.
+    """
+    try:
+        runs = workspace.store / store.RUNS_DIRECTORY_NAME
+        if not runs.is_dir():
+            return records.ConsoleResult(records.CONSOLE_OK, "", ())
+        rows = []
+        # By the name's text: a Windows path sorts without case, which would not be by name.
+        for child in sorted(runs.iterdir(), key=lambda path: path.name):
+            try:
+                manifest, events = store.read_run(
+                    run_id=child.name,
+                    store_root=workspace.store,
+                    repository_root=workspace.sandbox,
+                )
+            except store.StoreRefusedError as exc:
+                rows.append({"run_id": child.name, "refusal": exc.code})
+            except ValueError:
+                rows.append({"run_id": child.name, "refusal": _NOT_A_RUN_DETAIL})
+            else:
+                rows.append(
+                    {
+                        "run_id": child.name,
+                        "manifest": json.loads(manifest),
+                        "event_count": len(events),
+                    }
+                )
+        return records.ConsoleResult(records.CONSOLE_OK, "", tuple(rows))
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("listing", error))

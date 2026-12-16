@@ -37,6 +37,7 @@ key-decisions:
   - "the new test file placed in shard-6 (agent pick (Q8), not a ruling)"
   - "datetime.UTC in place of timezone.utc, because ruff UP017 flags timezone.utc (agent pick (Q8), not a ruling)"
 requirements-completed: []
+requirements-contributed: [RCBND-03, RCBND-04]
 duration: 40min
 completed: 2026-12-16
 ---
@@ -260,6 +261,15 @@ E   assert b'' == b'{\n  "a": "...  "b": 1\n}\n'
 3. **Three private helpers in the module beyond the plan's list:** `_require_utc`, `_require_stamp_and_suffix`
    and `_matches`. They keep the stated behaviour in one place; no constant, public name or signature from Task 1
    changed.
+4. **Orchestrator correction after the SUMMARY commit (883905a529): `requirements-contributed: [RCBND-03, RCBND-04]`
+   added.** The plan told the executor to write `requirements-completed: []` and to put no `contribut` in the
+   frontmatter. That cannot pass the ruled forward check: `tests/test_planning_record_frontmatter.py::test_new_summaries_carry_a_requirements_completed_list`
+   (R-SUM, v7.2 Q4 / D84-01 / D85-01) reports every id in the plan's `requirements:` list that neither list carries as
+   `uncovered:`. post2 (`C:/temp/v80-p88/88-01-post2.txt`) was red for RCBND-03 and RCBND-04, and the executor stopped
+   there. The ids are not complete in 88-01; 88-04 completes them. So the frontmatter records them in the one
+   `requirements-contributed` line that R-SUM admits, and the plan's "no `contribut`" grep no longer holds for that
+   line. This is an orchestrator pick, not a ruling. Plans 88-02 and 88-03 carry the same defect, and their dispatch
+   applies the same correction.
 
 ## Known Stubs
 

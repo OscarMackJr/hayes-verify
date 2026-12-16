@@ -200,10 +200,32 @@ def _records_shape_problem(
         return "the terminal record lacks package_sha256"
     if "terminal_state" not in terminal:
         return "the terminal record lacks terminal_state"
+    if "reason_code" not in terminal:
+        return "the terminal record lacks reason_code"
+    if "stopped_at" not in terminal:
+        return "the terminal record lacks stopped_at"
+    if "cause_code" not in terminal:
+        return "the terminal record lacks cause_code"
+    if "known_limitations" not in terminal:
+        return "the terminal record lacks known_limitations"
     if any("control_id" not in row for row in terminal["control_accounting"]):
         return "an accounting row lacks control_id"
+    if any("accounting_state" not in row for row in terminal["control_accounting"]):
+        return "an accounting row lacks accounting_state"
+    if any("outcome" not in row for row in terminal["control_accounting"]):
+        return "an accounting row lacks outcome"
+    if any("unresolved_condition" not in row for row in terminal["control_accounting"]):
+        return "an accounting row lacks unresolved_condition"
+    if any("reason_code" not in row for row in terminal["control_accounting"]):
+        return "an accounting row lacks reason_code"
     if package is not None and any("control_id" not in control for control in package["controls"]):
         return "a package control lacks control_id"
+    if package is not None and any("evaluator_output" not in c for c in package["controls"]):
+        return "a package control lacks evaluator_output"
+    if package is not None and any("cited_records" not in c for c in package["controls"]):
+        return "a package control lacks cited_records"
+    if package is not None and "fixture_statement" not in package:
+        return "the package lacks fixture_statement"
     if not isinstance(events, list) or not all(isinstance(event, dict) for _name, event in events):
         return "an event record is not an object"
     if (

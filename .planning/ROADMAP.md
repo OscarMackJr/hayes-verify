@@ -4065,6 +4065,11 @@ literal detail when missing, using the AUD71-6 pattern, with no new import in th
   2. The demo5 closure pins in `tests/test_demo5_purity.py` pass unchanged (RCKEY-01).
   3. The phase record lists every uncoded `KeyError` site beyond the 11 from research § 3 by name, as carried
      (RCKEY-02).
+**Plans**: 1 plan (planned 2026-12-16; research + validation bf33854a5a; agent picks under Q8; plan-checker round 1 PASS, 0 blockers/1 warning fixed; 12 threat rows audited every-row)
+
+Plans:
+**Wave 1**
+- [ ] 87-01-PLAN.md -- RCKEY-01/02: 11 in-memory plants RED by AssertionError first, then 11 presence checks; residue carried by name in the SUMMARY
 
 ### Phase 88: Console Core & Fixture-Only Boundary
 **Goal**: A pure console core, with no HTTP, can create a workspace, build a sandbox repository root, prepare a
@@ -4219,7 +4224,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 84. Records, Recurrence Check & Disposition Sitting | v7.2 | 6/6 | Complete | 2026-12-12 |
 | 85. Suite Precheck & Code Fixes | v7.2 | 10/10 | Complete | 2026-12-13 |
 | 86. End Suite & Disposition Closure | v7.2 | 20/20 | Complete | 2026-12-15 |
-| 87. Read-Model Residue Keys | v8.0 | 0/TBD | Not started | - |
+| 87. Read-Model Residue Keys | v8.0 | 0/1 | Planned | - |
 | 88. Console Core & Fixture-Only Boundary | v8.0 | 0/TBD | Not started | - |
 | 89. Server & Preparation Screens | v8.0 | 0/TBD | Not started | - |
 | 90. Inspection Screens | v8.0 | 0/TBD | Not started | - |

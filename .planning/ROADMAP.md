@@ -4091,6 +4091,20 @@ subprocess, a live acquisition or a spent authorization (Q5, OQ-1, OQ-4, OQ-9).
      `retained_set_directory` and no `consumption=` (RCBND-03).
   4. The module-count pin names every new module and passes; every new test file is in one shard and
      `tests/test_suite_shard_partition.py` passes (RCBND-04).
+**Plans**: 4 plans (planned 2026-12-16; research 37fdb3d162, validation 2d3709a7bd, patterns bb70d42185; agent picks under Q8; D88-09 v4.1-id route is an agent pick with disclosure (no v4.1 RSA id exists); plan-checker round 1 PASS, 0 blockers, 3 warnings + 1 info fixed by anchored revision; 75 threat rows T-88-01..75 audited every-row)
+
+Plans:
+**Wave 1**
+- [ ] 88-01-PLAN.md -- RCBND-03/04: pure demo6_console_records (codes, review/approval hand checks, spent-id predicate, C7), closed schemas/console_approval.schema.json, 33 tests; pin 67->68
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 88-02-PLAN.md -- RCBND-02/04: demo6_console part 1: workspace refusals + marker, foreign store, sandbox of exactly the six files main reads, plain-file commit reader, 16 tests; pin 68->69
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 88-03-PLAN.md -- RCBND-02/03/04: create_review, write-once approve, start_run (main under the single-flight lock), list_runs, C7 on every stage; sandbox-never-the-repo test + leg, 15 tests
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 88-04-PLAN.md -- RCBND-01/03/04: closure, denylist, journey recorders, spent ids, run spy, module set; 14 tests, 19 in-memory RED legs; RCBND-01 narrowings disclosed in the SUMMARY
 
 ### Phase 89: Server & Preparation Screens
 **Goal**: A stdlib `http.server` adapter, bound to loopback with Host and per-launch token checks and full escaping,

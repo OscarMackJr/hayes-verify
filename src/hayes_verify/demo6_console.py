@@ -318,7 +318,10 @@ def _envelope_of(text: str) -> dict | None:
     lines = text.splitlines()
     if len(lines) != 1:
         return None
-    envelope = json.loads(lines[0])
+    try:
+        envelope = json.loads(lines[0])
+    except ValueError:
+        return None
     if type(envelope) is not dict or set(envelope) != set(entry.ENVELOPE_KEYS):
         return None
     return envelope

@@ -72,11 +72,40 @@ def _is_link(path: Path) -> bool:
     return path.is_symlink() or path.is_junction()
 
 
+def _resolved(path: Path) -> Path:
+    """The path as the file system sees it: 8.3 names expanded, junctions and symlinks followed,
+    for the deepest existing part (CR88-WR-01).
+
+    Agent pick (R88-C2 not ruled), not a ruling: `Path.resolve(strict=False)` rather than
+    resolving the nearest existing ancestor by hand; on Python 3.12 non-strict resolve already
+    resolves the existing prefix and keeps a missing tail.
+    """
+    return path.resolve(strict=False)
+
+
+def _resolved_overlap(path: str | Path, real_root: Path) -> bool:
+    """True when `path` and `real_root`, both resolved, are at or under one another.
+
+    CR88-WR-01, R88-C2: added to the lexical check, never replacing it. Agent pick (R88-C2 not
+    ruled), not a ruling: a path that cannot be resolved is treated as overlapping, so it is
+    refused (fail closed).
+    """
+    try:
+        candidate = _resolved(Path(path))
+        root = _resolved(real_root)
+    except (OSError, ValueError, RuntimeError):
+        return True
+    return entry.paths_overlap(str(candidate), str(root))
+
+
 def _workspace_path_problem(path: object, real_root: Path) -> str | None:
     """The refusal code of a workspace path, or None (D88-01).
 
+    The overlap with the real repository is checked on the text and on the resolved path
+    (CR88-WR-01, R88-C2), so an 8.3 short name or an ancestor junction is refused.
+
     Agent pick (Q8): links are checked on the workspace path and its created children only, not
-    on every ancestor.
+    on every ancestor; the resolved check is what sees an ancestor junction.
     """
     if type(path) is not str or path.strip() == "":
         return records.CONSOLE_WORKSPACE_PATH_EMPTY
@@ -85,6 +114,8 @@ def _workspace_path_problem(path: object, real_root: Path) -> str | None:
     if _is_link(Path(path)):
         return records.CONSOLE_WORKSPACE_PATH_LINK
     if entry.paths_overlap(path, str(real_root)):
+        return records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+    if _resolved_overlap(path, real_root):
         return records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
     if not Path(path).parent.is_dir():
         return records.CONSOLE_WORKSPACE_PARENT_MISSING
@@ -104,9 +135,17 @@ def build_sandbox(sandbox: Path, real_root: Path) -> None:
 
 
 def _sandbox_problem(workspace: Workspace, real_root: Path) -> str | None:
-    """A fixed detail when the workspace's sandbox or store is unfit to run against, or None."""
+    """A fixed detail when the workspace's sandbox or store is unfit to run against, or None.
+
+    CR88-WR-01, R88-C2: the root, the sandbox and the store are also checked resolved. Agent pick
+    (R88-C2 not ruled), not a ruling: a root resolving into the repository is reported under the
+    same fixed overlap detail.
+    """
     for directory in (workspace.sandbox, workspace.store):
         if entry.paths_overlap(str(directory), str(real_root)):
+            return _OVERLAP_DETAIL
+    for directory in (workspace.root, workspace.sandbox, workspace.store):
+        if _resolved_overlap(directory, real_root):
             return _OVERLAP_DETAIL
     for directory in workspace:
         if _is_link(directory):

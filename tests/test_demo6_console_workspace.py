@@ -341,7 +341,7 @@ def test_the_sandbox_guard_sees_an_alias_of_the_repository(case: str) -> None:
 def test_an_unresolvable_workspace_path_fails_closed(monkeypatch) -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         path = Path(tmp_dir) / "ws"
-        monkeypatch.setattr(console, "_resolved", _raise_os_error, raising=False)
+        monkeypatch.setattr(console, "_resolved", _raise_os_error)
         assert (
             console._workspace_path_problem(str(path), console._REAL_ROOT)
             == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
@@ -369,7 +369,7 @@ def test_the_resolved_overlap_check_is_load_bearing(monkeypatch, capsys) -> None
             assert console._sandbox_problem(aliased, console._REAL_ROOT) == console._OVERLAP_DETAIL
 
             # Disarmed in memory only; never reach the workspace opener while disarmed.
-            monkeypatch.setattr(console, "_resolved_overlap", _never_overlaps, raising=False)
+            monkeypatch.setattr(console, "_resolved_overlap", _never_overlaps)
             disarmed = console._workspace_path_problem(str(path), console._REAL_ROOT)
             with pytest.raises(AssertionError):
                 assert disarmed == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
@@ -419,7 +419,7 @@ def test_the_identity_overlap_check_is_load_bearing(monkeypatch, capsys) -> None
         assert console._sandbox_problem(aliased, console._REAL_ROOT) == console._OVERLAP_DETAIL
 
         # Disarmed in memory only; the workspace opener is never called in this test.
-        monkeypatch.setattr(console, "_identity_overlap", _never_overlaps, raising=False)
+        monkeypatch.setattr(console, "_identity_overlap", _never_overlaps)
         disarmed = console._workspace_path_problem(str(path), console._REAL_ROOT)
         with pytest.raises(AssertionError):
             assert disarmed == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
@@ -456,7 +456,7 @@ def test_the_identity_overlap_check_is_load_bearing(monkeypatch, capsys) -> None
 def test_an_unidentifiable_workspace_path_fails_closed(monkeypatch) -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         path = Path(tmp_dir) / "ws"
-        monkeypatch.setattr(console, "_identity", _raise_os_error, raising=False)
+        monkeypatch.setattr(console, "_identity", _raise_os_error)
         assert (
             console._workspace_path_problem(str(path), console._REAL_ROOT)
             == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY

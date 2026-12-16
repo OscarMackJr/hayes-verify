@@ -9,6 +9,9 @@
 * CR88-WR-01 (R88-C2): an 8.3 short name or an ancestor junction naming the real repository is
   refused by the path guard and by the sandbox guard; every alias test checks the pure guard
   before it could write.
+* GC-01 (R88-C5, R88-C6): a UNC administrative-share alias of the real repository, or of its
+  parent, is refused by file identity. Every alias is proved a true alias with `os.path.samefile`
+  before use. No UNC alias is passed to the workspace opener.
 
 Every workspace, junction and stand-in repository root sits under `tempfile.TemporaryDirectory()`,
 outside the repository: pytest's own temporary base lives inside it, and D88-01 refuses that.
@@ -204,6 +207,8 @@ ALIAS_REFUSAL_IDS: Final[tuple[str, ...]] = (
     "short_name_of_repository",
     "short_name_parent_missing",
     "junction_at_ancestor",
+    "unc_admin_share_of_repository",
+    "unc_repository_parent",
 )
 SANDBOX_ALIAS_IDS: Final[tuple[str, ...]] = (
     "short_name_root",
@@ -212,6 +217,12 @@ SANDBOX_ALIAS_IDS: Final[tuple[str, ...]] = (
     "junction_root",
     "junction_sandbox",
     "junction_store",
+    "unc_root",
+    "unc_sandbox",
+    "unc_store",
+)
+UNC_ALIAS_IDS: Final[frozenset[str]] = frozenset(
+    {"unc_admin_share_of_repository", "unc_repository_parent"}
 )
 
 
@@ -226,21 +237,40 @@ def _short_name(path: Path) -> str:
     return ""
 
 
+def _unc_alias_of(path: Path) -> Path:
+    """`path` spelled through the administrative share of its drive: `\\\\localhost\\<drive>$`."""
+    return Path("\\\\localhost\\" + path.drive[0] + "$" + str(path)[len(path.drive):])
+
+
 def _alias_of_repository(kind: str, outside: Path) -> Path:
     """A path naming the real repository root through an alias that the text does not show.
 
     `short_name`: the 8.3 short form of the root. `junction`: a junction under `outside` (system
-    temp) pointing at the root; creating it writes nothing inside the repository.
+    temp) pointing at the root; creating it writes nothing inside the repository. `unc`: the root
+    spelled through the administrative share of its drive (read only; nothing is written through
+    it). Each alias is proved a true alias with `os.path.samefile` before it is returned.
     """
     if kind == "short_name":
         short = _short_name(REPO_ROOT)
         if short == "" or short.casefold() == str(REPO_ROOT).casefold():
             pytest.skip(
+                "lost coverage (T-88-76): "
                 "8.3 short-name generation yields no distinct short form of the repository root"
                 " on this volume, so the short-name alias cannot be built"
             )
-        return Path(short)
-    return _make_junction(REPO_ROOT, outside / "repo-alias", registry=_LINKS)
+        alias = Path(short)
+    elif kind == "unc":
+        if len(REPO_ROOT.drive) != 2 or not _unc_alias_of(REPO_ROOT).is_dir():
+            pytest.skip(
+                "lost coverage (T-88-92, T-88-93, T-88-94): "
+                "the administrative share of the repository's drive is not reachable from this"
+                " account, so the UNC alias cannot be built"
+            )
+        alias = _unc_alias_of(REPO_ROOT)
+    else:
+        alias = _make_junction(REPO_ROOT, outside / "repo-alias", registry=_LINKS)
+    assert os.path.samefile(alias, REPO_ROOT)
+    return alias
 
 
 def _never_overlaps(*arguments: object) -> bool:
@@ -256,20 +286,30 @@ def test_an_alias_of_the_repository_is_refused(case: str) -> None:
     with tempfile.TemporaryDirectory() as tmp_dir:
         try:
             before = sorted(os.listdir(REPO_ROOT))
-            kind = "junction" if case == "junction_at_ancestor" else "short_name"
+            kind = (
+                "junction"
+                if case == "junction_at_ancestor"
+                else ("unc" if case in UNC_ALIAS_IDS else "short_name")
+            )
             alias = _alias_of_repository(kind, Path(tmp_dir))
             if case == "short_name_parent_missing":
                 path = alias / ALIAS_MISSING_PARENT / ALIAS_NAME
+            elif case == "unc_repository_parent":
+                path = alias.parent
+                assert os.path.samefile(path, REPO_ROOT.parent)
             else:
                 path = alias / ALIAS_NAME
             assert not entry.paths_overlap(str(path), str(REPO_ROOT))
+            if case in UNC_ALIAS_IDS:
+                assert not entry.paths_overlap(str(path.resolve()), str(REPO_ROOT))
             assert (
                 console._workspace_path_problem(str(path), console._REAL_ROOT)
                 == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
             )
-            result = console.open_workspace(str(path))
-            assert result.code == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
-            assert result.value is None
+            if case not in UNC_ALIAS_IDS:
+                result = console.open_workspace(str(path))
+                assert result.code == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+                assert result.value is None
             assert not (REPO_ROOT / ALIAS_NAME).exists()
             assert not (REPO_ROOT / ALIAS_MISSING_PARENT).exists()
             assert sorted(os.listdir(REPO_ROOT)) == before
@@ -287,6 +327,9 @@ def test_the_sandbox_guard_sees_an_alias_of_the_repository(case: str) -> None:
             aliased = _workspace_of(alias / ALIAS_NAME)
             workspace = outside_ws._replace(**{member: getattr(aliased, member)})
             assert not entry.paths_overlap(str(getattr(workspace, member)), str(REPO_ROOT))
+            if kind == "unc":
+                resolved_member = str(getattr(workspace, member).resolve())
+                assert not entry.paths_overlap(resolved_member, str(REPO_ROOT))
             assert console._sandbox_problem(workspace, console._REAL_ROOT) == (
                 console._OVERLAP_DETAIL
             )
@@ -349,6 +392,83 @@ def test_the_resolved_overlap_check_is_load_bearing(monkeypatch, capsys) -> None
             assert console._sandbox_problem(aliased, console._REAL_ROOT) == console._OVERLAP_DETAIL
         finally:
             _remove_registered_links(_LINKS)
+
+
+# ---------------------------------------------------------------------------------------------
+# GC-01: file identity, both directions (R88-C5, R88-C6)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_identity_overlap_check_is_load_bearing(monkeypatch, capsys) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        alias = _alias_of_repository("unc", Path(tmp_dir))
+        path = alias / ALIAS_NAME
+        parent = alias.parent
+        aliased = _workspace_of(path)
+        assert os.path.samefile(parent, REPO_ROOT.parent)
+        assert not entry.paths_overlap(str(path.resolve()), str(REPO_ROOT))
+        assert not entry.paths_overlap(str(parent.resolve()), str(REPO_ROOT))
+        assert (
+            console._workspace_path_problem(str(path), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+        assert (
+            console._workspace_path_problem(str(parent), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+        assert console._sandbox_problem(aliased, console._REAL_ROOT) == console._OVERLAP_DETAIL
+
+        # Disarmed in memory only; the workspace opener is never called in this test.
+        monkeypatch.setattr(console, "_identity_overlap", _never_overlaps, raising=False)
+        disarmed = console._workspace_path_problem(str(path), console._REAL_ROOT)
+        with pytest.raises(AssertionError):
+            assert disarmed == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        assert disarmed is None
+        with capsys.disabled():
+            print("\nRED identity_overlap_path_guard AssertionError")
+
+        parent_disarmed = console._workspace_path_problem(str(parent), console._REAL_ROOT)
+        with pytest.raises(AssertionError):
+            assert parent_disarmed == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        assert parent_disarmed is None
+        with capsys.disabled():
+            print("\nRED identity_overlap_reverse_guard AssertionError")
+
+        sandbox_disarmed = console._sandbox_problem(aliased, console._REAL_ROOT)
+        with pytest.raises(AssertionError):
+            assert sandbox_disarmed == console._OVERLAP_DETAIL
+        assert sandbox_disarmed == console._MISSING_DETAIL
+        with capsys.disabled():
+            print("\nRED identity_overlap_sandbox_guard AssertionError")
+
+        monkeypatch.undo()
+        assert (
+            console._workspace_path_problem(str(path), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+        assert (
+            console._workspace_path_problem(str(parent), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+        assert console._sandbox_problem(aliased, console._REAL_ROOT) == console._OVERLAP_DETAIL
+
+
+def test_an_unidentifiable_workspace_path_fails_closed(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        path = Path(tmp_dir) / "ws"
+        monkeypatch.setattr(console, "_identity", _raise_os_error, raising=False)
+        assert (
+            console._workspace_path_problem(str(path), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+        assert console._sandbox_problem(_workspace_of(path), console._REAL_ROOT) == (
+            console._OVERLAP_DETAIL
+        )
+        result = console.open_workspace(str(path))
+        assert result.code == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        assert not path.exists()
+        monkeypatch.undo()
+        assert console._workspace_path_problem(str(path), console._REAL_ROOT) is None
 
 
 # ---------------------------------------------------------------------------------------------

@@ -42,3 +42,21 @@ disclosed it rather than stopping. Does the developer accept that handling after
 - The content of the gap plan beyond the option text above. The planner's choices are agent picks under v8.0 Q8.
 - The 13 Info items (CR89-IN-01..13) are carried. The option text names this, but no separate disposition was asked.
 - The phase is not closed. ROADMAP, REQUIREMENTS and STATE stay unticked until the gap plan is executed and re-verified.
+
+## R89-C3 — CR89G-WR-01/02 after the gap re-review
+
+**Question (summarised):** The gap re-review (5b3e993383) confirms CR89-WR-01..06 closed and found 0 Critical, 2 new
+Warnings: CR89G-WR-01, where the T-89-81 accept rationale is wrong because a local service can POST with no Origin
+header and is accepted, or can plant a lockout cookie (reproduced); and CR89G-WR-02, where two cookie-parser mutants
+survive. It was the second review round on the same surface. The developer was asked how Phase 89 should proceed.
+
+**Selection (verbatim):** "Carry both to Phase 90, close (Recommended)".
+
+**The option as presented:**
+
+> Stop the gap loop here, since there are no Criticals. Name CR89G-WR-01/02 and the 5 Info items as must-consider
+> items in the Phase 90 context. Phase 90 adds more routes to this same server, so requiring Origin or Sec-Fetch-Site on
+> every POST and correcting T-89-81 fit there. Then re-verify and close Phase 89 by hand.
+
+**Effect:** the gap loop for Phase 89 ends. CR89G-WR-01/02 and CR89G-IN-01..05 are carried to Phase 90 as
+must-consider items. T-89-81's rationale is disclosed as inaccurate until Phase 90 corrects it.

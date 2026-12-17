@@ -14,7 +14,8 @@
 Agent picks (Q8), not rulings: the full denylist (the `aa4_` prefix and the retained-set module)
 applies to direct imports only; the whole closure admits `aa4_run_record_sink` and the retained-set
 module, which the run service itself brings in, and the test asserts both are present so the
-narrowing is visible. The adapter's extra tops belong to Phase 89 and are not pinned here.
+narrowing is visible. The adapter's extra tops are pinned to exactly {html, http, urllib}
+(R89-P1, departing from R88-C1's two-top wording).
 
 The analysers are imported, never copied. Planted source files sit under `tmp_path`; every
 workspace sits under `tempfile.TemporaryDirectory()`, outside the repository. Every recorder is
@@ -54,11 +55,13 @@ from hayes_verify import run_service_store as store
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 SRC: Final[Path] = REPO_ROOT / "src" / "hayes_verify"
 FIRST_PARTY: Final[str] = "hayes_verify"
-EXPECTED_MODULES: Final[tuple[str, ...]] = (
+CORE_MODULES: Final[tuple[str, ...]] = (
     "demo6_console",
     "demo6_console_records",
     "demo6_console_pages",
 )
+ADAPTER_MODULES: Final[tuple[str, ...]] = ("demo6_console_server",)
+EXPECTED_MODULES: Final[tuple[str, ...]] = CORE_MODULES + ADAPTER_MODULES
 
 APPROVER: Final[str] = "Ada Lovelace"
 CREATED_AT: Final[str] = "2026-12-16T10:15:00Z"
@@ -172,7 +175,51 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
         ),
         "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),
     },
+    "demo6_console_server": {
+        "tops": frozenset(
+            {
+                "__future__",
+                "collections",
+                "contextlib",
+                "datetime",
+                "errno",
+                "hashlib",
+                "hayes_verify",
+                "html",
+                "http",
+                "io",
+                "json",
+                "jsonschema",
+                "os",
+                "pathlib",
+                "re",
+                "referencing",
+                "secrets",
+                "sys",
+                "tempfile",
+                "threading",
+                "typing",
+                "urllib",
+            }
+        ),
+        "first_party": _RUN_SERVICE_FIRST_PARTY
+        | frozenset(
+            {
+                "hayes_verify.demo5_labels",
+                "hayes_verify.demo6_console",
+                "hayes_verify.demo6_console_pages",
+                "hayes_verify.demo6_console_records",
+                "hayes_verify.demo6_console_server",
+            }
+        ),
+        "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),
+    },
 }
+
+# Developer ruling R89-P1: the adapter's extra closure tops (its tops minus demo6_console's) are
+# exactly html, http and urllib. This departs from R88-C1/D89-03's two-top wording
+# {"http", "urllib"}; R88-C1 and D89-03 are otherwise unchanged.
+ADAPTER_EXTRA_TOPS: Final[frozenset[str]] = frozenset({"html", "http", "urllib"})
 
 # RCBND-01's denylist, as short module names. Built from fragments where a sweep would read the
 # whole name; never a demo1b module's full name.
@@ -431,6 +478,15 @@ def _flag_values(argv: list[str]) -> dict[str, str]:
     return dict(zip(argv[0::2], argv[1::2], strict=True))
 
 
+def adapter_extra_tops_problems(stem: str, tops: frozenset[str]) -> list[str]:
+    """One problem per top added to or missing from ADAPTER_EXTRA_TOPS in the adapter's tops
+    minus the core's pinned tops (R89-P1)."""
+    extra = tops - CLOSURE_PINS["demo6_console"]["tops"]
+    return [f"{stem}: extra top added {top}" for top in sorted(extra - ADAPTER_EXTRA_TOPS)] + [
+        f"{stem}: extra top missing {top}" for top in sorted(ADAPTER_EXTRA_TOPS - extra)
+    ]
+
+
 def _red(capsys, label: str) -> None:
     """Print the leg's RED line on a line of its own, never after pytest's progress dots."""
     with capsys.disabled():
@@ -443,9 +499,9 @@ def _red(capsys, label: str) -> None:
 
 
 def test_console_core_closure_reaches_no_network() -> None:
-    sources = [(SRC / f"{stem}.py", f"{FIRST_PARTY}.{stem}") for stem in EXPECTED_MODULES]
+    sources = [(SRC / f"{stem}.py", f"{FIRST_PARTY}.{stem}") for stem in CORE_MODULES]
     assert network_reach_problems(sources) == []
-    for stem in EXPECTED_MODULES:
+    for stem in CORE_MODULES:
         direct = direct_first_party(stem)
         assert direct, stem
         assert denylist_problems(direct, exact=DIRECT_DENIED_EXACT, allow=frozenset()) == [], stem
@@ -459,6 +515,36 @@ def test_console_core_closure_reaches_no_network() -> None:
     )
     # Disclosure 2 made visible: both narrowed names are really in the core's closure.
     assert {"aa4_run_record_sink", "run_service_" + "retained"} <= core_closure
+
+
+def test_console_adapter_closure_is_confined() -> None:
+    for stem in ADAPTER_MODULES:
+        direct = direct_first_party(stem)
+        assert direct, stem
+        assert denylist_problems(direct, exact=DIRECT_DENIED_EXACT, allow=frozenset()) == [], stem
+        closure = _short(first_party_closure(SRC / f"{stem}.py", f"{FIRST_PARTY}.{stem}"))
+        assert (
+            denylist_problems(closure, exact=CLOSURE_DENIED_EXACT, allow=CLOSURE_ALLOWLIST) == []
+        ), stem
+        tops = measured_closure(stem)["tops"]
+        assert adapter_extra_tops_problems(stem, tops) == [], stem
+        assert tops & FORBIDDEN_TOPS == {"http", "urllib"}, stem
+
+
+def test_console_adapter_extra_tops_pin_is_load_bearing(capsys) -> None:
+    stem = "demo6_console_server"
+    tops = measured_closure(stem)["tops"]
+    assert adapter_extra_tops_problems(stem, tops) == []
+    plants = (
+        ("adapter_tops_added", tops | {"sock" + "et"}),
+        ("adapter_tops_missing", tops - {"html"}),
+        ("adapter_tops_hmac", tops | {"hm" + "ac"}),
+    )
+    for label, planted in plants:
+        problems = adapter_extra_tops_problems(stem, frozenset(planted))
+        with pytest.raises(AssertionError):
+            assert problems == []
+        _red(capsys, label)
 
 
 def test_console_core_closure_matches_its_pin() -> None:

@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "measured": true,
-  "unsharded_collected": 10266,
+  "unsharded_collected": 10284,
   "shards": [
     {
       "name": "shard-1",
@@ -348,6 +348,7 @@
         "tests/test_demo6_console_core.py",
         "tests/test_demo6_console_pages.py",
         "tests/test_demo6_console_records.py",
+        "tests/test_demo6_console_server.py",
         "tests/test_demo6_console_workspace.py",
         "tests/test_dependency_supply_chain_family.py",
         "tests/test_ems_v2_decision_view.py",
@@ -374,7 +375,7 @@
         "tests/test_v61_closing_packet.py",
         "tests/test_v66_gate_records.py"
       ],
-      "collected": 1862,
+      "collected": 1880,
       "seconds": 1747.43
     }
   ]

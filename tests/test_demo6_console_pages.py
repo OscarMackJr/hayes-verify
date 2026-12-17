@@ -52,6 +52,8 @@ SHAPE_MATCH_TEXT: Final[str] = (
     "The repository address and the commit both match the shape a run request requires."
 )
 KIND_MISMATCH_TEXT: Final[str] = "The pinned package records are not of the fixture package kind."
+NO_KIND_TEXT: Final[str] = "The pinned package records carry no recognised package kind."
+OTHER_KIND_TEXT: Final[str] = "The pinned package records are of another kind:"
 
 REVIEW: Final[dict] = records.build_review(
     review_id=REVIEW_ID,
@@ -375,10 +377,17 @@ def test_the_target_screen_shows_the_shape_check_and_the_package_kind() -> None:
     assert pages.escape(demo5_labels.RUN_LABEL_FIXTURE) in page
     assert pages.escape(pages.FIXTURE_CORPUS_NOTICE) in page
     assert plan_link in page
-    other = pages.render_target(REVIEW, None)
-    assert pages.escape(KIND_MISMATCH_TEXT) in other
-    assert demo3_fixture_run.PACKAGE_KIND not in other
-    assert plan_link in other
+    unknown = pages.render_target(REVIEW, None)
+    assert pages.escape(NO_KIND_TEXT) in unknown
+    assert plan_link in unknown
+    assert pages.escape(KIND_MISMATCH_TEXT) not in unknown
+    assert demo3_fixture_run.PACKAGE_KIND not in unknown
+    other_kind = demo3_fixture_run.TEST_ONLY_ARTIFACT_KIND
+    other = pages.render_target(REVIEW, other_kind)
+    assert pages.escape(OTHER_KIND_TEXT) in other
+    assert "<code>" + other_kind + "</code>" in other
+    assert pages.escape(KIND_MISMATCH_TEXT) not in other
+    assert "of the fixture package kind:" not in other
 
 
 def test_the_field_shape_check_uses_the_request_patterns() -> None:

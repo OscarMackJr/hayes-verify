@@ -58,6 +58,7 @@ from hayes_verify import run_service_request as request_contract
 PORT: Final[int] = 8080
 HOST: Final[str] = "127.0.0.1:8080"
 TOKEN: Final[str] = "T" * 43
+COOKIE_PAIR_NAME: Final[str] = "hv_console_token_8080"
 PLANT: Final[str] = "<script>alert(1)</script>\"'&"
 CLIENT: Final[tuple[str, int]] = ("127.0.0.1", 50000)
 SERVER_SOURCE: Final[Path] = Path(server.__file__)
@@ -874,13 +875,18 @@ def test_a_form_with_unknown_duplicate_or_non_ascii_fields_is_refused() -> None:
         cases = (
             ("/reviews", form(**REVIEW_FORM) + b"&corpus=clean"),
             ("/reviews", form(**without_corpus)),
-            ("/reviews", form(**without_corpus) + b"&corpus=%C3%A9"),
+            ("/reviews", form(**without_corpus) + b"&corpus=%FF"),
             (_review_path(review_id, "start"), form(x="1")),
         )
         for path, raw in cases:
             status, _headers, body = post(handler, path, body=raw)
             assert status == 400, raw
             assert pages.CONSOLE_FORM_INVALID in body.decode("utf-8"), raw
+        status, _headers, body = post(
+            handler, "/reviews", body=form(**without_corpus) + b"&corpus=%C3%A9"
+        )
+        assert status == 422
+        assert pages.escape(pages.CORPUS_FIELD_ERROR) in body.decode("utf-8")
         assert sorted(child.name for child in ws.reviews.iterdir()) == before
 
 
@@ -931,3 +937,211 @@ def test_a_blank_approver_shows_a_field_error_beside_the_field() -> None:
         read = console.read_review(ws, review_id)
         assert read.code == records.CONSOLE_OK
         assert read.value[1] is None
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 89 plan 06: CR89-WR-01..05 (agent picks (Q8), not rulings)
+# ---------------------------------------------------------------------------------------------
+
+
+def _with_cookie(method: str, target: str, *cookie_values: str, host: str = HOST) -> bytes:
+    """A request carrying exactly the given Cookie header values and no helper cookie."""
+    return request_bytes(
+        method, target, host=host, token=None, headers=tuple(("Cookie", v) for v in cookie_values)
+    )
+
+
+def _corrupt_pinned_copy(ws: console.Workspace) -> None:
+    copy = ws.sandbox.joinpath(*entry.PINNED_APPLICABILITY_RELATIVE_PATH.split("/"))
+    copy.write_bytes(b"not json")
+
+
+def test_the_cookie_name_carries_the_bound_port() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+        status, headers, _body = parse_response(
+            drive(handler, request_bytes("GET", "/?token=" + TOKEN, token=None))
+        )
+        assert status == 303
+        assert header_values(headers, "Set-Cookie") == [
+            COOKIE_PAIR_NAME + "=" + TOKEN + "; HttpOnly; SameSite=Strict; Path=/"
+        ]
+        assert _status(handler, _with_cookie("GET", "/", COOKIE_PAIR_NAME + "=" + TOKEN)) == 200
+        status, _headers, body = parse_response(
+            drive(handler, _with_cookie("GET", "/", "hv_console_token=" + TOKEN))
+        )
+        assert status == 403
+        assert pages.CONSOLE_TOKEN_REFUSED in body.decode("utf-8")
+
+
+def test_two_consoles_on_different_ports_keep_separate_cookies() -> None:
+    token_b = "U" * 43
+    host_b = "127.0.0.1:8081"
+    with tempfile.TemporaryDirectory() as base_a, tempfile.TemporaryDirectory() as base_b:
+        handler_a, _ws_a, _state_a = bound(base_a)
+        opened = console.open_workspace(str(Path(base_b) / "ws"))
+        assert opened.code == records.CONSOLE_OK
+        state_b = server.ConsoleState(opened.value, token_b)
+        state_b.port = 8081
+        handler_b = server.make_handler(state_b)
+        status, headers_a, _body = parse_response(
+            drive(handler_a, request_bytes("GET", "/?token=" + TOKEN, token=None))
+        )
+        assert status == 303
+        status, headers_b, _body = parse_response(
+            drive(handler_b, request_bytes("GET", "/?token=" + token_b, host=host_b, token=None))
+        )
+        assert status == 303
+        names = [
+            header_values(headers, "Set-Cookie")[0].partition("=")[0]
+            for headers in (headers_a, headers_b)
+        ]
+        assert names == ["hv_console_token_8080", "hv_console_token_8081"]
+        pair_a = "hv_console_token_8080=" + TOKEN
+        pair_b = "hv_console_token_8081=" + token_b
+        both = pair_a + "; " + pair_b
+        assert _status(handler_a, _with_cookie("GET", "/", both)) == 200
+        assert _status(handler_b, _with_cookie("GET", "/", both, host=host_b)) == 200
+        assert _status(handler_a, _with_cookie("GET", "/", pair_b)) == 403
+        assert _status(handler_b, _with_cookie("GET", "/", pair_a, host=host_b)) == 403
+
+
+def test_a_foreign_cookie_does_not_hide_the_console_cookie() -> None:
+    pair = COOKIE_PAIR_NAME + "=" + TOKEN
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+        for value in (
+            'other={"a": 1}; ' + pair,
+            "other=a b; " + pair,
+            "path=/; " + pair,
+            "theme=dark;" + pair,
+        ):
+            assert _status(handler, _with_cookie("GET", "/", value)) == 200, value
+
+
+def test_exactly_one_exact_name_cookie_pair_counts() -> None:
+    pair = COOKIE_PAIR_NAME + "=" + TOKEN
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+        refused = (
+            (pair + "; " + pair,),
+            (COOKIE_PAIR_NAME + "=",),
+            (COOKIE_PAIR_NAME,),
+            ("hv_console_token_80800=" + TOKEN,),
+            ("x" + pair,),
+            (pair, pair),
+        )
+        for values in refused:
+            status, _headers, body = parse_response(
+                drive(handler, _with_cookie("GET", "/", *values))
+            )
+            assert status == 403, values
+            assert pages.CONSOLE_TOKEN_REFUSED in body.decode("utf-8"), values
+        assert _status(handler, _with_cookie("GET", "/", pair)) == 200
+
+
+def test_a_non_ascii_approver_round_trips_and_invalid_utf8_is_refused() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        status, headers, _body = post(
+            handler, _review_path(review_id, "approve"), body=b"approver=Jos%C3%A9"
+        )
+        assert status == 303
+        assert location(headers) == _review_path(review_id, "authorize")
+        read = console.read_review(ws, review_id)
+        assert read.code == records.CONSOLE_OK
+        assert read.value[1]["approver"] == "José"
+        status, _headers, body = get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        assert pages.escape("José").encode("utf-8") in body
+        second = _core_review(ws)
+        status, _headers, body = post(
+            handler, _review_path(second, "approve"), body=b"approver=%FF"
+        )
+        assert status == 400
+        assert pages.CONSOLE_FORM_INVALID in body.decode("utf-8")
+        read = console.read_review(ws, second)
+        assert read.code == records.CONSOLE_OK
+        assert read.value[1] is None
+
+
+def test_an_unreadable_package_kind_is_refused_and_claims_no_kind() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        status, _headers, body = get(handler, _review_path(review_id))
+        assert status == 200
+        assert pages.PACKAGE_KIND in body.decode("utf-8")
+        _corrupt_pinned_copy(ws)
+        status, _headers, body = get(handler, _review_path(review_id))
+        assert status == 500
+        text = body.decode("utf-8")
+        assert records.CONSOLE_STAGE_ERROR in text
+        for needle in (
+            "fixture package kind",
+            "another kind",
+            "no recognised package kind",
+            "JSONDecodeError",
+            "not json",
+        ):
+            assert needle not in text, needle
+
+
+CASE_KEYS: Final[tuple[tuple[str, str], ...]] = (
+    ("GET", "new_review"),
+    ("GET", "stylesheet"),
+    ("POST", "reviews"),
+    ("GET", "target"),
+    ("GET", "plan"),
+    ("GET", "authorize"),
+    ("POST", "approve"),
+    ("POST", "start"),
+    ("GET", "result"),
+)
+
+
+def test_every_route_response_carries_the_security_headers(monkeypatch) -> None:
+    assert set(CASE_KEYS) == set(server.ROUTES)
+    monkeypatch.setattr(entry, "main", _StubMain())
+    driven: list[tuple[str, str]] = []
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+
+        def check(key: tuple[str, str], raw: bytes, expected: int) -> list[tuple[str, str]]:
+            assert key in CASE_KEYS, key
+            status, headers, _body = parse_response(drive(handler, raw))
+            assert status == expected, (key, expected)
+            for name, value in server.SECURITY_HEADERS:
+                assert header_values(headers, name) == [value], (key, name)
+            driven.append(key)
+            return headers
+
+        def path(key: tuple[str, str], review_id: str | None = None) -> str:
+            return server.route_path(key[1], review_id)
+
+        new_review, stylesheet, reviews, target, plan, authorize, approve, start, result = CASE_KEYS
+        check(new_review, request_bytes("GET", path(new_review)), 200)
+        check(stylesheet, request_bytes("GET", path(stylesheet)), 200)
+        headers = check(
+            reviews, request_bytes("POST", path(reviews), body=form(**REVIEW_FORM)), 303
+        )
+        review_id = location(headers).rsplit("/", 1)[1]
+        bad = dict(REVIEW_FORM, target_repository=TARGET + ".git")
+        check(reviews, request_bytes("POST", path(reviews), body=form(**bad)), 422)
+        extra = dict(REVIEW_FORM, extra="1")
+        check(reviews, request_bytes("POST", path(reviews), body=form(**extra)), 400)
+        check(target, request_bytes("GET", path(target, review_id)), 200)
+        check(plan, request_bytes("GET", path(plan, review_id)), 200)
+        check(authorize, request_bytes("GET", path(authorize, review_id)), 200)
+        check(start, request_bytes("POST", path(start, review_id)), 409)
+        blank = form(approver="")
+        check(approve, request_bytes("POST", path(approve, review_id), body=blank), 422)
+        named = form(approver=APPROVER)
+        check(approve, request_bytes("POST", path(approve, review_id), body=named), 303)
+        check(start, request_bytes("POST", path(start, review_id)), 303)
+        check(result, request_bytes("GET", path(result, review_id)), 200)
+        check(target, request_bytes("GET", path(target, UNKNOWN_REVIEW_ID)), 404)
+        _corrupt_pinned_copy(ws)
+        check(target, request_bytes("GET", path(target, review_id)), 500)
+    assert set(driven) == set(CASE_KEYS)

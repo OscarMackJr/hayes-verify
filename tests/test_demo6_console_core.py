@@ -848,3 +848,44 @@ def test_pinned_package_kind_reads_the_sandbox_copy():
         altered = console.pinned_package_kind(ws)
         assert altered.code == records.CONSOLE_OK
         assert altered.value is None
+
+
+def test_the_type_leg_refuses_a_non_workspace_and_a_subclass(monkeypatch, capsys):
+    """CR89-WR-06 (D89-01): the type leg of the workspace guard is load-bearing."""
+    with tempfile.TemporaryDirectory() as base:
+        ws = _named_workspace(base, "a")
+        subclass = type("W", (console.Workspace,), {})(*ws)
+        for bad in (None, tuple(ws), subclass):
+            for refused in (_create(bad), console.list_runs(bad)):
+                assert refused.code == records.CONSOLE_WORKSPACE_MARKER_INVALID, bad
+                assert refused.detail == console._NOT_A_WORKSPACE_DETAIL, bad
+
+        monkeypatch.setattr(console, "_workspace_type_problem", lambda workspace: False)
+        with pytest.raises(AssertionError):
+            assert _create(subclass).code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        with capsys.disabled():
+            print("RED type_leg AssertionError")
+        monkeypatch.undo()
+
+        again = _create(subclass)
+        assert again.code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        assert again.detail == console._NOT_A_WORKSPACE_DETAIL
+
+
+def test_pinned_package_kind_refuses_a_foreign_store_workspace(monkeypatch, capsys):
+    """CR89-WR-06: the guard call in `pinned_package_kind` is load-bearing."""
+    with tempfile.TemporaryDirectory() as base:
+        a, hand = _foreign_store(base)
+        assert console.pinned_package_kind(hand).code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        assert console.pinned_package_kind(a).code == records.CONSOLE_OK
+
+        monkeypatch.setattr(console, "_workspace_problem", _no_workspace_problem)
+        with pytest.raises(AssertionError):
+            assert console.pinned_package_kind(hand).code == (
+                records.CONSOLE_WORKSPACE_MARKER_INVALID
+            )
+        with capsys.disabled():
+            print("RED kind_guard AssertionError")
+        monkeypatch.undo()
+
+        assert console.pinned_package_kind(hand).code == records.CONSOLE_WORKSPACE_MARKER_INVALID

@@ -57,6 +57,9 @@ _LINK_DETAIL: Final[str] = "a workspace directory is a link"
 _MISSING_DETAIL: Final[str] = "the store or the reviews directory is missing"
 _NO_GIT_DETAIL: Final[str] = "the sandbox holds no .git directory"
 _NOT_A_RUN_DETAIL: Final[str] = "the directory name is not a run id"
+_NOT_A_WORKSPACE_DETAIL: Final[str] = "not a console workspace"
+_LAYOUT_DETAIL: Final[str] = "the workspace layout is not the one derived from its root"
+_MARKER_DETAIL: Final[str] = "the workspace marker is missing or altered"
 
 
 class Workspace(NamedTuple):
@@ -202,6 +205,73 @@ def _sandbox_problem(workspace: Workspace, real_root: Path) -> str | None:
 
 def _refused(code: str, detail: str = "") -> records.ConsoleResult:
     return records.ConsoleResult(code, detail, None)
+
+
+def _workspace_type_problem(workspace: object) -> bool:
+    """True unless `workspace` is a `Workspace` whose root is a `Path`."""
+    return not (type(workspace) is Workspace and isinstance(workspace.root, Path))
+
+
+def _layout_problem(workspace: Workspace) -> bool:
+    """True when the workspace's paths are not the ones derived from its root."""
+    root = workspace.root
+    derived = Workspace(
+        root,
+        root / STORE_DIRECTORY_NAME,
+        root / SANDBOX_DIRECTORY_NAME,
+        root / REVIEWS_DIRECTORY_NAME,
+    )
+    return workspace != derived
+
+
+def _marker_problem(workspace: Workspace) -> bool:
+    """True when the workspace marker is a link, is not a file or does not hold the marker bytes."""
+    marker = workspace.root / records.WORKSPACE_MARKER_NAME
+    return (
+        _is_link(marker) or not marker.is_file() or marker.read_bytes() != records.MARKER_BYTES
+    )
+
+
+def _workspace_problem(workspace: object, real_root: Path) -> tuple[str, str] | None:
+    """The refusal (code, fixed detail) of a workspace handed to a core entry, or None.
+
+    CR88-WR-04, D89-01: every core entry re-checks the workspace it is given, in order: its type,
+    its layout derived from its root, its marker bytes, then `_sandbox_problem`. A stale or
+    hand-built `Workspace` is refused before any write or any call of `main`.
+    """
+    if _workspace_type_problem(workspace):
+        return (records.CONSOLE_WORKSPACE_MARKER_INVALID, _NOT_A_WORKSPACE_DETAIL)
+    if _layout_problem(workspace):
+        return (records.CONSOLE_WORKSPACE_MARKER_INVALID, _LAYOUT_DETAIL)
+    if _marker_problem(workspace):
+        return (records.CONSOLE_WORKSPACE_MARKER_INVALID, _MARKER_DETAIL)
+    detail = _sandbox_problem(workspace, real_root)
+    if detail is not None:
+        return (records.CONSOLE_SANDBOX_REFUSED, detail)
+    return None
+
+
+def _open_exclusive(path: Path) -> io.BufferedWriter:
+    """A new file at `path`, created exclusively: an existing file is never opened."""
+    return io.BufferedWriter(io.FileIO(path, "x"))
+
+
+def _write_once(path: Path, data: bytes) -> None:
+    """Create `path` and write `data` through one exclusive handle (CR88-WR-03).
+
+    The create stays outside the `try`: a `FileExistsError` is another writer's file and is never
+    unlinked. A write that fails removes the partial file, so a second attempt can succeed.
+    """
+    handle = _open_exclusive(path)
+    try:
+        handle.write(data)
+        handle.flush()
+        handle.close()
+    except Exception:  # CR88-WR-03: any failure removes the partial file, then re-raises
+        with contextlib.suppress(Exception):
+            handle.close()
+        path.unlink(missing_ok=True)
+        raise
 
 
 def open_workspace(path: str, *, real_root: Path = _REAL_ROOT) -> records.ConsoleResult:
@@ -525,3 +595,25 @@ def list_runs(workspace: Workspace) -> records.ConsoleResult:
         return records.ConsoleResult(records.CONSOLE_OK, "", tuple(rows))
     except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("listing", error))
+
+
+def read_review(
+    workspace: Workspace, review_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """The review and its approval (or None), read under the workspace guard.
+
+    Agent pick (Q8), not a ruling: this read lives in the core so the adapter never reads
+    `reviews/` itself and so never bypasses the guard (CR88-WR-04).
+    """
+    return _refused(records.CONSOLE_STAGE_ERROR, "89-01 skeleton")  # 89-01 skeleton
+
+
+def pinned_package_kind(
+    workspace: Workspace, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """The document kind of the sandbox copy of the pinned applicability records.
+
+    Agent pick (Q8), not a ruling: the sandbox byte copy is read, the copy `main` itself reads
+    (D88-03), under the workspace guard; an altered copy answers None.
+    """
+    return _refused(records.CONSOLE_STAGE_ERROR, "89-01 skeleton")  # 89-01 skeleton

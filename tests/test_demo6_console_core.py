@@ -22,6 +22,7 @@ Reproduction (never a bare interpreter name, T-1-28):
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tempfile
@@ -32,6 +33,7 @@ from typing import Final
 import pytest
 from test_run_service_authorization import TARGET, TARGET_COMMIT
 
+from hayes_verify import demo3_fixture_run
 from hayes_verify import demo6_console as console
 from hayes_verify import demo6_console_records as records
 from hayes_verify import run_service_entry as entry
@@ -121,6 +123,120 @@ def _sealed(result: records.ConsoleResult) -> bool:
         result.code == records.CONSOLE_RUN_ANSWERED
         and result.value["exit_code"] == 0
         and result.value["envelope"]["terminal_state"] == lifecycle.SEALED
+    )
+
+
+_LINKS: list[Path] = []
+
+
+def _make_junction(target: Path, link: Path) -> Path:
+    """A junction `link -> target`, registered for `_remove_links` (the workspace file's form)."""
+    import _winapi
+
+    try:
+        _winapi.CreateJunction(str(target), str(link))
+    except OSError as exc:
+        pytest.fail(f"could not create a junction {link} -> {target}: {exc!r}")
+    _LINKS.append(link)
+    return link
+
+
+def _remove_links() -> None:
+    """Remove every registered junction that still exists with `os.rmdir`, never its target."""
+    try:
+        for link in _LINKS:
+            if os.path.lexists(link):
+                os.rmdir(link)
+    finally:
+        _LINKS.clear()
+
+
+def _tree(root: Path) -> list[tuple[str, bytes]]:
+    """Every file under `root`: its relative path and bytes, sorted."""
+    found = []
+    for directory, _directories, files in os.walk(root):
+        for name in files:
+            path = Path(directory) / name
+            found.append((path.relative_to(root).as_posix(), path.read_bytes()))
+    return sorted(found)
+
+
+class _FailingHandle:
+    """Wraps a real handle: `write` raises, `flush` and `close` delegate."""
+
+    def __init__(self, real) -> None:
+        self._real = real
+
+    def write(self, _data):
+        raise OSError(LEAK)
+
+    def flush(self):
+        return self._real.flush()
+
+    def close(self):
+        return self._real.close()
+
+
+class _FailFirstOpen:
+    """A stand-in for `_open_exclusive`: the first handle it returns fails its write."""
+
+    def __init__(self, real) -> None:
+        self._real = real
+        self.calls = 0
+
+    def __call__(self, path):
+        self.calls += 1
+        handle = self._real(path)
+        if self.calls == 1:
+            return _FailingHandle(handle)
+        return handle
+
+
+def _fail_first_open(real) -> _FailFirstOpen:
+    return _FailFirstOpen(real)
+
+
+class _TwoLineMain:
+    """A recording stand-in for `entry.main` that writes two lines and returns 7."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv):
+        self.calls.append(list(argv))
+        sys.stdout.write("one\n")
+        sys.stdout.write("two\n")
+        return 7
+
+
+def _named_workspace(base: str, name: str) -> console.Workspace:
+    result = console.open_workspace(str(Path(base) / name))
+    assert result.code == records.CONSOLE_OK
+    return result.value
+
+
+def _foreign_store(base: str) -> tuple[console.Workspace, console.Workspace]:
+    """Workspace A, and a hand-built workspace with A's root and B's store."""
+    a = _named_workspace(base, "a")
+    b = _named_workspace(base, "b")
+    return a, console.Workspace(a.root, b.store, a.sandbox, a.reviews)
+
+
+def _no_layout_problem(*_arguments) -> bool:
+    return False
+
+
+def _no_leg_problem(*_arguments) -> bool:
+    return False
+
+
+def _no_workspace_problem(*_arguments):
+    return None
+
+
+def _create(ws: console.Workspace) -> records.ConsoleResult:
+    return console.create_review(
+        ws, target_repository=TARGET, commit_sha=TARGET_COMMIT, corpus="clean"
     )
 
 
@@ -474,6 +590,8 @@ def test_console_sandbox_root_is_never_the_repository(monkeypatch):
 
 
 def test_console_sandbox_guard_is_load_bearing(monkeypatch, capsys):
+    """CR88-WR-04: the layout leg now refuses this hand-built workspace first, so it is held off
+    in memory and the sandbox leg stays the one under test."""
     with tempfile.TemporaryDirectory() as base:
         ws = _workspace(base)
         review = _approved(ws)
@@ -482,6 +600,7 @@ def test_console_sandbox_guard_is_load_bearing(monkeypatch, capsys):
         stub = _StubMain()
         monkeypatch.setattr(entry, "main", stub)
 
+        monkeypatch.setattr(console, "_layout_problem", _no_layout_problem)
         armed = console.start_run(overlapping, review_id)
         assert armed.code == records.CONSOLE_SANDBOX_REFUSED
         assert stub.calls == []
@@ -499,6 +618,7 @@ def test_console_sandbox_guard_is_load_bearing(monkeypatch, capsys):
 
         fresh = _StubMain()
         monkeypatch.setattr(entry, "main", fresh)
+        monkeypatch.setattr(console, "_layout_problem", _no_layout_problem)
         again = console.start_run(overlapping, review_id)
         assert again.code == records.CONSOLE_SANDBOX_REFUSED
         assert fresh.calls == []
@@ -520,3 +640,204 @@ def test_a_second_start_of_a_review_is_refused_as_spent(monkeypatch):
         assert second.code == records.CONSOLE_AUTHORIZATION_SPENT
         assert second.detail == records.LEDGERED_DETAIL
         assert stub.calls == []
+
+
+# ---------------------------------------------------------------------------------------------
+# D89-01: CR88-WR-02, a malformed capture still reports the exit code
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_malformed_capture_still_reports_the_exit_code(monkeypatch):
+    two_lines = _TwoLineMain()
+    monkeypatch.setattr(entry, "main", two_lines)
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        review = _approved(ws)
+        result = console.start_run(ws, review["review_id"])
+        assert result.code == records.CONSOLE_ENVELOPE_MALFORMED
+        assert result.detail == ""
+        assert result.value == {"exit_code": 7, "envelope": None}
+        assert len(two_lines.calls) == 1
+
+
+# ---------------------------------------------------------------------------------------------
+# D89-01: CR88-WR-03, the approval and the marker are written once
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_failed_approval_write_leaves_no_file_and_a_second_approve_succeeds(monkeypatch):
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        created = _create(ws)
+        assert created.code == records.CONSOLE_OK
+        review_id = created.value["review_id"]
+        approval_path = ws.reviews / review_id / console.APPROVAL_FILE_NAME
+        failing = _fail_first_open(console._open_exclusive)
+        monkeypatch.setattr(console, "_open_exclusive", failing)
+        first = console.approve_review(ws, review_id, approver=APPROVER)
+        assert first.code == records.CONSOLE_STAGE_ERROR
+        assert first.detail == "error approval: OSError"
+        assert failing.calls == 1
+        assert not approval_path.exists()
+        second = console.approve_review(ws, review_id, approver=APPROVER)
+        assert second.code == records.CONSOLE_OK
+        assert approval_path.read_bytes() == records.record_bytes(second.value)
+
+
+def test_a_failed_marker_write_leaves_no_marker(monkeypatch):
+    with tempfile.TemporaryDirectory() as base:
+        path = str(Path(base) / "ws")
+        failing = _fail_first_open(console._open_exclusive)
+        monkeypatch.setattr(console, "_open_exclusive", failing)
+        result = console.open_workspace(path)
+        assert result.code == records.CONSOLE_STAGE_ERROR
+        assert result.detail == "error workspace: OSError"
+        assert not (Path(path) / records.WORKSPACE_MARKER_NAME).exists()
+        assert failing.calls == 1
+        monkeypatch.undo()
+        assert console.open_workspace(path).code == records.CONSOLE_WORKSPACE_FOREIGN
+
+
+# ---------------------------------------------------------------------------------------------
+# D89-01: CR88-WR-04, the workspace guard on every core entry
+# ---------------------------------------------------------------------------------------------
+
+
+def test_reviews_junction_swap_is_refused_by_create_and_approve():
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        created = _create(ws)
+        assert created.code == records.CONSOLE_OK
+        review_id = created.value["review_id"]
+        review_path = ws.reviews / review_id / console.REVIEW_FILE_NAME
+        kept = review_path.read_bytes()
+        outside = Path(base) / "outside"
+        (outside / review_id).mkdir(parents=True)
+        (outside / review_id / console.REVIEW_FILE_NAME).write_bytes(kept)
+        review_path.unlink()
+        os.rmdir(ws.reviews / review_id)
+        os.rmdir(ws.reviews)
+        try:
+            _make_junction(outside, ws.reviews)
+            before = _tree(outside)
+            refused = _create(ws)
+            assert refused.code == records.CONSOLE_SANDBOX_REFUSED
+            assert refused.detail == console._LINK_DETAIL
+            approved = console.approve_review(ws, review_id, approver=APPROVER)
+            assert approved.code == records.CONSOLE_SANDBOX_REFUSED
+            assert approved.detail == console._LINK_DETAIL
+            after = _tree(outside)
+            assert after == before
+            assert all(Path(name).name != console.APPROVAL_FILE_NAME for name, _ in after)
+        finally:
+            _remove_links()
+
+
+def test_a_foreign_store_workspace_is_refused_by_start_run_and_list_runs(monkeypatch):
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        a, hand = _foreign_store(base)
+        review_id = _approved(a)["review_id"]
+        started = console.start_run(hand, review_id)
+        assert started.code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        assert started.detail == console._LAYOUT_DETAIL
+        assert stub.calls == []
+        assert console.list_runs(hand).code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        assert console.read_review(hand, review_id).code == (
+            records.CONSOLE_WORKSPACE_MARKER_INVALID
+        )
+
+
+def test_workspace_guard_is_load_bearing(monkeypatch, capsys):
+    with tempfile.TemporaryDirectory() as base:
+        a, hand = _foreign_store(base)
+        review_id = _approved(a)["review_id"]
+        stub = _StubMain()
+        monkeypatch.setattr(entry, "main", stub)
+
+        armed = console.start_run(hand, review_id)
+        assert armed.code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        assert stub.calls == []
+
+        monkeypatch.setattr(console, "_workspace_problem", _no_workspace_problem)
+        with pytest.raises(AssertionError):
+            assert console.start_run(hand, review_id).code == (
+                records.CONSOLE_WORKSPACE_MARKER_INVALID
+            )
+        with capsys.disabled():
+            print("RED workspace_guard AssertionError")
+        monkeypatch.undo()
+
+        fresh = _StubMain()
+        monkeypatch.setattr(entry, "main", fresh)
+        again = console.start_run(hand, review_id)
+        assert again.code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        assert fresh.calls == []
+
+
+def test_the_workspace_guard_legs_are_load_bearing(monkeypatch, capsys):
+    with tempfile.TemporaryDirectory() as base:
+        _a, hand = _foreign_store(base)
+        armed = _create(hand)
+        assert armed.code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        monkeypatch.setattr(console, "_layout_problem", _no_leg_problem)
+        with pytest.raises(AssertionError):
+            assert _create(hand).code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        with capsys.disabled():
+            print("RED workspace_guard_layout AssertionError")
+        monkeypatch.undo()
+
+        c = _named_workspace(base, "c")
+        (c.root / records.WORKSPACE_MARKER_NAME).write_bytes(b"{}")
+        marked = _create(c)
+        assert marked.code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        assert marked.detail == console._MARKER_DETAIL
+        assert _review_files(c) == []
+        monkeypatch.setattr(console, "_marker_problem", _no_leg_problem)
+        with pytest.raises(AssertionError):
+            assert _create(c).code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+        with capsys.disabled():
+            print("RED workspace_guard_marker AssertionError")
+        monkeypatch.undo()
+        assert _create(c).code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+
+
+# ---------------------------------------------------------------------------------------------
+# Agent picks (Q8): the guarded read paths
+# ---------------------------------------------------------------------------------------------
+
+
+def test_read_review_returns_the_review_and_its_approval():
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        created = _create(ws)
+        assert created.code == records.CONSOLE_OK
+        review = created.value
+        review_id = review["review_id"]
+        first = console.read_review(ws, review_id)
+        assert first.code == records.CONSOLE_OK
+        assert first.value == (review, None)
+        approved = console.approve_review(ws, review_id, approver=APPROVER)
+        assert approved.code == records.CONSOLE_OK
+        second = console.read_review(ws, review_id)
+        assert second.code == records.CONSOLE_OK
+        assert second.value == (review, approved.value)
+        absent = console.read_review(ws, "REVIEW-20261216T101500-0A1B2C3E")
+        assert absent.code == records.CONSOLE_REVIEW_UNKNOWN
+        assert console.read_review(ws, "../x").code == records.CONSOLE_REVIEW_UNKNOWN
+        (ws.reviews / review_id / console.APPROVAL_FILE_NAME).write_bytes(b"{}")
+        assert console.read_review(ws, review_id).code == records.CONSOLE_APPROVAL_INVALID
+
+
+def test_pinned_package_kind_reads_the_sandbox_copy():
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        kind = console.pinned_package_kind(ws)
+        assert kind.code == records.CONSOLE_OK
+        assert kind.value == demo3_fixture_run.PACKAGE_KIND
+        copy = ws.sandbox.joinpath(*entry.PINNED_APPLICABILITY_RELATIVE_PATH.split("/"))
+        copy.write_bytes(b"{}")
+        altered = console.pinned_package_kind(ws)
+        assert altered.code == records.CONSOLE_OK
+        assert altered.value is None

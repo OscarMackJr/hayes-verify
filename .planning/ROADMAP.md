@@ -663,7 +663,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v8
 
 - [x] **Phase 87: Read-Model Residue Keys** - The 11 residue keys yield coded `READ_RECORDS_UNREADABLE` refusals,
   each plant RED first; residue beyond the 11 is listed and carried (RCKEY-01, RCKEY-02)
-- [ ] **Phase 88: Console Core & Fixture-Only Boundary** - Workspace, sandbox root, request/authorization/approval
+- [x] **Phase 88: Console Core & Fixture-Only Boundary** - Workspace, sandbox root, request/authorization/approval
   builders, run start and listing, with no HTTP; the Q5 closure and journey tests and the module-count pin bump
   (RCBND-01..04)
 - [ ] **Phase 89: Server & Preparation Screens** - The stdlib adapter (loopback, Host and token checks, escaping) and
@@ -4095,19 +4095,23 @@ subprocess, a live acquisition or a spent authorization (Q5, OQ-1, OQ-4, OQ-9).
 
 Plans:
 **Wave 1**
-- [ ] 88-01-PLAN.md -- RCBND-03/04: pure demo6_console_records (codes, review/approval hand checks, spent-id predicate, C7), closed schemas/console_approval.schema.json, 33 tests; pin 67->68
+- [x] 88-01-PLAN.md -- RCBND-03/04: pure demo6_console_records (codes, review/approval hand checks, spent-id predicate, C7), closed schemas/console_approval.schema.json, 33 tests; pin 67->68
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 88-02-PLAN.md -- RCBND-02/04: demo6_console part 1: workspace refusals + marker, foreign store, sandbox of exactly the six files main reads, plain-file commit reader, 16 tests; pin 68->69
+- [x] 88-02-PLAN.md -- RCBND-02/04: demo6_console part 1: workspace refusals + marker, foreign store, sandbox of exactly the six files main reads, plain-file commit reader, 16 tests; pin 68->69
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 88-03-PLAN.md -- RCBND-02/03/04: create_review, write-once approve, start_run (main under the single-flight lock), list_runs, C7 on every stage; sandbox-never-the-repo test + leg, 15 tests
+- [x] 88-03-PLAN.md -- RCBND-02/03/04: create_review, write-once approve, start_run (main under the single-flight lock), list_runs, C7 on every stage; sandbox-never-the-repo test + leg, 15 tests
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 88-04-PLAN.md -- RCBND-01/03/04: closure, denylist, journey recorders, spent ids, run spy, module set; 14 tests, 19 in-memory RED legs; RCBND-01 narrowings disclosed in the SUMMARY
+- [x] 88-04-PLAN.md -- RCBND-01/03/04: closure, denylist, journey recorders, spent ids, run spy, module set; 14 tests, 19 in-memory RED legs; RCBND-01 narrowings disclosed in the SUMMARY
 
 **Gap closure** *(R88-C2, CR88-WR-01; planned 2026-12-16, plan-checker round 2 PASS, threat rows T-88-76..91 audited every-row)*
-- [ ] 88-05-PLAN.md -- RCBND-02/04: workspace path guard compares resolved paths (8.3 short name, ancestor junction refused; subst expected, not proven); 11 tests, shard-6 1791->1802
+- [x] 88-05-PLAN.md -- RCBND-02/04: workspace path guard compares resolved paths (8.3 short name, ancestor junction refused; subst expected, not proven); 11 tests, shard-6 1791->1802
+
+**Gap closure 2** *(R88-C5 GC-01, R88-C6 GW-01/GI-01..03; planned 2026-12-16 3172b07f95, plan-checker round 2 PASS, threat rows T-88-92..111 audited every-row)*
+- [x] 88-06-PLAN.md -- RCBND-02/04: file-identity overlap (st_dev/st_ino over existing ancestors, both directions, fail closed) refuses the UNC admin-share alias; 7 tests, shard-6 1802->1809
+Closed by hand 2026-12-17: 6 plans executed (88-01..04; gap plans 88-05 for CR88-WR-01 and 88-06 for GC-01). 88-VERIFICATION.md human_needed (914d8ac84a), re-verified passed 4/4, 58/58 truths (56799a45fe); rulings R88-C1..C8. Carried to Phase 89: RCBND-01 http/urllib tops pin (R88-C1), CR88-WR-02..04 and IN-01..04 (R88-C4), G2W-01/02 (R88-C7), G2I-01..03 (R88-C8).
 
 ### Phase 89: Server & Preparation Screens
 **Goal**: A stdlib `http.server` adapter, bound to loopback with Host and per-launch token checks and full escaping,
@@ -4246,7 +4250,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 85. Suite Precheck & Code Fixes | v7.2 | 10/10 | Complete | 2026-12-13 |
 | 86. End Suite & Disposition Closure | v7.2 | 20/20 | Complete | 2026-12-15 |
 | 87. Read-Model Residue Keys | v8.0 | 2/2 | Complete | 2026-12-16 |
-| 88. Console Core & Fixture-Only Boundary | v8.0 | 0/TBD | Not started | - |
+| 88. Console Core & Fixture-Only Boundary | v8.0 | 6/6 | Complete | 2026-12-17 |
 | 89. Server & Preparation Screens | v8.0 | 0/TBD | Not started | - |
 | 90. Inspection Screens | v8.0 | 0/TBD | Not started | - |
 | 91. Human Journey Checkpoint & End Suite | v8.0 | 0/TBD | Not started | - |

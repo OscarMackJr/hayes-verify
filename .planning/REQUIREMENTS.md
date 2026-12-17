@@ -42,7 +42,7 @@ research; the plan may rename it, and must record the rename.
 
 ### Fixture-only boundary (Q5, OQ-1)
 
-- [ ] **RCBND-01**: No console code path reaches the network, a subprocess or a live acquisition. Enforced by
+- [x] **RCBND-01**: No console code path reaches the network, a subprocess or a live acquisition. Enforced by
   `test_console_core_closure_reaches_no_network` *(proposed)*: static import closure through the existing
   `import_closure` / `network_reach_problems` helpers, a first-party denylist (`riskmvp_fetch`, `demo1b_` prefix,
   `aa4_` prefix, `fixture_package_launcher`, git readers, `provenance`, `cli`, `run_service_retained`), an exact
@@ -50,14 +50,14 @@ research; the plan may rename it, and must record the rename.
   `test_console_journey_opens_no_connection_and_starts_no_process` *(proposed)*: the whole journey in-process with
   recording (not raising) stubs on socket connect, `create_connection`, `getaddrinfo`, `urlopen` and
   `subprocess.Popen`, every recorder empty. Each has an in-memory `_is_load_bearing` leg.
-- [ ] **RCBND-02**: Runs start only in a console-built sandbox repository root (OQ-1), never in the real repository,
+- [x] **RCBND-02**: Runs start only in a console-built sandbox repository root (OQ-1), never in the real repository,
   and the real repository's v6.7 start refusal still fires. Enforced by `test_console_sandbox_root_is_never_the_repository`
   *(proposed)*, which also asserts `store.v67_consumption_record_exists(repository_root=<sandbox>)` is False after a run.
-- [ ] **RCBND-03**: The console never passes a `retained_set_directory`, never passes `consumption=` to the read model
+- [x] **RCBND-03**: The console never passes a `retained_set_directory`, never passes `consumption=` to the read model
   or report, never calls `publish_v67_consumption_record`, and never uses the v4.1 or v6.7 authorization ids or any
   ledgered id. Enforced by `test_console_refuses_the_spent_authorization_ids` *(proposed)* and a spy on
   `run_service_entry.run` in the RCBND-01 journey test.
-- [ ] **RCBND-04**: Every new src module is named in the module-count pin, bumped in the plan that adds it (OQ-9),
+- [x] **RCBND-04**: Every new src module is named in the module-count pin, bumped in the plan that adds it (OQ-9),
   and every new test file is placed in one shard of `tests/suite_shards.json`. Enforced by the existing
   `tests/test_demo1a_profile_boundaries.py` count assertion and `tests/test_suite_shard_partition.py`.
 
@@ -115,10 +115,10 @@ research; the plan may rename it, and must record the rename.
 |---|---|---|
 | RCKEY-01 | 87 | Complete |
 | RCKEY-02 | 87 | Complete |
-| RCBND-01 | 88 | Pending |
-| RCBND-02 | 88 | Pending |
-| RCBND-03 | 88 | Pending |
-| RCBND-04 | 88 | Pending |
+| RCBND-01 | 88 | Complete |
+| RCBND-02 | 88 | Complete |
+| RCBND-03 | 88 | Complete |
+| RCBND-04 | 88 | Complete |
 | RCSRV-01 | 89 | Pending |
 | RCSRV-02 | 89 | Pending |
 | RCSRV-03 | 89 | Pending |

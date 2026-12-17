@@ -63,21 +63,21 @@ research; the plan may rename it, and must record the rename.
 
 ### Server (Q2)
 
-- [ ] **RCSRV-01**: The console is a new `python -m` module on stdlib `http.server`; `cli.py` and `pyproject.toml` are
+- [x] **RCSRV-01**: The console is a new `python -m` module on stdlib `http.server`; `cli.py` and `pyproject.toml` are
   unedited. Enforced by `git diff --quiet <milestone-open>..HEAD -- pyproject.toml src/hayes_verify/cli.py` exiting 0
   and by the existing v2.1 byte pin in `tests/test_demo0_execution_path_reconciliation.py`.
-- [ ] **RCSRV-02**: The server binds loopback only and rejects a foreign Host header and a missing or wrong
+- [x] **RCSRV-02**: The server binds loopback only and rejects a foreign Host header and a missing or wrong
   per-launch token. Enforced by `test_console_binds_loopback_only` and `test_console_rejects_a_foreign_host_header`
   *(proposed)*, driving the handler with no socket (the netblock blocks `bind`).
-- [ ] **RCSRV-03**: Every record value rendered into HTML is escaped. Enforced by
+- [x] **RCSRV-03**: Every record value rendered into HTML is escaped. Enforced by
   `test_console_escapes_every_record_value` *(proposed)* with a planted `<script>` fixture value.
 
 ### Preparation screens (Q3, OQ-4)
 
-- [ ] **RCPREP-01**: New Review, Target/Classification and Review Plan screens render from the existing request
+- [x] **RCPREP-01**: New Review, Target/Classification and Review Plan screens render from the existing request
   shape, the 2.0.3 approved profile and pinned applicability records, and state on screen that the fixture corpus is
   evaluated regardless of the target typed. Enforced by named socketless handler tests in the plan.
-- [ ] **RCPREP-02**: The Authorization screen writes a separate console approval record (approver, time, review id)
+- [x] **RCPREP-02**: The Authorization screen writes a separate console approval record (approver, time, review id)
   beside an unchanged authorization; ids carry a console prefix that cannot match a spent id; approve and start are
   two separate requests. Enforced by named tests in the plan, including one proving start without an approval
   record is refused.
@@ -119,11 +119,11 @@ research; the plan may rename it, and must record the rename.
 | RCBND-02 | 88 | Complete |
 | RCBND-03 | 88 | Complete |
 | RCBND-04 | 88 | Complete |
-| RCSRV-01 | 89 | Pending |
-| RCSRV-02 | 89 | Pending |
-| RCSRV-03 | 89 | Pending |
-| RCPREP-01 | 89 | Pending |
-| RCPREP-02 | 89 | Pending |
+| RCSRV-01 | 89 | Complete |
+| RCSRV-02 | 89 | Complete |
+| RCSRV-03 | 89 | Complete |
+| RCPREP-01 | 89 | Complete |
+| RCPREP-02 | 89 | Complete |
 | RCVIEW-01 | 90 | Pending |
 | RCVIEW-02 | 90 | Pending |
 | RCEND-01 | 91 | Pending |

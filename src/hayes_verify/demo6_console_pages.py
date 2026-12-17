@@ -175,21 +175,206 @@ def field_problems(
     return problems
 
 
+def _page(title: str, body: str) -> str:
+    """The page frame: language, title, stylesheet link and the fixture label first."""
+    return (
+        "<!DOCTYPE html>\n"
+        '<html lang="en">\n'
+        "<head>\n"
+        '<meta charset="utf-8">\n'
+        "<title>" + escape(title) + "</title>\n"
+        '<link rel="stylesheet" href="' + escape("/static/console.css") + '">\n'
+        "</head>\n"
+        "<body>\n"
+        '<p class="fixture-label">' + escape(FIXTURE_LABEL) + "</p>\n" + body + "</body>\n"
+        "</html>\n"
+    )
+
+
+def _notice() -> str:
+    return '<p class="notice"><strong>' + escape(FIXTURE_CORPUS_NOTICE) + "</strong></p>\n"
+
+
+def _heading(text: str) -> str:
+    return "<h1>" + escape(text) + "</h1>\n"
+
+
+def _described_by(field: str, error: object) -> str:
+    if error is None:
+        return ""
+    return ' aria-describedby="' + escape(field + "-error") + '"'
+
+
+def _field_error(field: str, error: object) -> str:
+    if error is None:
+        return ""
+    return (
+        '<p class="field-error" id="' + escape(field + "-error") + '">' + escape(error) + "</p>\n"
+    )
+
+
+def _text_field(field: str, label: str, value: object, error: object) -> str:
+    return (
+        "<div>\n"
+        '<label for="' + escape(field) + '">' + escape(label) + "</label>\n"
+        '<input type="text" id="'
+        + escape(field)
+        + '" name="'
+        + escape(field)
+        + '" value="'
+        + escape(value)
+        + '"'
+        + _described_by(field, error)
+        + ">\n"
+        + _field_error(field, error)
+        + "</div>\n"
+    )
+
+
+def _definitions(rows: tuple[tuple[str, object], ...]) -> str:
+    items = "".join(
+        "<dt>" + escape(term) + "</dt>\n<dd>" + escape(value) + "</dd>\n" for term, value in rows
+    )
+    return "<dl>\n" + items + "</dl>\n"
+
+
+def _link(href: str, text: str) -> str:
+    return '<p><a href="' + escape(href) + '">' + escape(text) + "</a></p>\n"
+
+
+def _review_path(review_id: object, action: str) -> str:
+    return "/reviews/" + str(review_id) + "/" + action
+
+
+def _sentence(text: str) -> str:
+    return "<p>" + escape(text) + "</p>\n"
+
+
 def render_new_review(
     *, values: dict[str, str] | None = None, errors: dict[str, str] | None = None
 ) -> str:
     """The New Review screen."""
-    return ""  # 89-03 skeleton
+    typed = values if values is not None else {}
+    problems = errors if errors is not None else {}
+    chosen = typed.get(FIELD_CORPUS)
+    options = "".join(
+        '<option value="'
+        + escape(name)
+        + '"'
+        + (" selected" if chosen == name else "")
+        + ">"
+        + escape(name)
+        + "</option>\n"
+        for name in records.CORPUS_NAMES
+    )
+    corpus_error = problems.get(FIELD_CORPUS)
+    corpus_field = (
+        "<div>\n"
+        '<label for="' + escape(FIELD_CORPUS) + '">' + escape("Corpus") + "</label>\n"
+        '<select id="'
+        + escape(FIELD_CORPUS)
+        + '" name="'
+        + escape(FIELD_CORPUS)
+        + '"'
+        + _described_by(FIELD_CORPUS, corpus_error)
+        + ">\n"
+        + options
+        + "</select>\n"
+        + _field_error(FIELD_CORPUS, corpus_error)
+        + "</div>\n"
+    )
+    body = (
+        _heading("New review")
+        + _notice()
+        + '<form method="post" action="'
+        + escape("/reviews")
+        + '">\n'
+        + _text_field(
+            FIELD_TARGET,
+            "Target repository",
+            typed.get(FIELD_TARGET, ""),
+            problems.get(FIELD_TARGET),
+        )
+        + _text_field(
+            FIELD_COMMIT, "Commit", typed.get(FIELD_COMMIT, ""), problems.get(FIELD_COMMIT)
+        )
+        + corpus_field
+        + '<button type="submit">'
+        + escape("Create review")
+        + "</button>\n</form>\n"
+    )
+    return _page("New review", body)
 
 
 def render_target(review: dict, package_kind: object) -> str:
     """The Target and Classification screen."""
-    return ""  # 89-03 skeleton
+    review_id = review["review_id"]
+    problems = field_problems(
+        target_repository=review["target_repository"],
+        commit_sha=review["commit_sha"],
+        corpus=review["corpus"],
+    )
+    if problems:
+        shape = "".join(_sentence(problem) for problem in problems.values())
+    else:
+        shape = _sentence(
+            "The repository address and the commit both match the shape a run request requires."
+        )
+    if type(package_kind) is str and package_kind == PACKAGE_KIND:
+        kind = (
+            "<p>"
+            + escape("The pinned package records are of the fixture package kind:")
+            + " <code>"
+            + escape(package_kind)
+            + "</code></p>\n"
+        )
+    else:
+        kind = _sentence("The pinned package records are not of the fixture package kind.")
+    body = (
+        _heading("Target and classification")
+        + _notice()
+        + _definitions(
+            (
+                ("Review id", review_id),
+                ("Target repository", review["target_repository"]),
+                ("Commit", review["commit_sha"]),
+                ("Corpus", review["corpus"]),
+            )
+        )
+        + shape
+        + kind
+        + _link(_review_path(review_id, "plan"), "Review plan")
+    )
+    return _page("Target and classification", body)
 
 
 def render_plan(review: dict) -> str:
     """The Review Plan screen."""
-    return ""  # 89-03 skeleton
+    review_id = review["review_id"]
+    controls = "".join(
+        "<li>" + escape(control_id) + "</li>\n"
+        for control_id in request_contract.APPROVED_CONTROL_IDS
+    )
+    body = (
+        _heading("Review plan")
+        + _notice()
+        + _sentence(
+            "The review evaluates the approved profile's "
+            + str(len(request_contract.APPROVED_CONTROL_IDS))
+            + " controls, in this order. There is nothing to choose."
+        )
+        + "<ol>\n"
+        + controls
+        + "</ol>\n"
+        + _definitions(
+            (
+                ("Profile digest", request_contract.APPROVED_PROFILE_DIGEST),
+                ("EMS commit", request_contract.CONFIRMED_EMS_COMMIT),
+            )
+        )
+        + _link(_review_path(review_id, "authorize"), "Authorization")
+    )
+    return _page("Review plan", body)
 
 
 def render_authorize(
@@ -200,19 +385,89 @@ def render_authorize(
     approver_error: str | None = None,
 ) -> str:
     """The Authorization screen."""
-    return ""  # 89-03 skeleton
+    review_id = review["review_id"]
+    if approval is None:
+        approve = (
+            '<form method="post" action="'
+            + escape(_review_path(review_id, "approve"))
+            + '">\n'
+            + _text_field(FIELD_APPROVER, "Approver", approver_value, approver_error)
+            + '<button type="submit">'
+            + escape("Approve")
+            + "</button>\n</form>\n"
+        )
+    else:
+        approve = _definitions(
+            (("Approver", approval["approver"]), ("Approved at", approval["approved_at"]))
+        )
+    body = (
+        _heading("Authorization")
+        + _notice()
+        + _definitions(
+            (
+                ("Review id", review_id),
+                ("Authorization id", review["authorization_id"]),
+            )
+        )
+        + approve
+        + '<form method="post" action="'
+        + escape(_review_path(review_id, "start"))
+        + '">\n<button type="submit">'
+        + escape("Start fixture run")
+        + "</button>\n</form>\n"
+    )
+    return _page("Authorization", body)
+
+
+def _explanation(code: object) -> str | None:
+    if type(code) is not str:
+        return None
+    return EXPLANATIONS.get(code)
 
 
 def render_result(review_id: str, outcome: tuple[str, object, object] | None) -> str:
     """The minimal start result page."""
-    return ""  # 89-03 skeleton
+    if outcome is None:
+        body = (
+            _heading("Start result")
+            + _definitions((("Review id", review_id),))
+            + _sentence(NO_RESULT_TEXT)
+            + _sentence(RUN_LISTING_POINTER)
+        )
+        return _page("Start result", body)
+    code, exit_code, run_id = outcome
+    shown_run_id = run_id if run_id is not None else "No run id was given."
+    shown_exit_code = exit_code if exit_code is not None else "No exit code was given."
+    body = _heading("Start result") + _definitions(
+        (
+            ("Review id", review_id),
+            ("Result code", code),
+            ("Exit code", shown_exit_code),
+            ("Run id", shown_run_id),
+        )
+    )
+    explanation = _explanation(code)
+    if code != records.CONSOLE_RUN_ANSWERED and explanation is not None:
+        body += _sentence(explanation)
+    if code == records.CONSOLE_ENVELOPE_MALFORMED:
+        body += _sentence(RUN_LISTING_POINTER)
+    return _page("Start result", body)
 
 
 def render_refusal(code: str, *, exit_code: object = None) -> str:
     """A coded refusal page: the code and its fixed explanation only."""
-    return ""  # 89-03 skeleton
+    explanation = _explanation(code)
+    if explanation is None:
+        explanation = "The console refused this request."
+    body = (
+        _heading("Refused") + "<p><code>" + escape(code) + "</code></p>\n" + _sentence(explanation)
+    )
+    if code == records.CONSOLE_ENVELOPE_MALFORMED:
+        shown_exit_code = exit_code if exit_code is not None else "No exit code was given."
+        body += _definitions((("Exit code", shown_exit_code),)) + _sentence(RUN_LISTING_POINTER)
+    return _page("Refused", body)
 
 
 def render_continue(location: str) -> str:
     """A page with one link onward."""
-    return ""  # 89-03 skeleton
+    return _page("Continue", _heading("Continue") + _link(location, "Continue"))

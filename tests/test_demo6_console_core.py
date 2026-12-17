@@ -622,6 +622,13 @@ def test_console_sandbox_guard_is_load_bearing(monkeypatch, capsys):
         again = console.start_run(overlapping, review_id)
         assert again.code == records.CONSOLE_SANDBOX_REFUSED
         assert fresh.calls == []
+        monkeypatch.undo()
+        last = _StubMain()
+        monkeypatch.setattr(entry, "main", last)
+        assert console.start_run(overlapping, review_id).code == (
+            records.CONSOLE_WORKSPACE_MARKER_INVALID
+        )
+        assert last.calls == []
 
 
 # ---------------------------------------------------------------------------------------------

@@ -12,6 +12,9 @@
 * GC-01 (R88-C5, R88-C6): a UNC administrative-share alias of the real repository, or of its
   parent, is refused by file identity. Every alias is proved a true alias with `os.path.samefile`
   before use. No UNC alias is passed to the workspace opener.
+* D89-01: a non-ASCII packed ref line is survived (CR88-IN-02); a half-built workspace gets its
+  own detail (CR88-IN-03); the identity guard's legs are killed in memory (G2W-01, G2W-02,
+  G2I-01); an invalid or over-long name has its own code (G2I-02).
 
 Every workspace, junction and stand-in repository root sits under `tempfile.TemporaryDirectory()`,
 outside the repository: pytest's own temporary base lives inside it, and D88-01 refuses that.
@@ -209,6 +212,7 @@ ALIAS_REFUSAL_IDS: Final[tuple[str, ...]] = (
     "junction_at_ancestor",
     "unc_admin_share_of_repository",
     "unc_repository_parent",
+    "unc_repository_root",
 )
 SANDBOX_ALIAS_IDS: Final[tuple[str, ...]] = (
     "short_name_root",
@@ -222,7 +226,7 @@ SANDBOX_ALIAS_IDS: Final[tuple[str, ...]] = (
     "unc_store",
 )
 UNC_ALIAS_IDS: Final[frozenset[str]] = frozenset(
-    {"unc_admin_share_of_repository", "unc_repository_parent"}
+    {"unc_admin_share_of_repository", "unc_repository_parent", "unc_repository_root"}
 )
 
 
@@ -297,6 +301,9 @@ def test_an_alias_of_the_repository_is_refused(case: str) -> None:
             elif case == "unc_repository_parent":
                 path = alias.parent
                 assert os.path.samefile(path, REPO_ROOT.parent)
+            elif case == "unc_repository_root":
+                path = alias
+                assert os.path.samefile(path, REPO_ROOT)
             else:
                 path = alias / ALIAS_NAME
             assert not entry.paths_overlap(str(path), str(REPO_ROOT))
@@ -687,3 +694,296 @@ def test_a_linked_sandbox_or_store_is_refused_on_reopen() -> None:
                 assert again.code == records.CONSOLE_OK
         finally:
             _remove_registered_links(_LINKS)
+
+
+# ---------------------------------------------------------------------------------------------
+# D89-01: CR88-IN-02, the packed-refs reader survives a non-ASCII line
+# ---------------------------------------------------------------------------------------------
+
+
+def test_read_commit_survives_a_non_ascii_packed_ref_line() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        git_dir = _git(Path(tmp_dir), "non-ascii", {"HEAD": "ref: refs/heads/main\n"})
+        (git_dir / "packed-refs").write_bytes(
+            b"# pack-refs with: peeled\n"
+            + HEX_B.encode("ascii")
+            + b" refs/heads/caf\xc3\xa9\n"
+            + HEX_A.encode("ascii")
+            + b" refs/heads/main\n"
+        )
+        assert console.read_commit(git_dir) == HEX_A
+
+
+# ---------------------------------------------------------------------------------------------
+# D89-01: CR88-IN-03, a half-built workspace gets its own detail
+# ---------------------------------------------------------------------------------------------
+
+
+class _FailingWrite:
+    """A handle whose `write` fails; `flush` and `close` reach the real handle."""
+
+    def __init__(self, handle) -> None:
+        self._handle = handle
+
+    def write(self, data: bytes) -> int:
+        raise OSError("disk")
+
+    def flush(self) -> None:
+        self._handle.flush()
+
+    def close(self) -> None:
+        self._handle.close()
+
+
+def _fail_first_open(real):
+    """An opener whose first handle fails on `write`; later handles are the real ones."""
+    calls: list[Path] = []
+
+    def opener(path: Path):
+        handle = real(path)
+        if calls:
+            return handle
+        calls.append(path)
+        return _FailingWrite(handle)
+
+    return opener
+
+
+HALF_BUILT_ENTRY_SETS: Final[tuple[tuple[str, ...], ...]] = (
+    ("store",),
+    ("sandbox", "reviews"),
+    ("store", "sandbox", "reviews"),
+)
+
+
+def test_a_half_built_workspace_gets_its_own_detail(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        outside = Path(tmp_dir)
+        for index, names in enumerate(HALF_BUILT_ENTRY_SETS):
+            half = outside / f"half-{index}"
+            half.mkdir()
+            for name in names:
+                (half / name).mkdir()
+            before = _listing(half)
+            result = console.open_workspace(str(half))
+            assert result.code == records.CONSOLE_WORKSPACE_FOREIGN, names
+            assert result.detail == records.HALF_BUILT_WORKSPACE_DETAIL, names
+            assert result.value is None
+            assert _listing(half) == before
+
+        failed = outside / "failed-marker"
+        monkeypatch.setattr(console, "_open_exclusive", _fail_first_open(console._open_exclusive))
+        stopped = console.open_workspace(str(failed))
+        assert stopped.code == records.CONSOLE_STAGE_ERROR
+        monkeypatch.undo()
+        assert not (failed / records.WORKSPACE_MARKER_NAME).exists()
+        reopened = console.open_workspace(str(failed))
+        assert reopened.code == records.CONSOLE_WORKSPACE_FOREIGN
+        assert reopened.detail == records.HALF_BUILT_WORKSPACE_DETAIL
+        assert reopened.value is None
+
+
+def test_a_foreign_directory_keeps_the_foreign_detail() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        outside = Path(tmp_dir)
+        for index, names in enumerate((("notes.txt",), ("store", "notes.txt"))):
+            foreign = outside / f"foreign-{index}"
+            foreign.mkdir()
+            for name in names:
+                if name == "notes.txt":
+                    (foreign / name).write_bytes(b"mine\n")
+                else:
+                    (foreign / name).mkdir()
+            before = _listing(foreign)
+            result = console.open_workspace(str(foreign))
+            assert result.code == records.CONSOLE_WORKSPACE_FOREIGN, names
+            assert result.detail == "", names
+            assert result.value is None
+            assert _listing(foreign) == before
+
+
+# ---------------------------------------------------------------------------------------------
+# D89-01: G2W-01, G2W-02, G2I-01, the identity guard's legs (in memory, pure guards only)
+# ---------------------------------------------------------------------------------------------
+
+
+def _widened_identity(path: Path) -> tuple[int, int] | None:
+    """A mutant of `console._identity` whose except is widened to every OSError."""
+    try:
+        status = path.stat()
+    except OSError:
+        return None
+    return (status.st_dev, status.st_ino)
+
+
+def _parents_only_overlap(candidate: Path, root: Path) -> bool:
+    """A mutant of `console._identity_overlap` whose forward loop skips the candidate itself."""
+    root_id = console._identity(root)
+    if root_id is None:
+        return True
+    for ancestor in candidate.parents:
+        if console._identity(ancestor) == root_id:
+            return True
+    candidate_id = console._identity(candidate)
+    if candidate_id is None:
+        return False
+    return any(console._identity(ancestor) == candidate_id for ancestor in root.parents)
+
+
+def _unidentified_root_admitted(candidate: Path, root: Path) -> bool:
+    """A mutant of `console._identity_overlap` that admits a root it cannot identify."""
+    root_id = console._identity(root)
+    if root_id is None:
+        return False
+    for ancestor in (candidate, *candidate.parents):
+        if console._identity(ancestor) == root_id:
+            return True
+    candidate_id = console._identity(candidate)
+    if candidate_id is None:
+        return False
+    return any(console._identity(ancestor) == candidate_id for ancestor in root.parents)
+
+
+def test_identity_failure_other_than_not_found_fails_closed(monkeypatch, capsys) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        target = Path(tmp_dir).resolve()
+        path = target / "ws"
+        real_stat = Path.stat
+
+        def denying_stat(self, *, follow_symlinks=True):
+            if follow_symlinks and str(self) == str(target):
+                raise PermissionError(13, "denied")
+            return real_stat(self, follow_symlinks=follow_symlinks)
+
+        monkeypatch.setattr(Path, "stat", denying_stat)
+        assert (
+            console._workspace_path_problem(str(path), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+        assert console._resolved_overlap(str(path), console._REAL_ROOT) is True
+        result = console.open_workspace(str(path))
+        assert result.code == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        assert not path.exists()
+
+        # Disarmed in memory only; only the pure function runs while disarmed.
+        monkeypatch.setattr(console, "_identity", _widened_identity)
+        with pytest.raises(AssertionError):
+            assert console._resolved_overlap(str(path), console._REAL_ROOT) is True
+        with capsys.disabled():
+            print("\nRED identity_narrow_except AssertionError")
+        monkeypatch.undo()
+
+        monkeypatch.setattr(Path, "stat", denying_stat)
+        assert console._resolved_overlap(str(path), console._REAL_ROOT) is True
+        monkeypatch.undo()
+        assert not path.exists()
+
+
+def test_the_candidate_itself_identity_leg_is_load_bearing(monkeypatch, capsys) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        alias = _alias_of_repository("unc", Path(tmp_dir))
+        assert (
+            console._workspace_path_problem(str(alias), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+
+        # Disarmed in memory only; the workspace opener is never called in this test.
+        monkeypatch.setattr(console, "_identity_overlap", _parents_only_overlap)
+        with pytest.raises(AssertionError):
+            assert (
+                console._workspace_path_problem(str(alias), console._REAL_ROOT)
+                == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+            )
+        with capsys.disabled():
+            print("\nRED identity_candidate_itself AssertionError")
+        monkeypatch.undo()
+
+        assert (
+            console._workspace_path_problem(str(alias), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_OVERLAPS_REPOSITORY
+        )
+
+
+def test_an_unidentifiable_root_counts_as_overlapping(monkeypatch, capsys) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        candidate = Path(tmp_dir) / "x"
+        gone = Path(tmp_dir) / "gone"
+        assert console._identity_overlap(candidate, gone) is True
+
+        monkeypatch.setattr(console, "_identity_overlap", _unidentified_root_admitted)
+        with pytest.raises(AssertionError):
+            assert console._identity_overlap(candidate, gone) is True
+        with capsys.disabled():
+            print("\nRED unidentifiable_root_overlaps AssertionError")
+        monkeypatch.undo()
+
+        assert console._identity_overlap(candidate, gone) is True
+
+
+# ---------------------------------------------------------------------------------------------
+# D89-01: G2I-02, an invalid or over-long workspace name has its own code
+# ---------------------------------------------------------------------------------------------
+
+NAME_REFUSAL_CASES: Final[dict[str, str]] = {
+    "lt": "bad<name",
+    "gt": "bad>name",
+    "colon": "bad:name",
+    "quote": 'bad"name',
+    "pipe": "bad|name",
+    "question": "bad?name",
+    "star": "bad*name",
+    "control": "bad\x01name",
+    "trailing_dot": "trailing.",
+    "trailing_space": "trailing ",
+    "over_long": "w" * 101,
+    "reserved_con": "CON",
+    "reserved_nul_ext": "nul.txt",
+}
+NAME_REFUSAL_IDS: Final[tuple[str, ...]] = tuple(NAME_REFUSAL_CASES)
+
+
+@pytest.mark.parametrize("case", NAME_REFUSAL_IDS)
+def test_an_invalid_or_overlong_workspace_name_is_refused_with_its_own_code(case: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        outside = Path(tmp_dir)
+        name = NAME_REFUSAL_CASES[case]
+        result = console.open_workspace(str(outside / name))
+        assert result.code == records.CONSOLE_WORKSPACE_NAME_INVALID
+        assert result.value is None
+        assert os.listdir(outside) == []
+        assert (
+            console._workspace_path_problem(str(outside / name), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_NAME_INVALID
+        )
+
+
+def _never_invalid(*arguments: object) -> bool:
+    return False
+
+
+def test_the_workspace_name_check_is_load_bearing(monkeypatch, capsys) -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        outside = Path(tmp_dir)
+        assert (
+            console._workspace_path_problem(str(outside / "bad<name"), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_NAME_INVALID
+        )
+        longest = str(outside / ("w" * 100))
+        assert console._workspace_path_problem(longest, console._REAL_ROOT) is None
+
+        # Disarmed in memory only; only the pure guard runs while disarmed.
+        monkeypatch.setattr(console, "_workspace_name_problem", _never_invalid)
+        with pytest.raises(AssertionError):
+            assert (
+                console._workspace_path_problem(str(outside / "bad<name"), console._REAL_ROOT)
+                == records.CONSOLE_WORKSPACE_NAME_INVALID
+            )
+        with capsys.disabled():
+            print("\nRED workspace_name AssertionError")
+        monkeypatch.undo()
+
+        assert (
+            console._workspace_path_problem(str(outside / "bad<name"), console._REAL_ROOT)
+            == records.CONSOLE_WORKSPACE_NAME_INVALID
+        )
+        assert os.listdir(outside) == []

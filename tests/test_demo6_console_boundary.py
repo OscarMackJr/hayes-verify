@@ -7,6 +7,7 @@
 * RCBND-03 (D88-04, D88-09): a spent id is refused before `main`; the run receives no retained set
   and no consumption; the core names no forbidden reach; every repository RSA id is refused.
 * RCBND-04: the demo6 module set is exactly the two pinned modules.
+* CR88-IN-01 (D89-01): no environment reads, by AST sweep.
 
 Agent picks (Q8), not rulings: the full denylist (the `aa4_` prefix and the retained-set module)
 applies to direct imports only; the whole closure admits `aa4_run_record_sink` and the retained-set
@@ -156,6 +157,18 @@ FORBIDDEN_REACH_NEEDLES: Final[tuple[str, ...]] = (
     "publish_v67",
     "install_network_block",
 )
+# CR88-IN-01 (D89-01), agent pick (Q8): the environment identifiers, built from fragments so no
+# sweep reads them whole.
+ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "env" + "iron",
+        "env" + "ironb",
+        "get" + "env",
+        "get" + "envb",
+        "put" + "env",
+        "unset" + "env",
+    }
+)
 RSA_ID: Final[str] = "RSA-[A-Z0-9][A-Z0-9-]{2,62}"
 SCANNED_DIRECTORIES: Final[tuple[str, ...]] = ("src", "docs", "schemas", "scripts")
 
@@ -276,6 +289,24 @@ def forbidden_reach_problems(source: str, name: str, needles=FORBIDDEN_REACH_NEE
         for needle in needles
         if needle in text
     ]
+
+
+def environment_reads(source: str, name: str, names=ENVIRONMENT_NAMES) -> list[str]:
+    """One problem per name, attribute or import alias exactly equal to an environment
+    identifier; string constants and substrings never match."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        line = getattr(node, "lineno", 0)
+        if isinstance(node, ast.Name):
+            identifiers = [node.id]
+        elif isinstance(node, ast.Attribute):
+            identifiers = [node.attr]
+        elif isinstance(node, ast.alias):
+            identifiers = [node.name] if node.asname is None else [node.name, node.asname]
+        else:
+            continue
+        found.extend(f"{ident} {name} line {line}" for ident in identifiers if ident in names)
+    return found
 
 
 def _needle_problems(problems: list[str], needle: str) -> list[str]:
@@ -689,6 +720,46 @@ def test_the_forbidden_reach_sweep_is_load_bearing(capsys) -> None:
         dropped = _needle_problems(forbidden_reach_problems(text, "planted", without), needle)
         with pytest.raises(AssertionError):
             assert dropped, needle
+        _red(capsys, label)
+
+
+# ---------------------------------------------------------------------------------------------
+# CR88-IN-01 (D89-01): no environment reads in the console closure
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_console_closure_reads_no_environment() -> None:
+    modules: set[str] = set()
+    for stem in EXPECTED_MODULES:
+        modules |= first_party_closure(SRC / f"{stem}.py", f"{FIRST_PARTY}.{stem}")
+    scanned = 0
+    for module in sorted(modules):
+        path = _spec_path(module)
+        if path is None:
+            continue
+        scanned += 1
+        assert environment_reads(path.read_text(encoding="utf-8"), module) == [], module
+    assert scanned >= 20
+
+
+def test_the_environment_sweep_is_load_bearing(capsys) -> None:
+    imp = "im" + "port "
+    getenv_name = "get" + "env"
+    environ_name = "env" + "iron"
+    plants = (
+        (getenv_name, "environment_getenv", imp + "os\nos." + getenv_name + '("X")\n'),
+        (
+            environ_name,
+            "environment_environ",
+            "from os " + imp + environ_name + "\n" + environ_name + '["X"]\n',
+        ),
+    )
+    assert environment_reads("x = 1\n", "clean") == []
+    for identifier, label, text in plants:
+        assert environment_reads(text, "planted"), identifier
+        without = ENVIRONMENT_NAMES - {identifier}
+        with pytest.raises(AssertionError):
+            assert environment_reads(text, "planted", without), identifier
         _red(capsys, label)
 
 

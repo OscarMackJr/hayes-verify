@@ -54,6 +54,8 @@ CONSOLE_BUSY: Final[str] = "CONSOLE_BUSY"
 CONSOLE_ENVELOPE_MALFORMED: Final[str] = "CONSOLE_ENVELOPE_MALFORMED"
 CONSOLE_STAGE_ERROR: Final[str] = "CONSOLE_STAGE_ERROR"
 CONSOLE_RUN_ANSWERED: Final[str] = "CONSOLE_RUN_ANSWERED"
+# G2I-02 (D89-01), agent pick (Q8): an invalid or over-long final workspace name.
+CONSOLE_WORKSPACE_NAME_INVALID: Final[str] = "CONSOLE_WORKSPACE_NAME_INVALID"
 
 RESULT_CODES: Final[tuple[str, ...]] = (
     CONSOLE_OK,
@@ -126,6 +128,10 @@ NOT_CONSOLE_MINTED_DETAIL: Final[str] = (
     "not a console-minted id; this covers the v4.1 authorization, which carries no id"
 )
 LEDGERED_DETAIL: Final[str] = "an id in the workspace ledger"
+# CR88-IN-03 (D89-01), agent pick (Q8): an unmarked directory holding only layout names.
+HALF_BUILT_WORKSPACE_DETAIL: Final[str] = (
+    "half-built workspace: remove the directory and open it again"
+)
 
 
 def _require_utc(moment) -> None:

@@ -36,6 +36,40 @@ _REAL_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 STORE_DIRECTORY_NAME: Final[str] = "store"
 SANDBOX_DIRECTORY_NAME: Final[str] = "sandbox"
 REVIEWS_DIRECTORY_NAME: Final[str] = "reviews"
+# CR88-IN-03 (D89-01), agent pick (Q8): the entry names of a half-built workspace.
+_LAYOUT_NAMES: Final[frozenset[str]] = frozenset(
+    {STORE_DIRECTORY_NAME, SANDBOX_DIRECTORY_NAME, REVIEWS_DIRECTORY_NAME}
+)
+
+# G2I-02 (D89-01), agent pick (Q8): the final workspace name rule.
+_WORKSPACE_NAME_MAX_LENGTH: Final[int] = 100
+_FORBIDDEN_NAME_CHARACTERS: Final[str] = '<>:"/\\|?*'
+_RESERVED_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "CON",
+        "PRN",
+        "AUX",
+        "NUL",
+        "COM1",
+        "COM2",
+        "COM3",
+        "COM4",
+        "COM5",
+        "COM6",
+        "COM7",
+        "COM8",
+        "COM9",
+        "LPT1",
+        "LPT2",
+        "LPT3",
+        "LPT4",
+        "LPT5",
+        "LPT6",
+        "LPT7",
+        "LPT8",
+        "LPT9",
+    }
+)
 
 # D88-03: the directories of the sandbox repository root.
 SANDBOX_DIRECTORIES: Final[tuple[str, ...]] = (".git", "docs", "evidence", "generated", ".planning")
@@ -147,6 +181,24 @@ def _resolved_overlap(path: str | Path, real_root: Path) -> bool:
         return _identity_overlap(candidate, root)
     except (OSError, ValueError, RuntimeError):
         return True
+
+
+def _workspace_name_problem(name: str) -> bool:
+    """True when the final workspace name is invalid or over-long (G2I-02, D89-01).
+
+    Agent pick (Q8), not a ruling: a forbidden character, a control character, a trailing dot or
+    space, more than 100 characters, or a reserved device name with or without an extension. An
+    empty name (a drive or share root) is not judged here.
+    """
+    if name == "":
+        return False
+    if any(character in _FORBIDDEN_NAME_CHARACTERS for character in name):
+        return True
+    if any(ord(character) < 32 for character in name):
+        return True
+    if name.endswith((".", " ")) or len(name) > _WORKSPACE_NAME_MAX_LENGTH:
+        return True
+    return name.split(".")[0].rstrip(" ").upper() in _RESERVED_NAMES
 
 
 def _workspace_path_problem(path: object, real_root: Path) -> str | None:

@@ -377,10 +377,11 @@ def test_the_record_bytes_are_sorted_ascii_json() -> None:
 
 def test_the_result_codes_are_distinct_and_named() -> None:
     codes = records.RESULT_CODES
-    assert len(codes) == 22
-    assert len(set(codes)) == 22
+    assert len(codes) == 23
+    assert len(set(codes)) == 23
     for code in codes:
         assert code.startswith("CONSOLE_")
         assert code not in contracts.CONTROL_OUTCOMES
     assert records.CONSOLE_STAGE_ERROR in codes
     assert records.CONSOLE_RUN_ANSWERED in codes
+    assert records.CONSOLE_WORKSPACE_NAME_INVALID in codes

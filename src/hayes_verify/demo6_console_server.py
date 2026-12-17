@@ -415,9 +415,176 @@ def _get_stylesheet(handler: ConsoleHandler, review_id: str | None, form: dict) 
     handler._respond(200, pages.STYLESHEET, _CSS)
 
 
+# Phase 89 plan 05: the review routes. Agent picks (Q8), not rulings: the route shapes, the
+# whitelisted forms, the statuses (field shape 422, any unlisted core code 409, a successful
+# POST 303), the launch-held start result and the run id shown. Every route reaches the
+# workspace only through the core (D89-01, D89-02); no ConsoleResult detail reaches a page.
+_REVIEW_FIELDS: Final[tuple[str, ...]] = (
+    pages.FIELD_TARGET,
+    pages.FIELD_COMMIT,
+    pages.FIELD_CORPUS,
+)
+_APPROVER_FIELDS: Final[tuple[str, ...]] = (pages.FIELD_APPROVER,)
+_HELD_CODES: Final[tuple[str, ...]] = (
+    records.CONSOLE_RUN_ANSWERED,
+    records.CONSOLE_ENVELOPE_MALFORMED,
+)
+
+
+def _single_fields(form: dict, names: tuple[str, ...]) -> dict[str, str] | None:
+    """The form's fields when its key set is exactly `names`, one value each; else None."""
+    if set(form) != set(names):
+        return None
+    fields: dict[str, str] = {}
+    for name in names:
+        values = form[name]
+        if len(values) != 1:
+            return None
+        fields[name] = values[0]
+    return fields
+
+
+def _html(handler: ConsoleHandler, status: int, page: str) -> None:
+    handler._respond(status, page.encode("utf-8"), _HTML)
+
+
+def _review_or_refuse(handler: ConsoleHandler, review_id: str | None) -> tuple | None:
+    """The review and its approval (or None), read through the core; a coded refusal otherwise."""
+    state = handler.console_state
+    read = console.read_review(state.workspace, review_id, real_root=state.real_root)
+    if read.code != records.CONSOLE_OK:
+        handler._refuse(read.code)
+        return None
+    return read.value
+
+
+def _post_reviews(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+    state = handler.console_state
+    fields = _single_fields(form, _REVIEW_FIELDS)
+    if fields is None:
+        handler._refuse(pages.CONSOLE_FORM_INVALID)
+        return
+    problems = pages.field_problems(
+        target_repository=fields[pages.FIELD_TARGET],
+        commit_sha=fields[pages.FIELD_COMMIT],
+        corpus=fields[pages.FIELD_CORPUS],
+    )
+    if problems:
+        _html(handler, 422, pages.render_new_review(values=fields, errors=problems))
+        return
+    created = console.create_review(
+        state.workspace,
+        target_repository=fields[pages.FIELD_TARGET],
+        commit_sha=fields[pages.FIELD_COMMIT],
+        corpus=fields[pages.FIELD_CORPUS],
+        real_root=state.real_root,
+    )
+    if created.code != records.CONSOLE_OK:
+        handler._refuse(created.code)
+        return
+    handler._redirect(route_path("target", created.value["review_id"]))
+
+
+def _get_target(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+    state = handler.console_state
+    found = _review_or_refuse(handler, review_id)
+    if found is None:
+        return
+    review, _approval = found
+    kind = console.pinned_package_kind(state.workspace, real_root=state.real_root)
+    shown = kind.value if kind.code == records.CONSOLE_OK else None
+    _html(handler, 200, pages.render_target(review, shown))
+
+
+def _get_plan(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+    found = _review_or_refuse(handler, review_id)
+    if found is None:
+        return
+    review, _approval = found
+    _html(handler, 200, pages.render_plan(review))
+
+
+def _get_authorize(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+    found = _review_or_refuse(handler, review_id)
+    if found is None:
+        return
+    review, approval = found
+    _html(handler, 200, pages.render_authorize(review, approval))
+
+
+def _post_approve(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+    state = handler.console_state
+    fields = _single_fields(form, _APPROVER_FIELDS)
+    if fields is None:
+        handler._refuse(pages.CONSOLE_FORM_INVALID)
+        return
+    value = fields[pages.FIELD_APPROVER]
+    approved = console.approve_review(
+        state.workspace, review_id, approver=value, real_root=state.real_root
+    )
+    if approved.code == records.CONSOLE_OK:
+        handler._redirect(route_path("authorize", review_id))
+        return
+    if approved.code != records.CONSOLE_APPROVER_MISSING:
+        handler._refuse(approved.code)
+        return
+    read = console.read_review(state.workspace, review_id, real_root=state.real_root)
+    if read.code != records.CONSOLE_OK:
+        handler._refuse(read.code)
+        return
+    review, _approval = read.value
+    page = pages.render_authorize(
+        review, None, approver_value=value, approver_error=pages.APPROVER_FIELD_ERROR
+    )
+    _html(handler, 422, page)
+
+
+def _run_id_of(envelope: object) -> str | None:
+    """The envelope's run id when the envelope is a dict holding a str there (agent pick)."""
+    if type(envelope) is not dict:
+        return None
+    run_id = envelope.get("run_id")
+    return run_id if type(run_id) is str else None
+
+
+def _post_start(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+    state = handler.console_state
+    if form != {}:
+        handler._refuse(pages.CONSOLE_FORM_INVALID)
+        return
+    result = console.start_run(state.workspace, review_id, real_root=state.real_root)
+    if result.code not in _HELD_CODES:
+        handler._refuse(result.code)
+        return
+    outcome = (result.code, result.value["exit_code"], _run_id_of(result.value["envelope"]))
+    with state.results_lock:
+        state.results.pop(review_id, None)
+        state.results[review_id] = outcome
+        while len(state.results) > RESULTS_LIMIT:
+            del state.results[next(iter(state.results))]
+    handler._redirect(route_path("result", review_id))
+
+
+def _get_result(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+    state = handler.console_state
+    found = _review_or_refuse(handler, review_id)
+    if found is None:
+        return
+    with state.results_lock:
+        outcome = state.results.get(review_id)
+    _html(handler, 200, pages.render_result(review_id, outcome))
+
+
 ROUTES: Final[dict[tuple[str, str], object]] = {
     ("GET", "new_review"): _get_new_review,
     ("GET", "stylesheet"): _get_stylesheet,
+    ("POST", "reviews"): _post_reviews,
+    ("GET", "target"): _get_target,
+    ("GET", "plan"): _get_plan,
+    ("GET", "authorize"): _get_authorize,
+    ("POST", "approve"): _post_approve,
+    ("POST", "start"): _post_start,
+    ("GET", "result"): _get_result,
 }
 
 

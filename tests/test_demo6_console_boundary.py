@@ -43,6 +43,7 @@ import pytest
 from test_aa4_launcher_purity import _spec_path, _targets, import_closure
 from test_demo2_layer_confinement import FORBIDDEN_TOPS, network_reach_problems
 from test_demo5_purity import closure_pin_problems, first_party_closure, measured_closure
+from test_demo6_console_server import bound, drive, parse_response, request_bytes
 from test_run_service_authorization import AUTHORIZATION_ID, TARGET, TARGET_COMMIT
 
 from hayes_verify import demo5_read_model, demo5_report
@@ -655,6 +656,53 @@ def test_console_journey_opens_no_connection_and_starts_no_process(monkeypatch) 
         assert listed.code == records.CONSOLE_OK
         assert len(listed.value) == 1
         assert listed.value[0]["run_id"] == started.value["envelope"]["run_id"]
+    _assert_no_reach(calls)
+
+
+def _location(headers: list[tuple[str, str]]) -> str:
+    values = [value for name, value in headers if name.lower() == "location"]
+    assert len(values) == 1
+    return values[0]
+
+
+def test_console_journey_through_the_handler_opens_no_connection_and_starts_no_process(
+    monkeypatch,
+) -> None:
+    """Phase 89 plan 05 (D89-06, RCBND-01): create, plan, approve and a real fixture start, all
+    through the socketless handler, under the recorders; `entry.main` is not stubbed."""
+    calls = _install_recorders(monkeypatch)
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        created = urllib.parse.urlencode(
+            {"target_repository": TARGET, "commit_sha": TARGET_COMMIT, "corpus": "clean"}
+        ).encode("ascii")
+        status, headers, _body = parse_response(
+            drive(handler, request_bytes("POST", "/reviews", body=created))
+        )
+        assert status == 303
+        target = _location(headers)
+        for path in (target, target + "/plan", target + "/authorize"):
+            status, _headers, _body = parse_response(drive(handler, request_bytes("GET", path)))
+            assert status == 200, path
+        approver = urllib.parse.urlencode({"approver": APPROVER}).encode("ascii")
+        status, _headers, _body = parse_response(
+            drive(handler, request_bytes("POST", target + "/approve", body=approver))
+        )
+        assert status == 303
+        status, _headers, _body = parse_response(
+            drive(handler, request_bytes("POST", target + "/start"))
+        )
+        assert status == 303
+        status, _headers, body = parse_response(
+            drive(handler, request_bytes("GET", target + "/result"))
+        )
+        assert status == 200
+        text = body.decode("utf-8")
+        assert records.CONSOLE_RUN_ANSWERED in text
+        assert ">0<" in text
+        listed = console.list_runs(ws)
+        assert listed.code == records.CONSOLE_OK
+        assert len(listed.value) == 1
     _assert_no_reach(calls)
 
 

@@ -16,6 +16,15 @@ runs again.
 The helpers `drive`, `request_bytes`, `parse_response`, `bound`, `TOKEN`, `HOST` and `PORT` are
 public because plan 89-05's boundary journey imports them.
 
+Phase 89 plan 05 adds 14 review-route tests (agent picks (Q8), not rulings, by name):
+* RCPREP-01 (D89-10): create by POST, the Target screen, field errors beside the field.
+* RCPREP-02 (D89-11): the Review Plan with the 21 controls and no choice.
+* D89-13: approval and start are separate POSTs; a start needs an approval; a busy start.
+* D89-08, D89-12: the malformed-envelope result and the result page after a restart.
+* RCSRV-03 (D89-07): record values escaped; no GET changes the workspace; whitelisted forms;
+  unknown ids refused without echo; method mismatches refused.
+`entry.main` is replaced only through `monkeypatch.setattr(entry, "main", stub)`.
+
 Reproduction (never a bare interpreter name, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo6_console_server.py
@@ -27,18 +36,24 @@ import ast
 import contextlib
 import hmac
 import io
+import json
+import re
 import secrets
+import sys
 import tempfile
 from pathlib import Path
 from typing import Final
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import pytest
+from test_run_service_authorization import TARGET, TARGET_COMMIT
 
 from hayes_verify import demo6_console as console
 from hayes_verify import demo6_console_pages as pages
 from hayes_verify import demo6_console_records as records
 from hayes_verify import demo6_console_server as server
+from hayes_verify import run_service_entry as entry
+from hayes_verify import run_service_request as request_contract
 
 PORT: Final[int] = 8080
 HOST: Final[str] = "127.0.0.1:8080"
@@ -569,3 +584,350 @@ def test_the_launch_arguments_line_and_token() -> None:
     assert server.token_matches(TOKEN, TOKEN) is True
     assert server.token_matches(TOKEN, "U" * 43) is False
     assert server.token_matches(None, TOKEN) is False
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 89 plan 05: the review routes
+# ---------------------------------------------------------------------------------------------
+
+REVIEW_FORM: Final[dict[str, str]] = {
+    "target_repository": TARGET,
+    "commit_sha": TARGET_COMMIT,
+    "corpus": "clean",
+}
+APPROVER: Final[str] = "Ada Lovelace"
+UNKNOWN_REVIEW_ID: Final[str] = "REVIEW-20991231T235959-FFFFFFFF"
+
+
+class _StubMain:
+    """A recording stand-in for `entry.main` (the 88 core form): it records the argv, writes one
+    canned envelope line and returns 0. It executes nothing."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv):
+        self.calls.append(list(argv))
+        sys.stdout.write(json.dumps({key: None for key in entry.ENVELOPE_KEYS}) + "\n")
+        return 0
+
+
+class _MalformedMain:
+    """A stand-in for `entry.main` whose capture is not an envelope; it returns 7."""
+
+    def __call__(self, argv):
+        sys.stdout.write("not an envelope")
+        return 7
+
+
+def form(**fields: str) -> bytes:
+    return urlencode(fields).encode("ascii")
+
+
+def post(handler, path: str, fields: dict[str, str] | None = None, *, body: bytes | None = None):
+    if body is not None:
+        sent = body
+    elif fields is not None:
+        sent = form(**fields)
+    else:
+        sent = b""
+    return parse_response(drive(handler, request_bytes("POST", path, body=sent)))
+
+
+def get(handler, path: str):
+    return parse_response(drive(handler, request_bytes("GET", path)))
+
+
+def location(headers: list[tuple[str, str]]) -> str:
+    values = header_values(headers, "Location")
+    assert len(values) == 1
+    return values[0]
+
+
+def listing(ws: console.Workspace) -> list[str]:
+    """Every file and directory under the workspace root, as sorted relative paths."""
+    return sorted(path.relative_to(ws.root).as_posix() for path in ws.root.rglob("*"))
+
+
+def _review_path(review_id: str, action: str = "") -> str:
+    return "/reviews/" + review_id + ("/" + action if action else "")
+
+
+def _core_review(ws: console.Workspace) -> str:
+    created = console.create_review(
+        ws, target_repository=TARGET, commit_sha=TARGET_COMMIT, corpus="clean"
+    )
+    assert created.code == records.CONSOLE_OK
+    return created.value["review_id"]
+
+
+def _core_approved(ws: console.Workspace, approver: str = APPROVER) -> str:
+    review_id = _core_review(ws)
+    approved = console.approve_review(ws, review_id, approver=approver)
+    assert approved.code == records.CONSOLE_OK
+    return review_id
+
+
+def test_a_review_is_created_by_post_and_shown_on_the_target_screen() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        status, headers, _body = post(handler, "/reviews", REVIEW_FORM)
+        assert status == 303
+        target = location(headers)
+        found = re.fullmatch("/reviews/(" + records.REVIEW_ID_PATTERN + ")", target)
+        assert found is not None, target
+        status, _headers, body = get(handler, target)
+        assert status == 200
+        text = body.decode("utf-8")
+        for needle in (
+            TARGET,
+            TARGET_COMMIT,
+            pages.PACKAGE_KIND,
+            pages.escape(pages.FIXTURE_LABEL),
+            pages.escape(pages.FIXTURE_CORPUS_NOTICE),
+        ):
+            assert needle in text, needle
+        assert console.read_review(ws, found.group(1)).code == records.CONSOLE_OK
+
+
+def test_a_bad_target_or_commit_shows_a_field_error_beside_the_field() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        cases = (
+            (
+                dict(REVIEW_FORM, target_repository=TARGET + ".git"),
+                pages.TARGET_FIELD_ERROR,
+                'id="target_repository-error"',
+            ),
+            (
+                dict(REVIEW_FORM, commit_sha="ABC"),
+                pages.COMMIT_FIELD_ERROR,
+                'id="commit_sha-error"',
+            ),
+        )
+        for fields, error, anchor in cases:
+            before = listing(ws)
+            status, _headers, body = post(handler, "/reviews", fields)
+            assert status == 422, fields
+            text = body.decode("utf-8")
+            assert pages.escape(error) in text, fields
+            assert anchor in text, fields
+            assert listing(ws) == before, fields
+
+
+def test_the_review_plan_is_served_with_the_21_controls_and_no_choice() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+        status, headers, _body = post(handler, "/reviews", REVIEW_FORM)
+        assert status == 303
+        status, _headers, body = get(handler, location(headers) + "/plan")
+        assert status == 200
+        text = body.decode("utf-8")
+        assert len(request_contract.APPROVED_CONTROL_IDS) == 21
+        for control_id in request_contract.APPROVED_CONTROL_IDS:
+            assert control_id in text, control_id
+        assert request_contract.APPROVED_PROFILE_DIGEST in text
+        assert request_contract.CONFIRMED_EMS_COMMIT in text
+        for needle in ("<form", "<input", "<select"):
+            assert needle not in text, needle
+
+
+def test_approve_and_start_are_separate_posts(monkeypatch) -> None:
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        status, _headers, body = get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        text = body.decode("utf-8")
+        approve_action = 'action="' + _review_path(review_id, "approve") + '"'
+        start_action = 'action="' + _review_path(review_id, "start") + '"'
+        assert text.count("<form") == 2
+        assert approve_action in text
+        assert start_action in text
+        status, headers, _body = post(
+            handler, _review_path(review_id, "approve"), {"approver": APPROVER}
+        )
+        assert status == 303
+        assert location(headers) == _review_path(review_id, "authorize")
+        assert stub.calls == []
+        status, _headers, body = get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        text = body.decode("utf-8")
+        assert APPROVER in text
+        assert approve_action not in text
+        status, headers, _body = post(handler, _review_path(review_id, "start"))
+        assert status == 303
+        assert location(headers) == _review_path(review_id, "result")
+        assert len(stub.calls) == 1
+        status, _headers, body = get(handler, _review_path(review_id, "result"))
+        assert status == 200
+        assert records.CONSOLE_RUN_ANSWERED in body.decode("utf-8")
+
+
+def test_start_without_an_approval_is_refused_over_http(monkeypatch) -> None:
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        status, _headers, body = post(handler, _review_path(review_id, "start"))
+        assert status == 409
+        assert records.CONSOLE_APPROVAL_MISSING in body.decode("utf-8")
+        assert stub.calls == []
+
+
+def test_no_get_changes_state() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        before = listing(ws)
+        paths = (
+            "/",
+            _review_path(review_id),
+            _review_path(review_id, "plan"),
+            _review_path(review_id, "authorize"),
+            _review_path(review_id, "result"),
+            server.STYLESHEET_PATH,
+            _review_path(UNKNOWN_REVIEW_ID),
+        )
+        statuses = [get(handler, path)[0] for path in paths]
+        assert statuses == [200, 200, 200, 200, 200, 200, 404]
+        assert listing(ws) == before
+
+
+def test_a_start_during_a_start_renders_the_busy_refusal(monkeypatch) -> None:
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        console._START_LOCK.acquire()
+        try:
+            status, _headers, body = post(handler, _review_path(review_id, "start"))
+            assert status == 409
+            assert records.CONSOLE_BUSY in body.decode("utf-8")
+            assert stub.calls == []
+        finally:
+            console._START_LOCK.release()
+
+
+def test_the_malformed_envelope_page_shows_the_exit_code(monkeypatch) -> None:
+    monkeypatch.setattr(entry, "main", _MalformedMain())
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        status, headers, _body = post(handler, _review_path(review_id, "start"))
+        assert status == 303
+        assert location(headers) == _review_path(review_id, "result")
+        status, _headers, body = get(handler, _review_path(review_id, "result"))
+        assert status == 200
+        text = body.decode("utf-8")
+        assert records.CONSOLE_ENVELOPE_MALFORMED in text
+        assert ">7<" in text
+        assert pages.escape(pages.RUN_LISTING_POINTER) in text
+        assert "not an envelope" not in text
+
+
+def test_the_result_page_after_a_restart_says_no_result_in_this_launch() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        _handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        restarted = server.ConsoleState(ws, TOKEN)
+        restarted.port = PORT
+        fresh = server.make_handler(restarted)
+        status, _headers, body = get(fresh, _review_path(review_id, "result"))
+        assert status == 200
+        text = body.decode("utf-8")
+        assert pages.escape(pages.NO_RESULT_TEXT) in text
+        assert pages.escape(pages.RUN_LISTING_POINTER) in text
+
+
+def test_console_escapes_every_record_value() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws, approver=PLANT)
+        status, _headers, body = get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        text = body.decode("utf-8")
+        assert pages.escape(PLANT) in text
+        assert PLANT not in text
+        status, _headers, body = post(
+            handler, "/reviews", dict(REVIEW_FORM, target_repository=PLANT)
+        )
+        assert status == 422
+        text = body.decode("utf-8")
+        assert pages.escape(PLANT) in text
+        assert PLANT not in text
+
+
+def test_a_form_with_unknown_duplicate_or_non_ascii_fields_is_refused() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        before = sorted(child.name for child in ws.reviews.iterdir())
+        status, _headers, body = post(handler, "/reviews", dict(REVIEW_FORM, extra="1"))
+        assert status == 400
+        assert pages.CONSOLE_FORM_INVALID in body.decode("utf-8")
+        without_corpus = {key: value for key, value in REVIEW_FORM.items() if key != "corpus"}
+        cases = (
+            ("/reviews", form(**REVIEW_FORM) + b"&corpus=clean"),
+            ("/reviews", form(**without_corpus)),
+            ("/reviews", form(**without_corpus) + b"&corpus=%C3%A9"),
+            (_review_path(review_id, "start"), form(x="1")),
+        )
+        for path, raw in cases:
+            status, _headers, body = post(handler, path, body=raw)
+            assert status == 400, raw
+            assert pages.CONSOLE_FORM_INVALID in body.decode("utf-8"), raw
+        assert sorted(child.name for child in ws.reviews.iterdir()) == before
+
+
+def test_an_unknown_review_id_is_refused_without_echo() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+        status, _headers, body = get(handler, _review_path(UNKNOWN_REVIEW_ID))
+        assert status == 404
+        text = body.decode("utf-8")
+        assert records.CONSOLE_REVIEW_UNKNOWN in text
+        assert UNKNOWN_REVIEW_ID not in text
+        for path in ("/reviews/REVIEW-x", "/reviews/" + quote(PLANT, safe="")):
+            status, _headers, body = get(handler, path)
+            assert status == 404, path
+            text = body.decode("utf-8")
+            assert pages.CONSOLE_ROUTE_UNKNOWN in text, path
+            for needle in (PLANT, pages.escape(PLANT), quote(PLANT, safe=""), "REVIEW-x"):
+                assert needle not in text, (path, needle)
+
+
+def test_get_on_a_post_route_and_post_on_a_get_route_are_refused() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        for path in (
+            _review_path(review_id, "approve"),
+            _review_path(review_id, "start"),
+            "/reviews",
+        ):
+            status, _headers, body = get(handler, path)
+            assert status == 405, path
+            assert pages.CONSOLE_METHOD_REFUSED in body.decode("utf-8"), path
+        for action in ("plan", "authorize", "result"):
+            status, _headers, body = post(handler, _review_path(review_id, action))
+            assert status == 405, action
+            assert pages.CONSOLE_METHOD_REFUSED in body.decode("utf-8"), action
+
+
+def test_a_blank_approver_shows_a_field_error_beside_the_field() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        status, _headers, body = post(handler, _review_path(review_id, "approve"), {"approver": ""})
+        assert status == 422
+        text = body.decode("utf-8")
+        assert pages.escape(pages.APPROVER_FIELD_ERROR) in text
+        assert 'id="approver-error"' in text
+        read = console.read_review(ws, review_id)
+        assert read.code == records.CONSOLE_OK
+        assert read.value[1] is None

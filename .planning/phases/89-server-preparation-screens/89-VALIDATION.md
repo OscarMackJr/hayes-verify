@@ -65,7 +65,7 @@ No framework install is needed.
 
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
-| A real browser loads the console on 127.0.0.1 | RCSRV-02 | The netblock forbids binding a socket in tests, and the scope forbids no live run but permits a local launch only by the developer | Not required for this phase. Phase 91 decides whether to perform a developer-run launch. |
+| A real browser loads the console on 127.0.0.1 | RCSRV-02 | The netblock forbids binding a socket in tests, so no test can open a real listening port | Not required for this phase. Any developer-run local launch is decided in Phase 91. |
 
 ---
 

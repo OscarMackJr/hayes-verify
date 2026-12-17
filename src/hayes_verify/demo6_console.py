@@ -210,11 +210,16 @@ def _workspace_path_problem(path: object, real_root: Path) -> str | None:
 
     Agent pick (Q8): links are checked on the workspace path and its created children only, not
     on every ancestor; the resolved check is what sees an ancestor junction.
+
+    G2I-02 (D89-01): an invalid or over-long final name is refused with its own code before any
+    link or overlap check, so it is never reported as overlapping the repository.
     """
     if type(path) is not str or path.strip() == "":
         return records.CONSOLE_WORKSPACE_PATH_EMPTY
     if not Path(path).is_absolute():
         return records.CONSOLE_WORKSPACE_PATH_RELATIVE
+    if _workspace_name_problem(Path(path).name):
+        return records.CONSOLE_WORKSPACE_NAME_INVALID
     if _is_link(Path(path)):
         return records.CONSOLE_WORKSPACE_PATH_LINK
     if entry.paths_overlap(path, str(real_root)):
@@ -364,8 +369,12 @@ def open_workspace(path: str, *, real_root: Path = _REAL_ROOT) -> records.Consol
                 if detail is not None:
                     return _refused(records.CONSOLE_SANDBOX_REFUSED, detail)
                 return records.ConsoleResult(records.CONSOLE_OK, "", workspace)
-            if any(root.iterdir()):
-                return _refused(records.CONSOLE_WORKSPACE_FOREIGN)
+            entries = {child.name for child in root.iterdir()}
+            if entries:
+                # CR88-IN-03 (D89-01): only layout names means a half-built workspace.
+                half_built = entries <= _LAYOUT_NAMES
+                detail = records.HALF_BUILT_WORKSPACE_DETAIL if half_built else ""
+                return _refused(records.CONSOLE_WORKSPACE_FOREIGN, detail)
         root.mkdir(exist_ok=True)
         build_sandbox(workspace.sandbox, real_root)
         workspace.store.mkdir()
@@ -387,15 +396,21 @@ def _ref_is_safe(ref: str) -> bool:
 
 
 def _packed_value(git_dir: Path, ref: str) -> str | None:
+    """The value of `ref` in `packed-refs`, or None.
+
+    CR88-IN-02 (D89-01): each line is read as bytes, so a non-ASCII line naming another ref no
+    longer breaks the read; a non-ASCII matched value still raises `UnicodeDecodeError`.
+    """
     packed = git_dir / "packed-refs"
     if not packed.is_file():
         return None
-    for line in packed.read_bytes().decode("ascii").splitlines():
-        if line == "" or line.startswith(("#", "^")):
+    wanted = ref.encode("ascii")
+    for raw in packed.read_bytes().splitlines():
+        if raw == b"" or raw.startswith((b"#", b"^")):
             continue
-        value, _, name = line.partition(" ")
-        if name.strip() == ref:
-            return value.strip()
+        value, _, name = raw.partition(b" ")
+        if name.strip() == wanted:
+            return value.strip().decode("ascii")
     return None
 
 

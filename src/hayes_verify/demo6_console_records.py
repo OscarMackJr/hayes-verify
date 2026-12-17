@@ -80,6 +80,7 @@ RESULT_CODES: Final[tuple[str, ...]] = (
     CONSOLE_ENVELOPE_MALFORMED,
     CONSOLE_STAGE_ERROR,
     CONSOLE_RUN_ANSWERED,
+    CONSOLE_WORKSPACE_NAME_INVALID,
 )
 
 # D88-07; one stage per public core function (agent pick, Q8).

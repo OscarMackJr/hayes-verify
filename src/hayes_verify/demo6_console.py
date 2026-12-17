@@ -7,6 +7,10 @@ direct calls and answers with `ConsoleResult` values. It never prints. It reads 
 Agent pick (Q8), not a ruling: the workspace layout names `store`, `sandbox` and `reviews`, and
 the console marker `console-workspace.json` written last, so a half-built workspace stays
 unmarked and is refused, never reopened.
+
+Phase 89 (D89-01): every core entry re-checks its workspace first through one guard, the approval
+and the marker are each written once through one exclusive handle, and the core offers the
+guarded reads `read_review` and `pinned_package_kind` (agent picks (Q8), not rulings).
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final, NamedTuple
 
+from hayes_verify import demo3_fixture_run as fixture_run
 from hayes_verify import demo6_console_records as records
 from hayes_verify import run_service_entry as entry
 from hayes_verify import run_service_store as store
@@ -60,6 +65,8 @@ _NOT_A_RUN_DETAIL: Final[str] = "the directory name is not a run id"
 _NOT_A_WORKSPACE_DETAIL: Final[str] = "not a console workspace"
 _LAYOUT_DETAIL: Final[str] = "the workspace layout is not the one derived from its root"
 _MARKER_DETAIL: Final[str] = "the workspace marker is missing or altered"
+_APPROVAL_NOT_A_FILE_DETAIL: Final[str] = "the approval is not a plain file"
+_NOT_THIS_APPROVAL_DETAIL: Final[str] = "the approval is not this review's approval"
 
 
 class Workspace(NamedTuple):
@@ -311,8 +318,7 @@ def open_workspace(path: str, *, real_root: Path = _REAL_ROOT) -> records.Consol
         build_sandbox(workspace.sandbox, real_root)
         workspace.store.mkdir()
         workspace.reviews.mkdir()
-        marker.touch(exist_ok=False)
-        marker.write_bytes(records.MARKER_BYTES)
+        _write_once(marker, records.MARKER_BYTES)
         detail = _sandbox_problem(workspace, real_root)
         if detail is not None:
             return _refused(records.CONSOLE_SANDBOX_REFUSED, detail)
@@ -390,13 +396,21 @@ def _review_directory(workspace: Workspace, review_id: object) -> Path | None:
 
 
 def create_review(
-    workspace: Workspace, *, target_repository: str, commit_sha: str, corpus: str
+    workspace: Workspace,
+    *,
+    target_repository: str,
+    commit_sha: str,
+    corpus: str,
+    real_root: Path = _REAL_ROOT,
 ) -> records.ConsoleResult:
     """Create one review with a freshly minted authorization id (D88-08, D88-13).
 
     One clock read and one entropy draw give both ids, so they share stamp and suffix.
     """
     try:
+        refusal = _workspace_problem(workspace, real_root)
+        if refusal is not None:
+            return _refused(*refusal)
         if type(corpus) is not str or corpus not in records.CORPUS_NAMES:
             return _refused(records.CONSOLE_CORPUS_UNKNOWN)
         moment = _utc_now()
@@ -422,13 +436,18 @@ def create_review(
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("review", error))
 
 
-def approve_review(workspace: Workspace, review_id: str, *, approver: str) -> records.ConsoleResult:
+def approve_review(
+    workspace: Workspace, review_id: str, *, approver: str, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
     """Record the write-once console approval of a review (D88-10, D88-11, D88-12).
 
     The approver is stored exactly as given. Agent pick (Q8): approving does not check spent
     ids; the start does.
     """
     try:
+        refusal = _workspace_problem(workspace, real_root)
+        if refusal is not None:
+            return _refused(*refusal)
         directory = _review_directory(workspace, review_id)
         if directory is None:
             return _refused(records.CONSOLE_REVIEW_UNKNOWN)
@@ -450,8 +469,7 @@ def approve_review(workspace: Workspace, review_id: str, *, approver: str) -> re
         problem = records.approval_problem(approval)
         if problem is not None:
             return _refused(records.CONSOLE_APPROVAL_INVALID, problem)
-        path.touch(exist_ok=False)
-        path.write_bytes(records.record_bytes(approval))
+        _write_once(path, records.record_bytes(approval))
         return records.ConsoleResult(records.CONSOLE_OK, "", approval)
     except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("approval", error))
@@ -482,7 +500,14 @@ def _envelope_of(text: str) -> dict | None:
 def _start_checked(
     workspace: Workspace, review_id: object, real_root: Path
 ) -> records.ConsoleResult:
-    """The start's checks, then the one call of `main`; the caller holds the lock."""
+    """The start's checks, then the one call of `main`; the caller holds the lock.
+
+    A malformed capture still means `main` was called: the start may have run; consult
+    `list_runs` (CR88-WR-02, correcting T-88-45).
+    """
+    refusal = _workspace_problem(workspace, real_root)
+    if refusal is not None:
+        return _refused(*refusal)
     directory = _review_directory(workspace, review_id)
     if directory is None:
         return _refused(records.CONSOLE_REVIEW_UNKNOWN)
@@ -538,7 +563,9 @@ def _start_checked(
         code = entry.main(argv)
     envelope = _envelope_of(buffer.getvalue())
     if envelope is None:
-        return _refused(records.CONSOLE_ENVELOPE_MALFORMED)
+        return records.ConsoleResult(
+            records.CONSOLE_ENVELOPE_MALFORMED, "", {"exit_code": code, "envelope": None}
+        )
     return records.ConsoleResult(
         records.CONSOLE_RUN_ANSWERED, "", {"exit_code": code, "envelope": envelope}
     )
@@ -562,12 +589,15 @@ def start_run(
         _START_LOCK.release()
 
 
-def list_runs(workspace: Workspace) -> records.ConsoleResult:
+def list_runs(workspace: Workspace, *, real_root: Path = _REAL_ROOT) -> records.ConsoleResult:
     """List the workspace store's runs, each read through the store (D88-15).
 
     A directory the store refuses is listed with its refusal, never hidden.
     """
     try:
+        refusal = _workspace_problem(workspace, real_root)
+        if refusal is not None:
+            return _refused(*refusal)
         runs = workspace.store / store.RUNS_DIRECTORY_NAME
         if not runs.is_dir():
             return records.ConsoleResult(records.CONSOLE_OK, "", ())
@@ -605,7 +635,34 @@ def read_review(
     Agent pick (Q8), not a ruling: this read lives in the core so the adapter never reads
     `reviews/` itself and so never bypasses the guard (CR88-WR-04).
     """
-    return _refused(records.CONSOLE_STAGE_ERROR, "89-01 skeleton")  # 89-01 skeleton
+    try:
+        refusal = _workspace_problem(workspace, real_root)
+        if refusal is not None:
+            return _refused(*refusal)
+        directory = _review_directory(workspace, review_id)
+        if directory is None:
+            return _refused(records.CONSOLE_REVIEW_UNKNOWN)
+        review = json.loads((directory / REVIEW_FILE_NAME).read_bytes())
+        problem = records.review_problem(review)
+        if problem is not None:
+            return _refused(records.CONSOLE_REVIEW_INVALID, problem)
+        approval = None
+        approval_path = directory / APPROVAL_FILE_NAME
+        if approval_path.is_symlink() or approval_path.exists():
+            if _is_link(approval_path) or not approval_path.is_file():
+                return _refused(records.CONSOLE_APPROVAL_INVALID, _APPROVAL_NOT_A_FILE_DETAIL)
+            approval = json.loads(approval_path.read_bytes())
+            problem = records.approval_problem(approval)
+            if problem is None and (
+                approval["review_id"] != review["review_id"]
+                or approval["authorization_id"] != review["authorization_id"]
+            ):
+                problem = _NOT_THIS_APPROVAL_DETAIL
+            if problem is not None:
+                return _refused(records.CONSOLE_APPROVAL_INVALID, problem)
+        return records.ConsoleResult(records.CONSOLE_OK, "", (review, approval))
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("review", error))
 
 
 def pinned_package_kind(
@@ -616,4 +673,12 @@ def pinned_package_kind(
     Agent pick (Q8), not a ruling: the sandbox byte copy is read, the copy `main` itself reads
     (D88-03), under the workspace guard; an altered copy answers None.
     """
-    return _refused(records.CONSOLE_STAGE_ERROR, "89-01 skeleton")  # 89-01 skeleton
+    try:
+        refusal = _workspace_problem(workspace, real_root)
+        if refusal is not None:
+            return _refused(*refusal)
+        copy = workspace.sandbox.joinpath(*entry.PINNED_APPLICABILITY_RELATIVE_PATH.split("/"))
+        data = json.loads(copy.read_bytes().decode("utf-8"))
+        return records.ConsoleResult(records.CONSOLE_OK, "", fixture_run.document_kind_of(data))
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("workspace", error))

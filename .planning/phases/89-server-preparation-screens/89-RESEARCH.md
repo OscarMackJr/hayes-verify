@@ -330,11 +330,14 @@ Nothing in this area moved: `http.server` is documented by the stdlib as not pro
 | A6 | Optional Origin check on POST | Page details | Extra refusal path, extra test; drop if over-scoped |
 | A7 | Result page state held in server memory | Findings 4 | Alternative is a validated query string, which echoes input |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does the developer accept `{"html","http","urllib"}`?** Recommendation: adopt as an agent pick, disclosed in the plan and SUMMARY (Q8 unattended pace; no STOP).
+   RESOLVED: the orchestrator asked the developer rather than taking an agent pick, because two rulings conflicted. The developer ruled R89-P1 "Pin {html,http,urllib} (Recommended)" (`89-CHECKPOINT-PLAN-RULINGS.md`, 8445591554). The related R89-P2 ruling was "secrets.compare_digest (Recommended)". Implemented and disclosed in 89-04.
 2. **Should `read_review` live in the core?** Recommendation yes, in plan 89-01, under the new guard; otherwise the adapter would read `reviews/` files itself and bypass the guard (the exact CR88-WR-04 failure).
+   RESOLVED: agent pick under v8.0 Q8 (not a ruling). `read_review` goes in the core, disclosed in 89-01 § Disclosures.
 3. **Result-page source after a server restart.** In-memory only means the page can say "no result in this launch". Accepting that is consistent with D89-12 ("minimal"); Phase 90 replaces it.
+   RESOLVED: agent pick under v8.0 Q8 (not a ruling). After a restart the page says no start result is held in this launch, disclosed in 89-03 and 89-05.
 
 ## Environment Availability
 

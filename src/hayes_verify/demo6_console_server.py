@@ -85,7 +85,7 @@ _CSS: Final[str] = "text/css; charset=utf-8"
 _COOKIE_ATTRIBUTES: Final[str] = "; HttpOnly; SameSite=Strict; Path=/"
 _PORT_PATTERN: Final[str] = "[0-9]{1,5}"
 _LENGTH_PATTERN: Final[str] = "[0-9]{1,16}"
-_REVIEW_ROUTE: Final[re.Pattern[str]] = re.compile(
+_REVIEW_ROUTE_PATTERN: Final[str] = (
     "/reviews/(" + records.REVIEW_ID_PATTERN + ")(/plan|/authorize|/approve|/start|/result)?"
 )
 _REVIEW_KEYS: Final[dict[str | None, str]] = {
@@ -212,7 +212,7 @@ def match_route(path: str) -> tuple[str, str | None] | None:
         return ("stylesheet", None)
     if path == "/reviews":
         return ("reviews", None)
-    found = _REVIEW_ROUTE.fullmatch(path)
+    found = re.fullmatch(_REVIEW_ROUTE_PATTERN, path)
     if found is None:
         return None
     return (_REVIEW_KEYS[found.group(2)], found.group(1))

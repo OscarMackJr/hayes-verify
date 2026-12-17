@@ -1,0 +1,28 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-17T22:05:00Z",
+  "phase": "89",
+  "phase_name": "server-preparation-screens",
+  "phase_dir": ".planning/phases/89-server-preparation-screens",
+  "plan": 6,
+  "task": "close-by-hand",
+  "status": "paused",
+  "completed_tasks": [
+    {"id": "89-01..05", "status": "done", "commit": "1f540efcd8"},
+    {"id": "89-06 gap", "status": "done", "commit": "303131ee28"},
+    {"id": "re-verification", "status": "done", "commit": "1d42c077bf"}
+  ],
+  "remaining_tasks": [
+    {"id": "remove pause carriers", "status": "not_started"},
+    {"id": "ROADMAP (CRLF) / REQUIREMENTS / STATE by hand", "status": "not_started"},
+    {"id": "memory update; next /gsd-discuss-phase 90", "status": "not_started"}
+  ],
+  "blockers": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {"decision": "R89-C3: carry CR89G-WR-01/02 and CR89G-IN-01..05 to Phase 90; close", "rationale": "developer ruling 2a275fd657", "phase": "89"}
+  ],
+  "uncommitted_files": [],
+  "next_action": "See .planning/phases/89-server-preparation-screens/.continue-here.md remaining_work",
+  "context_notes": "Re-verified passed 1d42c077bf; porcelain 266; STATE.md may be rewritten by the context hook: restore from HEAD."
+}

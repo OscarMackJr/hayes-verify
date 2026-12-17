@@ -4128,6 +4128,23 @@ serves New Review, Target/Classification, Review Plan and Authorization over the
   4. Approval writes a separate console record; a start without one is refused; approve and start are separate
      requests (RCPREP-02).
   5. The Phase 88 boundary tests still pass with the adapter in place (RCBND-01).
+**Plans**: 5 plans (planned 2026-12-17; research 340f882343, rulings R89-P1/P2 + validation 8445591554, patterns 39960f9036, plans c0bef60488; R89-P1 adapter extra tops {html, http, urllib} and R89-P2 secrets.compare_digest are developer rulings; read_review in the core and the result page after a restart are agent picks under Q8; plan-checker round 1 one blocker (research open-questions marker) + 2 warnings fixed, round 2 PASS; 80 threat rows T-89-01..80 audited every-row, 77 mitigate, 3 accept)
+
+Plans:
+**Wave 1**
+- [ ] 89-01-PLAN.md -- RCPREP-01/02, RCBND-02: carried CR88-WR-02/03/04 (guard first in every stage, write-once exclusive create, malformed capture as data); read_review, pinned_package_kind
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 89-02-PLAN.md -- RCBND-01/02: carried CR88-IN-01/02/03, G2W-01/02, G2I-01/02; CONSOLE_WORKSPACE_NAME_INVALID (result codes 22->23)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 89-03-PLAN.md -- RCSRV-03, RCPREP-01, RCBND-04: pure demo6_console_pages (escaping, coded explanations, preparation screens, result and refusal pages); pin 69->70
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 89-04-PLAN.md -- RCSRV-01/02/03, RCBND-01/04: demo6_console_server (loopback bind, Host check, token to cookie, security headers, silent log, main); adapter tops pin (R89-P1); pin 70->71
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 89-05-PLAN.md -- RCSRV-01/03, RCPREP-01/02, RCBND-01: review routes, separate approve and start POSTs, launch-held result, handler journey; SC1 and v2.1 pin at phase end
 
 ### Phase 90: Inspection Screens
 **Goal**: Run Status, Results, Control Detail and Export render from the store, the read model, the label and
@@ -4251,7 +4268,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 86. End Suite & Disposition Closure | v7.2 | 20/20 | Complete | 2026-12-15 |
 | 87. Read-Model Residue Keys | v8.0 | 2/2 | Complete | 2026-12-16 |
 | 88. Console Core & Fixture-Only Boundary | v8.0 | 6/6 | Complete | 2026-12-17 |
-| 89. Server & Preparation Screens | v8.0 | 0/TBD | Not started | - |
+| 89. Server & Preparation Screens | v8.0 | 0/5 | Planned | - |
 | 90. Inspection Screens | v8.0 | 0/TBD | Not started | - |
 | 91. Human Journey Checkpoint & End Suite | v8.0 | 0/TBD | Not started | - |
 

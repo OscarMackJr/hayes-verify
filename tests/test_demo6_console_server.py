@@ -63,7 +63,7 @@ PLANT: Final[str] = "<script>alert(1)</script>\"'&"
 CLIENT: Final[tuple[str, int]] = ("127.0.0.1", 50000)
 SERVER_SOURCE: Final[Path] = Path(server.__file__)
 REVIEW_ID: Final[str] = "REVIEW-20261216T101500-0A1B2C3D"
-COOKIE_LINE: Final[str] = "hv_console_token=" + TOKEN + "; HttpOnly; SameSite=Strict; Path=/"
+COOKIE_LINE: Final[str] = COOKIE_PAIR_NAME + "=" + TOKEN + "; HttpOnly; SameSite=Strict; Path=/"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -144,7 +144,7 @@ def request_bytes(
     if host is not None:
         lines.append(f"Host: {host}")
     if token is not None:
-        lines.append(f"Cookie: {server.COOKIE_NAME}={token}")
+        lines.append(f"Cookie: {COOKIE_PAIR_NAME}={token}")
     given = {name.lower() for name, _value in headers}
     if method == "POST":
         if content_type is not None:
@@ -414,7 +414,7 @@ def test_no_route_writes_to_stdout_or_logs_the_token() -> None:
 def test_an_oversized_or_malformed_body_is_refused() -> None:
     with tempfile.TemporaryDirectory() as base:
         handler, _ws, _state = bound(base)
-        cookie = f"Cookie: {server.COOKIE_NAME}={TOKEN}"
+        cookie = f"Cookie: {COOKIE_PAIR_NAME}={TOKEN}"
         no_length = (
             "POST / HTTP/1.1\r\nHost: " + HOST + "\r\n" + cookie + "\r\n"
             "Content-Type: " + server.FORM_CONTENT_TYPE + "\r\n\r\n"

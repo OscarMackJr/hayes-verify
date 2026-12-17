@@ -14,7 +14,8 @@ as the hmac module's compare_digest; hmac is not imported.
 
 Agent picks (Q8), not rulings:
 1. Module name demo6_console_server.py and ThreadingHTTPServer, so a busy start is reachable.
-2. Cookie hv_console_token; token secrets.token_urlsafe(32); no Secure flag on loopback HTTP.
+2. Cookie hv_console_token_<port> (cookie_name), so launches on different ports never
+   share a cookie; token secrets.token_urlsafe(32); no Secure flag on loopback HTTP.
 3. Host match is exact and case-sensitive; a duplicate Host header is refused.
 4. The query token is honoured on GET only, as the single token parameter; a POST query is refused.
 5. A POST Origin, when present, must be this console's origin; Referrer-Policy no-referrer is sent.
@@ -33,7 +34,6 @@ import re
 import secrets
 import sys
 import threading
-from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Final
@@ -146,19 +146,31 @@ def token_matches(supplied: object, expected: object) -> bool:
     return secrets.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
 
 
-def cookie_token(values: list[str] | None) -> str | None:
-    """The console cookie's value from exactly one Cookie header, or None."""
+def cookie_name(port: int) -> str:
+    """The console cookie's name for one launch: the prefix and the bound port."""
+    return COOKIE_NAME + "_" + str(port)
+
+
+def cookie_token(values: list[str] | None, name: str) -> str | None:
+    """The value of the one `name` pair in exactly one Cookie header, or None.
+
+    Hand-written (CR89-WR-02): pieces split on ';', spaces and tabs stripped, a pair counts only
+    when its name equals `name` exactly; a duplicate pair, a pair without '=' or an empty value
+    yields None. Foreign pieces are never parsed, so they cannot hide the console's pair.
+    """
     if values is None or len(values) != 1:
         return None
-    jar: cookies.SimpleCookie = cookies.SimpleCookie()
-    try:
-        jar.load(values[0])
-    except cookies.CookieError:
+    found: list[tuple[str, str]] = []
+    for piece in values[0].split(";"):
+        key, equals, value = piece.strip(" \t").partition("=")
+        if key == name:
+            found.append((equals, value))
+    if len(found) != 1:
         return None
-    morsel = jar.get(COOKIE_NAME)
-    if morsel is None:
+    equals, value = found[0]
+    if equals != "=" or value == "":
         return None
-    return morsel.value
+    return value
 
 
 def query_token(query: str) -> str | None:
@@ -332,7 +344,7 @@ class ConsoleHandler(BaseHTTPRequestHandler):
                 raw.decode("ascii"),
                 keep_blank_values=True,
                 strict_parsing=True,
-                encoding="ascii",
+                encoding="utf-8",
                 errors="strict",
                 max_num_fields=8,
             )
@@ -374,10 +386,13 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             matched = match_route(parts.path)
             location = "/" if matched is None else route_path(matched[0], matched[1])
             self._redirect(
-                location, set_cookie=COOKIE_NAME + "=" + state.token + _COOKIE_ATTRIBUTES
+                location,
+                set_cookie=cookie_name(state.port) + "=" + state.token + _COOKIE_ATTRIBUTES,
             )
             return
-        if not token_matches(cookie_token(self.headers.get_all("Cookie")), state.token):
+        if not token_matches(
+            cookie_token(self.headers.get_all("Cookie"), cookie_name(state.port)), state.token
+        ):
             self._refuse(pages.CONSOLE_TOKEN_REFUSED)
             return
         form: dict[str, list[str]] = {}
@@ -492,8 +507,10 @@ def _get_target(handler: ConsoleHandler, review_id: str | None, form: dict) -> N
         return
     review, _approval = found
     kind = console.pinned_package_kind(state.workspace, real_root=state.real_root)
-    shown = kind.value if kind.code == records.CONSOLE_OK else None
-    _html(handler, 200, pages.render_target(review, shown))
+    if kind.code != records.CONSOLE_OK:
+        handler._refuse(kind.code)
+        return
+    _html(handler, 200, pages.render_target(review, kind.value))
 
 
 def _get_plan(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:

@@ -328,8 +328,16 @@ def render_target(review: dict, package_kind: object) -> str:
             + escape(package_kind)
             + "</code></p>\n"
         )
+    elif type(package_kind) is str:
+        kind = (
+            "<p>"
+            + escape("The pinned package records are of another kind:")
+            + " <code>"
+            + escape(package_kind)
+            + "</code></p>\n"
+        )
     else:
-        kind = _sentence("The pinned package records are not of the fixture package kind.")
+        kind = _sentence("The pinned package records carry no recognised package kind.")
     body = (
         _heading("Target and classification")
         + _notice()

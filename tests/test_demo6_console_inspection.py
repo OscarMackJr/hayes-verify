@@ -42,6 +42,12 @@ Status of a non-fixture run is the coded-refusal view without its manifest or ev
 other results code stays inline (`test_a_non_fixture_run_status_is_refused_without_its_manifest`).
 Agent picks (Q8), not rulings: the two test names and the `_install_unmatched_label` helper.
 
+Phase 90 plan 11 (R90-C2, R90-C6): CR90G-WR-01, the Export page withholds only a refused report
+link, showing the report step's code (and the mismatch count, never its lines) in its place, while
+results.json stays offered (`test_the_export_page_withholds_a_refused_report_link`,
+`test_the_export_page_shows_the_mismatch_count_in_place_of_the_report_link`). Agent picks (Q8),
+not rulings: the two test names; the plants are the plan 09 ones and no helper is added.
+
 Reproduction (never a bare interpreter name, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo6_console_inspection.py
@@ -1037,3 +1043,121 @@ def test_a_non_fixture_run_status_is_refused_without_its_manifest(monkeypatch) -
         assert manifest["target_repository"] not in body
         assert UNMATCHED_CASE not in body
         monkeypatch.undo()
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 90 plan 11 (R90-C2, R90-C6): CR90G-WR-01
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_export_page_withholds_a_refused_report_link(monkeypatch) -> None:
+    """CR90G-WR-01 (D90-11, D90-12; R90-C2 per R90-C6): when only the report step refuses, the
+    Export page stays 200, shows the report code in place of the report link, and still offers
+    results.json."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        export = _export_path(run_id)
+        report_href = 'href="' + _export_path(run_id, "/report.md") + '"'
+        results_href = 'href="' + _export_path(run_id, "/results.json") + '"'
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert body.count(report_href) == 1
+
+        found = console.read_run_records(ws, run_id).value
+        mutate = _edited(_backtick_statement)
+        package, terminal = _planted_bytes(found, mutate)
+        built = read_model.build_results(
+            package=package,
+            manifest=found.manifest,
+            terminal=terminal,
+            events=found.events,
+            fixture_manifest=found.fixture,
+        )
+        assert type(built) is dict
+        with pytest.raises(report.ReportRefused) as raised:
+            report.render_report(
+                package=package,
+                manifest=found.manifest,
+                terminal=terminal,
+                events=found.events,
+                fixture_manifest=found.fixture,
+            )
+        assert raised.value.code == report.REPORT_VALUE_UNSAFE
+
+        before = _digest_listing(ws)
+        _store_plant(monkeypatch, found, mutate)
+        precondition = console.run_status(ws, run_id)
+        assert precondition.code == records.CONSOLE_OK
+        assert precondition.value["sealed"] is True
+        assert precondition.value["results_code"] == records.CONSOLE_OK
+        assert console.report_download(ws, run_id).code == report.REPORT_VALUE_UNSAFE
+
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert report_href not in body, "report link offered"
+        assert "/export/report.md" not in body
+        assert body.count(results_href) == 1
+        _coded(body, report.REPORT_VALUE_UNSAFE, run_id)
+        assert BACKTICK not in body
+
+        status, _headers, raw = _raw_get(handler, _export_path(run_id, "/report.md"))
+        assert status == 409
+        assert report.REPORT_VALUE_UNSAFE in raw.decode("utf-8")
+        status, _headers, _raw = _raw_get(handler, _export_path(run_id, "/results.json"))
+        assert status == 200
+
+        monkeypatch.undo()
+        assert _digest_listing(ws) == before
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert body.count(report_href) == 1
+
+
+def test_the_export_page_shows_the_mismatch_count_in_place_of_the_report_link(
+    monkeypatch,
+) -> None:
+    """CR90G-WR-01 (D90-12; R90-C2 per R90-C6): under a claim mismatch the Export page stays 200,
+    shows the code and the mismatch count, never a line, in place of the report link, and still
+    offers results.json."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        export = _export_path(run_id)
+        report_href = 'href="' + _export_path(run_id, "/report.md") + '"'
+        results_href = 'href="' + _export_path(run_id, "/results.json") + '"'
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert body.count(report_href) == 1
+
+        monkeypatch.setattr(report, "claim_mismatches", lambda *_a, **_k: list(MISMATCH_LINES))
+        precondition = console.run_status(ws, run_id)
+        assert precondition.code == records.CONSOLE_OK
+        assert precondition.value["sealed"] is True
+        assert precondition.value["results_code"] == records.CONSOLE_OK
+        answer = console.report_download(ws, run_id)
+        assert answer.code == records.CONSOLE_REPORT_MISMATCH
+        assert answer.value == len(MISMATCH_LINES) == 2
+
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert report_href not in body, "report link offered"
+        assert "/export/report.md" not in body
+        assert body.count(results_href) == 1
+        _coded(body, records.CONSOLE_REPORT_MISMATCH, run_id)
+        assert "<dt>Mismatched claims</dt>" in body
+        assert ">2<" in body
+        for line in MISMATCH_LINES:
+            assert line not in body, line
+
+        status, _headers, body = _get(handler, _export_path(run_id, "/report.md"))
+        assert status == 409
+        assert records.CONSOLE_REPORT_MISMATCH in body
+        assert ">2<" in body
+        for line in MISMATCH_LINES:
+            assert line not in body, line
+        status, _headers, _raw = _raw_get(handler, _export_path(run_id, "/results.json"))
+        assert status == 200
+
+        monkeypatch.undo()
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert body.count(report_href) == 1

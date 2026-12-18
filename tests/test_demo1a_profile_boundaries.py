@@ -1551,6 +1551,10 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
 
     Phase 89 (OQ-9, ruling "Bump per phase, named (Recommended)"; plan 89-04):
     demo6_console_server.py joins new_since_phase_23; the tracked count goes from 70 to 71, and
+    the count outside new_since_phase_23 stays 35.
+
+    Phase 90 (OQ-9, ruling "Bump per phase, named (Recommended)"; plan 90-07):
+    demo6_console_views.py joins new_since_phase_23; the tracked count goes from 71 to 72, and
     the count outside new_since_phase_23 stays 35."""
     tracked = _tracked_module_names()
     all_source = set(_all_source_module_names()) & tracked
@@ -1594,10 +1598,11 @@ def test_the_module_scope_figures_are_the_measured_set() -> None:
             "demo6_console.py",
             "demo6_console_pages.py",
             "demo6_console_server.py",
+            "demo6_console_views.py",
         }
     )
     assert globbed <= all_source
-    assert len(outside) == 71
+    assert len(outside) == 72
     assert "demo1b_contracts.py" in outside
     assert new_since_phase_23 <= outside
     assert len(outside - new_since_phase_23) == 35

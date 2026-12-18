@@ -10,6 +10,7 @@
 * CR88-IN-01 (D89-01): no environment reads, by AST sweep.
 * RCBND-04 (Phase 89, OQ-9): demo6_console_pages joins the module set; its only extra top is html
   (R89-P1).
+* Phase 90 (OQ-9): demo6_console_views joins the module set; it adds no top.
 
 Agent picks (Q8), not rulings: the full denylist (the `aa4_` prefix and the retained-set module)
 applies to direct imports only; the whole closure admits `aa4_run_record_sink` and the retained-set
@@ -60,6 +61,7 @@ CORE_MODULES: Final[tuple[str, ...]] = (
     "demo6_console",
     "demo6_console_records",
     "demo6_console_pages",
+    "demo6_console_views",
 )
 ADAPTER_MODULES: Final[tuple[str, ...]] = ("demo6_console_server",)
 EXPECTED_MODULES: Final[tuple[str, ...]] = CORE_MODULES + ADAPTER_MODULES
@@ -196,6 +198,56 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
                 "hayes_verify.run_service_lifecycle",
                 "hayes_verify.run_service_request",
                 "hayes_verify.run_service_retained",
+            }
+        ),
+        "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),
+    },
+    "demo6_console_views": {
+        "tops": frozenset(
+            {
+                "__future__",
+                "collections",
+                "datetime",
+                "errno",
+                "hashlib",
+                "hayes_verify",
+                "html",
+                "json",
+                "jsonschema",
+                "os",
+                "pathlib",
+                "re",
+                "referencing",
+                "tempfile",
+                "typing",
+                "unicodedata",
+            }
+        ),
+        "first_party": frozenset(
+            {
+                "hayes_verify",
+                "hayes_verify.aa4_run_record_sink",
+                "hayes_verify.demo1a_assessment_package_writer",
+                "hayes_verify.demo1a_contracts",
+                "hayes_verify.demo2_evidence_acquisition",
+                "hayes_verify.demo2_supplied_artifact_seam",
+                "hayes_verify.demo3_comparison_kinds",
+                "hayes_verify.demo3_control_collectors",
+                "hayes_verify.demo3_control_evaluators",
+                "hayes_verify.demo3_fixture_run",
+                "hayes_verify.demo5_citations",
+                "hayes_verify.demo5_labels",
+                "hayes_verify.demo5_read_model",
+                "hayes_verify.demo5_report",
+                "hayes_verify.demo5_semantics",
+                "hayes_verify.demo6_console_pages",
+                "hayes_verify.demo6_console_records",
+                "hayes_verify.demo6_console_views",
+                "hayes_verify.run_service_chain",
+                "hayes_verify.run_service_lifecycle",
+                "hayes_verify.run_service_request",
+                "hayes_verify.run_service_retained",
+                "hayes_verify.run_service_store",
             }
         ),
         "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),

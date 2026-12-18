@@ -24,10 +24,14 @@ Agent picks (Q8), not rulings:
 6. Body limits before routing: no Transfer-Encoding, one numeric Content-Length up to 8192, a
    non-empty body must be application/x-www-form-urlencoded.
 7. Statuses: host 400, token 403, origin 403, route 404, method 405 or 501, form 400, body 413,
-   malformed 400.
+   malformed 400. A 405 carries Allow; HEAD gets headers and no body (D90-04).
 8. The access log writes only a status number to stderr; nothing from the request is logged.
-9. main is never called in tests; its composition is checked by AST.
+9. main is called in one test only, with ThreadingHTTPServer replaced in memory by a raiser, so
+   nothing binds (amends the Phase 89 pick); its composition is checked by AST.
 10. A launch refusal writes one line to stderr and returns 2; there is no module exit constant.
+    A bind failure is the one line "console refused: CONSOLE_BIND_FAILED" (D90-04).
+11. --port 80 is refused in any spelling: browsers omit :80 from Host, so the Host check could
+    never pass (D90-04, CR89-IN-03).
 """
 
 from __future__ import annotations
@@ -65,7 +69,7 @@ SECURITY_HEADERS: Final[tuple[tuple[str, str], ...]] = (
     ("Referrer-Policy", "no-referrer"),
 )
 RESULTS_LIMIT: Final[int] = 64
-BIND_FAILED_CODE: Final[str] = "CONSOLE_BIND_FAILED"  # 90-02 skeleton
+BIND_FAILED_CODE: Final[str] = "CONSOLE_BIND_FAILED"
 USAGE: Final[str] = (
     "usage: python -m hayes_verify.demo6_console_server --workspace <absolute path> [--port N]"
 )
@@ -233,7 +237,7 @@ def parse_arguments(argv: list[str]) -> tuple[str, int] | None:
             if type(value) is not str or re.fullmatch(_PORT_PATTERN, value) is None:
                 return None
             port = int(value)
-            if port > 65535:
+            if port > 65535 or port == 80:
                 return None
         else:
             return None
@@ -328,7 +332,8 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         for name, value in extra:
             self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _refuse(
         self,
@@ -339,9 +344,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         links: tuple[tuple[str, str], ...] = (),
         extra: tuple[tuple[str, str], ...] = (),
     ) -> None:
-        shown = STATUS_OF.get(code, _OTHER_STATUS) if status is None else status  # 90-02 skeleton
-        body = pages.render_refusal(code, exit_code=exit_code).encode("utf-8")
-        self._respond(shown, body, _HTML)
+        shown = STATUS_OF.get(code, _OTHER_STATUS) if status is None else status
+        body = pages.render_refusal(code, exit_code=exit_code, links=links).encode("utf-8")
+        self._respond(shown, body, _HTML, extra)
 
     def _redirect(self, location: str, *, set_cookie: str | None = None) -> None:
         extra: tuple[tuple[str, str], ...] = (("Location", location),)
@@ -453,8 +458,9 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if route is not None:
             route(self, review_id, form)
             return
-        if any(known == key for _method, known in ROUTES):
-            self._refuse(pages.CONSOLE_METHOD_REFUSED)
+        allowed = ", ".join(sorted(m for m, known in ROUTES if known == key))
+        if allowed:
+            self._refuse(pages.CONSOLE_METHOD_REFUSED, extra=(("Allow", allowed),))
             return
         self._refuse(pages.CONSOLE_ROUTE_UNKNOWN)
 
@@ -545,7 +551,15 @@ def _get_target(handler: ConsoleHandler, review_id: str | None, form: dict) -> N
     review, _approval = found
     kind = console.pinned_package_kind(state.workspace, real_root=state.real_root)
     if kind.code != records.CONSOLE_OK:
-        handler._refuse(kind.code)
+        # CR89G-IN-05: still fails closed, and links onward (agent pick (Q8)).
+        handler._refuse(
+            kind.code,
+            links=(
+                (route_path("plan", review_id), "Review plan"),
+                (route_path("authorize", review_id), "Authorization"),
+                (pages.RUNS_PATH, "Runs"),
+            ),
+        )
         return
     _html(handler, 200, pages.render_target(review, kind.value))
 
@@ -664,7 +678,11 @@ def main(argv: list[str]) -> int:
         sys.stderr.write("console refused: " + opened.code + " " + str(opened.detail) + "\n")
         return 2
     state = ConsoleState(opened.value, new_token())
-    httpd = ThreadingHTTPServer(address, make_handler(state))
+    try:
+        httpd = ThreadingHTTPServer(address, make_handler(state))
+    except OSError:
+        sys.stderr.write("console refused: " + BIND_FAILED_CODE + "\n")
+        return 2
     try:
         state.port = httpd.server_address[1]
         sys.stdout.write(launch_line(state.port, state.token) + "\n")

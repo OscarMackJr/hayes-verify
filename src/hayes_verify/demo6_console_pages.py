@@ -466,14 +466,18 @@ def render_result(review_id: str, outcome: tuple[str, object, object] | None) ->
 def render_refusal(
     code: str, *, exit_code: object = None, links: tuple[tuple[str, str], ...] = ()
 ) -> str:
-    # 90-02 skeleton
-    """A coded refusal page: the code and its fixed explanation only."""
+    """A coded refusal page: the code, its fixed explanation and the caller's fixed links only.
+
+    Phase 90 plan 02 (D90-04, CR89G-IN-05): each (href, text) link is rendered escaped by `_link`.
+    """
     explanation = _explanation(code)
     if explanation is None:
         explanation = "The console refused this request."
     body = (
         _heading("Refused") + "<p><code>" + escape(code) + "</code></p>\n" + _sentence(explanation)
     )
+    for href, text in links:
+        body += _link(href, text)
     if code == records.CONSOLE_ENVELOPE_MALFORMED:
         shown_exit_code = exit_code if exit_code is not None else "No exit code was given."
         body += _definitions((("Exit code", shown_exit_code),)) + _sentence(RUN_LISTING_POINTER)

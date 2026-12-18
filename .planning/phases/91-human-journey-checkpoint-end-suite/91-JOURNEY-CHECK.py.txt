@@ -1,0 +1,994 @@
+# 91-JOURNEY-CHECK -- plan 91-02 (D91-05, D91-10; RCEND-01): the read-only check of the Phase 91
+# journey packet, its socketless rehearsal, and the check of the journey checkpoint record.
+# Agent-written; rules on nothing. Written by the executor of plan 91-02 and committed with the
+# packet before the walk and before any checkpoint question, so it cannot be tuned to the
+# answers. A question is ruled only by the developer's verbatim selection, relayed by the
+# orchestrator's own AskUserQuestion; a "(Recommended)" mark is never a ruling.
+#
+# Standard library only (the rehearsal imports the repository's own src and the public helpers
+# of tests/test_demo6_console_server.py; it never copies them).
+#
+# Usage (never a bare interpreter, T-1-28):
+#   ./.venv/Scripts/python.exe -B <this file> --check-packet <packet.md>
+#   ./.venv/Scripts/python.exe -B <this file> --rehearse <packet.md>
+#   ./.venv/Scripts/python.exe -B <this file> --check-record <record.md> --packet <packet.md>
+#     [--require-closed] [--uncommitted]
+#   ./.venv/Scripts/python.exe -B <this file> --self-test
+#
+# --uncommitted judges structure, the walked commits and the console-source rules, and skips
+# only the committed-alone and record-log checks, so a scratch record outside the repository
+# can be judged before its commit.
+#
+# The rehearsal drives the handler in process: a temporary workspace under
+# tempfile.TemporaryDirectory(), never the walk workspace, never the console's main, never a
+# bind or a connect.
+#
+# Exit codes: 0 clean (`PROBLEMS 0`, `REHEARSAL_OK`, a full self-test; with --require-closed
+# also `CLOSED 3/3`); 1 problems; 2 a usage, blob or interpreter refusal (`REFUSED interpreter`
+# outside the repository's .venv).
+from __future__ import annotations
+
+import contextlib
+import io
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH = ".planning/phases/91-human-journey-checkpoint-end-suite"
+PACKET_PATH = PH + "/91-JOURNEY-PACKET.md"
+RECORD_PATH = PH + "/91-CHECKPOINT-RULINGS.md"
+CONSOLE_GLOB = "src/hayes_verify/demo6_console*.py"
+MARKER = "**Agent-written. Recommendations only; this packet rules on nothing.**"
+NOTEPAD = "C:/Windows/System32/notepad.exe"
+
+# ---------------------------------------------------------------- record form constants
+TITLE = "# Phase 91 journey checkpoint record (RCEND-01)"
+RELAY = "**Relay path:** orchestrator AskUserQuestion, main session, no subagent"
+RELAY_PREFIX = "**Relay path:**"
+QUESTION_PREFIX = "**Question as asked:** "
+OPTS_HEAD = "**Options offered, in order:**"
+SEL_PREFIX = "**Selection (verbatim):** "
+NOTES_PREFIX = "**Free-text notes (verbatim):**"
+BROWSER_PREFIX = "**Browser (verbatim):**"
+PACKET_PREFIX = "**Packet:** "
+WALKED_PREFIX = "**Walked commit:** "
+LAUNCHED = "**Launched by:** the developer, in the developer's own PowerShell window (D91-06)"
+CSRC_PREFIX = "**Console source commit:** "
+QUESTIONS = ("Journey", "Accessibility", "Usability")
+LABELS = ("Pass", "Fail-fix", "Accept-with-note")
+CLOSING = ("Pass", "Accept-with-note")
+HEX40 = re.compile(r"[0-9a-f]{40}")
+PACKET_LINE_RE = re.compile(r"^\*\*Packet:\*\* " + re.escape(PACKET_PATH) + r" at ([0-9a-f]{40})$")
+REWALK_RE = re.compile(r"^\*\*Walked commit \(re-walk after (\d{2}-\d{2})\):\*\* (.*)$")
+SECTION_RE = re.compile(
+    r"^## R91-W(\d{2}) -- (Browser|Journey|Accessibility|Usability)"
+    r"( \(re-ask after (\d{2}-\d{2})\))?$")
+OPTION_RE = re.compile(r'^- "(.+)" -- "(.*)"$')
+SEL_RE = re.compile(r'^\*\*Selection \(verbatim\):\*\* "(.+)"$')
+NOTES_RE = re.compile(r"^\*\*Free-text notes \(verbatim\):\*\* (.+)$")
+BROWSER_RE = re.compile(r"^\*\*Browser \(verbatim\):\*\*(.*)$")
+CSRC_RE = re.compile(r"^\*\*Console source commit:\*\* ([0-9a-f]{40})$", re.MULTILINE)
+LONG_RUN_RE = re.compile(r"[A-Za-z0-9_-]{40,}")
+# A console run id (SVC- and 64 hex) is a public record id, not a credential (agent pick).
+RUN_ID_RE = re.compile(r"SVC-[0-9a-f]{64}")
+# A sha shape of either case is judged by the walked-commit rule, not the credential rule.
+SHA_SHAPE_RE = re.compile(r"[0-9a-fA-F]{40}")
+
+
+def interpreter_refusal(exe: str) -> str | None:
+    venv = (ROOT / ".venv").resolve()
+    p = Path(exe).resolve()
+    if p == venv or venv in p.parents:
+        return None
+    return "REFUSED interpreter " + str(p)
+
+
+# ---------------------------------------------------------------- git seam
+def _git(args: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=str(ROOT), capture_output=True, check=False)
+
+
+def real_seam() -> dict:
+    def rev_list(rev: str) -> list[str]:
+        r = _git(["rev-list", rev])
+        return r.stdout.decode("ascii", "replace").split() if r.returncode == 0 else []
+
+    def diff_quiet(a: str, b: str) -> bool:
+        return _git(["diff", "--quiet", a, b, "--", CONSOLE_GLOB]).returncode == 0
+
+    def log_commits(path: str) -> list[str]:
+        r = _git(["log", "--format=%H", "--", path])
+        return r.stdout.decode("ascii", "replace").split() if r.returncode == 0 else []
+
+    def name_status(commit: str) -> list[tuple[str, str]]:
+        r = _git(["show", "--name-status", "--format=", commit])
+        out = []
+        for line in r.stdout.decode("utf-8", "replace").splitlines():
+            if line.strip():
+                status, _tab, path = line.partition("\t")
+                out.append((status, path))
+        return out
+
+    def show(rev: str, path: str) -> str | None:
+        r = _git(["show", rev + ":" + path])
+        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
+
+    return {"rev_list": rev_list, "diff_quiet": diff_quiet, "log_commits": log_commits,
+            "name_status": name_status, "show": show}
+
+
+# ---------------------------------------------------------------- record rules
+def _parse_record(text: str, probs: list[str]):
+    """The preamble lines, the sections (dicts) and the re-walk lines, in order."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    if not lines or lines[0] != TITLE:
+        probs.append("first line is not the record title")
+    first = next((i for i, x in enumerate(lines) if x.startswith("## ")), len(lines))
+    pre = lines[1:first]
+    sections: list[dict] = []
+    rewalks: list[tuple[str, str]] = []
+    current: dict | None = None
+    for line in lines[first:]:
+        if line.startswith("## "):
+            m = SECTION_RE.match(line)
+            if not m:
+                probs.append("bad section heading: " + line[:80])
+                current = {"body": []}
+                continue
+            current = {"id": int(m.group(1)), "q": m.group(2), "reask": m.group(4),
+                       "body": []}
+            sections.append(current)
+            continue
+        m = REWALK_RE.match(line)
+        if m:
+            rewalks.append((m.group(1), m.group(2)))
+            current = None
+            continue
+        if line.startswith("**Walked commit"):
+            probs.append("malformed walked commit line")
+            continue
+        if current is not None:
+            current["body"].append(line)
+        elif line.strip():
+            probs.append("stray line outside a section: " + line[:60])
+    return lines, pre, sections, rewalks
+
+
+def _check_section(sec: dict, probs: list[str]) -> None:
+    tag = f"R91-W{sec['id']:02d} {sec['q']}"
+    body = [x for x in sec["body"] if x.strip()]
+    cur = 0
+
+    def at(i: int) -> str:
+        return body[i] if i < len(body) else ""
+
+    if at(cur).startswith(QUESTION_PREFIX) and at(cur)[len(QUESTION_PREFIX):].strip():
+        cur += 1
+    else:
+        probs.append(tag + " question line missing")
+    if at(cur) == OPTS_HEAD:
+        cur += 1
+    else:
+        probs.append(tag + " options heading missing")
+    labels = []
+    while cur < len(body) and OPTION_RE.match(body[cur]):
+        labels.append(OPTION_RE.match(body[cur]).group(1))
+        cur += 1
+    if not labels:
+        probs.append(tag + " no option lines")
+    elif sec["q"] in QUESTIONS and tuple(labels) != LABELS:
+        probs.append(tag + " options not Pass, Fail-fix, Accept-with-note in order")
+    sec["selection"] = None
+    m = SEL_RE.match(at(cur))
+    if m:
+        sec["selection"] = m.group(1)
+        cur += 1
+    else:
+        probs.append(tag + " selection line missing or not quoted")
+    m = NOTES_RE.match(at(cur))
+    notes = None
+    if m:
+        notes = m.group(1).strip()
+        cur += 1
+    else:
+        probs.append(tag + " free-text notes line missing")
+    if sec["selection"] == "Accept-with-note" and (notes is None or notes == "none"):
+        probs.append(tag + " Accept-with-note without notes")
+    if sec["q"] == "Browser":
+        m = BROWSER_RE.match(at(cur))
+        if m:
+            cur += 1
+            if not m.group(1).strip():
+                probs.append(tag + " empty browser line")
+        else:
+            probs.append(tag + " browser line missing")
+    if cur >= len(body):
+        probs.append(tag + " missing relay line")
+    elif body[cur] == RELAY:
+        cur += 1
+    elif body[cur].startswith(RELAY_PREFIX):
+        probs.append(tag + " wrong relay line")
+        cur += 1
+    else:
+        probs.append(tag + " missing relay line")
+    if cur < len(body):
+        probs.append(tag + " unexpected line: " + body[cur][:60])
+
+
+def _credential_rules(text: str, probs: list[str]) -> None:
+    if "token=" in text:
+        probs.append("record holds token=")
+    for m in LONG_RUN_RE.finditer(text):
+        s = m.group(0)
+        if SHA_SHAPE_RE.fullmatch(s) or RUN_ID_RE.fullmatch(s):
+            continue
+        probs.append("record holds a long base64url run")
+        break
+
+
+def judge_record_rules(text: str, packet_text: str, seam: dict, record_path: str | None,
+                       uncommitted: bool) -> tuple[list[str], int, list[str], str | None]:
+    """The rules of the sitting record form (91-02-PLAN.md, Sitting record form)."""
+    probs: list[str] = []
+    lines, pre, sections, rewalks = _parse_record(text, probs)
+    # ---- preamble and header lines
+    if any(x.startswith("**Selection") for x in pre):
+        probs.append("preamble holds a selection line")
+    header_like = (PACKET_PREFIX, WALKED_PREFIX, "**Launched by:**")
+    prose = [x for x in pre if x.strip() and not x.startswith(header_like)]
+    if not any("AskUserQuestion" in x for x in prose):
+        probs.append("preamble does not state the relay")
+    packet_lines = [x for x in lines if x.startswith(PACKET_PREFIX)]
+    rec_packet = None
+    if len(packet_lines) != 1 or packet_lines[0] not in pre:
+        probs.append(f"packet line count {len(packet_lines)} in the preamble region, want 1")
+    else:
+        m = PACKET_LINE_RE.match(packet_lines[0])
+        if m:
+            rec_packet = m.group(1)
+        else:
+            probs.append("packet line malformed")
+    if sum(1 for x in lines if x.startswith("**Launched by:**")) != 1 or LAUNCHED not in pre:
+        probs.append("launched-by line missing, repeated or not exact")
+    walked_lines = [x for x in lines if x.startswith(WALKED_PREFIX)]
+    first_walked = None
+    if len(walked_lines) != 1 or walked_lines[0] not in pre:
+        probs.append(f"walked commit line count {len(walked_lines)} in the preamble region, want 1")
+    else:
+        first_walked = walked_lines[0][len(WALKED_PREFIX):]
+    # ---- the packet: its add commit, its committed bytes, its console source commit
+    packet_log = seam["log_commits"](PACKET_PATH)
+    add_commit = packet_log[-1] if packet_log else None
+    if add_commit is None:
+        probs.append("packet has no commit")
+    elif rec_packet is not None and rec_packet != add_commit:
+        probs.append("packet add commit named by the record is not the packet's add commit")
+    if add_commit is not None:
+        blob = seam["show"](add_commit, PACKET_PATH)
+        if blob is None or blob.replace("\r\n", "\n") != packet_text.replace("\r\n", "\n"):
+            probs.append("packet differs from its add commit")
+    m = CSRC_RE.search(packet_text.replace("\r\n", "\n"))
+    csrc = m.group(1) if m else None
+    if csrc is None:
+        probs.append("packet names no console source commit")
+    # ---- sections
+    seen: set[int] = set()
+    prev = 0
+    asked: dict[str, int] = {}
+    for sec in sections:
+        tag = f"R91-W{sec['id']:02d}"
+        if sec["id"] in seen:
+            probs.append("repeated section id " + tag)
+        elif sec["id"] <= prev:
+            probs.append("section ids not increasing at " + tag)
+        seen.add(sec["id"])
+        prev = max(prev, sec["id"])
+        count = asked.get(sec["q"], 0)
+        if count == 0 and sec["reask"]:
+            probs.append(tag + " first " + sec["q"] + " section carries a re-ask suffix")
+        if count > 0 and not sec["reask"]:
+            probs.append(tag + " " + sec["q"] + " re-ask without a re-ask suffix")
+        asked[sec["q"]] = count + 1
+        _check_section(sec, probs)
+    for q in ("Browser",) + QUESTIONS:
+        if q not in asked:
+            probs.append("missing " + q + " section")
+    if "Browser" in asked and sections and sections[0]["q"] != "Browser":
+        probs.append("Browser section not first")
+    # ---- walked commits
+    head = set(seam["rev_list"]("HEAD"))
+    walks = [("first", first_walked)] + [(plan, sha) for plan, sha in rewalks]
+    previous = None
+    latest = None
+    for label, sha in walks:
+        if sha is None:
+            continue
+        if not HEX40.fullmatch(sha):
+            probs.append(f"walked commit not 40 lowercase hex ({label})")
+            continue
+        if sha not in head:
+            probs.append(f"walked commit not an ancestor of HEAD ({label})")
+        reach = seam["rev_list"](sha)
+        if label == "first":
+            if add_commit is not None and (add_commit not in reach or add_commit == sha):
+                probs.append("first walked commit is not later than the packet's add commit")
+            if csrc is not None and not seam["diff_quiet"](csrc, sha):
+                probs.append("console source differs between the packet's console source "
+                             "commit and the first walked commit")
+        elif previous is not None and (previous not in reach or previous == sha):
+            probs.append(f"re-walk commit ({label}) is not later than the previous walked commit")
+        previous = sha
+        latest = sha
+    if latest is not None and not seam["diff_quiet"](latest, "HEAD"):
+        probs.append("latest walked commit is not the current console source")
+    # ---- committed alone, after the packet
+    if not uncommitted:
+        commits = seam["log_commits"](record_path) if record_path else []
+        if record_path is None:
+            probs.append("record is outside the repository")
+        elif not commits:
+            probs.append("record not committed")
+        for c in commits:
+            paths = [p for _s, p in seam["name_status"](c)]
+            if paths != [record_path]:
+                probs.append(f"record commit {c[:10]} is not committed alone")
+            if add_commit is not None and add_commit not in seam["rev_list"](c):
+                probs.append(f"record commit {c[:10]} is not later than the packet's add commit")
+    _credential_rules(text, probs)
+    # ---- closure: the latest section per question decides
+    closed = 0
+    opens = []
+    for q in QUESTIONS:
+        last = [s for s in sections if s["q"] == q]
+        if last and last[-1].get("selection") in CLOSING:
+            closed += 1
+        else:
+            opens.append(q)
+    return probs, closed, opens, latest
+
+
+# ---------------------------------------------------------------- record output
+def judge_record(text: str, packet_text: str, seam: dict, record_path: str | None,
+                 uncommitted: bool, require_closed: bool) -> tuple[list[str], int]:
+    problems, closed, opens, latest = judge_record_rules(
+        text, packet_text, seam, record_path, uncommitted)
+    lines = ["PROBLEM " + p for p in problems]
+    lines.append(f"CLOSED {closed}/3")
+    lines.extend("OPEN " + q for q in opens)
+    if latest:
+        lines.append("LATEST_WALKED " + latest)
+    lines.append(f"PROBLEMS {len(problems)}")
+    rc = 0 if not problems and (not require_closed or closed == 3) else 1
+    return lines, rc
+
+
+def _repo_relative(path: str) -> str | None:
+    p = Path(path).resolve()
+    try:
+        return p.relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return None
+
+
+def check_record(record: str, packet: str, require_closed: bool, uncommitted: bool) -> int:
+    try:
+        text = Path(record).read_bytes().decode("utf-8")
+        packet_text = Path(packet).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print("REFUSED blob " + type(exc).__name__)
+        return 2
+    lines, rc = judge_record(text, packet_text, real_seam(), _repo_relative(record),
+                             uncommitted, require_closed)
+    for line in lines:
+        print(line)
+    return rc
+
+
+# ---------------------------------------------------------------- packet rules
+LAUNCH = (".venv\\Scripts\\python.exe -m hayes_verify.demo6_console_server --workspace "
+          "C:/temp/v80-p91/workspace")
+WORKSPACE_LINE = "**Workspace:** C:/temp/v80-p91/workspace"
+CR90G_PREFIX = "**CR90G-IN-01:**"
+CR90G_FORMS = ("**CR90G-IN-01:** fixed under R91-F01",
+               ("**CR90G-IN-01:** carried under R91-F01; a Run Status refusal of a non-fixture "
+                "run links to itself (not reachable on the walked path)"))
+REQUIRED_STRINGS = ("one hour", "Ctrl+C", "console stopped", "before the freeze")
+STEP_IDS = tuple(f"S{i:02d}" for i in range(14))
+REFUSAL_IDS = ("RF1", "RF2", "RF3", "RF4")
+TABLE_TITLE = "## Rehearsal table"
+TABLE_HEAD = "| Row | Method | Path | Body | Status | Expect |"
+BLOCK_RE = re.compile(r"^### (S\d{2}|RF\d) -- ")
+ITEM_RE = re.compile(r"`([^`]*)`")
+H1_RE = re.compile(r"<h1>(.*?)</h1>")
+TOKEN_VALUE_RE = re.compile(r"token=[A-Za-z0-9_-]{43}")
+NO_COOKIE_ROWS = ("S00", "RF4")
+UNKNOWN_CONTROL = "EMS-CTRL-999"
+ALTERED_ROW = "S08"
+ALTER_FROM = "<h1>Run status</h1>"
+ALTER_TO = "<h1>Run status (altered)</h1>"
+
+
+def _src_first() -> None:
+    """ROOT/tests, then ROOT/src, at the front of sys.path (src wins, T-1-28)."""
+    for p in (str(ROOT / "tests"), str(ROOT / "src")):
+        while p in sys.path:
+            sys.path.remove(p)
+        sys.path.insert(0, p)
+
+
+def _under_src(module_file: str) -> bool:
+    src = (ROOT / "src").resolve()
+    return src in Path(module_file).resolve().parents
+
+
+def fixture_notice() -> str | None:
+    _src_first()
+    from hayes_verify import demo6_console_pages as pages
+    if not _under_src(pages.__file__):
+        return None
+    return pages.FIXTURE_CORPUS_NOTICE
+
+
+def _unquote(cell: str) -> str:
+    if len(cell) >= 2 and cell.startswith("`") and cell.endswith("`"):
+        return cell[1:-1]
+    return cell
+
+
+def parse_table(text: str) -> tuple[list[dict], list[str]]:
+    """The rehearsal table rows, in order, and the problems of its shape."""
+    probs: list[str] = []
+    lines = text.replace("\r\n", "\n").split("\n")
+    if TABLE_TITLE not in lines:
+        return [], ["rehearsal table heading missing"]
+    i = lines.index(TABLE_TITLE)
+    try:
+        h = lines.index(TABLE_HEAD, i)
+    except ValueError:
+        return [], ["rehearsal table header row missing"]
+    rows: list[dict] = []
+    for line in lines[h + 2:]:
+        if not line.startswith("|"):
+            break
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 6:
+            probs.append("table row without six cells: " + line[:40])
+            continue
+        rid, method, path, body, status, expect = cells
+        items = ITEM_RE.findall(expect)
+        residue = ITEM_RE.sub("", expect).replace(";", "").strip()
+        if residue or not items:
+            probs.append(f"table row {rid} expect cell is not backticked items")
+        if method not in ("GET", "POST") or not status.isdigit():
+            probs.append(f"table row {rid} method or status malformed")
+            continue
+        rows.append({"id": rid, "method": method, "path": _unquote(path),
+                     "body": _unquote(body), "status": int(status), "expect": items})
+    ids = [r["id"] for r in rows]
+    if len(set(ids)) != len(ids):
+        probs.append("table row ids repeat")
+    for rid in STEP_IDS + REFUSAL_IDS:
+        if rid not in ids:
+            probs.append(f"table row {rid} missing")
+    return rows, probs
+
+
+def _blocks(text: str) -> dict[str, list[str]]:
+    blocks: dict[str, list[str]] = {}
+    current = None
+    for line in text.replace("\r\n", "\n").split("\n"):
+        m = BLOCK_RE.match(line)
+        if m:
+            current = m.group(1)
+            blocks[current] = []
+            continue
+        if line.startswith(("## ", "### ")):
+            current = None
+            continue
+        if current is not None:
+            blocks[current].append(line)
+    return blocks
+
+
+def _has_note(block: list[str], note: str) -> bool:
+    return any(x.lstrip("- ").startswith(note) for x in block)
+
+
+def check_packet_text(text: str, notice: str | None) -> list[str]:
+    probs: list[str] = []
+    text = text.replace("\r\n", "\n")
+    lines = text.split("\n")
+    if lines.count(MARKER) != 1:
+        probs.append("marker line missing or repeated")
+    if len(CSRC_RE.findall(text)) != 1:
+        probs.append("console source commit line missing, repeated or not 40 hex")
+    cr = [x for x in lines if x.startswith(CR90G_PREFIX)]
+    if len(cr) != 1 or cr[0] not in CR90G_FORMS:
+        probs.append("CR90G-IN-01 line missing or not one of the two forms")
+    if lines.count(WORKSPACE_LINE) != 1:
+        probs.append("workspace line missing or repeated")
+    if LAUNCH not in lines:
+        probs.append("launch line missing")
+    if any("demo6_console_server" in x and "!" in x for x in lines):
+        probs.append("launch line run through !")
+    for s in REQUIRED_STRINGS:
+        if s not in text:
+            probs.append("packet does not say " + repr(s))
+    if notice is None:
+        probs.append("fixture notice not read from the repository's src")
+    elif notice not in text:
+        probs.append("fixture notice not quoted")
+    blocks = _blocks(text)
+    for sid in STEP_IDS:
+        if sid not in blocks:
+            probs.append(f"{sid} block missing")
+            continue
+        for note in ("Expect:", "Keyboard:", "Contrast:"):
+            if not _has_note(blocks[sid], note):
+                probs.append(f"{sid} {note[:-1]} note missing")
+    for rid in REFUSAL_IDS:
+        if rid not in blocks:
+            probs.append(f"{rid} block missing")
+        elif not _has_note(blocks[rid], "Expect:"):
+            probs.append(f"{rid} Expect note missing")
+    rows, table_probs = parse_table(text)
+    probs.extend(table_probs)
+    for row in rows:
+        block = blocks.get(row["id"])
+        if block is None:
+            continue
+        prose = "\n".join(block)
+        for item in row["expect"]:
+            for heading in H1_RE.findall(item):
+                if '"' + heading + '"' not in prose:
+                    probs.append(f"{row['id']} prose does not name the heading {heading!r}")
+        if row["id"] in REFUSAL_IDS and str(row["status"]) not in prose:
+            probs.append(f"{row['id']} prose does not name the status {row['status']}")
+    if TOKEN_VALUE_RE.search(text):
+        probs.append("packet holds token= with a 43-character value")
+    if any(ord(c) > 126 or (ord(c) < 32 and c != "\n") for c in text):
+        probs.append("packet holds a non-ASCII or control character")
+    if "RSA-" in text:
+        probs.append("packet holds an RSA- literal")
+    return probs
+
+
+def _read_text(path: str) -> str | None:
+    try:
+        return Path(path).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print("REFUSED blob " + type(exc).__name__)
+        return None
+
+
+def check_packet(path: str) -> int:
+    text = _read_text(path)
+    if text is None:
+        return 2
+    probs = check_packet_text(text, fixture_notice())
+    for p in probs:
+        print("PROBLEM " + p)
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+# ---------------------------------------------------------------- the socketless rehearsal
+def _helpers() -> dict:
+    _src_first()
+    from test_demo6_console_server import (
+        TOKEN,
+        bound,
+        drive,
+        header_values,
+        parse_response,
+        request_bytes,
+    )
+
+    import hayes_verify
+    return {"root_ok": _under_src(hayes_verify.__file__), "TOKEN": TOKEN, "bound": bound,
+            "drive": drive, "header_values": header_values, "parse_response": parse_response,
+            "request_bytes": request_bytes}
+
+
+def _form_body(spec: str) -> bytes:
+    from urllib.parse import urlencode
+    if spec == "-":
+        return b""
+    pairs = [part.partition("=")[::2] for part in spec.split("&")]
+    return urlencode(pairs).encode("ascii")
+
+
+def _check_item(item: str, text: str, headers, values) -> str | None:
+    if item.startswith("header="):
+        name, _sep, want = item[len("header="):].partition(": ")
+        return None if want in values(headers, name) else "header " + name + " is not " + want
+    if item.startswith("header:"):
+        name, _sep, want = item[len("header:"):].partition(": ")
+        hit = any(want in v for v in values(headers, name))
+        return None if hit else "header " + name + " lacks " + want
+    if item.startswith("not:"):
+        return "body holds " + item[4:] if item[4:] in text else None
+    return None if item in text else "body lacks " + item
+
+
+def drive_rows(rows: list[dict], hp: dict, emit) -> tuple[str | None, str]:
+    """Each row through a handler bound to a temporary workspace. The first failing row and
+    why, or (None, "")."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = hp["bound"](base)
+        ph = {"{token}": hp["TOKEN"]}
+        controls: list[str] = []
+
+        def fill(s: str) -> str:
+            for key, value in ph.items():
+                s = s.replace(key, value)
+            return s
+
+        for row in rows:
+            rid = row["id"]
+            try:
+                path = fill(row["path"])
+                if "{" in path:
+                    return rid, "unfilled placeholder in " + path
+                if rid == "RF3" and (not controls or UNKNOWN_CONTROL in controls):
+                    return rid, UNKNOWN_CONTROL + " is one of the run's controls or none seen"
+                token = None if rid in NO_COOKIE_ROWS else hp["TOKEN"]
+                raw = hp["request_bytes"](row["method"], path, token=token,
+                                          body=_form_body(row["body"]))
+                status, headers, body = hp["parse_response"](hp["drive"](handler, raw))
+            except Exception as exc:  # noqa: BLE001 -- a crash of a row is that row's failure
+                return rid, "raised " + type(exc).__name__
+            text = body.decode("utf-8", "replace")
+            if status != row["status"]:
+                return rid, f"status {status} want {row['status']}"
+            if "Traceback" in text:
+                return rid, "body holds a Traceback"
+            for item in row["expect"]:
+                why = _check_item(fill(item), text, headers, hp["header_values"])
+                if why:
+                    return rid, why
+            locations = hp["header_values"](headers, "Location")
+            if locations:
+                m = re.fullmatch(r"/reviews/(REVIEW-[0-9A-Za-z-]+)", locations[0])
+                if m and "{review}" not in ph:
+                    ph["{review}"] = m.group(1)
+                elif m and "{review2}" not in ph and m.group(1) != ph["{review}"]:
+                    ph["{review2}"] = m.group(1)
+                m = re.fullmatch(r"/runs/(SVC-[0-9a-f]{64})", locations[0])
+                if m and "{run}" not in ph:
+                    ph["{run}"] = m.group(1)
+            if rid == "S09":
+                controls = re.findall(r'href="/runs/[^"/]+/controls/([^"]+)"', text)
+                if not controls:
+                    return rid, "no control link"
+                ph["{control}"] = controls[0]
+            emit(f"STEP {rid} OK")
+    return None, ""
+
+
+def _altered(text: str) -> str:
+    out = []
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if line.startswith("| " + ALTERED_ROW + " |"):
+            line = line.replace(ALTER_FROM, ALTER_TO)
+        out.append(line)
+    return "\n".join(out)
+
+
+def rehearse(path: str) -> int:
+    text = _read_text(path)
+    if text is None:
+        return 2
+    rows, probs = parse_table(text)
+    if probs:
+        for p in probs:
+            print("PROBLEM " + p)
+        print(f"PROBLEMS {len(probs)}")
+        return 1
+    try:
+        hp = _helpers()
+    except Exception as exc:  # noqa: BLE001 -- assumption A2: the helpers import outside pytest
+        print("REFUSED import " + type(exc).__name__ + " " + str(exc)[:200])
+        return 2
+    if not hp["root_ok"]:
+        print("PROBLEM hayes_verify is not imported from ROOT/src")
+        return 1
+    print("IMPORT_ROOT_OK")
+    failed, why = drive_rows(rows, hp, print)
+    if failed is not None:
+        print(f"STEP {failed} FAIL {why}")
+        return 1
+    neg_rows, _neg_probs = parse_table(_altered(text))
+    neg_failed, _why = drive_rows(neg_rows, hp, lambda _line: None)
+    if neg_failed != ALTERED_ROW:
+        print(f"NEG_REHEARSE_MISSED failed row {neg_failed}")
+        return 1
+    print("NEG_REHEARSE_FIRES")
+    print("REHEARSAL_OK")
+    return 0
+
+
+# ---------------------------------------------------------------- self-test fixtures
+CS = "6" * 40   # the packet's console source commit
+P = "1" * 40    # the packet's add commit
+W1 = "2" * 40   # the first walked commit
+W2 = "3" * 40   # a re-walk commit
+R1 = "5" * 40   # the record's commit
+H = "4" * 40    # HEAD
+X = "7" * 40    # a commit that is not an ancestor of HEAD
+PACKET_FAKE = MARKER + "\n\n" + CSRC_PREFIX + CS + "\n"
+PREAMBLE = ("The orchestrator asked each question in the main session through its own "
+            "AskUserQuestion call (multiSelect false); no delegated helper asked, relayed or "
+            "answered any. A \"(Recommended)\" mark is never a ruling, and the agent writes no "
+            "ruling field.")
+
+
+def fake_seam(*, differ=(), record_commits=(R1,), ns=None) -> dict:
+    graph = {"HEAD": [H, R1, W2, W1, P, CS], H: [H, R1, W2, W1, P, CS],
+             R1: [R1, W2, W1, P, CS], W2: [W2, W1, P, CS], W1: [W1, P, CS], P: [P, CS],
+             CS: [CS], X: [X, W1, P, CS]}
+    differ = set(differ)
+    ns = ns or {}
+
+    def log_commits(path: str) -> list[str]:
+        if path == RECORD_PATH:
+            return list(record_commits)
+        return [P] if path == PACKET_PATH else []
+
+    return {"rev_list": lambda rev: list(graph.get(rev, [])),
+            "diff_quiet": lambda a, b: (a, b) not in differ,
+            "log_commits": log_commits,
+            "name_status": lambda c: list(ns.get(c, [("A", RECORD_PATH)])),
+            "show": lambda rev, path: PACKET_FAKE if (rev, path) == (P, PACKET_PATH) else None}
+
+
+def _sec(n: int, q: str, sel: str, *, notes: str = "none", opts=None, reask: str | None = None,
+         browser: str = "Firefox 133.0", relay: str | None = RELAY) -> str:
+    head = f"## R91-W{n:02d} -- {q}" + (f" (re-ask after {reask})" if reask else "")
+    if opts is None:
+        opts = LABELS if q != "Browser" else ("I will type it", "Other")
+    lines = [head, "", QUESTION_PREFIX + f"Phase 91 {q}: how did it go?", "", OPTS_HEAD]
+    lines += [f'- "{o}" -- "About {o}."' for o in opts]
+    lines += ["", SEL_PREFIX + '"' + sel + '"', NOTES_PREFIX + " " + notes]
+    if q == "Browser":
+        lines.append(BROWSER_PREFIX + (" " + browser if browser else ""))
+    if relay is not None:
+        lines.append(relay)
+    return "\n".join(lines) + "\n"
+
+
+def _record(sections: list[str], *, walked: str = W1, extra_head: str = "") -> str:
+    head = [TITLE, "", PREAMBLE + extra_head, "", PACKET_PREFIX + PACKET_PATH + " at " + P,
+            WALKED_PREFIX + walked, LAUNCHED, ""]
+    return "\n".join(head) + "\n" + "\n".join(sections)
+
+
+def _all_pass(**kw) -> list[str]:
+    q = {"Journey": "Pass", "Accessibility": "Pass", "Usability": "Pass"}
+    q.update(kw)
+    return [_sec(1, "Browser", "I will type it"), _sec(2, "Journey", q["Journey"]),
+            _sec(3, "Accessibility", q["Accessibility"]), _sec(4, "Usability", q["Usability"])]
+
+
+def _rewalk(sha: str) -> str:
+    secs = _all_pass(Journey="Fail-fix")
+    return _record(secs + ["**Walked commit (re-walk after 91-08):** " + sha + "\n",
+                           _sec(5, "Journey", "Pass", reask="91-08")])
+
+
+# ---------------------------------------------------------------- self-test
+def self_test() -> int:
+    results: list[tuple[str, list[str]]] = []
+
+    def rec(name, text, *, seam=None, uncommitted=False, require_closed=False, problems=(),
+            closed=None, opens=None, latest=None, rc=None):
+        lines, got_rc = judge_record(text, PACKET_FAKE, seam or fake_seam(), RECORD_PATH,
+                                     uncommitted, require_closed)
+        plines = [x[len("PROBLEM "):] for x in lines if x.startswith("PROBLEM ")]
+        errs = []
+        if len(plines) != len(problems):
+            errs.append(f"problem count {len(plines)} want {len(problems)}: {plines}")
+        for s in problems:
+            if not any(s in p for p in plines):
+                errs.append("no problem holds " + repr(s))
+        if closed is not None and f"CLOSED {closed}/3" not in lines:
+            errs.append(f"no CLOSED {closed}/3 in {lines}")
+        if opens is not None:
+            got = [x[len("OPEN "):] for x in lines if x.startswith("OPEN ")]
+            if got != list(opens):
+                errs.append(f"OPEN {got} want {list(opens)}")
+        if latest is not None and "LATEST_WALKED " + latest not in lines:
+            errs.append("no LATEST_WALKED " + latest[:8])
+        if rc is not None and got_rc != rc:
+            errs.append(f"rc {got_rc} want {rc}")
+        if not lines or not lines[-1].startswith("PROBLEMS "):
+            errs.append("last line is not PROBLEMS")
+        results.append((name, errs))
+
+    base = _record(_all_pass())
+    rec("all pass", base, problems=(), closed=3, opens=(), latest=W1, rc=0)
+    rec("all pass, require closed", base, require_closed=True, problems=(), closed=3, rc=0)
+    ff = _record(_all_pass(Journey="Fail-fix"))
+    rec("journey fail-fix", ff, problems=(), closed=2, opens=("Journey",), rc=0)
+    rec("journey fail-fix, require closed", ff, require_closed=True, problems=(), closed=2,
+        opens=("Journey",), rc=1)
+    reask = _record(_all_pass(Journey="Fail-fix") + [_sec(5, "Journey", "Pass", reask="91-08")])
+    rec("fail-fix then re-ask pass", reask, problems=(), closed=3, opens=(), rc=0)
+    awn = _all_pass()
+    awn[3] = _sec(4, "Usability", "Accept-with-note", notes="The Export link sits low.")
+    rec("accept-with-note with notes", _record(awn), problems=(), closed=3, opens=())
+    awn_none = _all_pass()
+    awn_none[3] = _sec(4, "Usability", "Accept-with-note", notes="none")
+    rec("accept-with-note notes none", _record(awn_none),
+        problems=("Accept-with-note without notes",))
+    rec("free-text selection", _record(_all_pass(Usability="Mostly fine, see notes")),
+        problems=(), closed=2, opens=("Usability",), rc=0)
+    no_relay = _all_pass()
+    no_relay[2] = _sec(3, "Accessibility", "Pass", relay=None)
+    rec("missing relay line", _record(no_relay), problems=("missing relay line",))
+    bad_relay = _all_pass()
+    bad_relay[2] = _sec(3, "Accessibility", "Pass",
+                        relay="**Relay path:** orchestrator, via a helper")
+    rec("wrong relay line", _record(bad_relay), problems=("wrong relay line",))
+    rec("missing browser section", _record(_all_pass()[1:]),
+        problems=("missing Browser section",), closed=3)
+    empty_b = _all_pass()
+    empty_b[0] = _sec(1, "Browser", "I will type it", browser="")
+    rec("empty browser", _record(empty_b), problems=("empty browser line",))
+    no_acc = _all_pass()
+    del no_acc[2]
+    rec("missing accessibility section", _record(no_acc),
+        problems=("missing Accessibility section",), closed=2, opens=("Accessibility",))
+    order = _all_pass()
+    order[1] = _sec(2, "Journey", "Pass", opts=("Fail-fix", "Pass", "Accept-with-note"))
+    rec("options out of order", _record(order),
+        problems=("options not Pass, Fail-fix, Accept-with-note in order",))
+    rep = _all_pass()
+    rep[2] = rep[2].replace("## R91-W03 --", "## R91-W02 --")
+    rec("repeated section id", _record(rep), problems=("repeated section id R91-W02",))
+    rec("walked commit of 39 hex", _record(_all_pass(), walked="2" * 39),
+        problems=("walked commit not 40 lowercase hex",))
+    rec("walked commit upper case", _record(_all_pass(), walked="A" * 40),
+        problems=("walked commit not 40 lowercase hex",))
+    rec("walked commit not an ancestor", _record(_all_pass(), walked=X),
+        problems=("walked commit not an ancestor of HEAD",))
+    rec("console source diff", base, seam=fake_seam(differ=((CS, W1),)),
+        problems=("console source differs",))
+    rec("record commit touching two paths", base,
+        seam=fake_seam(ns={R1: [("A", RECORD_PATH), ("M", ".planning/STATE.md")]}),
+        problems=("is not committed alone",))
+    rec("re-walk round", _rewalk(W2), problems=(), closed=3, opens=(), latest=W2, rc=0)
+    rec("re-walk not an ancestor", _rewalk(X), problems=("walked commit not an ancestor of HEAD",))
+    rec("console changed after the latest walk", base, seam=fake_seam(differ=((W1, "HEAD"),)),
+        problems=("latest walked commit is not the current console source",))
+    rec("no console change after the latest walk", base,
+        seam=fake_seam(differ=((W2, "HEAD"),)), problems=(), closed=3, latest=W1)
+    rec("uncommitted record, no commits", base, seam=fake_seam(record_commits=()),
+        uncommitted=True, problems=(), closed=3, rc=0)
+    rec("committed check, no commits", base, seam=fake_seam(record_commits=()),
+        problems=("not committed",))
+    rec("uncommitted record missing its relay line", _record(no_relay),
+        seam=fake_seam(record_commits=()), uncommitted=True, problems=("missing relay line",))
+    tok = _all_pass()
+    tok[1] = _sec(2, "Journey", "Pass", notes="I opened /?token=abc by hand.")
+    rec("record holding token=", _record(tok), problems=("record holds token=",))
+    longrun = _all_pass()
+    longrun[1] = _sec(2, "Journey", "Pass", notes="Saw " + "Tq9_-" * 9 + " in the bar.")
+    rec("record holding a long base64url run", _record(longrun),
+        problems=("record holds a long base64url run",))
+    runid = _all_pass()
+    runid[1] = _sec(2, "Journey", "Pass", notes="Run SVC-" + "ab" * 32 + " looked right.")
+    rec("a run id is not a credential", _record(runid), problems=(), closed=3)
+    rec("wrong title", base.replace(TITLE, "# Phase 91 record", 1),
+        problems=("first line is not the record title",))
+    rec("preamble holding a selection line",
+        _record(_all_pass(), extra_head="\n" + SEL_PREFIX + '"Pass"'),
+        problems=("preamble holds a selection line",))
+    rec("missing launched-by line", base.replace(LAUNCHED + "\n", "", 1),
+        problems=("launched-by line",))
+    rec("packet add commit mismatch", base.replace(" at " + P, " at " + W2, 1),
+        problems=("packet add commit",))
+
+    # ------------------------------------------------ --check-packet over the packet's text
+    def pk(name, text, problems):
+        plines = check_packet_text(text, notice) if text is not None else ["packet absent"]
+        errs = []
+        if len(plines) != len(problems):
+            errs.append(f"problem count {len(plines)} want {len(problems)}: {plines}")
+        for s in problems:
+            if not any(s in p for p in plines):
+                errs.append("no problem holds " + repr(s))
+        results.append((name, errs))
+
+    notice = fixture_notice()
+    try:
+        good = (ROOT / PACKET_PATH).read_bytes().decode("utf-8").replace("\r\n", "\n")
+    except OSError:
+        good = None
+    pk("packet clean", good, ())
+    if good is not None:
+        pk("packet missing the marker", good.replace(MARKER + "\n", "", 1),
+           ("marker line missing",))
+        s05 = good.index("### S05 -- ")
+        kb = good.index("- Keyboard:", s05)
+        kb_end = good.index("\n- Contrast:", kb)
+        pk("packet missing a Keyboard note",
+           good[:kb] + good[kb_end + 1:], ("S05 Keyboard note missing",))
+        pk("packet missing RF3", good.replace("### RF3 -- ", "#### RF3 -- ", 1),
+           ("RF3 block missing",))
+        pk("packet with a bad CR90G-IN-01 line",
+           good.replace(CR90G_FORMS[0], CR90G_PREFIX + " fixed", 1),
+           ("CR90G-IN-01 line",))
+        pk("packet launch line with !", good.replace(LAUNCH, "! " + LAUNCH, 1),
+           ("launch line missing", "launch line run through !"))
+        pk("packet expect cell not backticked",
+           good.replace("| 303 | `header:Location: /runs/SVC-` |",
+                        "| 303 | header:Location: /runs/SVC- |", 1),
+           ("S07 expect cell is not backticked items",))
+        pk("packet holding a token value",
+           good + "\nhttp://127.0.0.1:8080/?token=" + "Ab_-" * 10 + "Abc\n",
+           ("token= with a 43-character value",))
+        pk("packet holding a zero-width character",
+           good.replace("Fixture notice", "Fixture" + chr(0x200b) + " notice", 1),
+           ("non-ASCII",))
+        pk("packet with a refusal prose status that differs",
+           good.replace("- Expect: 409, ", "- Expect: 400, ", 1),
+           ("RF1 prose does not name the status 409",))
+
+    # ------------------------------------------------ interpreter guard, every mode
+    got = []
+    for argv in (["--self-test"], ["--check-packet", "x"], ["--rehearse", "x"],
+                 ["--check-record", "x", "--packet", "y"],
+                 ["--check-record", "x", "--packet", "y", "--require-closed"],
+                 ["--check-record", "x", "--packet", "y", "--uncommitted"]):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = main(argv, exe=NOTEPAD)
+        if not (rc == 2 and buf.getvalue().startswith("REFUSED interpreter")):
+            got.append("guard-missed " + " ".join(argv))
+    results.append(("interpreter guard, every mode", got))
+
+    fails = 0
+    for name, errs in results:
+        if errs:
+            fails += 1
+            print(f"FAIL {name}: {'; '.join(errs)}")
+        else:
+            print(f"ok {name}")
+    n = len(results)
+    print(f"SELF-TEST {n - fails}/{n}")
+    return 0 if fails == 0 else 1
+
+
+# ---------------------------------------------------------------- main
+USAGE = ("usage: --check-packet <packet> | --rehearse <packet> | --check-record <record>"
+         " --packet <packet> [--require-closed] [--uncommitted] | --self-test")
+
+
+def main(argv: list[str], exe: str | None = None) -> int:
+    refusal = interpreter_refusal(exe if exe is not None else sys.executable)
+    if refusal:
+        print(refusal)
+        return 2
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 2 and argv[0] == "--check-packet":
+        return check_packet(argv[1])
+    if len(argv) == 2 and argv[0] == "--rehearse":
+        return rehearse(argv[1])
+    if len(argv) >= 4 and argv[0] == "--check-record" and argv[2] == "--packet":
+        flags = argv[4:]
+        if len(set(flags)) == len(flags) and set(flags) <= {"--require-closed", "--uncommitted"}:
+            return check_record(argv[1], argv[3], "--require-closed" in flags,
+                                "--uncommitted" in flags)
+    print(USAGE)
+    return 2
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main(sys.argv[1:]))

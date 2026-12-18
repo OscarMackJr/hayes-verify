@@ -791,6 +791,55 @@ def test_a_start_with_a_run_id_redirects_to_run_status() -> None:
         assert status == 200
 
 
+def test_the_ledger_run_line_explains_a_refused_ledger_read(monkeypatch) -> None:
+    """CR90-IN-06 (D91-11): a refused ledger read shows its code's fixed explanation beside the
+    Run line on the Authorization and Start result pages; the not-started text is not explained."""
+    explained = pages.escape(views.STORE_EXPLANATIONS[store.STORE_LEDGER_NOT_INTACT])
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        status, _headers, body = _get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        assert pages.escape(pages.RUN_NOT_STARTED_TEXT) in body
+        assert explained not in body
+        assert pages.escape(views.FALLBACK_TEXT) not in body
+
+        monkeypatch.setattr(
+            store,
+            "read_consumption",
+            _raiser(store.StoreRefusedError(store.STORE_LEDGER_NOT_INTACT)),
+        )
+        for action in ("authorize", "result"):
+            status, _headers, body = _get(handler, _review_path(review_id, action))
+            assert status == 200, action
+            assert store.STORE_LEDGER_NOT_INTACT in body, action
+            assert explained in body, action
+        monkeypatch.undo()
+
+
+def test_run_status_links_back_to_the_held_start_result(monkeypatch) -> None:
+    """CR90-IN-09 (D91-11): after a Start redirect, Run Status links to the start result this
+    launch holds for that run, on its 200 answer and on its 409 coded view."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        status, headers, _body = post(handler, _review_path(review_id, "start"))
+        assert status == 303
+        result_link = 'href="' + _review_path(review_id, "result") + '"'
+        status, _headers, body = _get(handler, location(headers))
+        assert status == 200
+        assert result_link in body
+
+        monkeypatch.setattr(
+            store, "read_run", _raiser(store.StoreRefusedError(store.STORE_LOG_NOT_INTACT))
+        )
+        status, _headers, body = _get(handler, location(headers))
+        assert status == 409
+        assert store.STORE_LOG_NOT_INTACT in body
+        assert result_link in body
+        monkeypatch.undo()
+
+
 def test_a_start_without_a_run_id_keeps_the_result_page_with_a_runs_link(
     monkeypatch, capsys
 ) -> None:
@@ -1037,7 +1086,8 @@ def test_a_non_fixture_run_status_is_refused_without_its_manifest(monkeypatch) -
         )
         status, _headers, body = _get(handler, path)
         assert status == 409
-        _coded(body, records.CONSOLE_RUN_NOT_FIXTURE, run_id)
+        _coded(body, records.CONSOLE_RUN_NOT_FIXTURE, None)
+        assert 'href="/runs/' + run_id + '"' not in body  # CR90G-IN-01, ruled R91-F01 (a)
         for needle in needles:
             assert needle not in body, needle
         assert manifest["target_repository"] not in body

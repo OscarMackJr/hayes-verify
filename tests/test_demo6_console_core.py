@@ -935,6 +935,57 @@ def test_the_approver_character_check_is_load_bearing(monkeypatch, capsys):
         assert again.code == records.CONSOLE_APPROVER_INVALID
 
 
+def _planted_format_approval(ws: console.Workspace) -> str:
+    """CR90-IN-05: a created review with an approval file planted by hand whose approver holds
+    a Cf character (U+200B); the approval is built and serialised by the records module."""
+    created = console.create_review(
+        ws, target_repository=TARGET, commit_sha=TARGET_COMMIT, corpus="clean"
+    )
+    assert created.code == records.CONSOLE_OK
+    review = created.value
+    approval = records.build_approval(
+        approver="Ada" + chr(0x200B) + "Lovelace",
+        approved_at=records.instant_text(datetime.now(UTC)),
+        review_id=review["review_id"],
+        authorization_id=review["authorization_id"],
+    )
+    path = ws.reviews / review["review_id"] / console.APPROVAL_FILE_NAME
+    path.write_bytes(records.record_bytes(approval))
+    return review["review_id"]
+
+
+def test_a_planted_approval_with_a_format_character_is_refused_by_the_start(monkeypatch):
+    """CR90-IN-05 (D91-11): the start refuses a stored approval whose approver holds a Cc or
+    Cf character, before `main` is called."""
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        review_id = _planted_format_approval(ws)
+        result = console.start_run(ws, review_id)
+        assert result.code == records.CONSOLE_APPROVAL_INVALID
+        assert stub.calls == []
+
+
+def test_the_stored_approval_character_check_is_load_bearing(monkeypatch, capsys):
+    """CR90-IN-05: disarming `records._has_control_or_format` in memory lets the planted
+    approval past the start's approval check."""
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        armed = console.start_run(ws, _planted_format_approval(ws))
+        assert armed.code == records.CONSOLE_APPROVAL_INVALID
+
+        monkeypatch.setattr(records, "_has_control_or_format", _no_control_or_format)
+        with pytest.raises(AssertionError):
+            disarmed = console.start_run(ws, _planted_format_approval(ws))
+            assert disarmed.code == records.CONSOLE_APPROVAL_INVALID
+        with capsys.disabled():
+            print("\nRED stored_approval_cc_cf AssertionError")
+        monkeypatch.undo()
+
+
 def _core_review_id(ws: console.Workspace) -> str:
     """A fresh created review's id."""
     created = console.create_review(

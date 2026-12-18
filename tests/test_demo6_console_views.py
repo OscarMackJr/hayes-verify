@@ -477,6 +477,12 @@ def test_the_export_view_offers_two_download_links() -> None:
     assert downloads == [prefix + "report.md", prefix + "results.json"]
 
 
+def test_the_export_view_offers_the_report_for_an_ok_report_code() -> None:
+    """CR90G2-IN-01 (D91-11): an OK report code is not a refusal; the view is the default one."""
+    shown = views.render_export(RUN_ID, report_code=records.CONSOLE_OK)
+    assert shown == views.render_export(RUN_ID)
+
+
 def test_the_views_module_has_one_escaping_home_and_no_outcome_literal() -> None:
     tree = ast.parse(VIEWS_PATH.read_text(encoding="utf-8"))
     for node in ast.walk(tree):

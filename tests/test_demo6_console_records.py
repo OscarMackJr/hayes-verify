@@ -158,6 +158,16 @@ def test_the_approval_schema_and_hand_check_agree(record: object, expected_valid
     assert (records.approval_problem(record) is None) is expected_valid
 
 
+def test_an_approval_with_a_control_or_format_approver_is_a_problem() -> None:
+    """CR90-IN-05 (D91-11): the stored-approval hand check refuses a Cc or Cf approver, as the
+    approver typing check does; it is kept out of AGREEMENT_CASES, because the schema's \\S
+    pattern cannot express Cc/Cf."""
+    for approver in ("Ada" + chr(0x200B) + "Lovelace", chr(0x202E) + "A", "Ada" + chr(0x01)):
+        assert records.approval_problem({**VALID_APPROVAL, "approver": approver}) is not None, (
+            repr(approver)
+        )
+
+
 def test_the_approval_closed_key_check_is_load_bearing(monkeypatch, capsys) -> None:
     extra = {**VALID_APPROVAL, "note": "x"}
     assert records.approval_problem(extra) is not None

@@ -1522,3 +1522,49 @@ def test_a_refused_approver_on_an_approved_review_answers_approval_exists() -> N
         assert pages.escape(APPROVER) in text
         assert "<dt>Approved at</dt>" in text
         assert 'name="approver"' not in text
+
+
+def test_a_refused_approver_on_an_approved_review_links_back_to_authorization() -> None:
+    """CR90G-IN-02 (D91-11): the 409 CONSOLE_APPROVAL_EXISTS page of an approve posted to an
+    approved review links to that review's Authorization page."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        authorization_link = 'href="' + _review_path(review_id, "authorize") + '"'
+        sent_bodies = (
+            b"approver=",
+            b"approver=%01",
+            b"approver=Ada%E2%80%8BLovelace",
+            form(approver="Grace Hopper"),
+        )
+        for sent in sent_bodies:
+            status, _headers, body = post(handler, _review_path(review_id, "approve"), body=sent)
+            assert status == 409, sent
+            text = body.decode("utf-8")
+            assert records.CONSOLE_APPROVAL_EXISTS in text, sent
+            assert authorization_link in text, sent
+
+
+def test_a_just_read_approval_on_the_approver_refusal_path_answers_approval_exists(
+    monkeypatch,
+) -> None:
+    """CR90G-IN-03 (D91-11): when the read after an approver refusal finds a stored approval,
+    the answer is the 409 CONSOLE_APPROVAL_EXISTS page with the Authorization link, never the
+    422 empty approve form."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+
+        def refused_approver(*_arguments, **_keywords) -> records.ConsoleResult:
+            return records.ConsoleResult(records.CONSOLE_APPROVER_INVALID, "", None)
+
+        monkeypatch.setattr(console, "approve_review", refused_approver)
+        status, _headers, body = post(
+            handler, _review_path(review_id, "approve"), body=b"approver=%01"
+        )
+        text = body.decode("utf-8")
+        assert status == 409
+        assert 'name="approver"' not in text
+        assert records.CONSOLE_APPROVAL_EXISTS in text
+        assert 'href="' + _review_path(review_id, "authorize") + '"' in text
+        monkeypatch.undo()

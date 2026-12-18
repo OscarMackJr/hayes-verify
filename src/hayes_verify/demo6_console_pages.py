@@ -136,6 +136,19 @@ EXPLANATIONS: Final[dict[str, str]] = {
     records.CONSOLE_APPROVER_INVALID: (
         "The approver's name holds a control or invisible formatting character."
     ),
+    records.CONSOLE_RUN_UNKNOWN: "No run with this id is in this workspace's store.",
+    records.CONSOLE_RUN_NOT_SEALED: (
+        "The run has not been sealed. Its recorded events are shown on Run Status; results,"
+        " control detail and export need a sealed run."
+    ),
+    records.CONSOLE_CONTROL_UNKNOWN: "The control is not one of this run's controls.",
+    records.CONSOLE_REPORT_MISMATCH: (
+        "The report was not offered, because some of its claims do not re-resolve against the"
+        " run's records. The results JSON is still offered."
+    ),
+    records.CONSOLE_RUN_NOT_FIXTURE: (
+        "The run's label is not the fixture-run label, so the console does not show it."
+    ),
     CONSOLE_HOST_REFUSED: "The request named a host the console does not serve.",
     CONSOLE_TOKEN_REFUSED: (
         "The request did not carry this launch's access token. Use the address the console printed."

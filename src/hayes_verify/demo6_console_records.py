@@ -59,6 +59,12 @@ CONSOLE_RUN_ANSWERED: Final[str] = "CONSOLE_RUN_ANSWERED"
 CONSOLE_WORKSPACE_NAME_INVALID: Final[str] = "CONSOLE_WORKSPACE_NAME_INVALID"
 # D90-03 (CR89G-IN-02), agent pick (Q8): an approver holding a Cc or Cf character.
 CONSOLE_APPROVER_INVALID: Final[str] = "CONSOLE_APPROVER_INVALID"
+# Phase 90 plan 05 (D90-05, D90-08, D90-12, SC1), agent pick (Q8): the inspection reads' codes.
+CONSOLE_RUN_UNKNOWN: Final[str] = "CONSOLE_RUN_UNKNOWN"
+CONSOLE_RUN_NOT_SEALED: Final[str] = "CONSOLE_RUN_NOT_SEALED"
+CONSOLE_CONTROL_UNKNOWN: Final[str] = "CONSOLE_CONTROL_UNKNOWN"
+CONSOLE_REPORT_MISMATCH: Final[str] = "CONSOLE_REPORT_MISMATCH"
+CONSOLE_RUN_NOT_FIXTURE: Final[str] = "CONSOLE_RUN_NOT_FIXTURE"
 
 RESULT_CODES: Final[tuple[str, ...]] = (
     CONSOLE_OK,
@@ -85,10 +91,22 @@ RESULT_CODES: Final[tuple[str, ...]] = (
     CONSOLE_RUN_ANSWERED,
     CONSOLE_WORKSPACE_NAME_INVALID,
     CONSOLE_APPROVER_INVALID,
+    CONSOLE_RUN_UNKNOWN,
+    CONSOLE_RUN_NOT_SEALED,
+    CONSOLE_CONTROL_UNKNOWN,
+    CONSOLE_REPORT_MISMATCH,
+    CONSOLE_RUN_NOT_FIXTURE,
 )
 
 # D88-07; one stage per public core function (agent pick, Q8).
-STAGES: Final[tuple[str, ...]] = ("workspace", "review", "approval", "start", "listing")
+STAGES: Final[tuple[str, ...]] = (
+    "workspace",
+    "review",
+    "approval",
+    "start",
+    "listing",
+    "inspection",
+)
 
 CONSOLE_APPROVAL_KIND: Final[str] = "CONSOLE_APPROVAL"
 CONSOLE_REVIEW_KIND: Final[str] = "CONSOLE_REVIEW"

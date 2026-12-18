@@ -34,6 +34,11 @@ import pytest
 from test_run_service_authorization import TARGET, TARGET_COMMIT
 
 from hayes_verify import demo3_fixture_run
+from hayes_verify import demo5_citations as citations
+from hayes_verify import demo5_labels as labels
+from hayes_verify import demo5_read_model as read_model
+from hayes_verify import demo5_report as report
+from hayes_verify import demo5_semantics as semantics
 from hayes_verify import demo6_console as console
 from hayes_verify import demo6_console_records as records
 from hayes_verify import run_service_entry as entry
@@ -1032,3 +1037,253 @@ def test_a_review_copied_under_another_id_is_refused(monkeypatch):
         assert started.detail == console._NOT_THIS_REVIEW_DETAIL
         assert stub.calls == []
         assert console.read_review(ws, a).code == records.CONSOLE_OK
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 90 plan 05: the guarded inspection reads (D90-05, D90-08, D90-10, D90-12, D90-13)
+# ---------------------------------------------------------------------------------------------
+
+_SEALED_STATES: Final[tuple[tuple[str, str], ...]] = (
+    ("0001", "RECEIVED"),
+    ("0002", "VALIDATED"),
+    ("0003", "AUTHORIZED"),
+    ("0004", "CONSUMED"),
+    ("0005", "ACQUIRING"),
+    ("0006", "EVALUATING"),
+    ("0007", "SEALED"),
+)
+_INSPECTIONS: Final[tuple[str, ...]] = (
+    "read_run_records",
+    "run_status",
+    "run_results",
+    "results_download",
+    "report_download",
+)
+_PLANTED_LINES: Final[list[str]] = ["LINE-ONE-PLANT", "LINE-TWO-PLANT"]
+
+
+def _red(capsys, label: str) -> None:
+    """Print the leg's RED line on a line of its own, never after pytest's progress dots."""
+    with capsys.disabled():
+        print(f"\nRED {label} AssertionError")
+
+
+def _sealed_run(base: str) -> tuple[console.Workspace, str]:
+    """A workspace holding one sealed clean fixture run started through the real `main`."""
+    ws = _workspace(base)
+    review = _approved(ws)
+    result = console.start_run(ws, review["review_id"])
+    assert _sealed(result)
+    return ws, result.value["envelope"]["run_id"]
+
+
+def _run_directory(ws: console.Workspace, run_id: str) -> Path:
+    return ws.store / store.RUNS_DIRECTORY_NAME / run_id
+
+
+def _planted_mismatches(*_arguments, **_keywords) -> list[str]:
+    return list(_PLANTED_LINES)
+
+
+def _no_claim_problem(_mismatches) -> None:
+    return None
+
+
+def _no_label_problem(_results) -> bool:
+    return False
+
+
+def _raiser(error: Exception):
+    def raise_it(*_arguments, **_keywords):
+        raise error
+
+    return raise_it
+
+
+def test_run_inspection_reads_a_sealed_run_through_the_store():
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        status = console.run_status(ws, run_id)
+        assert status.code == records.CONSOLE_OK
+        assert tuple(status.value["event_states"]) == _SEALED_STATES
+        assert status.value["sealed"] is True
+        assert status.value["results_code"] == records.CONSOLE_OK
+        assert status.value["run_label"]["case"] == labels.RUN_CASE_FIXTURE
+        assert status.value["run_label"]["text"] == labels.RUN_LABEL_FIXTURE
+        assert status.value["manifest"]["run_id"] == run_id
+
+        results = console.run_results(ws, run_id)
+        assert results.code == records.CONSOLE_OK
+        assert len(results.value["controls"]) == 21
+        assert results.value["run"]["run_id"] == run_id
+
+        first = console.results_download(ws, run_id)
+        assert first.code == records.CONSOLE_OK
+        assert first.value == records.record_bytes(results.value)
+        assert first.value.isascii()
+        second = console.results_download(ws, run_id)
+        assert second.code == records.CONSOLE_OK
+        assert second.value == first.value
+
+        text = console.report_download(ws, run_id)
+        assert text.code == records.CONSOLE_OK
+        assert type(text.value) is str
+        assert text.value != ""
+
+
+def test_an_unsealed_run_reads_as_status_and_refuses_the_rest():
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        directory = _run_directory(ws, run_id)
+        (directory / store.TERMINAL_FILE_NAME).unlink()
+        (directory / store.PACKAGE_FILE_NAME).unlink()
+        (directory / store.EVENTS_DIRECTORY_NAME / "0007-SEALED.json").unlink()
+
+        status = console.run_status(ws, run_id)
+        assert status.code == records.CONSOLE_OK
+        assert tuple(status.value["event_states"]) == _SEALED_STATES[:6]
+        assert status.value["sealed"] is False
+        assert status.value["results_code"] == records.CONSOLE_RUN_NOT_SEALED
+        assert status.value["run_label"] is None
+        assert type(status.value["manifest"]) is dict
+        assert status.value["manifest"]["run_id"] == run_id
+        for read in (console.run_results, console.results_download, console.report_download):
+            refused = read(ws, run_id)
+            assert refused.code == records.CONSOLE_RUN_NOT_SEALED, read.__name__
+            assert refused.value is None
+
+
+def test_a_malformed_or_absent_run_id_is_unknown_before_any_store_read(monkeypatch):
+    calls: dict[str, list] = {"read_run": [], "read_sealed_files": []}
+
+    def through(target: str, real):
+        def record(*arguments, **keywords):
+            calls[target].append(keywords)
+            return real(*arguments, **keywords)
+
+        return record
+
+    monkeypatch.setattr(store, "read_run", through("read_run", store.read_run))
+    monkeypatch.setattr(
+        store, "read_sealed_files", through("read_sealed_files", store.read_sealed_files)
+    )
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        for run_id in ("SVC-xyz", "../x", "SVC-" + "A" * 64, 7):
+            for name in _INSPECTIONS:
+                result = getattr(console, name)(ws, run_id)
+                assert result.code == records.CONSOLE_RUN_UNKNOWN, (name, run_id)
+                assert result.value is None
+        assert calls == {"read_run": [], "read_sealed_files": []}
+
+        for name in _INSPECTIONS:
+            absent = getattr(console, name)(ws, "SVC-" + "a" * 64)
+            assert absent.code == records.CONSOLE_RUN_UNKNOWN, name
+        assert len(calls["read_run"]) >= 1
+
+
+def test_a_claim_mismatch_refuses_only_the_report(monkeypatch):
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        monkeypatch.setattr(report, "claim_mismatches", _planted_mismatches)
+        refused = console.report_download(ws, run_id)
+        assert refused.code == records.CONSOLE_REPORT_MISMATCH
+        assert refused.detail == ""
+        assert refused.value == 2
+        offered = console.results_download(ws, run_id)
+        assert offered.code == records.CONSOLE_OK
+
+
+def test_the_claim_check_is_load_bearing(monkeypatch, capsys):
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        monkeypatch.setattr(report, "claim_mismatches", _planted_mismatches)
+        armed = console.report_download(ws, run_id)
+        assert armed.code == records.CONSOLE_REPORT_MISMATCH
+
+        monkeypatch.setattr(console, "_claim_problem", _no_claim_problem)
+        with pytest.raises(AssertionError):
+            assert console.report_download(ws, run_id).code == records.CONSOLE_REPORT_MISMATCH
+        _red(capsys, "claim_check")
+        monkeypatch.undo()
+
+        monkeypatch.setattr(report, "claim_mismatches", _planted_mismatches)
+        again = console.report_download(ws, run_id)
+        assert again.code == records.CONSOLE_REPORT_MISMATCH
+
+
+def test_every_demo5_refusal_class_is_returned_as_its_code(monkeypatch):
+    planted = (
+        read_model.ReadModelRefused(read_model.READ_OUTPUT_INVALID, "planted C:/x"),
+        labels.LabelRefused(labels.LABEL_CONSUMPTION_TARGET_DIFFERS, "planted C:/x"),
+        citations.CitationRefused(citations.CITATION_FORM_INVALID, "planted C:/x"),
+        report.ReportRefused(report.REPORT_VALUE_UNSAFE, "planted C:/x"),
+        semantics.UnknownToken(("planted", None, None), "planted"),
+    )
+    expected = (
+        read_model.READ_OUTPUT_INVALID,
+        labels.LABEL_CONSUMPTION_TARGET_DIFFERS,
+        citations.CITATION_FORM_INVALID,
+        report.REPORT_VALUE_UNSAFE,
+        semantics.UNKNOWN_TOKEN_CODE,
+    )
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        real_build = read_model.build_results
+        for error, code in zip(planted, expected, strict=True):
+            monkeypatch.setattr(read_model, "build_results", _raiser(error))
+            result = console.run_results(ws, run_id)
+            assert result.code == code, type(error).__name__
+            assert result.detail == ""
+            assert result.value is None
+
+        monkeypatch.setattr(read_model, "build_results", _raiser(RuntimeError("C:/planted/path")))
+        failed = console.run_results(ws, run_id)
+        assert failed.code == records.CONSOLE_STAGE_ERROR
+        assert failed.detail == "error inspection: RuntimeError"
+        assert failed.value is None
+
+        monkeypatch.setattr(read_model, "build_results", real_build)
+        unfilled = report.ReportRefused(report.REPORT_DISPLAY_UNFILLED, "planted C:/x")
+        monkeypatch.setattr(report, "render_report", _raiser(unfilled))
+        refused = console.report_download(ws, run_id)
+        assert refused.code == report.REPORT_DISPLAY_UNFILLED
+        assert refused.detail == ""
+        assert refused.value is None
+
+
+def _relabelled(real):
+    """A pass-through of the real `build_results` whose run label is not the fixture label."""
+
+    def build(*arguments, **keywords):
+        results = real(*arguments, **keywords)
+        results["run"]["run_label"]["case"] = labels.RUN_CASE_UNMATCHED
+        results["run"]["run_label"]["text"] = labels.RUN_LABEL_UNMATCHED
+        return results
+
+    return build
+
+
+def test_a_non_fixture_run_label_is_refused(monkeypatch, capsys):
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        real_build = read_model.build_results
+        monkeypatch.setattr(read_model, "build_results", _relabelled(real_build))
+        for read in (console.run_results, console.results_download, console.report_download):
+            refused = read(ws, run_id)
+            assert refused.code == records.CONSOLE_RUN_NOT_FIXTURE, read.__name__
+            assert refused.value is None
+        status = console.run_status(ws, run_id)
+        assert status.code == records.CONSOLE_OK
+        assert status.value["results_code"] == records.CONSOLE_RUN_NOT_FIXTURE
+        assert status.value["run_label"] is None
+
+        monkeypatch.setattr(console, "_label_problem", _no_label_problem)
+        with pytest.raises(AssertionError):
+            assert console.run_results(ws, run_id).code == records.CONSOLE_RUN_NOT_FIXTURE
+        _red(capsys, "fixture_label")
+        monkeypatch.undo()
+
+        monkeypatch.setattr(read_model, "build_results", _relabelled(real_build))
+        again = console.run_results(ws, run_id)
+        assert again.code == records.CONSOLE_RUN_NOT_FIXTURE

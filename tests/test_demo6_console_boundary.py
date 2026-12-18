@@ -776,6 +776,65 @@ def test_console_journey_passes_no_retained_set_and_no_consumption(monkeypatch) 
         assert store.v67_consumption_record_exists(repository_root=ws.sandbox) is False
 
 
+def _passing_recorder(calls: dict[str, list], target: str, real):
+    """Record `(arguments, keywords)` of each call, then call the real function."""
+
+    def record(*arguments, **keywords):
+        calls[target].append((arguments, keywords))
+        return real(*arguments, **keywords)
+
+    return record
+
+
+def test_console_inspection_passes_no_retained_set_and_no_consumption(monkeypatch) -> None:
+    """Phase 90 plan 05 (RCBND-03): the inspection reads pass no replay set and no ledger entry
+    value to the read model or the report, and publish no ledger entry."""
+    reached: dict[str, list] = {
+        "build_results": [],
+        "render_report": [],
+        "claim_mismatches": [],
+        "publish": [],
+    }
+    monkeypatch.setattr(
+        demo5_read_model,
+        "build_results",
+        _passing_recorder(reached, "build_results", demo5_read_model.build_results),
+    )
+    monkeypatch.setattr(
+        demo5_report,
+        "render_report",
+        _passing_recorder(reached, "render_report", demo5_report.render_report),
+    )
+    monkeypatch.setattr(
+        demo5_report,
+        "claim_mismatches",
+        _passing_recorder(reached, "claim_mismatches", demo5_report.claim_mismatches),
+    )
+    monkeypatch.setattr(store, "publish_v67_consumption_record", _recorder(reached, "publish"))
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        review = _approved(ws)
+        started = console.start_run(ws, review["review_id"])
+        assert _sealed(started)
+        run_id = started.value["envelope"]["run_id"]
+        reads = (
+            console.run_status(ws, run_id),
+            console.run_results(ws, run_id),
+            console.results_download(ws, run_id),
+            console.report_download(ws, run_id),
+        )
+        assert len(reached["build_results"]) >= 1
+        assert len(reached["render_report"]) == 1
+        assert len(reached["claim_mismatches"]) == 1
+        assert [read.code for read in reads] == [records.CONSOLE_OK] * 4
+        for target in ("build_results", "render_report", "claim_mismatches"):
+            for _arguments, keywords in reached[target]:
+                for forbidden in ("retained_set", "retained_set_directory", "consumption"):
+                    assert keywords.get(forbidden) is None, (target, forbidden)
+        assert reached["publish"] == []
+        assert store.v67_consumption_record_exists(repository_root=ws.sandbox) is False
+
+
 # ---------------------------------------------------------------------------------------------
 # RCBND-03 / D88-09: spent ids
 # ---------------------------------------------------------------------------------------------

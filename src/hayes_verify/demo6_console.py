@@ -778,3 +778,54 @@ def pinned_package_kind(
         return records.ConsoleResult(records.CONSOLE_OK, "", fixture_run.document_kind_of(data))
     except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("workspace", error))
+
+
+def _claim_problem(mismatches: list) -> int | None:
+    """The mismatch count when the report's claims do not all re-resolve, else None (D90-12)."""
+    return None  # 90-05 skeleton
+
+
+def _label_problem(results: dict) -> bool:
+    """True when the results' run label is not the fixture-run label (SC1)."""
+    return False  # 90-05 skeleton
+
+
+def read_run_records(
+    workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """A run's manifest, events, package, terminal and fixture manifest, read through the store.
+
+    D90-05: the run id is shape-checked before any store read, under the workspace guard.
+    """
+    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+
+
+def run_status(
+    workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """Run Status data: the manifest, the recorded event states and the results step's code.
+
+    D90-05, D90-08: an unsealed run is shown with its recorded events and a coded notice.
+    """
+    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+
+
+def run_results(
+    workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """The read model's results of a sealed run, each refusal returned as its code (D90-10)."""
+    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+
+
+def results_download(
+    workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """The canonical results JSON bytes of a sealed run (D90-13)."""
+    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+
+
+def report_download(
+    workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """The report text of a sealed run, refused when a claim does not re-resolve (D90-12)."""
+    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton

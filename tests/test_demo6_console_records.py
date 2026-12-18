@@ -377,8 +377,8 @@ def test_the_record_bytes_are_sorted_ascii_json() -> None:
 
 def test_the_result_codes_are_distinct_and_named() -> None:
     codes = records.RESULT_CODES
-    assert len(codes) == 24
-    assert len(set(codes)) == 24
+    assert len(codes) == 29
+    assert len(set(codes)) == 29
     for code in codes:
         assert code.startswith("CONSOLE_")
         assert code not in contracts.CONTROL_OUTCOMES
@@ -386,6 +386,11 @@ def test_the_result_codes_are_distinct_and_named() -> None:
     assert records.CONSOLE_RUN_ANSWERED in codes
     assert records.CONSOLE_WORKSPACE_NAME_INVALID in codes
     assert records.CONSOLE_APPROVER_INVALID in codes
+    assert records.CONSOLE_RUN_UNKNOWN in codes
+    assert records.CONSOLE_RUN_NOT_SEALED in codes
+    assert records.CONSOLE_CONTROL_UNKNOWN in codes
+    assert records.CONSOLE_REPORT_MISMATCH in codes
+    assert records.CONSOLE_RUN_NOT_FIXTURE in codes
 
 
 def test_approver_problem_refuses_cc_and_cf_only() -> None:

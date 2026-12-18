@@ -377,11 +377,30 @@ def test_the_record_bytes_are_sorted_ascii_json() -> None:
 
 def test_the_result_codes_are_distinct_and_named() -> None:
     codes = records.RESULT_CODES
-    assert len(codes) == 23
-    assert len(set(codes)) == 23
+    assert len(codes) == 24
+    assert len(set(codes)) == 24
     for code in codes:
         assert code.startswith("CONSOLE_")
         assert code not in contracts.CONTROL_OUTCOMES
     assert records.CONSOLE_STAGE_ERROR in codes
     assert records.CONSOLE_RUN_ANSWERED in codes
     assert records.CONSOLE_WORKSPACE_NAME_INVALID in codes
+    assert records.CONSOLE_APPROVER_INVALID in codes
+
+
+def test_approver_problem_refuses_cc_and_cf_only() -> None:
+    """D90-03 (CR89G-IN-02, R90-P1): a Cc or Cf character in the approver is refused."""
+    for approver in (
+        "Ada\u200bLovelace",
+        "\u202eA",
+        "Ada\u2066x",
+        "\ufeffAda",
+        "Ada\x01",
+        "\x01",
+        "Ada\tLovelace",
+    ):
+        assert records.approver_problem(approver) == records.CONSOLE_APPROVER_INVALID, approver
+    for approver in ("Ada Lovelace", "Jos\u00e9", "Zo\u00eb", "Ada\u00a0Lovelace", "\u674e"):
+        assert records.approver_problem(approver) is None, approver
+    for approver in ("", "   ", None, 7):
+        assert records.approver_problem(approver) == records.CONSOLE_APPROVER_MISSING, approver

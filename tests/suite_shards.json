@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "measured": true,
-  "unsharded_collected": 10318,
+  "unsharded_collected": 10322,
   "shards": [
     {
       "name": "shard-1",
@@ -375,7 +375,7 @@
         "tests/test_v61_closing_packet.py",
         "tests/test_v66_gate_records.py"
       ],
-      "collected": 1914,
+      "collected": 1918,
       "seconds": 1747.43
     }
   ]

@@ -56,6 +56,8 @@ CONSOLE_STAGE_ERROR: Final[str] = "CONSOLE_STAGE_ERROR"
 CONSOLE_RUN_ANSWERED: Final[str] = "CONSOLE_RUN_ANSWERED"
 # G2I-02 (D89-01), agent pick (Q8): an invalid or over-long final workspace name.
 CONSOLE_WORKSPACE_NAME_INVALID: Final[str] = "CONSOLE_WORKSPACE_NAME_INVALID"
+# D90-03 (CR89G-IN-02), agent pick (Q8): an approver holding a Cc or Cf character.
+CONSOLE_APPROVER_INVALID: Final[str] = "CONSOLE_APPROVER_INVALID"
 
 RESULT_CODES: Final[tuple[str, ...]] = (
     CONSOLE_OK,
@@ -81,6 +83,7 @@ RESULT_CODES: Final[tuple[str, ...]] = (
     CONSOLE_STAGE_ERROR,
     CONSOLE_RUN_ANSWERED,
     CONSOLE_WORKSPACE_NAME_INVALID,
+    CONSOLE_APPROVER_INVALID,
 )
 
 # D88-07; one stage per public core function (agent pick, Q8).
@@ -223,6 +226,25 @@ def build_approval(*, approver, approved_at, review_id, authorization_id) -> dic
         "review_id": review_id,
         "authorization_id": authorization_id,
     }
+
+
+def _has_control_or_format(text: str) -> bool:
+    """True when any character's Unicode category is Cc or Cf (D90-03, R90-P1)."""
+    return False  # 90-03 skeleton
+
+
+def approver_problem(approver: object) -> str | None:
+    """The result code for an approver a reviewer typed, or None when it is acceptable.
+
+    A missing or blank approver is CONSOLE_APPROVER_MISSING; one holding any character whose
+    Unicode category is Cc or Cf is CONSOLE_APPROVER_INVALID (D90-03, CR89G-IN-02; developer
+    ruling R90-P1 puts this check in the core).
+    """
+    if type(approver) is not str or re.search(r"\S", approver) is None:
+        return CONSOLE_APPROVER_MISSING
+    if _has_control_or_format(approver):
+        return CONSOLE_APPROVER_INVALID
+    return None
 
 
 def _approval_keys_problem(record: object) -> bool:

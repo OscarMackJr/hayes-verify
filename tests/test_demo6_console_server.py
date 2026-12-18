@@ -954,6 +954,26 @@ def test_a_blank_approver_shows_a_field_error_beside_the_field() -> None:
         assert read.value[1] is None
 
 
+def test_an_approver_with_a_control_or_format_character_shows_a_field_error() -> None:
+    """D90-03 (CR89G-IN-02, R90-P1): a Cc or Cf approver is a field error beside the input, and
+    the refused value is not echoed back (agent pick (Q8))."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        path = _review_path(review_id, "approve")
+        for sent in (b"approver=Ada%E2%80%8BLovelace", b"approver=%01"):
+            status, _headers, body = post(handler, path, body=sent)
+            assert status == 422, sent
+            text = body.decode("utf-8")
+            assert pages.escape(pages.APPROVER_CHARACTER_ERROR) in text
+            assert 'id="approver-error"' in text
+            assert "\u200b" not in text
+            assert "\x01" not in text
+            read = console.read_review(ws, review_id)
+            assert read.code == records.CONSOLE_OK
+            assert read.value[1] is None
+
+
 # ---------------------------------------------------------------------------------------------
 # Phase 89 plan 06: CR89-WR-01..05 (agent picks (Q8), not rulings)
 # ---------------------------------------------------------------------------------------------

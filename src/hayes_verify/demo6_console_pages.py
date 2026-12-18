@@ -70,6 +70,9 @@ TARGET_FIELD_ERROR: Final[str] = (
 COMMIT_FIELD_ERROR: Final[str] = "Enter the full 40-character lowercase hexadecimal commit."
 CORPUS_FIELD_ERROR: Final[str] = "Choose one of the listed corpora."
 APPROVER_FIELD_ERROR: Final[str] = "Enter the approver's name."
+APPROVER_CHARACTER_ERROR: Final[str] = (
+    "Remove the control or invisible formatting characters from the approver's name."
+)
 
 RUN_LISTING_POINTER: Final[str] = (
     "The start may have run. Check this workspace's run listing before you start again."
@@ -129,6 +132,9 @@ EXPLANATIONS: Final[dict[str, str]] = {
     records.CONSOLE_RUN_ANSWERED: "The run service answered the start.",
     records.CONSOLE_WORKSPACE_NAME_INVALID: (
         "The workspace folder name is not a valid folder name. Choose a shorter, plain name."
+    ),
+    records.CONSOLE_APPROVER_INVALID: (
+        "The approver's name holds a control or invisible formatting character."
     ),
     CONSOLE_HOST_REFUSED: "The request named a host the console does not serve.",
     CONSOLE_TOKEN_REFUSED: (

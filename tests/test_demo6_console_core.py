@@ -889,3 +889,51 @@ def test_pinned_package_kind_refuses_a_foreign_store_workspace(monkeypatch, caps
         monkeypatch.undo()
 
         assert console.pinned_package_kind(hand).code == records.CONSOLE_WORKSPACE_MARKER_INVALID
+
+
+def _no_control_or_format(_text: str) -> bool:
+    return False
+
+
+def test_an_approver_with_a_control_or_format_character_is_refused():
+    """D90-03 (CR89G-IN-02, R90-P1): a Cc or Cf approver is refused and nothing is written."""
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        review_id = _core_review_id(ws)
+        approval_path = ws.reviews / review_id / console.APPROVAL_FILE_NAME
+        for approver in ("Ada\u200bLovelace", "Ada\x01"):
+            result = console.approve_review(ws, review_id, approver=approver)
+            assert result.code == records.CONSOLE_APPROVER_INVALID, approver
+            assert not approval_path.exists()
+        result = console.approve_review(ws, review_id, approver=APPROVER)
+        assert result.code == records.CONSOLE_OK
+        assert approval_path.exists()
+
+
+def test_the_approver_character_check_is_load_bearing(monkeypatch, capsys):
+    """D90-03: disarming `records._has_control_or_format` in memory lets the approver through."""
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        approver = "Ada\u200bLovelace"
+        armed = console.approve_review(ws, _core_review_id(ws), approver=approver)
+        assert armed.code == records.CONSOLE_APPROVER_INVALID
+
+        monkeypatch.setattr(records, "_has_control_or_format", _no_control_or_format)
+        with pytest.raises(AssertionError):
+            disarmed = console.approve_review(ws, _core_review_id(ws), approver=approver)
+            assert disarmed.code == records.CONSOLE_APPROVER_INVALID
+        with capsys.disabled():
+            print("\nRED approver_cc_cf AssertionError")
+        monkeypatch.undo()
+
+        again = console.approve_review(ws, _core_review_id(ws), approver=approver)
+        assert again.code == records.CONSOLE_APPROVER_INVALID
+
+
+def _core_review_id(ws: console.Workspace) -> str:
+    """A fresh created review's id."""
+    created = console.create_review(
+        ws, target_repository=TARGET, commit_sha=TARGET_COMMIT, corpus="clean"
+    )
+    assert created.code == records.CONSOLE_OK
+    return created.value["review_id"]

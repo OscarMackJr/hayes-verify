@@ -937,3 +937,98 @@ def _core_review_id(ws: console.Workspace) -> str:
     )
     assert created.code == records.CONSOLE_OK
     return created.value["review_id"]
+
+
+# ---------------------------------------------------------------------------------------------
+# D90-04: CR89-IN-07..10, the core records
+# ---------------------------------------------------------------------------------------------
+
+
+def test_two_concurrent_approvals_give_approval_exists(monkeypatch):
+    """CR89-IN-07: the approval file appearing between the check and the create is EXISTS."""
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        review_id = _core_review_id(ws)
+        real = console._write_once
+
+        def other_writer_first(path: Path, data: bytes) -> None:
+            path.write_bytes(b"{}")
+            real(path, data)
+
+        monkeypatch.setattr(console, "_write_once", other_writer_first)
+        result = console.approve_review(ws, review_id, approver=APPROVER)
+        assert result.code == records.CONSOLE_APPROVAL_EXISTS
+        assert (ws.reviews / review_id / console.APPROVAL_FILE_NAME).read_bytes() == b"{}"
+
+
+def test_start_refuses_a_linked_approval_or_output_file(monkeypatch):
+    """CR89-IN-08: the start refuses the links that `read_review` refuses."""
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        outsides = []
+        try:
+            review_id = _approved(ws)["review_id"]
+            outside = Path(base) / "outside-approval"
+            outside.mkdir()
+            outsides.append(outside)
+            (ws.reviews / review_id / console.APPROVAL_FILE_NAME).unlink()
+            _make_junction(outside, ws.reviews / review_id / console.APPROVAL_FILE_NAME)
+            result = console.start_run(ws, review_id)
+            assert result.code == records.CONSOLE_APPROVAL_INVALID
+            assert result.detail == console._APPROVAL_NOT_A_FILE_DETAIL
+            for name in (console.REQUEST_FILE_NAME, console.AUTHORIZATION_FILE_NAME):
+                review_id = _approved(ws)["review_id"]
+                outside = Path(base) / ("outside-" + name)
+                outside.mkdir()
+                outsides.append(outside)
+                _make_junction(outside, ws.reviews / review_id / name)
+                result = console.start_run(ws, review_id)
+                assert result.code == records.CONSOLE_REVIEW_INVALID
+                assert result.detail == console._OUTPUT_LINK_DETAIL
+            assert stub.calls == []
+            assert [sorted(os.listdir(outside)) for outside in outsides] == [[], [], []]
+        finally:
+            _remove_links()
+
+
+def test_a_failed_review_write_leaves_no_review_directory(monkeypatch):
+    """CR89-IN-09: review.json is written once; a failed write leaves no review directory."""
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        failing = _fail_first_open(console._open_exclusive)
+        monkeypatch.setattr(console, "_open_exclusive", failing)
+        first = _create(ws)
+        assert first.code == records.CONSOLE_STAGE_ERROR
+        assert first.detail == "error review: OSError"
+        assert list(ws.reviews.iterdir()) == []
+        assert failing.calls == 1
+        second = _create(ws)
+        assert second.code == records.CONSOLE_OK
+
+
+def test_a_review_copied_under_another_id_is_refused(monkeypatch):
+    """CR89-IN-10: a review record stored under another id is refused by read, approve, start."""
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        a = _core_review_id(ws)
+        b = "REVIEW-20991231T235959-FFFFFFFF"
+        (ws.reviews / b).mkdir()
+        (ws.reviews / b / console.REVIEW_FILE_NAME).write_bytes(
+            (ws.reviews / a / console.REVIEW_FILE_NAME).read_bytes()
+        )
+        read = console.read_review(ws, b)
+        assert read.code == records.CONSOLE_REVIEW_INVALID
+        assert read.detail == console._NOT_THIS_REVIEW_DETAIL
+        approved = console.approve_review(ws, b, approver="Ada Lovelace")
+        assert approved.code == records.CONSOLE_REVIEW_INVALID
+        assert approved.detail == console._NOT_THIS_REVIEW_DETAIL
+        assert not (ws.reviews / b / console.APPROVAL_FILE_NAME).exists()
+        started = console.start_run(ws, b)
+        assert started.code == records.CONSOLE_REVIEW_INVALID
+        assert started.detail == console._NOT_THIS_REVIEW_DETAIL
+        assert stub.calls == []
+        assert console.read_review(ws, a).code == records.CONSOLE_OK

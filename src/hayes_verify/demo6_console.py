@@ -101,6 +101,8 @@ _LAYOUT_DETAIL: Final[str] = "the workspace layout is not the one derived from i
 _MARKER_DETAIL: Final[str] = "the workspace marker is missing or altered"
 _APPROVAL_NOT_A_FILE_DETAIL: Final[str] = "the approval is not a plain file"
 _NOT_THIS_APPROVAL_DETAIL: Final[str] = "the approval is not this review's approval"
+_OUTPUT_LINK_DETAIL: Final[str] = "a review output file is a link"  # 90-04 skeleton
+_NOT_THIS_REVIEW_DETAIL: Final[str] = "the review record is not this review"  # 90-04 skeleton
 
 
 class Workspace(NamedTuple):

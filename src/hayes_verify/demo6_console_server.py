@@ -20,7 +20,8 @@ Agent picks (Q8), not rulings:
 4. The query token is honoured on GET only, as the single token parameter; a POST query is refused.
 5. Every POST needs Origin equal to http://<its Host>, or, with no Origin, exactly one
    Sec-Fetch-Site: same-origin (D90-01, closing CR89-IN-12 for browser requests); when Origin is
-   present it decides alone (agent pick). Referrer-Policy no-referrer is sent.
+   present it decides alone (agent pick), except that a single Origin: null counts as no Origin
+   (R91-W03/W04). Referrer-Policy no-referrer is sent.
 6. Body limits before routing: no Transfer-Encoding, one numeric Content-Length up to 8192, a
    non-empty body must be application/x-www-form-urlencoded.
 7. Statuses: host 400, token 403, origin 403, route 404, method 405 or 501, form 400, body 413,
@@ -107,6 +108,9 @@ SECURITY_HEADERS: Final[tuple[tuple[str, str], ...]] = (
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "no-referrer"),
 )
+# R91-W03/W04 Fail-fix: under Referrer-Policy no-referrer the Fetch standard serializes a
+# non-GET request's origin as "null", so a browser form POST carries Origin: null.
+NULL_ORIGIN: Final[str] = "null"
 RESULTS_LIMIT: Final[int] = 64
 BIND_FAILED_CODE: Final[str] = "CONSOLE_BIND_FAILED"
 USAGE: Final[str] = (
@@ -236,8 +240,11 @@ def post_origin_allowed(
     """Whether a POST carries a same-origin signal (D90-01, CR89G-WR-01).
 
     When an Origin header is present it decides alone (agent pick); otherwise exactly one
-    Sec-Fetch-Site header equal to same-origin is required.
+    Sec-Fetch-Site header equal to same-origin is required. Exactly one Origin of null (a
+    browser form POST under no-referrer, R91-W03/W04) counts as no Origin.
     """
+    if origins == [NULL_ORIGIN]:
+        origins = None
     if origins is not None:
         return _origin_matches(origins, hosts)
     return _fetch_site_same_origin(fetch_sites)

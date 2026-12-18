@@ -1494,3 +1494,31 @@ def test_the_target_refusal_page_links_onward() -> None:
         assert 'href="/runs"' in text
         for needle in ("fixture package kind", "JSONDecodeError", "not json"):
             assert needle not in text, needle
+
+
+def test_a_refused_approver_on_an_approved_review_answers_approval_exists() -> None:
+    """CR90-WR-03 (D90-03, R90-C1): a refused approver posted to an approved review answers 409
+    CONSOLE_APPROVAL_EXISTS with no approve form and no echo; the recorded approver stays shown."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        approval = ws.reviews / review_id / console.APPROVAL_FILE_NAME
+        written = approval.read_bytes()
+        for sent in (b"approver=", b"approver=%01", b"approver=Ada%E2%80%8BLovelace"):
+            status, _headers, body = post(handler, _review_path(review_id, "approve"), body=sent)
+            assert status == 409, sent
+            text = body.decode("utf-8")
+            assert records.CONSOLE_APPROVAL_EXISTS in text, sent
+            explanation = pages.EXPLANATIONS[records.CONSOLE_APPROVAL_EXISTS]
+            assert pages.escape(explanation) in text, sent
+            assert 'name="approver"' not in text, sent
+            assert "\x01" not in text, sent
+            assert "\u200b" not in text, sent
+            assert approval.read_bytes() == written, sent
+
+        status, _headers, body = get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        text = body.decode("utf-8")
+        assert pages.escape(APPROVER) in text
+        assert "<dt>Approved at</dt>" in text
+        assert 'name="approver"' not in text

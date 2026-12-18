@@ -36,6 +36,12 @@ a claim mismatch refusing only the report (D90-12), and the results JSON byte-eq
 downloads (D90-13). Agent picks (Q8), not rulings: the nine test names, `_EnvelopeMain`, the write
 spy and the REPORT plant (a backtick in the package's fixture statement, digest recomputed).
 
+Phase 90 plan 10 (R90-C1): CR90-WR-01, the Export page refuses with the results step's code when
+that step refuses (`test_the_export_page_refuses_when_the_results_step_refuses`); CR90-WR-02, Run
+Status of a non-fixture run is the coded-refusal view without its manifest or events, while any
+other results code stays inline (`test_a_non_fixture_run_status_is_refused_without_its_manifest`).
+Agent picks (Q8), not rulings: the two test names and the `_install_unmatched_label` helper.
+
 Reproduction (never a bare interpreter name, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo6_console_inspection.py
@@ -928,3 +934,106 @@ def test_a_report_refusal_renders_the_coded_view(monkeypatch) -> None:
         assert BACKTICK not in body
         status, _headers, _body = _raw_get(handler, _export_path(run_id, "/results.json"))
         assert status == 200
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 90 plan 10 (R90-C1): CR90-WR-01 and CR90-WR-02
+# ---------------------------------------------------------------------------------------------
+
+
+def _install_unmatched_label(monkeypatch) -> None:
+    """An in-memory pass-through on `read_model.build_results` whose results carry a run label
+    that is not the fixture-run label (Disclosure 4)."""
+    real_build = read_model.build_results
+
+    def unmatched(**keywords):
+        results = real_build(**keywords)
+        results["run"]["run_label"]["case"] = UNMATCHED_CASE
+        return results
+
+    monkeypatch.setattr(read_model, "build_results", unmatched)
+
+
+def test_the_export_page_refuses_when_the_results_step_refuses(monkeypatch) -> None:
+    """CR90-WR-01 (D90-11, R90-C1): the Export page offers no download that would refuse."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        export = "/runs/" + run_id + "/export"
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert 'href="/runs/' + run_id + '/export/report.md"' in body
+
+        for plant in ("store", "label"):
+            if plant == "store":
+                code, mutate_package, mutate_terminal = STORE_PLANTS[1]
+                assert code == read_model.READ_CONTROL_SET_DIFFERS
+                found = console.read_run_records(ws, run_id).value
+                package, terminal = _planted_bytes(found, mutate_package, mutate_terminal)
+                plant_and_assert(
+                    code, package, found.manifest, terminal, found.events, found.fixture
+                )
+                _store_plant(monkeypatch, found, mutate_package, mutate_terminal)
+            else:
+                _install_unmatched_label(monkeypatch)
+                code = records.CONSOLE_RUN_NOT_FIXTURE
+            precondition = console.run_status(ws, run_id)
+            assert precondition.code == records.CONSOLE_OK
+            assert precondition.value["sealed"] is True
+            assert precondition.value["results_code"] == code
+
+            status, _headers, body = _get(handler, export)
+            assert status == 409, plant
+            _coded(body, code, run_id)
+            assert "/export/report.md" not in body
+            assert "/export/results.json" not in body
+            for leaf in ("/report.md", "/results.json"):
+                status, _headers, body = _get(handler, export + leaf)
+                assert status == 409, leaf
+                assert code in body, leaf
+            _status, _headers, body = _get(handler, "/runs/" + run_id)
+            assert 'href="/runs/' + run_id + '/export"' not in body
+            monkeypatch.undo()
+
+
+def test_a_non_fixture_run_status_is_refused_without_its_manifest(monkeypatch) -> None:
+    """CR90-WR-02 (D90-08, D90-10, R90-C1): a non-fixture run's manifest and events are not shown
+    under the fixture-run label; any other results code stays inline (Disclosure 2)."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        path = "/runs/" + run_id
+        manifest = console.run_status(ws, run_id).value["manifest"]
+        needles = (
+            "<dt>Target repository</dt>",
+            "<dt>Commit</dt>",
+            "Recorded events",
+            pages.escape(manifest["commit_sha"]),
+        )
+        status, _headers, body = _get(handler, path)
+        assert status == 200
+        for needle in needles:
+            assert needle in body, needle
+
+        code, mutate_package, mutate_terminal = STORE_PLANTS[1]
+        assert code == read_model.READ_CONTROL_SET_DIFFERS
+        found = console.read_run_records(ws, run_id).value
+        package, terminal = _planted_bytes(found, mutate_package, mutate_terminal)
+        plant_and_assert(code, package, found.manifest, terminal, found.events, found.fixture)
+        _store_plant(monkeypatch, found, mutate_package, mutate_terminal)
+        status, _headers, body = _get(handler, path)
+        assert status == 200
+        assert code in body
+        assert "<dt>Target repository</dt>" in body
+        monkeypatch.undo()
+
+        _install_unmatched_label(monkeypatch)
+        assert console.run_status(ws, run_id).value["results_code"] == (
+            records.CONSOLE_RUN_NOT_FIXTURE
+        )
+        status, _headers, body = _get(handler, path)
+        assert status == 409
+        _coded(body, records.CONSOLE_RUN_NOT_FIXTURE, run_id)
+        for needle in needles:
+            assert needle not in body, needle
+        assert manifest["target_repository"] not in body
+        assert UNMATCHED_CASE not in body
+        monkeypatch.undo()

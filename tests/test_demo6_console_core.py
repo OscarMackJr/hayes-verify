@@ -1416,3 +1416,27 @@ def test_review_run_id_reads_the_ledger_entry(monkeypatch):
         assert calls[0]["authorization_id"] == review["authorization_id"]
         unknown = console.review_run_id(ws, "REV-" + "0" * 32)
         assert unknown.code == records.CONSOLE_REVIEW_UNKNOWN
+
+
+def test_a_recorded_approval_wins_over_a_refused_approver():
+    """CR90-WR-03 (D90-03, R90-C1): a blank, whitespace, Cc or Cf approver posted to an approved
+    review answers CONSOLE_APPROVAL_EXISTS, and the approval bytes are unchanged."""
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        review_id = _core_review_id(ws)
+        approved = console.approve_review(ws, review_id, approver=APPROVER)
+        assert approved.code == records.CONSOLE_OK
+        path = ws.reviews / review_id / console.APPROVAL_FILE_NAME
+        written = path.read_bytes()
+
+        again = console.approve_review(ws, review_id, approver=APPROVER)
+        assert again.code == records.CONSOLE_APPROVAL_EXISTS
+
+        for approver in ("", "   ", "Ada\x01", "Ada\u200bLovelace"):
+            refused = console.approve_review(ws, review_id, approver=approver)
+            assert refused.code == records.CONSOLE_APPROVAL_EXISTS, repr(approver)
+            assert path.read_bytes() == written, repr(approver)
+
+        read = console.read_review(ws, review_id)
+        assert read.code == records.CONSOLE_OK
+        assert read.value[1]["approver"] == APPROVER

@@ -1,0 +1,2520 @@
+# 91-PREREG-CHECK (CHECK91) -- plan 91-04 (RCEND-02; D91-15; D86-04..D86-07 unchanged): the
+# checker that judges the v8.0 end six-shard suite against the pre-registration 91-PREREG.json.
+# Created from the bytes of 6898a77c22:86-PREREG-CHECK.py.txt, which is read, never edited.
+# Agent-written; rules on nothing: every red it cannot place is a FINDING for the developer.
+# 91-04 changes (constants only): PH91; PHASE "91"; BASELINE_REL/BASELINE_SHA256 (86-WREG-END.txt);
+# RECORD_KIND; RUN_RULINGS; RECORD_FILES (the record alone); P2_REL; PASS2_ALLOWED; the re-run
+# registration path; RUN_HEAD_RE also accepts R91; the sub-id prefix P86 -> P91; six p91 cases.
+#
+# Plan 86-03 (classify side, each built RED first against the 7a31b0fd21 bytes):
+#   CR83-CR-03  --classify refuses a prereg that is not the committed record's bytes at HEAD, a
+#               rulings path other than the record's run_rulings_path or one with an uncommitted
+#               diff; a node named by two run rulings is P91.ruling_malformed.
+#   CR83-WR-01  section headers match ^_+ (?=.*[^_ ]).* _+$ (an in-traceback `_ _ _` separator
+#               no longer ends a section); a section is matched by its header text and by the
+#               file of its first location line, not by the bare function name.
+#   CR83-WR-03  --classify without --baseline is a usage error (exit 2).
+#   CR83-IN-05  each expected_red entry carries a registered reason (exc_class, eline_sha256 of
+#               the section's first E line); a changed class or message is P91.reason_changed.
+#   Source pins in --classify are judged at the record's own add commit (FROZEN), read through
+#   the GITF seam; CLASS72 stays pinned by its own constant. (A design property, not a fix of
+#   R84-16, which was accepted.)
+# Plan 86-04 (record side and pass 2, each built RED first):
+#   --check-record judges the record's bytes at the commit that added it (or --at), through
+#               the seam; no single add commit or no blob is REFUSED, exit 2. Problem lines
+#               carry sub-ids; P91.reason_missing; the fixed ledger (P91.ledger) binds
+#               expected_pass to the ledger's TEST evidence plus store_legs. Since plan 86-09
+#               it also re-derives every exemption list (P91.derived, below), so the record
+#               side is no longer only the reds and the ledger.
+#   Pass 2      86-PREREG-PASS2.json (record_kind ..._PASS2) and --freeze <FROZEN_R> --pass 2:
+#               frozen1 bound, FROZEN_R touches only PASS2_ALLOWED, no src/scripts change
+#               after lastfix (P91.pass2_paths), pins at FROZEN_R; --classify accepts it.
+#   CR83-CR-04  re-run registration: non-empty ids/commits, frozen1 = the record's add
+#               commit, each Fix ruling's node in a touched file or re-run shard.
+#   CR83-WR-04  effective copy: duplicate COUNTED, a path as name, an uncommitted or
+#               unclean registration are P91.effective_mismatch (D86-05, D86-06).
+# Plan 86-08 (gap; 86-REVIEW WR-01, WR-02, WR-03; R86-V03, R86-V04), each built RED first:
+#   WR-01  run-ruling sections start at `## R8[36]-E\d\d[a-z]? -- ` and end at the next `## `
+#          line; any other `## R<digits>-` heading is a run-rulings problem (P91.ruling_malformed
+#          downstream). Accepting R83 beside R86 is a planner pick, not a ruling: the existing
+#          self-test cases are numbered R83, Phase 86 files use R86.
+#   WR-02  a ruling id heading seen more than once is one problem and neither section is used,
+#          so --check-rerun cannot let the last one win.
+#   WR-03  the name_status seam runs `git show --name-status --no-renames`, and the pass-2 path
+#          rule (record_problems, --freeze --pass 2) checks every tab-separated path field.
+# Plan 86-09 (gap; 86-REVIEW CR-02; R86-V02), built RED first: record_problems (hence
+#   --check-record and --freeze --pass 2) calls derived_problems last. Each list --classify
+#   treats as an exemption is re-derived at the record's add commit through the seam, and a
+#   mismatch, a self-declared or dropped entry, or an absent or unreadable source is P91.derived:
+#     expected_red_timeout_only  from 76-03-SUMMARY.md `### Known env-bound timeouts`
+#                                (id DEMO0-TIMEOUT, ruling R80-13, TimeoutExpired signature)
+#     known_skips                from scripts/suite_shard_tools.py `known_skips = {...}`
+#     expected_absent            from 72-WREG-EXPECTED.txt `# GONE ... renamed to ... by`
+#     watch                      from 79-PREREG.json `watch`
+#     expected_gone79            node in final79(79-WREG-BASELINE.txt), removed_by a 40-hex
+#                                commit id, and the def no longer present at the add commit
+#     predictions                gone79 = len(expected_gone79); param_ids = the expected_pass
+#                                nodes containing `[`
+#   Pass-2 reds (scope pass-2, well-formed reason): source is 86-RUN-RULINGS.md and exactly one
+#   section there, read at the add commit, is an Accept on the same node (planner pick of the
+#   named source, not a ruling). Disclosed limits, ruled R86-G02 "Accept limits, disclose
+#   (Recommended)": the new79 arithmetic is not re-derived (the v7.2 record has no
+#   whole_collected; NEW79 is measured against registered at --classify) and the shard field
+#   of exemption entries is not judged. rederive and fix_items are deleted.
+# Plan 86-11 (gap; 86-REVIEW-R2 R2-CR-02, R2-IN-02; R86-R2-V02, R86-R2-V04), built RED first:
+#   R2-CR-02  every expected_red entry is bound in every record kind. record_problems reports
+#             P91.record for a pass-1 record's entry whose scope is not pass-1; check_record
+#             compares with the RR + R71-E1 derivation every entry that is not a pass-2 red of
+#             a pass-2 record (its derivation has a `derive` seam, a planner pick); classify83
+#             treats as PRE only an entry whose scope the record kind allows, so any other
+#             entry is judged as an unlisted node (planner pick).
+#   R2-IN-02  one helper, pass2_touched, gives the pass-2 path fields (both sides of a rename)
+#             to record_problems and to --freeze --pass 2.
+# Plan 86-12 (gap; 86-REVIEW-R2 R2-WR-03; R86-R2-V03, R86-R2-G01), built RED first:
+#   R2-WR-03  --classify --baseline is bound: the --baseline bytes must equal the committed
+#             blob of the v7.1 end-suite node record (83-WREG-END.txt, as R86-R2-G01 selected)
+#             read through the git seam at the record's add commit, else REFUSED (exit 2),
+#             before the source pins or any pass output is read. The read commit is the add
+#             commit, not the record's base79 (an 83-shaped base79 holds neither candidate
+#             file; planner pick). run_classify gains an `rd` read seam (planner pick).
+#             Disclosed limit (R86-R2-G01): 86-09's expected_gone79 check still reads
+#             79-WREG-BASELINE.txt; both sides fail closed.
+# Plan 86-13 (gap; 86-REVIEW-R3 R3-WR-01, R3-IN-04; R86-R3-V01, R86-R3-V03), built RED first:
+#   R3-WR-01  BASELINE_SHA256 pins the bound 83-WREG-END.txt blob (its one commit, 49616e7869).
+#             baseline_pin_refusal refuses a blob at the add commit that does not hash to it;
+#             run_classify calls it after baseline_refusal, so an edit committed before the add
+#             commit is REFUSED (exit 2). A separate helper is an agent pick (not a ruling): as a
+#             branch of baseline_refusal the pin would turn an 86-12 case over synthetic bytes red.
+#   R3-IN-04  the source pin table was unenforced from 86-09 (080bc2f136) to 86-13. check_record
+#             now judges each DERIVE_SOURCES blob at AT against its pin (P91.pin); enforce, not
+#             delete, is an agent pick (not a ruling). 79-PREREG.json gains a pin. Since plan
+#             86-14, --freeze --pass 2 and --classify run the same check (below). The other
+#             ten entries pin files that are not read through this table (CLASS72 by
+#             CLASS72_SHA256, suite_shards.json by the record's sources); they stay as the
+#             86-03 record, not enforced, and two (REQUIREMENTS.md, tests/suite_shards.json)
+#             no longer equal HEAD.
+# Plan 86-14 (gap; 86-REVIEW-R4 R4-WR-01, R4-WR-02, R4-IN-01, R4-IN-02; R86-R4-V01..V04):
+#   R4-WR-02  --freeze --pass 2 (first, before any other read) and --classify (directly after
+#             the 83 pin) judge each derivation source against its pin and refuse (REFUSED,
+#             exit 2) when one is absent or moved: no FREEZE_OK, no classification. Neither
+#             presumes an earlier --check-record. Their pins seams (and --classify's pin83)
+#             are passed only by the self-test; main passes none, so the table applies.
+#   R4-WR-01  self-test cases take the default path (no pins) over off-pin synthetic sources
+#             in derive_pin_problems, check_record, --freeze --pass 2 and --classify.
+#   R4-IN-01  one case pins all six derivation pin values. The default 83 pin over the real
+#             blob is shown by the real-value run, not a case: the self-test makes no git call.
+#   Lock-in   (R86-R4-V04, intended) the enforced pins make any later edit of a pinned
+#             derivation source fail closed; a plan that edits one must re-pin this checker in
+#             the same plan.
+# Plan 86-15 (gap; 86-REVIEW-R5 R5-WR-01, R5-WR-02, R5-IN-01; R86-R5-V01..V03):
+#   R5-WR-01  self-test cases give the git seam other derivation bytes at FROZEN_R (or at the
+#             add commit) than at every other revision, and keep the `at <rev>` text of each
+#             REFUSED line, so judging the pins at HEAD or at a fixed revision fails a case.
+#   R5-WR-02  three self-test cases rebind the module's pin table to synthetic on-pin values
+#             and run the default path (no pins) of derive_pin_problems, --freeze --pass 2
+#             and --classify, so a default other than that table fails a case.
+#   R5-IN-01  run_classify reads the run-rulings file through an `rr` seam (default
+#             run_rulings_text: the file's text, or None when it is absent). main passes no
+#             rr; every self-test --classify call that gets past the refusals passes a
+#             synthetic reader, so the next line holds once 86-RUN-RULINGS.md exists.
+# The self-test builds its records in memory (synthetic_rec) with injected git seams: it makes
+# no git call and reads no v7.2 record from disk.
+#
+# It loads CLASS72 (72-WREG-CLASSIFY.py.txt) by runpy after checking its sha256, and reuses its
+# parse_output, norm, node_of and counts_agree; it does not copy them. Standard library only.
+#
+# Usage (never a bare interpreter, T-1-28):
+#   ./.venv/Scripts/python.exe -B <this file> --self-test
+#   ./.venv/Scripts/python.exe -B <this file> --check-record <86-PREREG.json> [--at <commit>]
+#   ./.venv/Scripts/python.exe -B <this file> --classify --prereg <86-PREREG.json>
+#       --pass-dir <dir> --baseline <node record> --run-rulings <md>
+#   ./.venv/Scripts/python.exe -B <this file> --freeze <FROZEN> [--pass 2]
+#   ./.venv/Scripts/python.exe -B <this file> --check-rerun <83-RERUN-PASS<k>.json>
+#       --run-rulings <md>
+#   ./.venv/Scripts/python.exe -B <this file> --check-effective --windows <file>
+#       --pass-root <dir> --effective-dir <dir>
+#
+# The windows file holds lines `COUNTED pass-<k> shard-<n> <name>`; the counted output of that
+# run is <pass-root>/pass-<k>/<name>.
+#
+# Exit codes: 0 for `FINDINGS 0`, `PROBLEMS 0`, `FREEZE_OK`, `EFFECTIVE_OK` or a full
+# self-test; 1 otherwise; 2 for a usage error, an interpreter refusal (`REFUSED interpreter`
+# outside the repository's .venv), a --classify binding refusal, or an off-pin derivation
+# source at --classify or --freeze --pass 2 (`REFUSED ...`, plan 86-14).
+from __future__ import annotations
+
+import ast
+import contextlib
+import copy
+import hashlib
+import io
+import json
+import re
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+PH72 = ".planning/phases/72-amended-package-second-run-refusal-full-suite"
+PH76 = ".planning/phases/76-results-contract-schema-read-model-labels"
+PH79 = ".planning/phases/79-baseline-suite-shard-measurement"
+PH80 = ".planning/phases/80-disposition-sitting-record-only-retirement"
+PH83 = ".planning/phases/83-end-suite-disposition-closure"
+CLASS72 = PH72 + "/72-WREG-CLASSIFY.py.txt"
+CLASS72_SHA256 = "834ba5147231f48524dff6d7964633f2b9da3632f77bba6d098e247e0b95ac24"
+S76 = PH76 + "/76-03-SUMMARY.md"
+RR = ".planning/v6.6-RULED-REDS.json"
+REQ = ".planning/REQUIREMENTS.md"
+R80 = PH80 + "/80-SITTING-RULINGS.md"
+SIT_R = PH83 + "/83-SITTING-RULINGS.md"
+SIT_P = PH83 + "/83-SITTING-PACKET.md"
+SIT_C = PH83 + "/83-SITTING-CHECK.py.txt"
+SOURCE_PINS = {
+    RR: "b4012ba0e3de83a16fed17aeffd8063ba529443dff63fbbd2b52eae4f945ffc1",
+    PH72 + "/72-WREG-EXPECTED.txt":
+        "2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    PH72 + "/72-COMPARE.md":
+        "67516e92c674f18cb955903dae764f3cb8cd688b57cfc8abfafe39ea6c86460c",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    CLASS72: CLASS72_SHA256,
+    S76: "6a982c5bc25c2d6a60dcd9cb7f174dd4af0dca999395e4d63b8bd9764eb44469",
+    PH79 + "/79-WREG-BASELINE.txt":
+        "4ed1571aaf06d5073699ad4877c29170aedf82ce3bd9d54b9be984e5b5f50826",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    R80: "3bfa02227f37151dfee0fc5aabe01d14c6f8f983baaeb6f1e1e564c775203293",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    SIT_R: "1d341f3cd710ab995e62ed079636c285ff3935455e9e6e1577539ca565b2c0b5",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    SIT_P: "b80a9ddf114e89affce43d1d6014ce27e2cd36f076a4f2cfb26eb0d6665aff90",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    SIT_C: "88db3ba59ce8e8a5eb189e95c0390658ad2ff8219df3e58f840e11c8907ab6cb",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    PH83 + "/83-FIX-RULINGS.md":
+        "f57a496c8fced0afbb6d4f06067ae69467cc339cd8c1286dead49d8d8aa53cac",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    REQ: "676dc5bb95623412d7076bb120686c39d3b707709936f68bbac3f2a47cd481dc",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    "tests/suite_shards.json":
+        "2cf1402ea4006b0e33f1dda8335638324fcaf46e5faf9387242b3e14f65ca663",
+    "scripts/suite_shard_tools.py":
+        "61dd8b0276fc93de3074422e052b71f835cbe4329789441fd53a36ae7968a0fc",
+    # 86-13: not enforced through this table (kept as the 86-03 value)
+    PH79 + "/79-RUN-RECORD.md":
+        "20a91058a5f0b50f15f8776c0df35c8cc373fcc441aa527917de79dbf663040f",
+    PH79 + "/79-PREREG.json":
+        "43fb8e3acfa3a04ac151657526d6cc5b49e15bf9683130a9d48236fd3131f57b",
+}
+# plan 86-13 (R3-IN-04): the sources derive_lists and derive_red read, each judged
+# against its pin in the source pin table at the record commit by check_record
+DERIVE_SOURCES = (RR, PH72 + "/72-WREG-EXPECTED.txt", S76, "scripts/suite_shard_tools.py",
+                  PH79 + "/79-PREREG.json", PH79 + "/79-WREG-BASELINE.txt")
+PH86 = ".planning/phases/86-end-suite-disposition-closure"
+PH91 = ".planning/phases/91-human-journey-checkpoint-end-suite"
+BASELINE_REL = PH86 + "/86-WREG-END.txt"
+BASELINE_SHA256 = "2de8b7ee5b6f04ed444ec3616876c7effc4cd5fa22c179d7bffb14439252af3f"
+RECORD_KIND = "V80_P91_PREREGISTRATION"
+PHASE = "91"
+RUN_RULINGS = PH91 + "/91-RUN-RULINGS.md"
+RECORD_FILES = (PH91 + "/91-PREREG.json",)
+# plan 86-04: the pass-2 registration record and the only paths its freeze commit may touch
+P2_REL = PH91 + "/91-PREREG-PASS2.json"
+PASS2_ALLOWED = ("tests/suite_shards.json", "tests/suite_estimates.json",
+                 PH91 + "/91-ASSIGNMENT-WEIGHTS-PASS2.json", P2_REL)
+REC_KEYS = ("base79", "ceiling_seconds", "expected_absent", "expected_gone79", "expected_pass",
+            "expected_red", "expected_red_timeout_only", "fixed_ledger_path", "known_skips",
+            "lastfix", "manifest_at_freeze", "phase", "plan_base", "predictions",
+            "record_kind", "reference_79", "rerun_rule", "run_order", "run_rulings_path",
+            "schema_version", "sources", "store_legs", "store_paths", "watch")
+REC_KEYS_P2 = ("allowed_paths", "frozen1", "pass", "pass1_record")
+RENDER = "tests/test_demo5_real_render.py"
+STORE_LEGS = (
+    "test_the_real_render_matches_the_pinned_sha256",
+    "test_two_real_renders_are_byte_identical_and_every_check_is_clean",
+    "test_the_inputs_are_unchanged_by_the_render",
+)
+REF79_SECONDS = [545.67, 1037.48, 3584.91, 1472.22, 923.44, 2663.63]
+RELAY = "**Relay path:** orchestrator AskUserQuestion, main session, no subagent"
+SEL = "**Selection (verbatim):** "
+NODE_PFX = "**Node:** "
+SCOPE_ONLY = "Only the shards holding the touched test files"
+SCOPE_ALL = "Every shard"
+RERUN_KEYS = ("registration", "touched_shards", "effective_output", "classified_input",
+              "non_test_changes", "scope_question")
+TIMEOUT_E_RE = re.compile(r"^E\s+subprocess\.TimeoutExpired: ")
+ASSERT_E_RE = re.compile(r"^E\s+AssertionError")
+BANNER_RE = re.compile(r"^=+.*=+$")
+# CR83-WR-01: a header needs a character other than `_` and space, so pytest's in-traceback
+# `_ _ _ _` separator is not a header; one underscore per side is enough (measured: 83 of 83
+# v7.1 headers, where the review's {3,} form keeps 71).
+HEADER_RE = re.compile(r"^_+ (?=.*[^_ ]).* _+$")
+SUBIDS = (
+    "P91.red_unregistered", "P91.timeout_not_timeout", "P91.prior_green", "P91.expected_pass",
+    "P91.gone_present", "P91.absent", "P91.skip_unknown", "P91.other_outcome", "P91.cut",
+    "P91.summary_count", "P91.duplicate", "P91.pin", "P91.new_not_passed",
+    "P91.gone_unregistered", "P91.node_count", "P91.ruled_fix_still_red",
+    "P91.ruling_malformed", "P91.rerun_mismatch", "P91.rerun_scope_unruled",
+    "P91.effective_mismatch", "P91.reason_changed",
+    "P91.reason_missing", "P91.ledger", "P91.pass2_paths", "P91.record", "P91.derived",
+)
+LOC_RE = re.compile(r"^(\S+?\.py):\d+: ")
+TALLY_KEYS = ("PRE", "PRE_TIMEOUT", "PASS_OK", "ABSENT_OK", "KNOWN_SKIP", "WATCH_OK", "RULED")
+
+
+def sha_bytes(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def sha_file(rel: str) -> str:
+    return sha_bytes((ROOT / rel).read_bytes())
+
+
+def interpreter_refusal(exe: str) -> str | None:
+    venv = (ROOT / ".venv").resolve()
+    p = Path(exe).resolve()
+    if p == venv or venv in p.parents:
+        return None
+    return "REFUSED interpreter " + str(p)
+
+
+def load72() -> dict:
+    raw = (ROOT / CLASS72).read_bytes()
+    if sha_bytes(raw) != CLASS72_SHA256:
+        raise SystemExit("REFUSED CLASS72 sha256 " + sha_bytes(raw))
+    return runpy.run_path(str(ROOT / CLASS72), run_name="class72")
+
+
+def git(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
+
+
+def gout(*args: str) -> list[str]:
+    return [x for x in git(*args).stdout.decode("utf-8", "replace").replace("\r", "")
+            .split("\n") if x]
+
+
+# ------------------------------------------------------------- git seam (plans 86-03, 86-04)
+def _show(rev: str, rel: str) -> bytes | None:
+    p = git("show", f"{rev}:{rel}")
+    return p.stdout if p.returncode == 0 else None
+
+
+def _diff_quiet(rev: str, rels: list[str] | str, rels2: list[str] | None = None) -> bool:
+    """Working tree and index equal `rev` for these paths; an untracked path counts. With a
+    second commit (plan 86-04: `(lastfix, FROZEN_R, rels)`) the two commits are compared."""
+    if isinstance(rels, str):
+        return git("diff", "--quiet", rev, rels, "--", *(rels2 or [])).returncode == 0
+    if git("diff", "--quiet", rev, "--", *rels).returncode != 0:
+        return False
+    if git("diff", "--cached", "--quiet", rev, "--", *rels).returncode != 0:
+        return False
+    return not gout("ls-files", "--others", "--", *rels)
+
+
+GITF = {
+    "show": _show,
+    "diff_quiet": _diff_quiet,
+    "log_adds": lambda rel: gout("log", "--diff-filter=A", "--format=%H", "--", rel),
+    "rev_list": lambda rev: gout("rev-list", rev),
+    # plan 86-08 (WR-03): a rename is read as its D and A lines, so both sides are judged
+    "name_status": lambda rev: gout("show", "--name-status", "--no-renames", "--format=", rev),
+    "read": lambda rel: (ROOT / rel).read_bytes() if (ROOT / rel).is_file() else None,
+}
+
+
+def reason_of(eline: str) -> dict:
+    """The registered-reason form of a section's first E line (CR83-IN-05)."""
+    return {"exc_class": eline.split(":", 1)[0],
+            "eline_sha256": sha_bytes(eline.encode("utf-8"))}
+
+
+def first_eline(sec: list[str] | None) -> str | None:
+    for x in sec or []:
+        if x.startswith("E "):
+            return re.sub(r"^E\s+", "", x).rstrip()
+    return None
+
+
+# ------------------------------------------------------------- run-rulings parser (shared)
+# plan 86-08 (WR-01): R83 and R86 run-ruling headings are accepted (planner pick, not a ruling);
+# plan 91-04: R91 headings too, additively (agent pick, not a ruling)
+RUN_HEAD_RE = re.compile(r"^## (R(?:8[36]|91)-E\d\d[a-z]?) -- ")
+
+
+def parse_run_rulings(text: str) -> tuple[list[dict], list[str]]:
+    lines = text.replace("\r", "").split("\n")
+    heads = [k for k, x in enumerate(lines) if RUN_HEAD_RE.match(x)]
+    out: list[dict] = []
+    problems: list[str] = []
+    # plan 86-08 (WR-01): any other `## R<digits>-` heading is reported, never silently skipped
+    for x in lines:
+        if re.match(r"^## R\d+-", x) and not RUN_HEAD_RE.match(x):
+            problems.append("run-rulings: heading is not a run-ruling heading: " + x[:80])
+    # plan 86-08 (WR-02): ids are collected first; a repeated id is one problem and every
+    # section carrying it is skipped, so no reader can let the last one win
+    ids = [lines[k][3:].split(" -- ", 1)[0] for k in heads]
+    dups = {i for i in ids if ids.count(i) > 1}
+    for i in sorted(dups, key=ids.index):
+        problems.append(f"run-rulings: {i} heading seen more than once")
+    for k in heads:
+        # plan 86-08: a section ends at the next `## ` line of any kind
+        end = next((j for j in range(k + 1, len(lines)) if lines[j].startswith("## ")),
+                   len(lines))
+        body = lines[k:end]
+        rid = lines[k][3:].split(" -- ", 1)[0]
+        if rid in dups:
+            continue
+        sels = [x for x in body if x.startswith(SEL)]
+        nodes = [x[len(NODE_PFX):].strip() for x in body if x.startswith(NODE_PFX)]
+        if len(sels) != 1:
+            problems.append(f"run-rulings: {rid} has {len(sels)} selection lines, needs 1")
+            continue
+        v = sels[0][len(SEL):]
+        if len(v) < 2 or not (v.startswith('"') and v.endswith('"')):
+            problems.append(f"run-rulings: {rid} selection is not a quoted string")
+            continue
+        if body.count(RELAY) != 1:
+            problems.append(f"run-rulings: {rid} lacks the exact relay line")
+            continue
+        if len(nodes) > 1:
+            problems.append(f"run-rulings: {rid} names {len(nodes)} nodes")
+            continue
+        sel = v[1:-1]
+        kind = "Accept" if sel.startswith("Accept") else "Fix" if sel.startswith("Fix") \
+            else "Other"
+        out.append({"id": rid, "node": nodes[0] if nodes else None, "selection": sel,
+                    "kind": kind})
+    return out, problems
+
+
+# ------------------------------------------------------------- baseline reader
+def final79(text: str, c72: dict) -> dict[str, str]:
+    res: dict[str, str] = {}
+    counted = False
+    strength = c72["STRENGTH"]
+    for x in c72["norm"](text).split("\n"):
+        if x.startswith("# run:"):
+            counted = "uncounted" not in x
+            continue
+        word, _, rest = x.partition(" ")
+        if not counted or word not in c72["OUTCOMES"] or not rest:
+            continue
+        n = c72["node_of"](rest)
+        if n not in res or strength[word] > strength[res[n]]:
+            res[n] = word
+    return res
+
+
+# ------------------------------------------------------------- --check-record
+class Src:
+    """Committed sources read at a commit (git show) or from the working tree."""
+
+    def __init__(self, at: str | None):
+        self.at = at
+
+    def raw(self, rel: str) -> bytes:
+        if self.at:
+            p = git("show", f"{self.at}:{rel}")
+            if p.returncode != 0:
+                raise SystemExit(f"REFUSED cannot read {rel} at {self.at}")
+            return p.stdout
+        return (ROOT / rel).read_bytes()
+
+    def txt(self, rel: str) -> str:
+        return self.raw(rel).decode("utf-8").replace("\r", "")
+
+    def test_defs(self, fn: str) -> list[str]:
+        if self.at:
+            got = gout("grep", "-l", "-E", r"^[[:space:]]*def " + fn + r"\(", self.at,
+                       "--", "tests")
+            return sorted(x[len(self.at) + 1:] for x in got)
+        pat = re.compile(r"(?m)^\s*def " + re.escape(fn) + r"\(")
+        return sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "tests").rglob("*.py")
+                      if pat.search(p.read_bytes().decode("utf-8", "replace")))
+
+
+def section_text(text: str, head_re: str) -> str:
+    m = re.search(r"(?ms)^" + head_re + r".*?(?=^## |^### |\Z)", text)
+    return m.group(0) if m else ""
+
+
+# plan 86-09 (CR-02): the exemption lists of --classify, re-derived at the record's add commit
+# through the seam. rederive and fix_items (v7.1-only, working-tree and subprocess readers)
+# are deleted.
+TMO_RE = re.compile(r"^- `(tests/test_demo0_terminal_determinism\.py::[^`]+)`$", re.MULTILINE)
+GONE72_RE = re.compile(r"^# GONE (\S+) ## .*? renamed to (\S+) by ", re.MULTILINE)
+DERIVE_ERRORS = (AttributeError, IndexError, KeyError, TypeError, ValueError, SyntaxError)
+
+
+def derive_lists(at: str, gitf: dict, c72: dict) -> tuple[dict, list[str]]:
+    """Each source read with gitf['show'](at, rel). An absent or unparseable source is one
+    problem text and its key is left out of the result."""
+    d: dict = {}
+    probs: list[str] = []
+
+    def txt(rel: str) -> str:
+        return gitf["show"](at, rel).decode("utf-8").replace("\r", "")
+
+    def timeout() -> list:
+        sec = txt(S76).split("### Known env-bound timeouts", 1)[1].split("\n#", 1)[0]
+        return sorted(TMO_RE.findall(sec))
+
+    def absent() -> list:
+        return sorted([m.group(1), m.group(1).split("::")[0] + "::" + m.group(2)]
+                      for m in GONE72_RE.finditer(txt(PH72 + "/72-WREG-EXPECTED.txt")))
+
+    def skips() -> list:
+        blk = txt("scripts/suite_shard_tools.py").split("known_skips = {", 1)[1]
+        got = ast.literal_eval("{" + blk.split("}", 1)[0] + "}")
+        if not isinstance(got, set) or not all(isinstance(s, str) for s in got):
+            raise ValueError("known_skips is not a set of strings")
+        return sorted(got)
+
+    def watch() -> list:
+        return sorted(w["node"] for w in json.loads(txt(PH79 + "/79-PREREG.json"))["watch"])
+
+    def base79() -> set:
+        return set(final79(txt(PH79 + "/79-WREG-BASELINE.txt"), c72))
+
+    for key, rel, fn in (("timeout", S76, timeout),
+                         ("absent", PH72 + "/72-WREG-EXPECTED.txt", absent),
+                         ("skips", "scripts/suite_shard_tools.py", skips),
+                         ("watch", PH79 + "/79-PREREG.json", watch),
+                         ("base79", PH79 + "/79-WREG-BASELINE.txt", base79)):
+        try:
+            d[key] = fn()
+        except DERIVE_ERRORS:
+            probs.append(f"{rel} absent or unreadable at {at}")
+    return d, probs
+
+
+def _node(e: object) -> str:
+    return str(e.get("node")) if isinstance(e, dict) else repr(e)
+
+
+def derived_problems(rec: dict, at: str, gitf: dict) -> list[str]:
+    """Plan 86-09 (CR-02): every list --classify treats as an exemption equals its committed
+    source at `at`; gone79 entries, the predictions and pass-2 reds are bound as well."""
+    d, out = derive_lists(at, gitf, load72())
+    tmo = rec.get("expected_red_timeout_only", [])
+    if "timeout" in d and (sorted(_node(e) for e in tmo) != d["timeout"] or any(
+            not isinstance(e, dict) or (e.get("id"), e.get("ruling"), e.get("signature"))
+            != ("DEMO0-TIMEOUT", "R80-13", "subprocess.TimeoutExpired") for e in tmo)):
+        out.append(f"expected_red_timeout_only differs from {S76} at {at}")
+    if "absent" in d and sorted(
+            [_node(e), str(e.get("renamed_to")) if isinstance(e, dict) else ""]
+            for e in rec.get("expected_absent", [])) != d["absent"]:
+        out.append(f"expected_absent differs from {PH72}/72-WREG-EXPECTED.txt at {at}")
+    if "skips" in d and sorted(rec.get("known_skips", []), key=str) != d["skips"]:
+        out.append(f"known_skips differs from scripts/suite_shard_tools.py at {at}")
+    if "watch" in d and sorted(_node(e) for e in rec.get("watch", [])) != d["watch"]:
+        out.append(f"watch differs from {PH79}/79-PREREG.json at {at}")
+    gone = rec.get("expected_gone79", [])
+    for e in gone:
+        n = _node(e)
+        if "base79" in d and n not in d["base79"]:
+            out.append(f"expected_gone79 {n} is not in the 79 baseline")
+        if not isinstance(e, dict) or not re.fullmatch(r"[0-9a-f]{40}",
+                                                         str(e.get("removed_by", ""))):
+            out.append(f"expected_gone79 {n} removed_by is not a full commit id")
+        file_, _, rest = n.partition("::")
+        fn = rest.split("::")[-1].split("[")[0]
+        b = gitf["show"](at, file_)
+        if b is not None and re.search(r"(?m)^\s*(?:async\s+)?def " + re.escape(fn) + r"\(",
+                                       b.decode("utf-8", "replace")):
+            out.append(f"expected_gone79 {n}: {fn} is still defined in {file_} at {at}")
+    pred = rec.get("predictions")
+    pred = pred if isinstance(pred, dict) else {}
+    if pred.get("gone79") != len(gone):
+        out.append(f"predictions.gone79 {pred.get('gone79')} is not {len(gone)}")
+    npar = sum(1 for e in rec.get("expected_pass", []) if "[" in _node(e))
+    if pred.get("param_ids") != npar:
+        out.append(f"predictions.param_ids {pred.get('param_ids')} is not {npar}")
+    # pass-2 reds bind to a developer Accept run ruling on the same node (planner pick)
+    p2 = [e for e in rec.get("expected_red", []) if isinstance(e, dict)
+          and e.get("scope") == "pass-2" and reason_ok(e.get("reason"))]
+    if p2 and rec.get("record_kind") == RECORD_KIND + "_PASS2":
+        rb = gitf["show"](at, RUN_RULINGS)
+        secs, rprobs = parse_run_rulings(rb.decode("utf-8", "replace")) if rb is not None \
+            else ([], [])
+        if rb is None:
+            out.append(f"{RUN_RULINGS} absent or unreadable at {at}; no pass-2 red can bind")
+        for e in p2 if rb is not None else []:
+            rid = str(e.get("id"))
+            hits = [s for s in secs if s["id"] == rid]
+            if e.get("source") != RUN_RULINGS \
+                    or any(re.search(re.escape(rid) + r"(?!\w)", t) for t in rprobs) \
+                    or len(hits) != 1 or hits[0]["kind"] != "Accept" \
+                    or hits[0]["node"] != e.get("node"):
+                out.append(f"pass-2 expected_red {_node(e)} is not bound to an Accept run "
+                           f"ruling {rid} in {RUN_RULINGS} at {at}")
+    return out
+
+
+def canon_bytes(rec: dict) -> bytes:
+    return (json.dumps(rec, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode("ascii")
+
+
+def reason_ok(reg: object) -> bool:
+    """The 86-03 registered-reason grammar: {exc_class, eline_sha256} (CR83-IN-05)."""
+    return (isinstance(reg, dict) and sorted(reg) == ["eline_sha256", "exc_class"]
+            and isinstance(reg["exc_class"], str) and reg["exc_class"] != ""
+            and re.fullmatch(r"[0-9a-f]{64}", str(reg["eline_sha256"])) is not None)
+
+
+def pass2_touched(ns_lines: list[str]) -> list[str]:
+    """Plan 86-11 (R2-IN-02): every tab-separated path field of name-status lines, both sides
+    of any rename; the one pass-2 path rule of record_problems and run_freeze_pass2."""
+    return [t for x in ns_lines for t in x.split("\t")[1:]]
+
+
+def record_problems(rec: dict, at: str, gitf: dict) -> list[tuple[str, str]]:
+    """Plan 86-04: a pass-1 or pass-2 record judged at commit `at` through the seam -- its
+    bytes, shape, reasons, source pins, ledger binding, (pass 2) its freeze facts and (plan
+    86-09) every exemption list re-derived at `at` (derived_problems). The RR/R71-E1 pass-1
+    expected_red re-derivation is check_record's (it reads the sources at `at`)."""
+    probs: list[tuple[str, str]] = []
+
+    def p(sid: str, text: str) -> None:
+        probs.append(("P91." + sid, text))
+
+    two = rec.get("record_kind") == RECORD_KIND + "_PASS2"
+    rel = P2_REL if two else RECORD_FILES[0]
+    blob = gitf["show"](at, rel)
+    if blob is None:
+        p("record", f"{rel} is not present at {at}")
+    elif blob != canon_bytes(rec):
+        p("record", f"{rel} at {at} is not this record's canonical bytes")
+    if gitf["log_adds"](rel) != [at]:
+        p("record", f"{rel} is not added by exactly the commit {at}")
+    if rec.get("record_kind") not in (RECORD_KIND, RECORD_KIND + "_PASS2") \
+            or rec.get("phase") != PHASE:
+        p("record", "record_kind or phase differs")
+    want_keys = sorted(REC_KEYS + (REC_KEYS_P2 if two else ()))
+    if sorted(rec) != want_keys:
+        p("record", "key set differs: " + ", ".join(sorted(set(rec) ^ set(want_keys))))
+    for k in ("plan_base", "lastfix", "base79"):
+        if not re.fullmatch(r"[0-9a-f]{40}", str(rec.get(k, ""))):
+            p("record", f"{k} is not a full commit id")
+    if sorted(rec.get("rerun_rule", {})) != sorted(RERUN_KEYS):
+        p("record", "rerun_rule keys differ")
+    if rec.get("run_rulings_path") != RUN_RULINGS:
+        p("record", "run_rulings_path differs")
+    for e in rec.get("expected_red", []):
+        if not reason_ok(e.get("reason")):
+            p("reason_missing", f"expected_red {e.get('node')} has no well-formed reason")
+        if two and e.get("scope") not in ("pass-1", "pass-2"):
+            p("record", f"expected_red {e.get('node')} scope is neither pass-1 nor pass-2")
+        if not two and e.get("scope", "pass-1") != "pass-1":
+            why = "is not allowed in a pass-1 record"
+            p("record", f"expected_red {e.get('node')} scope {e.get('scope')!r} {why}")
+    pins = {s.get("path"): s.get("sha256") for s in rec.get("sources", [])}
+    need = [CLASS72, "tests/suite_shards.json"] + (["tests/suite_estimates.json"] if two else [])
+    for rel_ in need:
+        if rel_ not in pins:
+            p("pin", f"sources do not pin {rel_}")
+    for rel_, pin in pins.items():
+        b = gitf["show"](at, rel_)
+        if b is None or sha_bytes(b) != pin:
+            p("pin", f"{rel_} at {at} does not hash to its pin")
+    mb = gitf["show"](at, "tests/suite_shards.json")
+    if mb is not None:
+        owner: dict[str, str] = {}
+        for s in json.loads(mb.decode("utf-8"))["shards"]:
+            for f in s["files"]:
+                if f in owner:
+                    p("duplicate", f"{f} is in {owner[f]} and {s['name']}")
+                owner.setdefault(f, s["name"])
+    legs = sorted(RENDER + "::" + n for n in STORE_LEGS)
+    if sorted(rec.get("store_legs", [])) != legs:
+        p("ledger", "store_legs are not the three store legs")
+    lb = gitf["show"](at, str(rec.get("fixed_ledger_path", "")))
+    try:
+        ents = json.loads(lb.decode("utf-8"))["entries"] if lb is not None else None
+    except (ValueError, KeyError, TypeError):
+        ents = None
+    if not isinstance(ents, list):
+        p("ledger", f"fixed ledger {rec.get('fixed_ledger_path')} unreadable at {at}")
+        ents = []
+    for e in ents:
+        if not isinstance(e, dict) or sorted(e) != ["evidence", "id", "kind", "section"] \
+                or e["section"] not in ("A", "B", "C", "D") \
+                or e["kind"] not in ("TEST", "CHECK"):
+            p("ledger", f"ledger entry malformed: {e!r}"[:200])
+    have = {e["evidence"] for e in ents if isinstance(e, dict) and e.get("kind") == "TEST"}
+    have |= set(rec.get("store_legs", []))
+    nodes = {e.get("node") for e in rec.get("expected_pass", [])}
+    for n in sorted(have - nodes):
+        p("ledger", f"{n} is FIXED in the ledger but not in expected_pass")
+    for n in sorted(nodes - have, key=str):
+        p("ledger", f"{n} is in expected_pass but no ledger entry names it")
+    if two:
+        if rec.get("pass") != 2 or rec.get("pass1_record") != RECORD_FILES[0] \
+                or rec.get("allowed_paths") != list(PASS2_ALLOWED):
+            p("record", "pass, pass1_record or allowed_paths differ")
+        if gitf["log_adds"](RECORD_FILES[0]) != [rec.get("frozen1")]:
+            p("pass2_paths", "frozen1 is not the commit that added " + RECORD_FILES[0])
+        # plan 86-08 (WR-03): every tab-separated path field, both sides of any rename
+        touched = pass2_touched(gitf["name_status"](at))
+        for t in touched:
+            if t not in PASS2_ALLOWED:
+                p("pass2_paths", f"freeze commit touches {t}, outside the allowed four")
+        if P2_REL not in touched:
+            p("pass2_paths", "freeze commit does not add the pass-2 record")
+        if not gitf["diff_quiet"](str(rec.get("lastfix")), at, ["src", "scripts"]):
+            p("pass2_paths", "src or scripts changed between lastfix and FROZEN_R")
+    # plan 86-09 (CR-02): called last, so no earlier problem moves
+    for t in derived_problems(rec, at, gitf):
+        p("derived", t)
+    return probs
+
+
+def derive_red(S: Src) -> list[tuple[str, str]]:
+    """(id, node) of the 10 REBASELINED/FAILED rows of RR plus R71-E1, read at S.at."""
+    rows = json.loads(S.txt(RR))["rows"]
+    out = [(r["ruling_id"], r["node"]) for r in rows
+           if re.fullmatch(r"R66-C(0[1-9]|1[0-2])", r["ruling_id"])
+           and (r["disposition"], r["expected_outcome"]) == ("REBASELINED", "FAILED")]
+    exp = S.txt(PH72 + "/72-WREG-EXPECTED.txt")
+    out += [("R71-E1", m.group(1))
+            for m in re.finditer(r"^PRIOR (\S+) ## R71-E1\b", exp, re.MULTILINE)]
+    return sorted(out)
+
+
+def derive_pin_problems(at: str, gitf: dict, pins: dict | None = None) -> list[str]:
+    """R3-IN-04 (plan 86-13): each DERIVE_SOURCES blob at `at` hashes to its pin."""
+    want = SOURCE_PINS if pins is None else pins
+    out: list[str] = []
+    for rel in DERIVE_SOURCES:
+        b = gitf["show"](at, rel)
+        if b is None:
+            out.append(f"{rel} absent at {at}, cannot check its pin")
+        elif sha_bytes(b) != want.get(rel):
+            out.append(f"{rel} at {at} does not hash to its pin")
+    return out
+
+
+def check_record(path: str, at: str | None, gitf: dict = GITF, derive=None,
+                 pins=None) -> int:
+    """Plan 86-04: the record is judged as committed -- its bytes at AT (default: the commit
+    that added it), never the working tree. No single add commit, or no blob: REFUSED, 2."""
+    rel = repo_rel(path)
+    adds = gitf["log_adds"](rel)
+    AT = at or (adds[0] if len(adds) == 1 else None)
+    if AT is None:
+        print(f"REFUSED {rel} is added by {len(adds)} commits, needs exactly 1")
+        return 2
+    raw = gitf["show"](AT, rel)
+    if raw is None:
+        print(f"REFUSED {rel} is not present at {AT}")
+        return 2
+    try:
+        rec = json.loads(raw.decode("ascii"))
+    except ValueError:
+        print(f"REFUSED {rel} at {AT} is not ASCII JSON")
+        return 2
+    probs = record_problems(rec, AT, gitf)
+    probs += [("P91.pin", t) for t in derive_pin_problems(AT, gitf, pins)]
+    try:
+        want = (derive or derive_red)(Src(AT))
+    except SystemExit as e:
+        want = []
+        probs.append(("P91.record", str(e)))
+    # plan 86-11 (R2-CR-02): only a pass-2 red of a pass-2 record stays out (86-09 binds it)
+    two = rec.get("record_kind") == RECORD_KIND + "_PASS2"
+    got = sorted((e.get("id"), e.get("node")) for e in rec.get("expected_red", [])
+                 if not (two and e.get("scope") == "pass-2"))
+    if got != want:
+        probs.append(("P91.record", "expected_red differs from the RR + R71-E1 derivation"))
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+# ------------------------------------------------------------- --classify
+def section_of(text: str, node: str) -> list[str] | None:
+    """The node's section: header text `Class.test` or the function name, AND a first
+    location line `<path>:<line>: <Exc>` naming the node's file (CR83-WR-01)."""
+    parts = node.split("::")
+    names = {".".join(parts[1:]), parts[-1]}
+    lines = text.replace("\r", "").split("\n")
+    for i, x in enumerate(lines):
+        if not HEADER_RE.match(x) or re.sub(r" _+$", "", re.sub(r"^_+ ", "", x)) not in names:
+            continue
+        out = []
+        for y in lines[i + 1:]:
+            if HEADER_RE.match(y) or BANNER_RE.match(y):
+                break
+            out.append(y)
+        locs = [m.group(1) for m in map(LOC_RE.match, out) if m]
+        if locs and locs[0].replace("\\", "/") == parts[0]:
+            return out
+    return None
+
+
+def reason_problem(e: dict, text: str) -> str | None:
+    """None when the run's first E line in the node's section is the registered reason."""
+    reg = e.get("reason")
+    if not isinstance(reg, dict) or sorted(reg) != ["eline_sha256", "exc_class"]:
+        return "no registered reason"
+    el = first_eline(section_of(text, e["node"]))
+    if el is None:
+        return "no E line in its section"
+    got = reason_of(el)
+    if got != reg:
+        return (f"reason changed: class {got['exc_class']!r} sha256 "
+                f"{got['eline_sha256'][:12]} vs registered {reg['exc_class']!r} "
+                f"{str(reg['eline_sha256'])[:12]}")
+    return None
+
+
+def classify83(rec: dict, texts: dict, c72: dict, actual: dict, cls72_sha: str,
+               base79: dict | None = None, rulings: list | tuple = (),
+               rprobs: list | tuple = ()) -> tuple[list[str], list[tuple[str, str]], dict]:
+    out: list[str] = []
+    finds: list[tuple[str, str]] = []
+    outcome: dict[str, str] = {}
+    shard_of: dict[str, str] = {}
+    for s in rec["sources"]:
+        if actual.get(s["path"]) != s["sha256"]:
+            finds.append((f"source {s['path']} sha256 {actual.get(s['path'])} != record pin",
+                          "P91.pin"))
+    if cls72_sha != CLASS72_SHA256:
+        finds.append((f"CLASS72 sha256 {cls72_sha} != {CLASS72_SHA256}", "P91.pin"))
+    for p in rprobs:
+        finds.append((p, "P91.ruling_malformed"))
+    by_node: dict[str, list[str]] = {}
+    for r in rulings:
+        if r.get("node"):
+            by_node.setdefault(r["node"], []).append(r["id"])
+    for n, ids in sorted(by_node.items()):
+        if len(ids) > 1:
+            finds.append((f"run-rulings: {n} is named by {len(ids)} rulings ({', '.join(ids)})",
+                          "P91.ruling_malformed"))
+    # CR83-CR-03: a node ruled twice is ruled by neither (no ruling silently wins)
+    ruled = {r["node"]: r for r in rulings if r.get("node") and len(by_node[r["node"]]) == 1}
+    for name in rec["run_order"]:
+        p = c72["parse_output"](texts.get(name, ""))
+        out.append(f'INFO SHARD {name} nodes {len(p["nodes"])} summary "{p["summary"]}"')
+        if p["summary"] is None:
+            finds.append((f"{name} output has no final summary line (cut)", "P91.cut"))
+        elif not c72["counts_agree"](p):
+            finds.append(((f"{name} outcome lines {p['line_counts']} disagree with summary "
+                           f"{p['summary_counts']}"), "P91.summary_count"))
+        for node, o in p["nodes"].items():
+            if node in outcome:
+                finds.append((f"{node} in {shard_of[node]} and {name}", "P91.duplicate"))
+            outcome[node] = o
+            shard_of[node] = name
+    listed: set[str] = set()
+    tally = {k: 0 for k in TALLY_KEYS}
+
+    def line(cls: str, node: str, o: str, note: str = "") -> None:
+        tally[cls] += 1
+        out.append(f"CLASS83 {cls} {node} {o}" + (f" ## {note}" if note else ""))
+
+    def red_case(n: str, o: str, text: str, sid: str) -> None:
+        r = ruled.get(n)
+        if r is not None and r["kind"] == "Accept":
+            line("RULED", n, o, r["id"])
+        elif r is not None and r["kind"] == "Fix":
+            finds.append((f"{n} {o}, ruled Fix ({r['id']}) and still red",
+                          "P91.ruled_fix_still_red"))
+        else:
+            finds.append((text, sid))
+
+    # plan 86-11 (R2-CR-02): an entry whose scope the record kind does not allow exempts nothing
+    red_scopes = ("pass-1", "pass-2") if rec.get("record_kind") == RECORD_KIND + "_PASS2" \
+        else ("pass-1",)
+    for e in rec["expected_red"]:
+        if e.get("scope", "pass-1") not in red_scopes:
+            continue
+        n = e["node"]
+        listed.add(n)
+        o = outcome.get(n, "ABSENT")
+        if o in ("FAILED", "ERROR"):
+            why = reason_problem(e, texts.get(shard_of[n], ""))
+            if why is None:
+                line("PRE", n, o, e["id"])
+            else:
+                finds.append((f"{n} {e['id']} {o}, {why}", "P91.reason_changed"))
+        elif o == "PASSED":
+            finds.append((f"{n} {e['id']} expected red, PASSED", "P91.prior_green"))
+        elif o == "ABSENT":
+            finds.append((f"{n} {e['id']} expected red, ABSENT from every shard", "P91.absent"))
+        else:
+            finds.append((f"{n} {e['id']} expected red, {o}", "P91.other_outcome"))
+    for e in rec["expected_red_timeout_only"]:
+        n = e["node"]
+        listed.add(n)
+        o = outcome.get(n, "ABSENT")
+        if o == "FAILED":
+            sec = section_of(texts[shard_of[n]], n)
+            good = (sec is not None and any(TIMEOUT_E_RE.match(x) for x in sec)
+                    and not any(ASSERT_E_RE.match(x) for x in sec))
+            if good:
+                line("PRE_TIMEOUT", n, o, "subprocess.TimeoutExpired")
+            else:
+                why = "no FAILURES section" if sec is None else "section is not a TimeoutExpired"
+                finds.append((f"{n} DEMO0-TIMEOUT FAILED, {why}", "P91.timeout_not_timeout"))
+        elif o == "ERROR":
+            finds.append((f"{n} DEMO0-TIMEOUT ERROR", "P91.timeout_not_timeout"))
+        elif o == "PASSED":
+            line("PASS_OK", n, o, "DEMO0-TIMEOUT, passed")
+        elif o == "ABSENT":
+            finds.append((f"{n} DEMO0-TIMEOUT ABSENT from every shard", "P91.absent"))
+        else:
+            finds.append((f"{n} DEMO0-TIMEOUT {o}", "P91.other_outcome"))
+    for e in rec["expected_pass"]:
+        n = e["node"]
+        listed.add(n)
+        o = outcome.get(n, "ABSENT")
+        ident = "+".join(e["ids"])
+        if o == "PASSED":
+            line("PASS_OK", n, o, ident)
+        elif o in ("FAILED", "ERROR"):
+            red_case(n, o, f"{n} {ident} expected PASSED, {o}", "P91.expected_pass")
+        else:
+            finds.append((f"{n} {ident} expected PASSED, {o}", "P91.expected_pass"))
+    for e in rec["expected_absent"]:
+        n = e["node"]
+        listed.add(n)
+        if n in outcome:
+            finds.append((f"{n} expected ABSENT (renamed away), collected {outcome[n]}",
+                          "P91.gone_present"))
+        else:
+            line("ABSENT_OK", n, "ABSENT", "renamed to " + e["renamed_to"])
+    watch = {w["node"] for w in rec["watch"]}
+    skips = set(rec["known_skips"])
+    for n in sorted(outcome):
+        if n in listed:
+            continue
+        o = outcome[n]
+        if o in ("FAILED", "ERROR"):
+            tag = "watch node red" if n in watch else "red in no list"
+            sid = "P91.new_not_passed" if base79 is not None and n not in base79 \
+                else "P91.red_unregistered"
+            red_case(n, o, f"{n} {o}, {tag}", sid)
+        elif o == "SKIPPED":
+            if n in skips:
+                line("KNOWN_SKIP", n, o)
+            else:
+                finds.append((f"{n} SKIPPED, not the known skip", "P91.skip_unknown"))
+        elif o in ("XFAIL", "XPASS"):
+            finds.append((f"{n} {o}", "P91.other_outcome"))
+        elif n in watch:
+            line("WATCH_OK", n, o)
+    if base79 is not None:
+        new_n = sorted(n for n in outcome if n not in base79)
+        gone_n = sorted(n for n in base79 if n not in outcome)
+        reg_gone = {g["node"] for g in rec.get("expected_gone79", [])}
+        absent_ok = {e["node"] for e in rec["expected_absent"]}
+        out.append(f"INFO NEW79 {len(new_n)}")
+        out.append(f"INFO GONE79 {len(gone_n)}")
+        for n in gone_n:
+            if n not in reg_gone and n not in absent_ok:
+                finds.append((f"{n} in the 79 record, not collected, not registered gone",
+                              "P91.gone_unregistered"))
+        for n in sorted(reg_gone):
+            if n in outcome:
+                finds.append((f"{n} registered gone since 79, collected {outcome[n]}",
+                              "P91.gone_present"))
+        pred = rec["predictions"]
+        if len(new_n) != pred["new79"]:
+            finds.append((f"NEW79 measured {len(new_n)} vs registered {pred['new79']}",
+                          "P91.node_count"))
+        if len(gone_n) != pred["gone79"]:
+            finds.append((f"GONE79 measured {len(gone_n)} vs registered {pred['gone79']}",
+                          "P91.node_count"))
+    return out, finds, {"outcome": outcome, "tally": tally}
+
+
+def repo_rel(p: str) -> str:
+    try:
+        return Path(p).resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return Path(p).resolve().as_posix()
+
+
+def binding_refusal(prereg_rel: str, raw: bytes, rulings_rel: str, gitf: dict = GITF
+                    ) -> str | None:
+    """CR83-CR-03: the prereg must be the committed record's bytes at HEAD, and the rulings
+    file the record's run_rulings_path with no uncommitted diff. None when bound. Plan
+    86-04: either committed record, pass 1 or the pass-2 registration, is a prereg."""
+    if prereg_rel not in (RECORD_FILES[0], P2_REL):
+        return f"REFUSED prereg {prereg_rel} is not {RECORD_FILES[0]} or {P2_REL}"
+    head = gitf["show"]("HEAD", prereg_rel)
+    if head is None or head != raw:
+        return f"REFUSED prereg bytes are not the committed {prereg_rel} at HEAD"
+    try:
+        rec = json.loads(raw.decode("ascii"))
+    except ValueError:
+        return "REFUSED prereg is not ASCII JSON"
+    if not isinstance(rec, dict) or rulings_rel != rec.get("run_rulings_path"):
+        return f"REFUSED run rulings {rulings_rel} is not the record's run_rulings_path"
+    if not gitf["diff_quiet"]("HEAD", [rulings_rel]):
+        return f"REFUSED run rulings {rulings_rel} has an uncommitted diff against HEAD"
+    return None
+
+
+def frozen_pins(rec: dict, gitf: dict, frozen: str) -> dict[str, str | None]:
+    """Each source's sha256 read at the record's add commit, not the working tree."""
+    out: dict[str, str | None] = {}
+    for s in rec["sources"]:
+        b = gitf["show"](frozen, s["path"])
+        out[s["path"]] = sha_bytes(b) if b is not None else None
+    return out
+
+
+def baseline_refusal(base_raw: bytes | None, at: str, gitf: dict) -> str | None:
+    """R2-WR-03 (plan 86-12): the baseline must be the committed BASELINE_REL blob at the
+    record's add commit. None when bound."""
+    blob = gitf["show"](at, BASELINE_REL)
+    if blob is None:
+        return f"REFUSED {BASELINE_REL} absent at {at}"
+    if base_raw != blob:
+        return f"REFUSED baseline bytes are not {BASELINE_REL} at {at}"
+    return None
+
+
+def baseline_pin_refusal(at: str, gitf: dict, pin: str | None = None) -> str | None:
+    """R3-WR-01 (plan 86-13): the committed BASELINE_REL blob at `at` hashes to its pin."""
+    b83 = gitf["show"](at, BASELINE_REL)
+    if b83 is None:
+        return f"REFUSED {BASELINE_REL} absent at {at}, no pin to check"
+    if sha_bytes(b83) != (BASELINE_SHA256 if pin is None else pin):
+        return f"REFUSED {BASELINE_REL} at {at} does not hash to its pin"
+    return None
+
+
+def run_rulings_text(p: str) -> str | None:
+    """Plan 86-15 (R5-IN-01): the --classify run-rulings file's text, None when absent."""
+    return Path(p).read_text(encoding="utf-8") if Path(p).exists() else None
+
+
+def run_classify(prereg: str, pass_dir: str, baseline: str, run_rulings: str,
+                 gitf: dict = GITF, rd=None, pins: dict | None = None,
+                 pin83: str | None = None, rr=None) -> int:
+    rd = rd or (lambda p: Path(p).read_bytes())
+    raw = rd(prereg)
+    refusal = binding_refusal(repo_rel(prereg), raw, repo_rel(run_rulings), gitf)
+    if refusal:
+        print(refusal)
+        return 2
+    adds = gitf["log_adds"](repo_rel(prereg))
+    if len(adds) != 1:
+        print(f"REFUSED {repo_rel(prereg)} is added by {len(adds)} commits, needs exactly 1")
+        return 2
+    c72 = load72()
+    rec = json.loads(raw.decode("ascii"))
+    base_raw = rd(baseline)
+    refusal = baseline_refusal(base_raw, adds[0], gitf)
+    if refusal:
+        print(refusal)
+        return 2
+    refusal = baseline_pin_refusal(adds[0], gitf, pin83)
+    if refusal:
+        print(refusal)
+        return 2
+    dpp = derive_pin_problems(adds[0], gitf, pins)
+    for t in dpp:
+        print(f"REFUSED {t}")
+    if dpp:
+        return 2
+    texts = {}
+    for name in rec["run_order"]:
+        f = Path(pass_dir) / f"{name}.txt"
+        texts[name] = c72["norm"](f.read_bytes().decode("utf-8", "replace")) if f.exists() else ""
+    actual = frozen_pins(rec, gitf, adds[0])
+    print(f"INFO PINS at FROZEN {adds[0]}")
+    base79 = final79(base_raw.decode("utf-8"), c72)
+    rulings: list[dict] = []
+    rprobs: list[str] = []
+    rtext = (rr or run_rulings_text)(run_rulings)
+    if rtext is not None:
+        rulings, rprobs = parse_run_rulings(rtext)
+    else:
+        print("INFO RUN-RULINGS none (file absent)")
+    out, finds, st = classify83(rec, texts, c72, actual, sha_file(CLASS72), base79, rulings,
+                                rprobs)
+    for x in out:
+        print(x)
+    for t, sid in finds:
+        print(f"FINDING {t} [{sid}]")
+    print("COUNTS " + " ".join(f"{k} {v}" for k, v in st["tally"].items())
+          + f" nodes {len(st['outcome'])}")
+    print(f"FINDINGS {len(finds)}")
+    return 0 if not finds else 1
+
+
+# ------------------------------------------------------------- --freeze
+def disk_record() -> dict:
+    """The working-tree record, for --freeze and --check-effective only (the self-test never
+    reads it; plan 86-04 owns how these two modes bind it)."""
+    path = ROOT / RECORD_FILES[0]
+    return json.loads(path.read_text(encoding="ascii"))
+
+
+def run_freeze(frozen: str) -> int:
+    rec = disk_record()
+    d = git("diff", "--quiet", rec["lastfix"], frozen, "--", "src", "tests", "scripts").returncode
+    print(f"DIFF_EXIT {d}")
+    adds = gout("log", "--diff-filter=A", "--format=%H", "--", RECORD_FILES[0])
+    c83p = adds[0] if len(adds) == 1 else ""
+    print(f"C83P {c83p or 'UNRESOLVED ' + str(len(adds))}")
+    anc = sum(1 for r in gout("rev-list", frozen) if c83p and r == c83p)
+    print(f"ANC {anc}")
+    ns_lines = gout("show", "--name-status", "--format=", c83p) if c83p else []
+    print("NAMESTATUS")
+    for x in ns_lines:
+        print(x)
+    want_ns = sorted("A\t" + f for f in RECORD_FILES)
+    blob_eq = True
+    for f in RECORD_FILES:
+        b = git("show", f"{frozen}:{f}")
+        if b.returncode != 0 or (ROOT / f).read_bytes() != b.stdout:
+            blob_eq = False
+    print(f"BLOB_EQUAL {blob_eq}")
+    good = d == 0 and anc == 1 and sorted(ns_lines) == want_ns and blob_eq
+    if good:
+        print("FREEZE_OK")
+    return 0 if good else 1
+
+
+def run_freeze_pass2(frozen: str, gitf: dict = GITF, pins: dict | None = None) -> int:
+    """Plan 86-04 --freeze <FROZEN_R> --pass 2: FROZEN_R adds the pass-2 record, touches only
+    PASS2_ALLOWED, changes no src or scripts after lastfix, and the record there is clean."""
+    dpp = derive_pin_problems(frozen, gitf, pins)
+    for t in dpp:
+        print(f"REFUSED {t}")
+    if dpp:
+        return 2
+    raw = gitf["show"](frozen, P2_REL)
+    try:
+        rec = json.loads(raw.decode("ascii")) if raw is not None else {}
+    except ValueError:
+        rec = {}
+    d = 0 if rec and gitf["diff_quiet"](str(rec.get("lastfix")), frozen,
+                                       ["src", "scripts"]) else 1
+    print(f"DIFF_EXIT {d}")
+    adds = gitf["log_adds"](P2_REL)
+    cpr = adds[0] if len(adds) == 1 else ""
+    print(f"CPR {cpr or 'UNRESOLVED ' + str(len(adds))}")
+    anc = sum(1 for r in gitf["rev_list"](frozen) if cpr and r == cpr)
+    print(f"ANC {anc}")
+    ns_lines = gitf["name_status"](frozen)
+    print("NAMESTATUS")
+    for x in ns_lines:
+        print(x)
+    paths = pass2_touched(ns_lines)  # plan 86-11 (R2-IN-02): one shared helper
+    ns_ok = set(paths) <= set(PASS2_ALLOWED) and P2_REL in paths
+    cur = gitf.get("read", lambda rel: gitf["show"]("HEAD", rel))(P2_REL)
+    blob_eq = raw is not None and cur == raw
+    print(f"BLOB_EQUAL {blob_eq}")
+    probs = record_problems(rec, frozen, gitf) if rec else [("P91.record", "no record")]
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    good = d == 0 and cpr == frozen and anc == 1 and ns_ok and blob_eq and not probs
+    if good:
+        print("FREEZE_OK")
+    return 0 if good else 1
+
+
+# ------------------------------------------------------------- --check-rerun
+def rerun_problems(reg: dict, facts: dict, rul: dict) -> list[tuple[str, str]]:
+    probs: list[tuple[str, str]] = []
+
+    def bad(text: str) -> None:
+        probs.append(("P91.rerun_mismatch", text))
+
+    if sorted(reg.get("touched_test_files", [])) != facts["touched_test"]:
+        bad("touched_test_files differ from git diff --name-only over tests")
+    for f in facts["unmapped"]:
+        bad("touched test path in no FROZEN1 shard: " + f)
+    # CR83-CR-04 (plan 86-04): non-empty ids and commits, frozen1 bound to the record's add
+    # commit, and every Fix ruling's node inside a touched test file or a re-run shard.
+    if not reg.get("ruling_ids"):
+        bad("ruling_ids is empty")
+    if not reg.get("fix_commits"):
+        bad("fix_commits is empty")
+    if not facts.get("record_add") or reg.get("frozen1") != facts.get("record_add"):
+        bad("frozen1 is not the commit that added the pre-registration record")
+    touched = set(reg.get("touched_test_files", []))
+    for rid in reg.get("ruling_ids", []):
+        r = rul.get(rid)
+        if r is None or r["kind"] != "Fix":
+            bad(f"ruling {rid} is not a run-rulings section selecting Fix")
+            continue
+        node = r.get("node") or ""
+        shard = facts.get("node_shard", {}).get(node)
+        if node.split("::")[0] not in touched and shard not in reg.get("rerun_shards", []):
+            probs.append(("P91.rerun_scope_unruled",
+                          f"ruling {rid} node {node or 'None'} is outside the re-run shards"))
+    for c, ok in facts["fix_state"].items():
+        if not ok:
+            bad(f"fix commit {c} is not an ancestor of FROZEN_k after FROZEN1")
+    if facts["adds"] != [facts["want_add"]]:
+        bad("FROZEN_k does not add exactly the registration file")
+    tc = facts["touched_code"]
+    if sorted(reg.get("touched_code_files", [])) != tc:
+        bad("touched_code_files differ from git diff --name-only over src and scripts")
+    have = sorted(reg.get("rerun_shards", []))
+    comp = facts["computed"]
+    if not tc:
+        if have != comp:
+            bad("rerun_shards differ from the shards holding the touched test files")
+        return probs
+    sid = "P91.rerun_scope_unruled"
+    sr = rul.get(reg.get("scope_ruling", ""))
+    if sr is None:
+        probs.append((sid, "touched_code_files without a scope_ruling naming a section"))
+        return probs
+    if not set(comp) <= set(have):
+        probs.append((sid, "rerun_shards omit a touched-test shard"))
+    if sr["selection"].startswith(SCOPE_ONLY):
+        if have != comp:
+            probs.append((sid, "scope ruling selects only the touched-test shards; set differs"))
+    elif sr["selection"].startswith(SCOPE_ALL):
+        if have != facts["all_shards"]:
+            probs.append((sid, "scope ruling selects every shard; set is not all six"))
+    else:
+        probs.append((sid, "scope ruling selection is neither offered option"))
+    return probs
+
+
+def check_rerun(path: str, rr_path: str) -> int:
+    rel = Path(path).resolve().relative_to(ROOT).as_posix()
+    reg = json.loads(Path(path).read_text(encoding="utf-8"))
+    need = {"pass", "frozen1", "fix_commits", "ruling_ids", "rerun_shards", "touched_test_files"}
+    if not need <= set(reg):
+        print("PROBLEM P91.rerun_mismatch registration keys missing: "
+              + ", ".join(sorted(need - set(reg))))
+        print("PROBLEMS 1")
+        return 1
+    adds = gout("log", "--diff-filter=A", "--format=%H", "--", rel)
+    probs: list[tuple[str, str]] = []
+    if len(adds) != 1:
+        probs.append(("P91.rerun_mismatch", f"registration added by {len(adds)} commits"))
+        fk = f1 = ""
+    else:
+        fk, f1 = adds[0], reg["frozen1"]
+    rulings: list[dict] = []
+    if Path(rr_path).exists():
+        rulings, rp = parse_run_rulings(Path(rr_path).read_text(encoding="utf-8"))
+        probs += [("P91.ruling_malformed", x) for x in rp]
+    if fk:
+        man = json.loads(git("show", f"{f1}:tests/suite_shards.json").stdout.decode("utf-8"))
+        where = {f: s["name"] for s in man["shards"] for f in s["files"]}
+        tt = sorted(gout("diff", "--name-only", f1, fk, "--", "tests"))
+        tc = sorted(gout("diff", "--name-only", f1, fk, "--", "src", "scripts"))
+        revs_k, revs_1 = set(gout("rev-list", fk)), set(gout("rev-list", f1))
+        radds = gout("log", "--diff-filter=A", "--format=%H", "--", RECORD_FILES[0])
+        rmap = {r["id"]: r for r in rulings}
+        nodes = [rmap[i].get("node") or "" for i in reg["ruling_ids"] if i in rmap]
+        facts = {
+            "record_add": radds[0] if len(radds) == 1 else "",
+            "node_shard": {n: where.get(n.split("::")[0]) for n in nodes},
+            "touched_test": tt, "touched_code": tc,
+            "unmapped": [f for f in tt if f not in where],
+            "computed": sorted({where[f] for f in tt if f in where}),
+            "all_shards": sorted(s["name"] for s in man["shards"]),
+            "fix_state": {c: (c in revs_k and c not in revs_1) for c in reg["fix_commits"]},
+            "adds": gout("show", "--name-status", "--format=", fk), "want_add": "A\t" + rel,
+        }
+        probs += rerun_problems(reg, facts, {r["id"]: r for r in rulings})
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    print(f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+# ------------------------------------------------------------- --check-effective
+def effective_problems(counted: list[tuple[int, str, str]], outputs: dict, eff: dict,
+                       regs: dict, all_shards: list[str], reg_state: dict | None = None
+                       ) -> list[tuple[str, str]]:
+    """reg_state {k: {"committed": bool, "check_clean": bool}} for each re-run pass k >= 2
+    (CR83-WR-04); check_effective always supplies it."""
+    sid = "P91.effective_mismatch"
+    probs: list[tuple[str, str]] = []
+    top: dict[str, tuple[int, str]] = {}
+    seen: set[tuple[int, str]] = set()
+    for k, shard, name in counted:
+        if (k, shard) in seen:
+            probs.append((sid, f"two COUNTED lines for pass-{k} {shard}"))
+            continue
+        seen.add((k, shard))
+        if "/" in name or "\\" in name or ".." in name:
+            probs.append((sid, f"COUNTED name {name!r} is a path; it is never opened"))
+        if shard not in top or k > top[shard][0]:
+            top[shard] = (k, name)
+    for shard in all_shards:
+        if shard not in top:
+            probs.append((sid, f"{shard} has no COUNTED line"))
+            continue
+        k, name = top[shard]
+        if k >= 2 and shard not in (regs.get(k) or []):
+            probs.append((sid, f"{shard} re-ran in pass {k} but is not in its registration"))
+        if "/" in name or "\\" in name or ".." in name:
+            continue
+        want = outputs.get((k, name))
+        if want is None:
+            probs.append((sid, f"{shard} counted output pass-{k}/{name} is missing"))
+        elif eff.get(shard) != want:
+            probs.append((sid, f"{shard} effective copy differs from pass-{k}/{name}"))
+    for k, shards in sorted(regs.items()):
+        for shard in shards or []:
+            if not any(kk == k and ss == shard for kk, ss, _ in counted):
+                probs.append((sid, f"registered pass {k} shard {shard} has no COUNTED line"))
+        if reg_state is not None:
+            st = reg_state.get(k) or {}
+            if not st.get("committed"):
+                probs.append((sid, f"pass {k} registration is not committed"))
+            elif not st.get("check_clean"):
+                probs.append((sid, f"pass {k} registration fails its check"))
+    return probs
+
+
+def pass_registration(k: int, gitf: dict = GITF) -> tuple[list | None, dict]:
+    """Pass k's registration (D86-05: an all-six pass 2 is 86-PREREG-PASS2.json) and its
+    state: committed (added by one commit, no diff against HEAD) and its check clean."""
+    rel = PH91 + f"/91-RERUN-PASS{k}.json"
+    if k == 2 and (ROOT / P2_REL).exists():
+        rel = P2_REL
+    if not (ROOT / rel).exists():
+        return None, {"committed": False, "check_clean": False}
+    reg = json.loads((ROOT / rel).read_text(encoding="utf-8"))
+    committed = len(gitf["log_adds"](rel)) == 1 and gitf["diff_quiet"]("HEAD", [rel])
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        if rel == P2_REL:
+            rc = check_record(str(ROOT / rel), None)
+        else:
+            rc = check_rerun(str(ROOT / rel), str(ROOT / RUN_RULINGS))
+    shards = reg.get("run_order") if rel == P2_REL else reg.get("rerun_shards")
+    return shards, {"committed": committed, "check_clean": rc == 0}
+
+
+def check_effective(windows: str, pass_root: str, eff_dir: str) -> int:
+    counted: list[tuple[int, str, str]] = []
+    for x in Path(windows).read_text(encoding="utf-8").replace("\r", "").split("\n"):
+        m = re.match(r"^COUNTED pass-(\d+) (shard-\d) (\S+)$", x)
+        if m:
+            counted.append((int(m.group(1)), m.group(2), m.group(3)))
+    outputs = {}
+    for k, _, name in counted:
+        if "/" in name or "\\" in name or ".." in name:
+            continue
+        f = Path(pass_root) / f"pass-{k}" / name
+        if f.exists():
+            outputs[(k, name)] = f.read_bytes()
+    eff = {}
+    for s in {s for _, s, _ in counted}:
+        f = Path(eff_dir) / f"{s}.txt"
+        eff[s] = f.read_bytes() if f.exists() else None
+    regs, state = {}, {}
+    for k in {k for k, _, _ in counted if k >= 2}:
+        regs[k], state[k] = pass_registration(k)
+    rec = disk_record()
+    probs = effective_problems(counted, outputs, eff, regs, rec["run_order"], reg_state=state)
+    for sid, t in probs:
+        print(f"PROBLEM {sid} {t}")
+    print("EFFECTIVE_OK" if not probs else f"PROBLEMS {len(probs)}")
+    return 0 if not probs else 1
+
+
+# ------------------------------------------------------------- --self-test
+def demo0_e_line() -> str:
+    for x in (ROOT / S76).read_text(encoding="utf-8").replace("\r", "").split("\n"):
+        if x.startswith("- line 124: `E "):
+            return x[len("- line 124: `"):].rstrip("`")
+    raise SystemExit("REFUSED 76-03 E-line not found")
+
+
+def mk_shard(rows: list[tuple[str, str]], sections: list[tuple[str, list[str]]],
+             summary: str | None = "auto", bars: dict | None = None) -> str:
+    lines = ["........ [100%]"]
+    if sections:
+        lines.append("================ FAILURES ================")
+        for node, body in sections:
+            bar = (bars or {}).get(node, "_______")
+            loc = node.split("::")[0].replace("/", "\\") + ":7: AssertionError"
+            lines += [f"{bar} {node.split('::', 1)[1].replace('::', '.')} {bar}", ""] + body \
+                + ["", loc, ""]
+    lines.append("=== short test summary info ===")
+    c: dict[str, int] = {}
+    for o, n in rows:
+        lines.append(f"{o} {n}" + (" - boom" if o in ("FAILED", "ERROR") else ""))
+        c[o] = c.get(o, 0) + 1
+    words = (("failed", "FAILED"), ("passed", "PASSED"), ("skipped", "SKIPPED"),
+             ("error", "ERROR"), ("xfailed", "XFAIL"), ("xpassed", "XPASS"))
+    if summary == "auto":
+        summary = ", ".join(f"{c[k]} {w}" for w, k in words if c.get(k)) + " in 1.00s"
+    if summary is not None:
+        lines.append(summary)
+    return "\n".join(lines) + "\n"
+
+
+def ruling_md(rid: str, node: str | None, selection: str, relay: str = RELAY,
+              extra_sel: str | None = None) -> str:
+    out = [f"## {rid} -- trigger", ""]
+    if node:
+        out.append(NODE_PFX + node)
+    out.append(SEL + '"' + selection + '"')
+    if extra_sel:
+        out.append(SEL + '"' + extra_sel + '"')
+    out.append(relay)
+    return "\n".join(out) + "\n"
+
+
+# The first E lines of four v7.1 registered reds, measured by 86-03 Task 1 over the v7.1 end
+# suite's pass-1 and pass-2 outputs (equal in both): real values, not shapes made to fit.
+SYN_ELINES = {
+    "R66-C01": ("AssertionError: registry/real_repository_onboarding_pilot_authority.json "
+                "classified 'UNRESOLVED', expected CANDIDATE -- D15-10's fixture is no longer a"
+                " candidate source, this test's premise no longer holds"),
+    "R66-C02": "AssertionError: assert ['ems_commit'...IES_MODIFIED'] == []",
+    "R66-C03": "AssertionError: assert ['ems_commit'...IES_MODIFIED'] == []",
+    "R66-C04": "AssertionError: evidence/demo1a_runs",
+}
+SYN_NODES = {
+    "R66-C01": ("tests/test_demo0_source_classifier.py::test_a_candidate_source_cannot_be_the_"
+                "authority_that_raises_demo_eligible"),
+    "R66-C02": "tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected",
+    "R66-C03": ("tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_"
+                "emitted_value"),
+    "R66-C04": ("tests/test_demo1a_certification_gate_record.py::test_the_replay_output_"
+                "reproduces_all_three_goldens_and_matches_its_digest"),
+}
+SYN_FROZEN = "f" * 40
+
+
+def synthetic_rec() -> dict:
+    """An in-memory record with 86-PREREG.json's key set (83-PREREG.json's plus `reason`)."""
+    shards = [f"shard-{i}" for i in range(1, 7)]
+
+    def red(rid: str, shard: str) -> dict:
+        return {"id": rid, "node": SYN_NODES[rid], "reason": reason_of(SYN_ELINES[rid]),
+                "shard": shard, "source": RR}
+
+    def ep(node: str, shard: str) -> dict:
+        return {"ids": ["SYN"], "node": node, "shard": shard, "source": "synthetic"}
+
+    psn = [ep("tests/t_syn_new.py::test_new_0", "shard-2"),
+           ep("tests/t_syn_new.py::test_new_1", "shard-2"),
+           ep("tests/t_syn_new.py::test_new_2", "shard-3"),
+           ep("tests/t_syn_old.py::test_old_a", "shard-5"),
+           ep("tests/t_syn_old.py::test_old_b", "shard-1"),
+           ep("tests/t_syn_old.py::test_par[a]", "shard-5"),
+           ep("tests/t_syn_old.py::test_par[b]", "shard-5")]
+    return {
+        "base79": "1" * 40, "ceiling_seconds": 3600,
+        "expected_absent": [{"node": "tests/t_syn_old.py::test_renamed_away",
+                             "renamed_to": "tests/t_syn_old.py::test_renamed_to",
+                             "source": "synthetic"}],
+        "expected_gone79": [], "expected_pass": psn,
+        "expected_red": [red("R66-C02", "shard-6"), red("R66-C04", "shard-4")],
+        "expected_red_timeout_only": [
+            {"id": "DEMO0-TIMEOUT", "node": "tests/test_demo0_terminal_determinism.py::test_syn",
+             "ruling": "R80-13", "shard": "shard-3", "signature": "subprocess.TimeoutExpired",
+             "source": S76}],
+        "known_skips": ["tests/t_syn_skip.py::test_known_skip"],
+        "lastfix": "2" * 40,
+        "manifest_at_freeze": {"collected": [1] * 6, "measured": True, "seconds": [1.0] * 6},
+        "phase": PHASE, "plan_base": "3" * 40,
+        "predictions": {"gone79": 0, "new79": 3, "param_ids": 2},
+        "record_kind": RECORD_KIND,
+        "reference_79": {"base79": "1" * 40, "seconds": [1.0] * 6},
+        "rerun_rule": {k: "synthetic" for k in RERUN_KEYS},
+        "run_order": shards, "run_rulings_path": RUN_RULINGS, "schema_version": 1,
+        "sources": [{"path": CLASS72, "sha256": CLASS72_SHA256},
+                    {"path": "tests/suite_shards.json",
+                     "sha256": SOURCE_PINS["tests/suite_shards.json"]}],
+        "store_paths": [],
+        "watch": [{"history": "synthetic", "node": "tests/t_syn_watch.py::test_watch",
+                   "shard": "shard-3"}],
+    }
+
+
+def syn_gitf(head: bytes, quiet: bool = True, frozen: dict | None = None) -> dict:
+    """Injected git seam for the self-test: no subprocess, no disk."""
+    def show(rev: str, rel: str) -> bytes | None:
+        if rev == "HEAD" and rel == RECORD_FILES[0]:
+            return head
+        return (frozen or {}).get(rel) if rev == SYN_FROZEN else None
+
+    return {"show": show, "diff_quiet": lambda rev, rels: quiet,
+            "log_adds": lambda rel: [SYN_FROZEN] if rel == RECORD_FILES[0] else [],
+            "rev_list": lambda rev: [SYN_FROZEN]}
+
+
+def self_test() -> int:
+    c72 = load72()
+    rec = synthetic_rec()
+    eline = demo0_e_line()
+    pins = {s["path"]: s["sha256"] for s in rec["sources"]}
+    red = [e["node"] for e in rec["expected_red"]]
+    tmo = [e["node"] for e in rec["expected_red_timeout_only"]]
+    psn = [e["node"] for e in rec["expected_pass"]]
+    gone = rec["expected_absent"][0]["node"]
+    watch = rec["watch"][0]["node"]
+    skip = rec["known_skips"][0]
+    pvar = next(n for n in psn if "[" in n)
+    sh = {e["node"]: e["shard"]
+          for k in ("expected_red", "expected_red_timeout_only", "expected_pass")
+          for e in rec[k]}
+    sh[watch] = rec["watch"][0]["shard"]
+    sh[skip] = "shard-6"
+    new_set = {n for n in psn if n.startswith("tests/t_syn_new.py::")}
+    oldp = [n for n in psn if n not in new_set and n != pvar]
+    etext = {SYN_NODES[k]: v for k, v in SYN_ELINES.items()}
+
+    def base_rows() -> dict[str, dict[str, str]]:
+        r = {n: {} for n in rec["run_order"]}
+        for n in red + tmo:
+            r[sh[n]][n] = "FAILED"
+        for n in psn:
+            r[sh[n]][n] = "PASSED"
+        r[sh[watch]][watch] = "PASSED"
+        r[sh[skip]][skip] = "SKIPPED"
+        for k, s in enumerate(rec["run_order"]):
+            r[s][f"tests/t_filler_{k}.py::test_filler"] = "PASSED"
+        return r
+
+    def build(rows, secs=None, cut=None, badsum=None, extra=None, eover=None, bars=None):
+        texts = {}
+        et = dict(etext, **(eover or {}))
+        for s, m in rows.items():
+            body = []
+            for n, o in m.items():
+                if o != "FAILED":
+                    continue
+                if n in tmo:
+                    if secs is not None and n in secs:
+                        if secs[n] is not None:
+                            body.append((n, secs[n]))
+                    else:
+                        body.append((n, [eline]))
+                elif n in et:
+                    body.append((n, ["E       " + et[n]]))
+                else:
+                    body.append((n, ["E       AssertionError: assert 1 == 2"]))
+            rr = [(o, n) for n, o in m.items()]
+            summ = None if s == cut else ("auto" if s != badsum else "99 passed in 1.00s")
+            texts[s] = mk_shard(rr, body + (extra or {}).get(s, []), summ, bars)
+        return texts
+
+    def judge(rows, secs=None, cut=None, badsum=None, extra=None, newp=(), base_extra=(),
+              rmod=None, rulings=(), rprobs=(), actual=None, cls=CLASS72_SHA256, eover=None,
+              bars=None):
+        r2 = copy.deepcopy(rec)
+        r2["predictions"]["new79"] = len(new_set) + len(newp)
+        r2["predictions"]["gone79"] = len(base_extra)
+        if rmod:
+            rmod(r2)
+        base = {}
+        for m in rows.values():
+            for n in m:
+                if n not in new_set and n not in newp:
+                    base[n] = "FAILED" if n in red else "PASSED"
+        for n in base_extra:
+            base[n] = "PASSED"
+        texts = build(rows, secs, cut, badsum, extra, eover, bars)
+        _, f, _ = classify83(r2, texts, c72, actual or pins, cls, base, rulings, rprobs)
+        return sorted(sid for _, sid in f)
+
+    cases: list[tuple[str, list[str], list[str]]] = []
+
+    def case(name, got, want):
+        cases.append((name, got, sorted(want)))
+
+    case("clean control", judge(base_rows()), [])
+    r = base_rows()
+    for n in tmo:
+        r[sh[n]][n] = "PASSED"
+    case("DEMO0 ids PASSED are clean", judge(r), [])
+    r = base_rows()
+    r["shard-2"]["tests/t_x.py::test_new_red"] = "FAILED"
+    case("red_unregistered", judge(r), ["P91.red_unregistered"])
+    r = base_rows()
+    r[sh[watch]][watch] = "FAILED"
+    case("watch node FAILED", judge(r), ["P91.red_unregistered"])
+    r = base_rows()
+    r["shard-2"]["tests/t_x.py::test_new_err"] = "ERROR"
+    case("ERROR unlisted", judge(r), ["P91.red_unregistered"])
+    case("timeout_not_timeout: AssertionError",
+         judge(base_rows(), secs={tmo[0]: ["E   AssertionError: assert 0"]}),
+         ["P91.timeout_not_timeout"])
+    case("timeout_not_timeout: no section", judge(base_rows(), secs={tmo[0]: None}),
+         ["P91.timeout_not_timeout"])
+    other = "tests/t_y.py::test_other_holds_the_timeout"
+    r = base_rows()
+    r[sh[tmo[0]]][other] = "PASSED"
+    case("timeout_not_timeout: TimeoutExpired in another node's section",
+         judge(r, secs={tmo[0]: ["E   ValueError: x"]}, extra={sh[tmo[0]]: [(other, [eline])]}),
+         ["P91.timeout_not_timeout"])
+    r = base_rows()
+    r[sh[tmo[0]]][tmo[0]] = "ERROR"
+    case("ERROR on DEMO0", judge(r), ["P91.timeout_not_timeout"])
+    r = base_rows()
+    r[sh[red[0]]][red[0]] = "PASSED"
+    case("prior_green", judge(r), ["P91.prior_green"])
+    r = base_rows()
+    r[sh[psn[0]]][psn[0]] = "FAILED"
+    case("expected_pass FAILED", judge(r), ["P91.expected_pass"])
+    r = base_rows()
+    r[sh[psn[1]]][psn[1]] = "SKIPPED"
+    case("expected_pass SKIPPED", judge(r), ["P91.expected_pass"])
+    r = base_rows()
+    del r[sh[oldp[0]]][oldp[0]]
+    case("expected_pass ABSENT", judge(r), ["P91.expected_pass"])
+    r = base_rows()
+    r[sh[pvar]][pvar] = "FAILED"
+    case("expected_pass parametrised variant FAILED", judge(r), ["P91.expected_pass"])
+    r = base_rows()
+    r["shard-6"][gone] = "PASSED"
+    case("gone_present", judge(r, newp=[gone]), ["P91.gone_present"])
+    r = base_rows()
+    del r[sh[red[1]]][red[1]]
+    case("absent", judge(r), ["P91.absent"])
+    r = base_rows()
+    r["shard-3"]["tests/t_x.py::test_skipped"] = "SKIPPED"
+    case("skip_unknown", judge(r), ["P91.skip_unknown"])
+    r = base_rows()
+    r["shard-3"]["tests/t_x.py::test_xf"] = "XFAIL"
+    case("other_outcome XFAIL", judge(r), ["P91.other_outcome"])
+    r = base_rows()
+    r["shard-3"]["tests/t_x.py::test_xp"] = "XPASS"
+    case("other_outcome XPASS", judge(r), ["P91.other_outcome"])
+    case("cut", judge(base_rows(), cut="shard-4"), ["P91.cut"])
+    case("summary_count", judge(base_rows(), badsum="shard-5"), ["P91.summary_count"])
+    r = base_rows()
+    r["shard-4"]["tests/t_filler_0.py::test_filler"] = "PASSED"
+    case("duplicate", judge(r), ["P91.duplicate"])
+    bad = dict(pins)
+    bad["tests/suite_shards.json"] = "0" * 64
+    case("pin: source", judge(base_rows(), actual=bad), ["P91.pin"])
+    case("pin: CLASS72", judge(base_rows(), cls="f" * 64), ["P91.pin"])
+    newn = "tests/t_new.py::test_new_and_red"
+    r = base_rows()
+    r["shard-2"][newn] = "FAILED"
+    case("new_not_passed", judge(r, newp=[newn]), ["P91.new_not_passed"])
+    gx = "tests/t_gone.py::test_vanished_since_79"
+    case("gone_unregistered", judge(base_rows(), base_extra=[gx]), ["P91.gone_unregistered"])
+    r = base_rows()
+    r["shard-2"][newn] = "PASSED"
+
+    def pin_new(x):
+        x["predictions"]["new79"] = len(new_set)
+
+    case("node_count: NEW79 differs", judge(r, newp=[newn], rmod=pin_new), ["P91.node_count"])
+
+    def reg_gone(x):
+        x["expected_gone79"] = [{"node": gx, "removed_by": "0" * 40}]
+        x["predictions"]["gone79"] = 0
+
+    case("node_count: GONE79 differs", judge(base_rows(), base_extra=[gx], rmod=reg_gone),
+         ["P91.node_count"])
+    tx = "tests/t_x.py::test_new_red"
+    r = base_rows()
+    r["shard-2"][tx] = "FAILED"
+    acc, _ = parse_run_rulings(ruling_md("R83-E01", tx, "Accept (Recommended)"))
+    fixr, _ = parse_run_rulings(ruling_md("R83-E02", tx, "Fix it (Recommended)"))
+    case("RULED: Accept is not a finding", judge(r, rulings=acc), [])
+    case("ruled_fix_still_red", judge(r, rulings=fixr), ["P91.ruled_fix_still_red"])
+    r = base_rows()
+    r[sh[psn[0]]][psn[0]] = "FAILED"
+    acc2, _ = parse_run_rulings(ruling_md("R83-E03", psn[0], "Accept"))
+    case("RULED: Accept on an expected-pass red", judge(r, rulings=acc2), [])
+    _, p = parse_run_rulings(ruling_md("R83-E04", tx, "Accept", extra_sel="Fix"))
+    case("ruling_malformed: two selection lines", judge(base_rows(), rprobs=p),
+         ["P91.ruling_malformed"] if p else ["not refused"])
+    _, p = parse_run_rulings("## R83-E05 -- y\n\n" + NODE_PFX + tx + "\n" + RELAY + "\n")
+    case("ruling_malformed: no selection line", judge(base_rows(), rprobs=p),
+         ["P91.ruling_malformed"] if p else ["not refused"])
+    _, p = parse_run_rulings(ruling_md("R83-E06", tx, "Accept", relay="**Relay path:** me"))
+    case("ruling_malformed: wrong relay line", judge(base_rows(), rprobs=p),
+         ["P91.ruling_malformed"] if p else ["not refused"])
+    good, p = parse_run_rulings(ruling_md("R83-E07", tx, "Accept (Recommended)")
+                                + ruling_md("R83-E08", None, "Fix now"))
+    case("rulings: well-formed parse", [f"{x['id']}={x['kind']}:{x['node']}" for x in good] + p,
+         ["R83-E07=Accept:" + tx, "R83-E08=Fix:None"])
+    # re-run registration and effective-copy rules (pure functions)
+    fx = {"touched_test": ["tests/a.py"], "touched_code": [], "unmapped": [],
+          "computed": ["shard-2"], "all_shards": [f"shard-{i}" for i in range(1, 7)],
+          "fix_state": {"c1": True}, "adds": ["A\tpath.json"], "want_add": "A\tpath.json",
+          "record_add": SYN_FROZEN, "node_shard": {"tests/a.py::test_fixed": "shard-2"}}
+    rg = {"touched_test_files": ["tests/a.py"], "ruling_ids": ["R83-E08"],
+          "rerun_shards": ["shard-2"], "touched_code_files": [], "frozen1": SYN_FROZEN,
+          "fix_commits": ["c1"]}
+    # plan 86-04 (CR83-CR-04): a fully formed clean registration names its Fix ruling's node
+    fixrul = {r_["id"]: dict(r_, node=r_["node"] or "tests/a.py::test_fixed") for r_ in good}
+    def rp(reg=rg, facts=fx, rul=fixrul):
+        return sorted(s for s, _ in rerun_problems(reg, facts, rul))
+
+    case("rerun: clean registration", rp(), [])
+    case("rerun_mismatch: touched files differ", rp(reg=dict(rg, touched_test_files=[])),
+         ["P91.rerun_mismatch"])
+    case("rerun_mismatch: ruling is not Fix", rp(reg=dict(rg, ruling_ids=["R83-E07"])),
+         ["P91.rerun_mismatch"])
+    case("rerun_mismatch: fix commit not after FROZEN1",
+         rp(facts=dict(fx, fix_state={"c1": False})), ["P91.rerun_mismatch"])
+    fc = dict(fx, touched_code=["src/x.py"])
+    rc = dict(rg, touched_code_files=["src/x.py"], rerun_shards=["shard-2"])
+    case("rerun_scope_unruled: no scope ruling", rp(reg=rc, facts=fc), ["P91.rerun_scope_unruled"])
+    sc1, _ = parse_run_rulings(ruling_md("R83-E09", None, SCOPE_ONLY + " (Recommended)"))
+    sc2, _ = parse_run_rulings(ruling_md("R83-E10", None, SCOPE_ALL))
+    sr = dict(fixrul, **{r_["id"]: r_ for r_ in sc1 + sc2})
+    case("rerun: scope ruling honoured", rp(reg=dict(rc, scope_ruling="R83-E09"), facts=fc,
+                                            rul=sr), [])
+    case("rerun_scope_unruled: ruling contradicted",
+         rp(reg=dict(rc, scope_ruling="R83-E10"), facts=fc, rul=sr), ["P91.rerun_scope_unruled"])
+    shards = [f"shard-{i}" for i in range(1, 7)]
+    cn = [(1, s, f"{s}.txt") for s in shards] + [(2, "shard-2", "shard-2.txt")]
+    outs = {(k, n): f"{k}{n}".encode() for k, _, n in cn}
+    effs = {s: outs[(1, f"{s}.txt")] for s in shards}
+    effs["shard-2"] = outs[(2, "shard-2.txt")]
+    ok_regs = {2: ["shard-2"]}
+    case("effective: clean", sorted(s for s, _ in effective_problems(cn, outs, effs, ok_regs,
+                                                                     shards)), [])
+    effs2 = dict(effs, **{"shard-2": outs[(1, "shard-2.txt")]})
+    case("effective_mismatch: copy is not the highest pass",
+         sorted(s for s, _ in effective_problems(cn, outs, effs2, ok_regs, shards)),
+         ["P91.effective_mismatch"])
+    case("effective_mismatch: re-run shard not registered",
+         sorted(s for s, _ in effective_problems(cn, outs, effs, {2: ["shard-3"]}, shards)),
+         ["P91.effective_mismatch", "P91.effective_mismatch"])
+    # ---- plan 86-03 cases (CR83-CR-03, WR-01, WR-03, IN-05; pins at FROZEN). Names that a
+    # later step writes are reached through globals().get(...); an absent name fails its case.
+    rb = (json.dumps(rec, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode("ascii")
+
+    def bind(rules_rel: str, gf: dict) -> list[str]:
+        bf = globals().get("binding_refusal")
+        if bf is None:
+            return ["absent binding_refusal"]
+        got_ = ["REFUSED"] if bf(RECORD_FILES[0], rb, rules_rel, gf) else []
+        if bf(RECORD_FILES[0], rb, RUN_RULINGS, syn_gitf(rb)):
+            got_.append("clean control refused")
+        return got_
+
+    case("classify: rulings from an unpinned path",
+         bind(PH86 + "/86-OTHER-RULINGS.md", syn_gitf(rb)), ["REFUSED"])
+    case("classify: uncommitted rulings", bind(RUN_RULINGS, syn_gitf(rb, quiet=False)),
+         ["REFUSED"])
+    case("classify: prereg is not the committed record",
+         bind(RUN_RULINGS, syn_gitf(rb.replace(b'"phase": "91"', b'"phase": "99"'))),
+         ["REFUSED"])
+    twice, p = parse_run_rulings(ruling_md("R83-E11", red[0], "Accept (Recommended)")
+                                 + ruling_md("R83-E12", red[0], "Fix it"))
+    case("classify: node ruled twice", judge(base_rows(), rulings=twice, rprobs=p),
+         ["P91.ruling_malformed"])
+    case("section: chained TimeoutExpired then AssertionError is not PRE_TIMEOUT",
+         judge(base_rows(), secs={tmo[0]: [eline, "_ _ _ _ _ _", "",
+                                           "E   AssertionError: chained"]}),
+         ["P91.timeout_not_timeout"])
+    case("section: two-underscore header is found",
+         judge(base_rows(), bars={red[0]: "__"},
+               eover={red[0]: "AssertionError: assert ['other'] == []"}),
+         ["P91.reason_changed"])
+    case("classify: registered red failing for a new reason",
+         judge(base_rows(), eover={red[1]: "AssertionError: evidence/elsewhere"}),
+         ["P91.reason_changed"])
+    case("classify: registered red failing with a new exception class",
+         judge(base_rows(), eover={red[1]: "ValueError: evidence/demo1a_runs"}),
+         ["P91.reason_changed"])
+    cargv = ["--classify", "--prereg", "x", "--pass-dir", "y", "--run-rulings", "z"]
+    got = ["USAGE"] if classify_opts(cargv) is None else ["accepted"]
+    if classify_opts(cargv + ["--baseline", "b"]) is None:
+        got.append("full argv refused")
+    case("classify: no baseline is a usage error", got, ["USAGE"])
+    fp = globals().get("frozen_pins")
+    if fp is None:
+        got = ["absent frozen_pins"]
+    else:
+        srcs = [s["path"] for s in rec["sources"]]
+        ctrl = fp(rec, syn_gitf(rb, frozen={k: b"x" for k in srcs}), SYN_FROZEN)
+        got = judge(base_rows(), actual=fp(rec, syn_gitf(rb, frozen={
+            k: b"not the pinned bytes" for k in srcs}), SYN_FROZEN))
+        if ctrl != {k: sha_bytes(b"x") for k in srcs}:
+            got.append("control pins not read at FROZEN")
+    case("source pins are judged at the frozen commit", got, ["P91.pin", "P91.pin"])
+    ga, gb = "tests/a.py::test_x", "tests/b.py::test_x"
+    la, lb = "AssertionError: from file a", "KeyError: 'from file b'"
+
+    def two_files(x):
+        x["expected_red"] += [
+            {"id": "G01-A", "node": ga, "reason": reason_of(la), "shard": "shard-5",
+             "source": "synthetic"},
+            {"id": "G01-B", "node": gb, "reason": reason_of(lb), "shard": "shard-5",
+             "source": "synthetic"}]
+
+    r = base_rows()
+    r["shard-5"][gb] = "FAILED"
+    r["shard-5"][ga] = "FAILED"
+    case("section: same function name in two files",
+         judge(r, rmod=two_files, eover={ga: la, gb: lb}), [])
+
+    def real_reds(x):
+        for rid in ("R66-C03", "R66-C01"):
+            x["expected_red"].append({"id": rid, "node": SYN_NODES[rid],
+                                      "reason": reason_of(SYN_ELINES[rid]), "shard": "shard-6",
+                                      "source": RR})
+
+    r = base_rows()
+    for rid in ("R66-C03", "R66-C01"):
+        r["shard-6"][SYN_NODES[rid]] = "FAILED"
+    case("classify: real-value reasons match", judge(r, rmod=real_reds), [])
+    # ---- plan 86-04 cases (CR83-CR-04, CR83-WR-04, record side, ledger, pass-2 form). Names
+    # a later step writes are reached through globals().get(...); an absent name fails.
+    fx4 = dict(fx, record_add=SYN_FROZEN,
+               node_shard={"tests/a.py::test_fixed": "shard-2",
+                           "tests/z.py::test_far": "shard-5"})
+    rg4 = dict(rg, frozen1=SYN_FROZEN, fix_commits=["c1"], ruling_ids=["R86-E13"],
+               **{"pass": 2})
+    rul4 = {"R86-E13": {"id": "R86-E13", "node": "tests/a.py::test_fixed",
+                        "selection": "Fix it", "kind": "Fix"},
+            "R86-E14": {"id": "R86-E14", "node": "tests/z.py::test_far",
+                        "selection": "Fix it", "kind": "Fix"}}
+
+    def rp4(reg: dict, facts: dict = fx4) -> list[str]:
+        got_ = sorted(s for s, _ in rerun_problems(reg, facts, rul4))
+        if rerun_problems(rg4, fx4, rul4):
+            got_.append("clean control flagged")
+        return got_
+
+    case("rerun: empty ruling_ids", rp4(dict(rg4, ruling_ids=[])), ["P91.rerun_mismatch"])
+    case("rerun: empty fix_commits", rp4(dict(rg4, fix_commits=[]), dict(fx4, fix_state={})),
+         ["P91.rerun_mismatch"])
+    case("rerun: self-declared frozen1", rp4(dict(rg4, frozen1="e" * 40)),
+         ["P91.rerun_mismatch"])
+    case("rerun: fix ruling node outside the re-run shards",
+         rp4(dict(rg4, ruling_ids=["R86-E13", "R86-E14"])), ["P91.rerun_scope_unruled"])
+    okst = {2: {"committed": True, "check_clean": True}}
+
+    def ep4(cn_: list, outs_: dict, state: dict) -> list[str]:
+        co = effective_problems.__code__
+        if "reg_state" not in co.co_varnames[:co.co_argcount + co.co_kwonlyargcount]:
+            if state != okst:
+                return ["absent reg_state"]
+            return sorted(s for s, _ in effective_problems(cn_, outs_, effs, ok_regs, shards))
+        got_ = sorted(s for s, _ in effective_problems(cn_, outs_, effs, ok_regs, shards,
+                                                         reg_state=state))
+        if effective_problems(cn, outs, effs, ok_regs, shards, reg_state=okst):
+            got_.append("clean control flagged")
+        return got_
+
+    outs5 = dict(outs)
+    outs5[(2, "shard-2-again.txt")] = b"a second pass-2 window"
+    case("effective: duplicate COUNTED",
+         ep4(cn + [(2, "shard-2", "shard-2-again.txt")], outs5, okst),
+         ["P91.effective_mismatch"])
+    outs6 = dict(outs)
+    outs6[(2, "../shard-2.txt")] = outs[(2, "shard-2.txt")]
+    case("effective: path in name", ep4(cn[:-1] + [(2, "shard-2", "../shard-2.txt")], outs6, okst),
+         ["P91.effective_mismatch"])
+    case("effective: uncommitted registration",
+         ep4(cn, outs, {2: {"committed": False, "check_clean": True}}),
+         ["P91.effective_mismatch"])
+    case("effective: registration fails --check-rerun",
+         ep4(cn, outs, {2: {"committed": True, "check_clean": False}}),
+         ["P91.effective_mismatch"])
+    # record side: record_problems(rec, at, gitf) judges a record at commit `at` through the
+    # seam (record bytes, pins, ledger, pass-2 freeze facts, plan 86-09 derived lists).
+    rp_fn = globals().get("record_problems")
+    ledger_rel = PH86 + "/86-FIXED-LEDGER.json"
+    legs = [RENDER + "::" + n for n in STORE_LEGS]
+
+    def canon(r_: dict) -> bytes:
+        return (json.dumps(r_, sort_keys=True, indent=2, ensure_ascii=True) + "\n").encode()
+
+    def manifest(files: dict) -> bytes:
+        return canon({"shards": [{"files": f, "name": s} for s, f in files.items()]})
+
+    def ledger_b(extra: list | None = None) -> bytes:
+        ents = [{"evidence": e["node"], "id": f"F{i:02d}", "kind": "TEST", "section": "A"}
+                for i, e in enumerate(rec["expected_pass"])]
+        ents.append({"evidence": "a named command", "id": "F99", "kind": "CHECK",
+                     "section": "D"})
+        return canon({"entries": ents + (extra or [])})
+
+    cls_b = b"synthetic CLASS72 bytes at the add commit\n"
+    man1_b = manifest({s: [f"tests/t_{s}.py"] for s in shards})
+    rec1 = copy.deepcopy(rec)
+    rec1["fixed_ledger_path"] = ledger_rel
+    rec1["store_legs"] = list(legs)
+    rec1["expected_pass"] += [{"ids": ["STORE"], "node": n, "shard": "shard-6",
+                               "source": "synthetic"} for n in legs]
+    rec1["sources"] = [{"path": CLASS72, "sha256": sha_bytes(cls_b)},
+                       {"path": "tests/suite_shards.json", "sha256": sha_bytes(man1_b)}]
+    # plan 86-09 (CR-02): format-faithful synthetic sources at the add commit, built from the
+    # record's own lists, so the clean records re-derive clean (a shared builder, not a case)
+    skip_rows = "".join("    (\n        \"" + s.split("::", 1)[0] + "::\"\n        \""
+                        + s.split("::", 1)[1] + "\"\n    ),\n" for s in rec["known_skips"])
+    src1 = {
+        S76: ("## Summary (synthetic)\n\n### Known env-bound timeouts\n\n"
+              + "".join(f"- `{n}`\n" for n in tmo) + "\n## Next\n").encode(),
+        "scripts/suite_shard_tools.py": ("known_skips = {\n" + skip_rows + "}\n").encode(),
+        PH72 + "/72-WREG-EXPECTED.txt": "".join(
+            f"# GONE {e['node']} ## synthetic, renamed to {e['renamed_to'].split('::')[-1]}"
+            " by synthetic\n" for e in rec["expected_absent"]).encode(),
+        PH79 + "/79-PREREG.json": canon({"watch": rec["watch"]}),
+        PH79 + "/79-WREG-BASELINE.txt": (b"# record: synthetic\n# run: pass-1 shard-1\n"
+                                         b"PASSED tests/t_syn_old.py::test_gone_in_79\n"),
+    }
+
+    def b1(r_: dict, led: bytes | None = None) -> dict:
+        return {RECORD_FILES[0]: canon(r_), CLASS72: cls_b, "tests/suite_shards.json": man1_b,
+                ledger_rel: led or ledger_b(), **src1}
+
+    def seam(blobs: dict, at: str = SYN_FROZEN, adds: dict | None = None, names=(),
+             quiet: bool = True, elsewhere: dict | None = None) -> dict:
+        def show(rev: str, rel: str) -> bytes | None:
+            return (blobs if rev == at else (elsewhere or blobs)).get(rel)
+
+        return {"show": show, "diff_quiet": lambda *a: quiet,
+                "log_adds": lambda rel: list((adds or {RECORD_FILES[0]: [at]}).get(rel, [])),
+                "rev_list": lambda rev: [rev], "name_status": lambda rev: list(names)}
+
+    def judge_rec(r_: dict, gf: dict, at: str = SYN_FROZEN) -> list[str]:
+        if rp_fn is None:
+            return ["absent record_problems"]
+        return sorted(s for s, _ in rp_fn(r_, at, gf))
+
+    case("record: clean synthetic pass-1 record at its add commit",
+         judge_rec(rec1, seam(b1(rec1))), [])
+    r = copy.deepcopy(rec1)
+    del r["expected_red"][0]["reason"]
+    case("record: expected red without a registered reason", judge_rec(r, seam(b1(r))),
+         ["P91.reason_missing"])
+    case("record: source pin judged at the add commit",
+         judge_rec(rec1, seam(dict(b1(rec1), **{CLASS72: b"not the pinned bytes"}),
+                              elsewhere=b1(rec1))), ["P91.pin"])
+    led = ledger_b([{"evidence": "tests/t_syn_fixed.py::test_extra", "id": "F50",
+                     "kind": "TEST", "section": "B"}])
+    case("ledger: a FIXED test missing from expected_pass",
+         judge_rec(rec1, seam(b1(rec1, led))), ["P91.ledger"])
+    r = copy.deepcopy(rec1)
+    r["expected_pass"].append({"ids": ["SYN"], "node": "tests/t_syn_typed.py::test_typed",
+                               "shard": "shard-1", "source": "synthetic"})
+    case("ledger: an expected_pass node no ledger entry names", judge_rec(r, seam(b1(r))),
+         ["P91.ledger"])
+    r = copy.deepcopy(rec1)
+    r["expected_pass"] = [e for e in r["expected_pass"] if e["node"] != legs[0]]
+    case("ledger: a store leg missing from expected_pass", judge_rec(r, seam(b1(r))),
+         ["P91.ledger"])
+    f1s, fr = "4" * 40, "5" * 40
+    p2_rel = P2_REL
+    w_rel = PH91 + "/91-ASSIGNMENT-WEIGHTS-PASS2.json"
+    allowed = ["tests/suite_shards.json", "tests/suite_estimates.json", w_rel, p2_rel]
+    names2 = ["M\ttests/suite_shards.json", "M\ttests/suite_estimates.json", "A\t" + w_rel,
+              "A\t" + p2_rel]
+    adds2 = {RECORD_FILES[0]: [f1s], p2_rel: [fr]}
+    man_r = {s: [f"tests/t_{s}.py"] for s in shards}
+    man_r["shard-1"], man_r["shard-2"] = man_r["shard-2"], man_r["shard-1"]
+    manr_b = manifest(man_r)
+    est_b = b'{"estimates": "synthetic, measured at FROZEN_R"}\n'
+    rec2 = copy.deepcopy(rec1)
+    rec2.update({"record_kind": RECORD_KIND + "_PASS2", "pass": 2, "frozen1": f1s,
+                 "lastfix": "2" * 40, "pass1_record": RECORD_FILES[0], "allowed_paths": allowed})
+    for e in rec2["expected_red"]:
+        e["scope"] = "pass-1"
+
+    def pins2(man: bytes) -> list[dict]:
+        return [{"path": CLASS72, "sha256": sha_bytes(cls_b)},
+                {"path": "tests/suite_shards.json", "sha256": sha_bytes(man)},
+                {"path": "tests/suite_estimates.json", "sha256": sha_bytes(est_b)}]
+
+    rec2["sources"] = pins2(manr_b)
+
+    def b2(r_: dict, man: bytes = manr_b) -> dict:
+        return {p2_rel: canon(r_), CLASS72: cls_b, "tests/suite_shards.json": man,
+                "tests/suite_estimates.json": est_b, ledger_rel: ledger_b(), w_rel: b"{}\n",
+                **src1}
+
+    def seam2(r_: dict, man: bytes = manr_b, names=tuple(names2), quiet: bool = True) -> dict:
+        else2 = dict(b2(r_, man), **{"tests/suite_shards.json": man1_b})
+        return seam(b2(r_, man), at=fr, adds=adds2, names=names, quiet=quiet, elsewhere=else2)
+
+    case("pass-2: clean synthetic pass-2 record", judge_rec(rec2, seam2(rec2), fr), [])
+    case("pass-2: freeze commit touches a path outside the allowed four",
+         judge_rec(rec2, seam2(rec2, names=tuple(names2 + ["M\tsrc/hayes_verify/x.py"])), fr),
+         ["P91.pass2_paths"])
+    case("pass-2: src or scripts changed between the last fix and FROZEN_R",
+         judge_rec(rec2, seam2(rec2, quiet=False), fr), ["P91.pass2_paths"])
+    r = copy.deepcopy(rec2)
+    r["sources"] = pins2(man1_b)
+    case("pass-2: manifest pin judged at FROZEN_R", judge_rec(r, seam2(r), fr), ["P91.pin"])
+    r = copy.deepcopy(rec2)
+    r["expected_red"].append({"id": "P2-EST", "node": "tests/test_suite_estimates.py::test_m",
+                              "scope": "pass-2", "shard": "shard-1", "source": "synthetic"})
+    case("pass-2: pass-2 expected red without a reason", judge_rec(r, seam2(r), fr),
+         ["P91.reason_missing"])
+    dup = dict(man_r, **{"shard-3": man_r["shard-3"] + man_r["shard-4"]})
+    dup_b = manifest(dup)
+    r = copy.deepcopy(rec2)
+    r["sources"] = pins2(dup_b)
+    case("pass-2: node in two shards of the FROZEN_R manifest",
+         judge_rec(r, seam2(r, man=dup_b), fr), ["P91.duplicate"])
+    r = copy.deepcopy(rec2)
+    r["frozen1"] = "e" * 40
+    case("pass-2: self-declared frozen1", judge_rec(r, seam2(r), fr), ["P91.pass2_paths"])
+    fz = globals().get("run_freeze_pass2")
+    # plan 86-14 (R4-WR-02): freeze cases read RR and a pin table equal to their own sources
+    rr2 = b"synthetic ruled reds\n"
+
+    def with_rr(gf: dict) -> dict:
+        return dict(gf, show=lambda rev, rel: rr2 if rel == RR else gf["show"](rev, rel))
+
+    def pins_at(gf: dict, at: str) -> dict:
+        return {r_: sha_bytes(gf["show"](at, r_) or b"") for r_ in DERIVE_SOURCES}
+
+    def freeze2(gf: dict) -> list[str]:
+        if fz is None:
+            return ["absent run_freeze_pass2"]
+        buf = io.StringIO()
+        gx_ = with_rr(gf)
+        with contextlib.redirect_stdout(buf):
+            if "pins" in fz.__code__.co_varnames:
+                rc_ = fz(fr, gx_, pins=pins_at(gx_, fr))
+            else:
+                rc_ = fz(fr, gf)
+        ok_ = "FREEZE_OK" in buf.getvalue().split("\n")
+        got_ = ["FREEZE_OK" if ok_ else "NOT_OK"]
+        if (rc_ == 0) != ok_:
+            got_.append(f"exit {rc_} disagrees")
+        return got_
+
+    case("freeze --pass 2: FREEZE_OK on the allowed four", freeze2(seam2(rec2)), ["FREEZE_OK"])
+    case("freeze --pass 2: refused with a fifth path",
+         freeze2(seam2(rec2, names=tuple(names2 + ["M\tscripts/x.py"]))), ["NOT_OK"])
+    got = ["REFUSED"] if binding_refusal(p2_rel, canon(rec2), RUN_RULINGS, seam2(rec2)) else []
+    case("classify: the committed pass-2 record is accepted as prereg", got, [])
+    gone = {k: v for k, v in b1(rec1).items() if k != RECORD_FILES[0]}
+    case("record: record bytes absent at its add commit", judge_rec(rec1, seam(gone)),
+         ["P91.record"])
+    # ---- plan 86-08 cases (86-REVIEW WR-01, WR-02, WR-03; R86-V03, R86-V04)
+    g, p = parse_run_rulings(ruling_md("R86-E01", tx, "Accept (Recommended)"))
+    case("run rulings: an R86-E section is parsed",
+         [f"{x['id']}={x['kind']}:{x['node']}" for x in g] + p, ["R86-E01=Accept:" + tx])
+    _, p = parse_run_rulings("## R86-X01 -- y\n\n" + SEL + '"Accept"\n' + RELAY + "\n")
+    case("run rulings: an unknown R heading is reported", judge(base_rows(), rprobs=p),
+         ["P91.ruling_malformed"] if p else ["not refused"])
+    r = base_rows()
+    r["shard-2"][tx] = "FAILED"
+    g, p = parse_run_rulings(ruling_md("R86-E01", tx, "Accept (Recommended)"))
+    case("classify: an R86 Accept on a new red is not a finding", judge(r, rulings=g, rprobs=p),
+         [])
+    g, p = parse_run_rulings(ruling_md("R86-E13", "tests/a.py::test_fixed", "Fix it")
+                             + ruling_md("R86-E14", "tests/z.py::test_far", "Fix it"))
+    case("rerun: the R86 rulings built through the parser equal the literal cases",
+         ["equal"] if {x["id"]: x for x in g} == rul4 and not p else ["differs"], ["equal"])
+    dd, pp = parse_run_rulings(ruling_md("R83-E01", tx, "Accept (Recommended)")
+                               + ruling_md("R83-E01", red[0], "Fix it"))
+    case("run rulings: one id on two sections is reported and neither is used",
+         [x["id"] for x in dd] + pp, ["run-rulings: R83-E01 heading seen more than once"])
+    md = (ruling_md("R83-E13", "tests/z.py::test_far", "Fix it")
+          + ruling_md("R83-E13", "tests/a.py::test_fixed", "Fix it"))
+    rul = {x["id"]: x for x in parse_run_rulings(md)[0]}
+    case("rerun: a repeated ruling id does not let the last one win",
+         sorted(s for s, _ in rerun_problems(dict(rg4, ruling_ids=["R83-E13"]), fx4, rul)),
+         ["P91.rerun_mismatch"])
+    ren = tuple(names2[:2] + ["R087\ttests/test_demo5_real_render.py\t" + w_rel,
+                              "A\t" + p2_rel])
+    case("pass-2: a rename out of tests/ into an allowed path",
+         judge_rec(rec2, seam2(rec2, names=ren), fr), ["P91.pass2_paths"])
+    case("freeze --pass 2: refused over a rename out of tests/",
+         freeze2(seam2(rec2, names=ren)), ["NOT_OK"])
+    # ---- plan 86-09 cases (86-REVIEW CR-02; R86-V02): every exemption list re-derived at AT
+    gn = "tests/t_syn_old.py::test_gone_in_79"
+    ok_gone = [{"node": gn, "removed_by": "6" * 40}]
+
+    def with_gone(entry: dict) -> dict:
+        r_ = copy.deepcopy(rec1)
+        r_["expected_gone79"] = [entry]
+        r_["predictions"]["gone79"] = 1
+        return r_
+
+    def seam2x(r_: dict, extra: dict) -> dict:
+        return seam(dict(b2(r_), **extra), at=fr, adds=adds2, names=tuple(names2),
+                    elsewhere=dict(b2(r_), **{"tests/suite_shards.json": man1_b}))
+
+    r = copy.deepcopy(rec1)
+    r["known_skips"].append("tests/t_any.py::test_hidden_skip")
+    case("derived: self-declared known_skips entry", judge_rec(r, seam(b1(r))), ["P91.derived"])
+    r = copy.deepcopy(rec1)
+    r["expected_red_timeout_only"].append(
+        {"id": "DEMO0-TIMEOUT", "node": "tests/test_demo0_terminal_determinism.py::test_hidden",
+         "ruling": "R80-13", "shard": "shard-3", "signature": "subprocess.TimeoutExpired",
+         "source": S76})
+    case("derived: self-declared timeout-only red", judge_rec(r, seam(b1(r))), ["P91.derived"])
+    r = copy.deepcopy(rec1)
+    r["expected_absent"].append({"node": "tests/t_any.py::test_deleted",
+                                 "renamed_to": "tests/t_any.py::test_nowhere",
+                                 "source": "synthetic"})
+    case("derived: self-declared expected_absent", judge_rec(r, seam(b1(r))), ["P91.derived"])
+    r = copy.deepcopy(rec1)
+    r["watch"].append({"history": "synthetic", "node": "tests/t_any.py::test_watch2",
+                       "shard": "shard-1"})
+    case("derived: self-declared watch entry", judge_rec(r, seam(b1(r))), ["P91.derived"])
+    r = copy.deepcopy(rec1)
+    r["expected_red_timeout_only"] = []
+    case("derived: a registered timeout-only red dropped from the record",
+         judge_rec(r, seam(b1(r))), ["P91.derived"])
+    r = with_gone(dict(ok_gone[0], node="tests/t_syn_old.py::test_not_in_79"))
+    case("derived: gone79 node not in the 79 baseline", judge_rec(r, seam(b1(r))),
+         ["P91.derived"])
+    r = with_gone(dict(ok_gone[0], removed_by="zz"))
+    case("derived: gone79 removed_by is not a commit id", judge_rec(r, seam(b1(r))),
+         ["P91.derived"])
+    r = with_gone(ok_gone[0])
+    case("derived: gone79 function still defined at the add commit",
+         judge_rec(r, seam(dict(b1(r), **{"tests/t_syn_old.py":
+                                          b"def test_gone_in_79():\n    pass\n"}))),
+         ["P91.derived"])
+    case("derived: a gone79 entry that meets every rule is clean", judge_rec(r, seam(b1(r))), [])
+    r = copy.deepcopy(rec1)
+    r["predictions"]["gone79"] = 7
+    case("derived: predictions.gone79 differs from expected_gone79", judge_rec(r, seam(b1(r))),
+         ["P91.derived"])
+    r = copy.deepcopy(rec1)
+    r["predictions"]["param_ids"] = 3
+    case("derived: predictions.param_ids differs from the parametrised expected_pass nodes",
+         judge_rec(r, seam(b1(r))), ["P91.derived"])
+    case("derived: a source absent at the add commit",
+         judge_rec(rec1, seam({k: v for k, v in b1(rec1).items() if k != S76})),
+         ["P91.derived"])
+    pr2 = {"id": "R86-E01", "node": "tests/t_any.py::test_any_red",
+           "reason": reason_of("AssertionError: x"), "scope": "pass-2", "shard": "shard-1",
+           "source": RUN_RULINGS}
+    r = copy.deepcopy(rec2)
+    r["expected_red"].append(dict(pr2))
+    case("derived: self-declared pass-2 red with no run ruling", judge_rec(r, seam2(r), fr),
+         ["P91.derived"])
+    acc_b = ruling_md("R86-E01", pr2["node"], "Accept (Recommended)").encode()
+    case("derived: a pass-2 red bound to an Accept run ruling is clean",
+         judge_rec(r, seam2x(r, {RUN_RULINGS: acc_b}), fr), [])
+    fix_b = ruling_md("R86-E01", pr2["node"], "Fix it").encode()
+    case("derived: a pass-2 red bound to a Fix run ruling",
+         judge_rec(r, seam2x(r, {RUN_RULINGS: fix_b}), fr), ["P91.derived"])
+    r = copy.deepcopy(rec2)
+    r["expected_red"].append(dict(pr2, source="synthetic"))
+    case("derived: a pass-2 red whose source is not the run rulings",
+         judge_rec(r, seam2x(r, {RUN_RULINGS: acc_b}), fr), ["P91.derived"])
+    # ---- plan 86-11 cases (86-REVIEW-R2 R2-CR-02, R2-IN-02; R86-R2-V02, R86-R2-V04)
+    hid = "tests/t_any.py::test_hidden_red"
+    hid_e = {"id": "ANY", "node": hid, "reason": reason_of("AssertionError: assert 1 == 2"),
+             "scope": "pass-2", "shard": "shard-2", "source": "self-declared"}
+
+    def cr_lines(path_: str, at_: str, gf_: dict, pairs_: list) -> list[str]:
+        if "derive" not in check_record.__code__.co_varnames:
+            return ["absent derive seam"]
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            check_record(path_, at_, gf_, derive=lambda S: pairs_)
+        return [x for x in buf_.getvalue().split("\n") if "RR + R71-E1 derivation" in x]
+
+    r = copy.deepcopy(rec1)
+    r["expected_red"].append(dict(hid_e))
+    case("record: pass-1 record with a pass-2-scoped red", judge_rec(r, seam(b1(r))),
+         ["P91.record"])
+    r_u = copy.deepcopy(rec1)
+    r_u["expected_red"].append(dict(hid_e, scope="whatever"))
+    case("record: pass-1 record with an unknown scope", judge_rec(r_u, seam(b1(r_u))),
+         ["P91.record"])
+    case("check-record: a pass-1 record's pass-2-scoped red enters the RR comparison",
+         cr_lines(str(ROOT / RECORD_FILES[0]), SYN_FROZEN, seam(b1(r)),
+                  sorted((e["id"], e["node"]) for e in rec1["expected_red"])),
+         ["PROBLEM P91.record expected_red differs from the RR + R71-E1 derivation"])
+    r2b = copy.deepcopy(rec2)
+    r2b["expected_red"].append(dict(pr2))
+    case("check-record: a pass-2 record's pass-2 red stays out of the RR comparison",
+         cr_lines(str(ROOT / p2_rel), fr, seam2x(r2b, {RUN_RULINGS: acc_b}),
+                  sorted((e["id"], e["node"]) for e in rec2["expected_red"])), [])
+    rr_ = base_rows()
+    rr_["shard-2"][hid] = "FAILED"
+    case("classify: a pass-1 record's pass-2-scoped red is not PRE",
+         judge(rr_, rmod=lambda x: x["expected_red"].append(dict(hid_e))),
+         ["P91.red_unregistered"])
+    case("classify: a pass-1 record's red with an unknown scope is not PRE",
+         judge(rr_, rmod=lambda x: x["expected_red"].append(dict(hid_e, scope="whatever"))),
+         ["P91.red_unregistered"])
+
+    def p2_kind(x: dict) -> None:
+        x["record_kind"] = RECORD_KIND + "_PASS2"
+        x["expected_red"].append(dict(hid_e))
+
+    case("classify: a pass-2 record's pass-2-scoped red is PRE", judge(rr_, rmod=p2_kind), [])
+    pt_ = globals().get("pass2_touched")
+    case("pass-2: the touched-path helper reads both sides of a rename",
+         ["absent pass2_touched"] if pt_ is None else pt_(["R087\ta\tb", "M\tc"]),
+         ["a", "b", "c"])
+    # ---- plan 86-12 cases (86-REVIEW-R2 R2-WR-03; R86-R2-V03, R86-R2-G01)
+    br = globals().get("baseline_refusal")
+    bl_rel = BASELINE_REL
+    syn83 = (b"# record: synthetic v7.1 end\n# run: pass-1 shard-1\n"
+             b"PASSED tests/t_syn_old.py::test_gone_in_79\n"
+             b"PASSED tests/t_syn_keep.py::test_keep\n")
+    miss = syn83.replace(b"PASSED tests/t_syn_old.py::test_gone_in_79\n", b"", 1)
+    sb = seam(dict(b1(rec1), **{bl_rel: syn83}))
+    case("classify: the bound baseline is the v7.1 end-suite node record",
+         [globals().get("BASELINE_REL", "absent")], [bl_rel])
+    case("classify: a baseline missing one gone node is refused",
+         ["absent baseline_refusal"] if br is None
+         else (["REFUSED"] if br(miss, SYN_FROZEN, sb) else []), ["REFUSED"])
+    if br is None:
+        t_ = ["absent baseline_refusal"]
+    else:
+        t_b = br(syn83, SYN_FROZEN, sb)
+        t_ = [] if t_b is None else [str(t_b)[:60]]
+    case("classify: the committed v7.1 end-suite record as baseline is bound", t_, [])
+    if br is None:
+        t_ = ["absent baseline_refusal"]
+    else:
+        t_b = br(syn83, SYN_FROZEN, seam(b1(rec1)))
+        t_ = ["REFUSED absent"] if " absent at " in str(t_b) else [str(t_b)[:60]]
+    case("classify: a baseline absent at the add commit is refused", t_, ["REFUSED absent"])
+    if "rd" not in run_classify.__code__.co_varnames:
+        t_ = ["absent rd seam"]
+    else:
+        pre_ = str(ROOT / RECORD_FILES[0])
+        blobs_ = {pre_: canon(rec1), "synthetic-baseline": miss}
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = run_classify(pre_, str(ROOT / PH86 / "synthetic-absent-pass-dir"),
+                               "synthetic-baseline", str(ROOT / RUN_RULINGS), sb,
+                               rd=blobs_.get)
+        t_ = sorted({x.split()[0] for x in buf_.getvalue().split("\n") if x.split()}
+                    | {f"rc {rc_}"})
+    case("classify: run_classify refuses a baseline missing one gone node", t_,
+         ["REFUSED", "rc 2"])
+    # ---- plan 86-13 cases (86-REVIEW-R3 R3-WR-01, R3-IN-04; R86-R3-V01, R86-R3-V03)
+    bp = globals().get("baseline_pin_refusal")
+    sm = seam(dict(b1(rec1), **{bl_rel: miss}))
+    dp = globals().get("derive_pin_problems")
+    ds_ = tuple(globals().get("DERIVE_SOURCES", ()))
+    bq = dict(b1(rec1), **{RR: b"synthetic ruled reds\n"})
+    pq = {r_: sha_bytes(bq[r_]) for r_ in ds_ if r_ in bq}
+    pq_bad = dict(pq, **{S76: "0" * 64})
+    bq_no = {k_: v_ for k_, v_ in bq.items() if k_ != RR}
+
+    def dpl(blobs_, pins_):
+        if dp is None:
+            return ["absent derive_pin_problems"]
+        return [t.split()[0] + (" absent" if " absent at " in t else " moved")
+                for t in dp(SYN_FROZEN, seam(blobs_), pins=pins_)]
+
+    case("classify: the v7.1 end-suite record pin is its committed sha256",
+         [globals().get("BASELINE_SHA256", "absent")],
+         ["2de8b7ee5b6f04ed444ec3616876c7effc4cd5fa22c179d7bffb14439252af3f"])
+    pre_ = str(ROOT / RECORD_FILES[0])
+    buf_ = io.StringIO()
+    with contextlib.redirect_stdout(buf_):
+        rc_ = run_classify(pre_, str(ROOT / PH86 / "synthetic-absent-pass-dir"),
+                           "synthetic-baseline", str(ROOT / RUN_RULINGS), sm,
+                           rd={pre_: canon(rec1), "synthetic-baseline": miss}.get)
+    t_ = sorted({x.split()[0] for x in buf_.getvalue().split("\n") if x.split()}
+                | {f"rc {rc_}"})
+    case("classify: an edited committed v7.1 end-suite record is refused", t_,
+         ["REFUSED", "rc 2"])
+    case("classify: the pin helper refuses an edited committed v7.1 end-suite record",
+         ["absent baseline_pin_refusal"] if bp is None
+         else (["REFUSED"] if bp(SYN_FROZEN, sm) else []), ["REFUSED"])
+    if bp is None:
+        t_ = ["absent baseline_pin_refusal"]
+    else:
+        t_b = bp(SYN_FROZEN, sb, pin=sha_bytes(syn83))
+        t_ = [] if t_b is None else [str(t_b)[:60]]
+    case("classify: a committed record that hashes to the pin is bound", t_, [])
+    if bp is None:
+        t_ = ["absent baseline_pin_refusal"]
+    else:
+        t_b = bp(SYN_FROZEN, seam(b1(rec1)))
+        t_ = ["REFUSED absent"] if " absent at " in str(t_b) else [str(t_b)[:60]]
+    case("classify: a pinned record absent at the add commit is refused", t_,
+         ["REFUSED absent"])
+    case("derive: the pinned sources are the six derivation inputs", sorted(ds_),
+         sorted([RR, PH72 + "/72-WREG-EXPECTED.txt", S76, "scripts/suite_shard_tools.py",
+                 PH79 + "/79-PREREG.json", PH79 + "/79-WREG-BASELINE.txt"]))
+    case("derive: the 79-PREREG.json pin is its committed sha256",
+         [SOURCE_PINS.get(PH79 + "/79-PREREG.json", "absent")],
+         ["43fb8e3acfa3a04ac151657526d6cc5b49e15bf9683130a9d48236fd3131f57b"])
+    case("derive: a derivation source that moved is a pin problem", dpl(bq, pq_bad),
+         [S76 + " moved"])
+    case("derive: derivation sources equal to their pins are clean", dpl(bq, pq), [])
+    case("derive: a derivation source absent at the record commit is a pin problem",
+         dpl(bq_no, pq), [RR + " absent"])
+    if "pins" not in check_record.__code__.co_varnames:
+        t_ = ["absent pins seam"]
+    else:
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            check_record(str(ROOT / RECORD_FILES[0]), SYN_FROZEN, seam(bq),
+                         derive=lambda S: sorted((e["id"], e["node"])
+                                                 for e in rec1["expected_red"]),
+                         pins=pq_bad)
+        t_ = [x for x in buf_.getvalue().split("\n") if "does not hash to its pin" in x]
+    case("check-record: a moved derivation source is a P91.pin problem line", t_,
+         [f"PROBLEM P91.pin {S76} at {SYN_FROZEN} does not hash to its pin"])
+    # ---- plan 86-14 cases (86-REVIEW-R4 R4-WR-01, R4-WR-02, R4-IN-01; R86-R4-V01..V03)
+    case("derive: the default pins are the source pin table",
+         ["absent derive_pin_problems"] if dp is None
+         else [t.split()[0] for t in dp(SYN_FROZEN, seam(bq))], sorted(ds_))
+    buf_ = io.StringIO()
+    with contextlib.redirect_stdout(buf_):
+        check_record(str(ROOT / RECORD_FILES[0]), SYN_FROZEN, seam(bq),
+                     derive=lambda S: sorted((e["id"], e["node"]) for e in rec1["expected_red"]))
+    case("check-record: the default path reports every off-pin derivation source",
+         [x.split()[2] for x in buf_.getvalue().split("\n")
+          if x.startswith("PROBLEM P91.pin ") and x.split()[2] in ds_], sorted(ds_))
+    pin6_ = [
+        "v6.6-RULED-REDS.json b4012ba0e3de83a16fed17aeffd8063ba529443dff63fbbd2b52eae4f945ffc1",
+        "72-WREG-EXPECTED.txt 2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444",
+        "76-03-SUMMARY.md 6a982c5bc25c2d6a60dcd9cb7f174dd4af0dca999395e4d63b8bd9764eb44469",
+        "suite_shard_tools.py 61dd8b0276fc93de3074422e052b71f835cbe4329789441fd53a36ae7968a0fc",
+        "79-PREREG.json 43fb8e3acfa3a04ac151657526d6cc5b49e15bf9683130a9d48236fd3131f57b",
+        "79-WREG-BASELINE.txt 4ed1571aaf06d5073699ad4877c29170aedf82ce3bd9d54b9be984e5b5f50826",
+    ]
+    case("derive: the six derivation pins are their committed sha256 values",
+         [k_.rsplit("/", 1)[-1] + " " + SOURCE_PINS.get(k_, "absent")
+          for k_ in (RR, PH72 + "/72-WREG-EXPECTED.txt", S76, "scripts/suite_shard_tools.py",
+                     PH79 + "/79-PREREG.json", PH79 + "/79-WREG-BASELINE.txt")], sorted(pin6_))
+    gz_ = with_rr(seam2(rec2))
+
+    def fzl(**kw) -> list[str]:
+        if fz is None or (kw and "pins" not in fz.__code__.co_varnames):
+            return ["absent pins seam"]
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = fz(fr, gz_, **kw)
+        out_ = buf_.getvalue().split("\n")
+        return ([x.split()[1] for x in out_ if x.startswith("REFUSED ")]
+                + [x for x in out_ if x == "FREEZE_OK"] + [f"rc {rc_}"])
+
+    case("freeze --pass 2: the default pins refuse off-pin derivation sources", fzl(),
+         sorted(list(ds_) + ["rc 2"]))
+    case("freeze --pass 2: an off-pin derivation source is refused",
+         fzl(pins=dict(pins_at(gz_, fr), **{S76: "0" * 64})), sorted([S76, "rc 2"]))
+    case("freeze --pass 2: derivation sources on their pins reach FREEZE_OK",
+         fzl(pins=pins_at(gz_, fr)), ["FREEZE_OK", "rc 0"])
+    sbq = seam(dict(bq, **{bl_rel: syn83}))
+    p83 = sha_bytes(syn83)
+
+    def cll(gf_=sbq, b83_=syn83, raw_=False, **kw) -> list[str]:
+        if not {"pins", "pin83"} <= set(run_classify.__code__.co_varnames):
+            return ["absent pins seam"]
+        if "rr" in run_classify.__code__.co_varnames:  # plan 86-15 (R5-IN-01)
+            kw.setdefault("rr", lambda p: None)
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = run_classify(pre_, str(ROOT / PH86 / "synthetic-absent-pass-dir"),
+                               "synthetic-baseline", str(ROOT / RUN_RULINGS), gf_,
+                               rd={pre_: canon(rec1), "synthetic-baseline": b83_}.get, **kw)
+        out_ = buf_.getvalue().split("\n")
+        return ([x if raw_ else x.split()[1] for x in out_ if x.startswith("REFUSED ")]
+                + ["classified" for x in out_ if x.startswith("FINDINGS ")]
+                + (["rc 2"] if rc_ == 2 else []))
+
+    case("classify: the default pins refuse off-pin derivation sources", cll(pin83=p83),
+         sorted(list(ds_) + ["rc 2"]))
+    case("classify: an off-pin derivation source is refused", cll(pins=pq_bad, pin83=p83),
+         sorted([S76, "rc 2"]))
+    case("classify: derivation sources on their pins are classified",
+         cll(pins=pq, pin83=p83), ["classified"])
+    case("classify: an edited committed v7.1 end-suite record is refused with on-pin sources",
+         cll(gf_=seam(dict(bq, **{bl_rel: miss})), b83_=miss, pins=pq), sorted([bl_rel, "rc 2"]))
+    # ---- plan 86-15 cases (86-REVIEW-R5 R5-WR-01, R5-WR-02, R5-IN-01; R86-R5-V01..V03)
+    on2_ = b2(rec2)
+    mv2_ = dict(on2_, **{S76: on2_[S76] + b"\n"})
+    sh1_ = {"tests/suite_shards.json": man1_b}
+    gfa_ = with_rr(seam(on2_, at=fr, adds=adds2, names=tuple(names2),
+                        elsewhere=dict(mv2_, **sh1_)))
+    gfb_ = with_rr(seam(mv2_, at=fr, adds=adds2, names=tuple(names2),
+                        elsewhere=dict(on2_, **sh1_)))
+
+    def fzr(gf_: dict, **kw) -> list[str]:
+        if fz is None or "pins" not in fz.__code__.co_varnames:
+            return ["absent pins seam"]
+        buf_ = io.StringIO()
+        with contextlib.redirect_stdout(buf_):
+            rc_ = fz(fr, gf_, **kw)
+        out_ = buf_.getvalue().split("\n")
+        return ([x[8:] for x in out_ if x.startswith("REFUSED ")]
+                + [x for x in out_ if x == "FREEZE_OK"] + [f"rc {rc_}"])
+
+    case("freeze --pass 2: derivation sources are judged at FROZEN_R, not HEAD",
+         fzr(gfa_, pins=pins_at(gfa_, fr)), ["FREEZE_OK", "rc 0"])
+    case("freeze --pass 2: a source moved at FROZEN_R is refused with its revision",
+         fzr(gfb_, pins=pins_at(gfa_, fr)),
+         sorted([f"{S76} at {fr} does not hash to its pin", "rc 2"]))
+    ad_ = "a" * 40
+    on3_ = dict(bq, **{bl_rel: syn83})
+    mv3_ = dict(on3_, **{S76: on3_[S76] + b"\n"})
+
+    def clr(blobs_: dict, else_: dict) -> list[str]:
+        g_ = seam(blobs_, at=ad_, adds={RECORD_FILES[0]: [ad_]}, elsewhere=else_)
+        return [x[8:] if x.startswith("REFUSED ") else x
+                for x in cll(gf_=g_, pins=pq, pin83=p83, raw_=True)]
+
+    case("classify: derivation sources are judged at the add commit, not HEAD",
+         clr(on3_, mv3_), ["classified"])
+    case("classify: a source moved at the add commit is refused with its revision",
+         clr(mv3_, on3_), sorted([f"{S76} at {ad_} does not hash to its pin", "rc 2"]))
+    saved_ = SOURCE_PINS
+    try:
+        globals()["SOURCE_PINS"] = {**saved_, **pq}
+        case("derive: the default pins accept sources on the pin table",
+             ["absent derive_pin_problems"] if dp is None else dp(SYN_FROZEN, seam(bq)), [])
+        case("classify: the default pins accept sources on the pin table", cll(pin83=p83),
+             ["classified"])
+        globals()["SOURCE_PINS"] = {**saved_, **pins_at(gz_, fr)}
+        case("freeze --pass 2: the default pins accept sources on the pin table", fzl(),
+             ["FREEZE_OK", "rc 0"])
+    finally:
+        globals()["SOURCE_PINS"] = saved_
+    case("derive: the pin table is restored after the default-path cases",
+         [str(SOURCE_PINS is saved_)], ["True"])
+    seen_ = []
+
+    def rr_seen(p: str) -> None:
+        seen_.append(repo_rel(p))
+
+    case("classify: the run rulings are read through the rr seam, not from disk",
+         ["absent rr seam"] if "rr" not in run_classify.__code__.co_varnames
+         else cll(pins=pq, pin83=p83, rr=rr_seen) + ["read " + s for s in seen_],
+         sorted(["classified", "read " + RUN_RULINGS]))
+    rt_ = globals().get("run_rulings_text")
+    if rt_ is None:
+        t_ = ["absent run_rulings_text"]
+    else:
+        tp_ = rt_(str(ROOT / CLASS72))
+        t_ = ["text" if isinstance(tp_, str) and tp_ else repr(tp_),
+              repr(rt_(str(ROOT / PH86 / "synthetic-absent-pass-dir" / "86-RUN-RULINGS.md")))]
+    case("classify: the default run-rulings reader gives a file's text, or None if absent",
+         t_, ["None", "text"])
+    # ---- plan 91-04 cases (RCEND-02): the Phase 91 constants, each seen RED on CHECK86's
+    # constants before they changed
+    kp_ = "record_kind or phase differs"
+
+    def kind_phase(**over) -> list[str]:
+        r_ = copy.deepcopy(rec1)
+        r_.update(over)
+        g_ = syn_gitf(canon_bytes(r_))
+        return sorted(sid for sid, t in record_problems(r_, SYN_FROZEN, g_) if t == kp_)
+
+    case("p91 record kind",
+         ["v72 " + s for s in kind_phase(record_kind="V72_P86_PREREGISTRATION", phase="91")]
+         + ["v80 " + s for s in kind_phase(record_kind="V80_P91_PREREGISTRATION", phase="91")],
+         ["v72 P91.record"])
+    g_, p_ = parse_run_rulings("## R91-E01 -- D86-04 pass-1 red\n\n" + NODE_PFX + tx + "\n"
+                               + SEL + '"Accept (Recommended)"\n' + RELAY + "\n")
+    case("p91 run-ruling heading", [f"{x['id']}={x['kind']}:{x['node']}" for x in g_] + p_,
+         ["R91-E01=Accept:" + tx])
+    bf_ = ROOT / BASELINE_REL
+    case("p91 baseline pin",
+         ["ends " + str(BASELINE_REL.endswith("/86-WREG-END.txt")),
+          "sha " + str(bf_.is_file() and sha_bytes(bf_.read_bytes()) == BASELINE_SHA256)],
+         ["ends True", "sha True"])
+    want_ns_ = sorted("A\t" + f for f in RECORD_FILES)
+    case("p91 freeze names the record alone",
+         [str(len(want_ns_))] + [str(x.endswith("/91-PREREG.json")) for x in want_ns_],
+         ["1", "True"])
+    r = base_rows()
+    r["shard-2"]["tests/t_x.py::test_p91_new_red"] = "FAILED"
+    case("p91 sub-id", judge(r), ["P91.red_unregistered"])
+    case("p91 phase",
+         ["91 " + s for s in kind_phase(record_kind=RECORD_KIND, phase="91")]
+         + ["86 " + s for s in kind_phase(record_kind=RECORD_KIND, phase="86")],
+         ["86 P91.record"])
+    outside = "C:/Windows/System32/notepad.exe"
+    got = []
+    modes = (["--self-test"], ["--check-record", "x"], ["--classify"], ["--freeze", "x"],
+             ["--check-rerun", "x"], ["--check-effective"])
+    for argv in modes:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc_ = main(argv, exe=outside)
+        if not (rc_ == 2 and buf.getvalue().startswith("REFUSED interpreter")):
+            got.append("guard-missed " + argv[0])
+    case("interpreter guard, all six modes", got, [])
+    fails = 0
+    for name, g, w in cases:
+        if sorted(g) == w:
+            print(f"ok {name}")
+        else:
+            fails += 1
+            print(f"FAIL {name}: got {g} want {w}")
+    # a sub-id is fired only by a case that wants it AND passes (86-03: a failing case that
+    # merely names a sub-id is not evidence that the rule fires)
+    fired = {s for _, g, w in cases if sorted(g) == w for s in w}
+    for s in SUBIDS:
+        if s not in fired:
+            fails += 1
+            print(f"FAIL no case fires {s}")
+    n = len(cases)
+    print(f"SELF-TEST {n - fails}/{n}")
+    return 0 if fails == 0 else 1
+
+
+# ------------------------------------------------------------- main
+USAGE = ("usage: --self-test | --check-record <json> [--at <commit>] | --classify --prereg <json>"
+         " --pass-dir <dir> --baseline <node record> --run-rulings <md> |"
+         " --freeze <FROZEN> [--pass 2] |"
+         " --check-rerun <json> --run-rulings <md> | --check-effective --windows <file>"
+         " --pass-root <dir> --effective-dir <dir>")
+
+
+def pairs(argv: list[str], allowed: set[str], need: set[str]) -> dict | None:
+    if len(argv) % 2:
+        return None
+    opts = dict(zip(argv[0::2], argv[1::2]))
+    if len(opts) * 2 != len(argv) or not set(opts) <= allowed or not need <= set(opts):
+        return None
+    return opts
+
+
+CLASSIFY_ARGS = {"--prereg", "--pass-dir", "--baseline", "--run-rulings"}
+
+
+def classify_opts(argv: list[str]) -> dict | None:
+    """All four --classify arguments are required (CR83-WR-03, CR83-CR-03)."""
+    return pairs(argv[1:], CLASSIFY_ARGS, CLASSIFY_ARGS)
+
+
+def main(argv: list[str], exe: str | None = None) -> int:
+    refusal = interpreter_refusal(exe if exe is not None else sys.executable)
+    if refusal:
+        print(refusal)
+        return 2
+    if argv == ["--self-test"]:
+        return self_test()
+    if len(argv) == 2 and argv[0] == "--check-record":
+        return check_record(argv[1], None)
+    if len(argv) == 4 and argv[0] == "--check-record" and argv[2] == "--at":
+        return check_record(argv[1], argv[3])
+    if len(argv) == 2 and argv[0] == "--freeze":
+        return run_freeze(argv[1])
+    if len(argv) == 4 and argv[0] == "--freeze" and argv[2:] == ["--pass", "2"]:
+        return run_freeze_pass2(argv[1])
+    if argv and argv[0] == "--classify":
+        o = classify_opts(argv)
+        if o is None:
+            print(USAGE)
+            return 2
+        return run_classify(o["--prereg"], o["--pass-dir"], o["--baseline"],
+                            o["--run-rulings"])
+    if len(argv) == 4 and argv[0] == "--check-rerun" and argv[2] == "--run-rulings":
+        return check_rerun(argv[1], argv[3])
+    if argv and argv[0] == "--check-effective":
+        o = pairs(argv[1:], {"--windows", "--pass-root", "--effective-dir"},
+                  {"--windows", "--pass-root", "--effective-dir"})
+        if o is None:
+            print(USAGE)
+            return 2
+        return check_effective(o["--windows"], o["--pass-root"], o["--effective-dir"])
+    print(USAGE)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

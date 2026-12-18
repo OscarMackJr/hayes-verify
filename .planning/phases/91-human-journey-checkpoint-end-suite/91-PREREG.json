@@ -1,0 +1,603 @@
+{
+  "base79": "4d73c2a404876dcf0973127a10f29fe8ac8df0c3",
+  "ceiling_seconds": 3600,
+  "expected_absent": [
+    {
+      "node": "tests/test_run_service_entry_gates.py::test_the_entry_catches_exception_once_and_never_base_exception",
+      "renamed_to": "tests/test_run_service_entry_gates.py::test_the_entry_has_five_exception_handlers_and_no_base_or_bare_handler",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    },
+    {
+      "node": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_absent_or_verbatim",
+      "renamed_to": "tests/test_v66_gate_records.py::test_the_go_no_go_record_is_present_and_verbatim",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    },
+    {
+      "node": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_absent_or_verbatim",
+      "renamed_to": "tests/test_v66_gate_records.py::test_the_owner_approval_record_is_present_and_verbatim",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    }
+  ],
+  "expected_gone79": [],
+  "expected_pass": [
+    {
+      "ids": [
+        "CR83-IN-01"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_deeply_nested_consumption_record_gives_case_b",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "AUD71-6",
+        "CR85-WR-04"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[accounting_row_no_control_id]",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "AUD71-6",
+        "CR85-WR-04"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[package_control_no_control_id]",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "AUD71-6",
+        "CR85-WR-04"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_manifest_sha256]",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "AUD71-6",
+        "CR85-WR-04"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_package_sha256]",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "AUD71-6",
+        "CR85-WR-04"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_a_missing_run_record_key_refuses_with_a_code[terminal_no_terminal_state]",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR85-WR-04"
+      ],
+      "node": "tests/test_demo5_read_model.py::test_the_missing_key_details_are_load_bearing",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "D79-03"
+      ],
+      "node": "tests/test_demo5_real_render.py::test_the_inputs_are_unchanged_by_the_render",
+      "shard": "shard-1",
+      "source": "tests/test_demo5_real_render.py"
+    },
+    {
+      "ids": [
+        "D79-03"
+      ],
+      "node": "tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256",
+      "shard": "shard-1",
+      "source": "tests/test_demo5_real_render.py"
+    },
+    {
+      "ids": [
+        "D79-03"
+      ],
+      "node": "tests/test_demo5_real_render.py::test_two_real_renders_are_byte_identical_and_every_check_is_clean",
+      "shard": "shard-1",
+      "source": "tests/test_demo5_real_render.py"
+    },
+    {
+      "ids": [
+        "CR83-IN-02"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_build_inputs_failure_exits_9",
+      "shard": "shard-5",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR83-IN-02"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_listing_failure_after_render_exits_8",
+      "shard": "shard-5",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR83-IN-02"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_listing_failure_before_render_exits_8",
+      "shard": "shard-5",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR83-IN-02"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_manifest_parse_failure_exits_10",
+      "shard": "shard-5",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR83-IN-02"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_a_resolve_failure_exits_7_without_a_traceback",
+      "shard": "shard-5",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR85-WR-03"
+      ],
+      "node": "tests/test_demo5_real_render_driver.py::test_an_unlistable_output_dir_exits_7_without_a_traceback",
+      "shard": "shard-5",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_closed_new_phases_have_a_compliant_validation",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_new_summaries_carry_a_requirements_completed_list",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_new_verified_and_reviewed_instants_are_real",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84G-IN-01"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_placeholder_suffixes_are_subsumed_by_is_midnight",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84-IN-01",
+        "CR84-IN-02",
+        "CR84-WR-01",
+        "CR84G2-WR-01",
+        "CR84G2-WR-02",
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[a]",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84-IN-01",
+        "CR84-IN-02",
+        "CR84-WR-01",
+        "CR84G2-WR-01",
+        "CR84G2-WR-02",
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[b]",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84-IN-01",
+        "CR84-IN-02",
+        "CR84-WR-01",
+        "CR84G2-WR-01",
+        "CR84G2-WR-02",
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_r_inst_is_load_bearing[c]",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84-WR-02",
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_r_sum_is_load_bearing",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_r_val_is_load_bearing",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84-IN-04"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_the_coarse_scope_count_sees_lowercase_and_nested_paths",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84G2-IN-01"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_the_floor_comparison_calls_coarse_verification_once",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_the_floor_is_load_bearing",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84G2-WR-03"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_the_floor_val_count_follows_the_frontmatter",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR84G2-IN-02"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_the_module_docstring_dates_the_utc_judgement_to_84_06",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "D80-09"
+      ],
+      "node": "tests/test_planning_record_frontmatter.py::test_the_recurrence_floor_is_pinned",
+      "shard": "shard-3",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR85-WR-01"
+      ],
+      "node": "tests/test_suite_precheck_scripts.py::test_a_failing_git_status_fails_porcelain",
+      "shard": "shard-2",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR85-WR-02"
+      ],
+      "node": "tests/test_suite_precheck_scripts.py::test_a_failing_rev_parse_fails_head",
+      "shard": "shard-2",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR85-WR-02"
+      ],
+      "node": "tests/test_suite_precheck_scripts.py::test_a_frozen_sha_that_is_not_40_hex_is_a_usage_error",
+      "shard": "shard-2",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR85-IN-01"
+      ],
+      "node": "tests/test_suite_precheck_scripts.py::test_a_missing_git_fails_its_check_without_a_traceback",
+      "shard": "shard-2",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "CR85-IN-02"
+      ],
+      "node": "tests/test_suite_precheck_scripts.py::test_a_non_ascii_digit_n0_is_a_usage_error",
+      "shard": "shard-2",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "SHARD3-CEILING"
+      ],
+      "node": "tests/test_suite_shard_partition.py::test_every_measured_shard_is_under_the_sixty_minute_ceiling",
+      "shard": "shard-6",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    },
+    {
+      "ids": [
+        "AUD71-5"
+      ],
+      "node": "tests/test_v67_consumption_record.py::test_the_aud71_5_test_leaves_no_dangling_link",
+      "shard": "shard-1",
+      "source": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json"
+    }
+  ],
+  "expected_red": [
+    {
+      "id": "R66-C01",
+      "node": "tests/test_demo0_source_classifier.py::test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible",
+      "reason": {
+        "eline_sha256": "bbd27f2bf2eeb7fd67b88d64bb9dcc5fb4a94e12b8fb929563f4210a3520a70a",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-4",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C02",
+      "node": "tests/test_demo0_summary.py::test_a_stale_provenance_value_is_detected",
+      "reason": {
+        "eline_sha256": "d301f692e2fa911ffc9e246c9b57826332c572decc1898672167264e5d289ba9",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C03",
+      "node": "tests/test_demo0_summary.py::test_every_provenance_entry_resolves_to_the_emitted_value",
+      "reason": {
+        "eline_sha256": "d301f692e2fa911ffc9e246c9b57826332c572decc1898672167264e5d289ba9",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-6",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C04",
+      "node": "tests/test_demo1a_certification_gate_record.py::test_the_replay_output_reproduces_all_three_goldens_and_matches_its_digest",
+      "reason": {
+        "eline_sha256": "919854ccdbda2aa27e26a88d40ba70aa85115953c2f8bd6dfc9184c73b35fbda",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-2",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C05",
+      "node": "tests/test_demo1a_certification_replay.py::test_each_golden_replays_through_the_entry_point_and_reproduces",
+      "reason": {
+        "eline_sha256": "d77958b89fff2c34eb3a07b4db34947198cf4796ddbbd5973b52c50c7d5a3133",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-2",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C06",
+      "node": "tests/test_demo1a_certification_replay.py::test_main_exits_non_zero_under_a_shadowed_hayes_verify",
+      "reason": {
+        "eline_sha256": "d77958b89fff2c34eb3a07b4db34947198cf4796ddbbd5973b52c50c7d5a3133",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-2",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C09",
+      "node": "tests/test_demo1a_readonly_proof.py::test_no_reflog_identity_enters_the_record",
+      "reason": {
+        "eline_sha256": "46d7811646fea2101867e914f2a432798560bfb64aa2a1a921c223e811e4cf10",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C10",
+      "node": "tests/test_demo1a_readonly_proof.py::test_the_layers_hold_together_and_cover_what_they_claim",
+      "reason": {
+        "eline_sha256": "73b5e9020dc6335f5a8d156167cb739a86e1945f1d31c1095d944e7d0bb35b2e",
+        "exc_class": "assert False is True"
+      },
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C11",
+      "node": "tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+      "reason": {
+        "eline_sha256": "003b9205e853b45150ccbebf6f4c6990aec53250da6e3c55fcda39829cd91fe5",
+        "exc_class": "assert None is not None"
+      },
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R66-C12",
+      "node": "tests/test_demo1a_reconciliation.py::test_the_committed_record_equals_a_fresh_build",
+      "reason": {
+        "eline_sha256": "aa062e704c8854413be55efbed4dd69852b32ebef8e59ce9454d8b1158e30639",
+        "exc_class": "assert b'{\\n  \"schem...  }\\n  ]\\n}\\n' == b'{\\n  \"schem...  }\\n  ]\\n}\\n'"
+      },
+      "shard": "shard-3",
+      "source": ".planning/v6.6-RULED-REDS.json"
+    },
+    {
+      "id": "R71-E1",
+      "node": "tests/test_v62_closing_packet.py::test_the_committed_packet_is_the_render_of_the_committed_inputs",
+      "reason": {
+        "eline_sha256": "02853b4b8b15061b55560237d966d1d1a54f638ee2034d9a4f5659b6eea4a3b8",
+        "exc_class": "AssertionError"
+      },
+      "shard": "shard-2",
+      "source": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt"
+    }
+  ],
+  "expected_red_timeout_only": [
+    {
+      "id": "DEMO0-TIMEOUT",
+      "node": "tests/test_demo0_terminal_determinism.py::test_a_non_volatile_or_sibling_difference_between_builds_is_detected",
+      "ruling": "R80-13",
+      "shard": "shard-1",
+      "signature": "subprocess.TimeoutExpired",
+      "source": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md"
+    },
+    {
+      "id": "DEMO0-TIMEOUT",
+      "node": "tests/test_demo0_terminal_determinism.py::test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist",
+      "ruling": "R80-13",
+      "shard": "shard-1",
+      "signature": "subprocess.TimeoutExpired",
+      "source": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md"
+    }
+  ],
+  "fixed_ledger_path": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json",
+  "known_skips": [
+    "tests/test_demo1a_run_entrypoint.py::test_the_byte_unchanged_pin_fires_on_a_revision_where_those_files_differed"
+  ],
+  "lastfix": "7a31b7d113478c27040059f288e5f223edfb4f78",
+  "manifest_at_freeze": {
+    "collected": [
+      1194,
+      1272,
+      2290,
+      2401,
+      1247,
+      2004
+    ],
+    "measured": true,
+    "seconds": [
+      2062.52,
+      2681.43,
+      2129.42,
+      1803.02,
+      1803.57,
+      1747.43
+    ]
+  },
+  "phase": "91",
+  "plan_base": "7a31b7d113478c27040059f288e5f223edfb4f78",
+  "predictions": {
+    "gone79": 0,
+    "measure_record": "R91-P01 \"Same route as R86-P2-Q2A\" (.planning/phases/91-human-journey-checkpoint-end-suite/91-PREREG-RULINGS.md): after the last pass only. With a D86-05 pass 2, measure-record is not called; the manifest is written from the pass-2 seconds by suite_shard_tools measured_manifest, the FROZEN1 estimates file is restored, the two are committed together and alone after the last pass (C91-M) and confirmed. With no pass 2, the manifest and the estimates file are not touched. D91-12: pass 1 records shard 6's real seconds in the run record.",
+    "new79": 291,
+    "param_ids": 8,
+    "shard_ceiling": "every shard under 3600 s",
+    "union_check": "union-check prints one 'failed set differs: ...' line and PROBLEMS 1 (its V61/V62 expected lists do not equal the end suite's 11 reds)",
+    "whole_collected": 10408
+  },
+  "record_kind": "V80_P91_PREREGISTRATION",
+  "reference_79": {
+    "base79": "4d73c2a404876dcf0973127a10f29fe8ac8df0c3",
+    "seconds": [
+      545.67,
+      1037.48,
+      3584.91,
+      1472.22,
+      923.44,
+      2663.63
+    ]
+  },
+  "rerun_rule": {
+    "classified_input": "$SP/effective/shard-<n>.txt byte copies, checked by --check-effective",
+    "effective_output": "per shard, the COUNTED output of the highest pass that ran it",
+    "non_test_changes": "src/ and scripts/ paths changed between FROZEN1 and FROZEN_k are listed in the registration as touched_code_files",
+    "registration": ".planning/phases/91-human-journey-checkpoint-end-suite/91-RERUN-PASS<k>.json committed alone is FROZEN_k",
+    "scope_question": "when touched_code_files is non-empty, which shards re-run beyond the touched-test shards is a blocking developer question asked before the registration, cited in it as scope_ruling; no agent decides it",
+    "touched_shards": "the FROZEN1-manifest shards holding a tests/ file changed between FROZEN1 and FROZEN_k"
+  },
+  "run_order": [
+    "shard-1",
+    "shard-2",
+    "shard-3",
+    "shard-4",
+    "shard-5",
+    "shard-6"
+  ],
+  "run_rulings_path": ".planning/phases/91-human-journey-checkpoint-end-suite/91-RUN-RULINGS.md",
+  "schema_version": 1,
+  "sources": [
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-CLASSIFY.py.txt",
+      "sha256": "834ba5147231f48524dff6d7964633f2b9da3632f77bba6d098e247e0b95ac24"
+    },
+    {
+      "path": ".planning/phases/72-amended-package-second-run-refusal-full-suite/72-WREG-EXPECTED.txt",
+      "sha256": "2c4b472efa5a3333a9ecd1078a1e3c378e9c8915874001484b299dd63d0c8444"
+    },
+    {
+      "path": ".planning/phases/76-results-contract-schema-read-model-labels/76-03-SUMMARY.md",
+      "sha256": "6a982c5bc25c2d6a60dcd9cb7f174dd4af0dca999395e4d63b8bd9764eb44469"
+    },
+    {
+      "path": ".planning/phases/79-baseline-suite-shard-measurement/79-PREREG.json",
+      "sha256": "43fb8e3acfa3a04ac151657526d6cc5b49e15bf9683130a9d48236fd3131f57b"
+    },
+    {
+      "path": ".planning/phases/79-baseline-suite-shard-measurement/79-WREG-BASELINE.txt",
+      "sha256": "4ed1571aaf06d5073699ad4877c29170aedf82ce3bd9d54b9be984e5b5f50826"
+    },
+    {
+      "path": ".planning/phases/86-end-suite-disposition-closure/86-FIXED-LEDGER.json",
+      "sha256": "7deb844bad2de9ea073d6e825e381f7ed9885e412316fd07564aef89353d0665"
+    },
+    {
+      "path": ".planning/phases/86-end-suite-disposition-closure/86-WREG-END.txt",
+      "sha256": "2de8b7ee5b6f04ed444ec3616876c7effc4cd5fa22c179d7bffb14439252af3f"
+    },
+    {
+      "path": ".planning/v6.6-RULED-REDS.json",
+      "sha256": "b4012ba0e3de83a16fed17aeffd8063ba529443dff63fbbd2b52eae4f945ffc1"
+    },
+    {
+      "path": "scripts/suite_shard_tools.py",
+      "sha256": "61dd8b0276fc93de3074422e052b71f835cbe4329789441fd53a36ae7968a0fc"
+    },
+    {
+      "path": "tests/suite_shards.json",
+      "sha256": "a75ca101e2d290ecee39ee71461c581ff62edd12ead1a7b578da52e4c411435d"
+    }
+  ],
+  "store_legs": [
+    "tests/test_demo5_real_render.py::test_the_inputs_are_unchanged_by_the_render",
+    "tests/test_demo5_real_render.py::test_the_real_render_matches_the_pinned_sha256",
+    "tests/test_demo5_real_render.py::test_two_real_renders_are_byte_identical_and_every_check_is_clean"
+  ],
+  "store_paths": [
+    "C:/temp/v67-run/store",
+    "C:/temp/v67-run/retained-parent/retained-riskmvp-42aa362c",
+    "C:/temp/v70-render"
+  ],
+  "watch": [
+    {
+      "history": "72-10 first shard-3 run TimeoutExpired, PASSED on re-run (72-COMPARE.md)",
+      "node": "tests/test_ems_v2_pin_copy.py::test_the_copy_and_pin_record_were_added_after_the_verify_record_and_its_test",
+      "shard": "shard-4"
+    }
+  ]
+}

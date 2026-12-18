@@ -43,6 +43,16 @@ a run and control pair) rebuilt by route_path only from full-matched ids; run or
 404, a stage error 500, every other inspection code 409; _refuse_view for the inspection routes
 while the review routes keep _refuse; the plants of the inspection tests; and a results-step
 refusal shown inline on a 200 Run Status page.
+
+Phase 90 plan 09: the Authorization and Start result pages show the review's run read from the
+store ledger entry through console.review_run_id, never by a path and never held in memory
+(D90-06); a Start whose envelope carries a well-formed run id redirects to Run Status, any other
+keeps the result page (D90-07); GET /runs/<run_id>/export offers report.md and results.json, served
+unaltered from the core as attachments with nothing written (D90-11, D90-13), a claim mismatch
+refusing only the report (D90-12). Agent picks (Q8), not rulings, Disclosures 1-7 of
+90-09-PLAN.md: the run line on those two pages only; the run_link and run_note keywords;
+_redirect_run_id as the shape check; the runs-index link beside the run-listing sentence; the two
+fixed download headers; the export route shapes; and the tests' write spy.
 """
 
 from __future__ import annotations
@@ -109,7 +119,11 @@ _LENGTH_PATTERN: Final[str] = "[0-9]{1,16}"
 _REVIEW_ROUTE_PATTERN: Final[str] = (
     "/reviews/(" + records.REVIEW_ID_PATTERN + ")(/plan|/authorize|/approve|/start|/result)?"
 )
-_RUN_ROUTE_PATTERN: Final[str] = "/runs/(" + citations.RUN_ID_PATTERN + ")(/results)?"
+_RUN_ROUTE_PATTERN: Final[str] = (
+    "/runs/("
+    + citations.RUN_ID_PATTERN
+    + ")(/results|/export|/export/report\\.md|/export/results\\.json)?"
+)
 _CONTROL_ROUTE_PATTERN: Final[str] = (
     "/runs/("
     + citations.RUN_ID_PATTERN
@@ -125,7 +139,30 @@ _REVIEW_KEYS: Final[dict[str | None, str]] = {
     "/start": "start",
     "/result": "result",
 }
-_INSPECTION_KEYS: Final[tuple[str, ...]] = ("runs", "run_status", "run_results", "control_detail")
+_INSPECTION_KEYS: Final[tuple[str, ...]] = (
+    "runs",
+    "run_status",
+    "run_results",
+    "control_detail",
+    "run_export",
+    "report_download",
+    "results_download",
+)
+# Phase 90 plan 09 (Disclosure 6): the run route's suffix of each run-subject key.
+_RUN_SUFFIXES: Final[dict[str | None, str]] = {
+    None: "run_status",
+    "/results": "run_results",
+    "/export": "run_export",
+    "/export/report.md": "report_download",
+    "/export/results.json": "results_download",
+}
+_RUN_KEY_SUFFIXES: Final[dict[str, str]] = {
+    key: suffix or "" for suffix, key in _RUN_SUFFIXES.items()
+}
+_MARKDOWN: Final[str] = "text/markdown; charset=utf-8"
+_JSON: Final[str] = "application/json"
+_REPORT_FILENAME: Final[str] = "report.md"
+_RESULTS_FILENAME: Final[str] = "results.json"
 _REVIEW_SUFFIXES: Final[dict[str, str]] = {
     "target": "",
     "plan": "/plan",
@@ -298,7 +335,7 @@ def match_route(path: str) -> tuple[str, object] | None:
         return ("control_detail", (control.group(1), control.group(2)))
     run = re.fullmatch(_RUN_ROUTE_PATTERN, path)
     if run is not None:
-        return ("run_status" if run.group(2) is None else "run_results", run.group(1))
+        return (_RUN_SUFFIXES[run.group(2)], run.group(1))
     found = re.fullmatch(_REVIEW_ROUTE_PATTERN, path)
     if found is None:
         return None
@@ -319,8 +356,8 @@ def _inspection_path(key: str, subject: object) -> str:
     """The path of an inspection route, rebuilt only from full-matched ids, else "/"."""
     if key == "runs":
         return pages.RUNS_PATH
-    if key in ("run_status", "run_results") and _is_run_id(subject):
-        return "/runs/" + subject + ("/results" if key == "run_results" else "")
+    if key in _RUN_KEY_SUFFIXES and _is_run_id(subject):
+        return "/runs/" + subject + _RUN_KEY_SUFFIXES[key]
     if (
         key == "control_detail"
         and type(subject) is tuple
@@ -643,7 +680,11 @@ def _get_authorize(handler: ConsoleHandler, review_id: object, form: dict) -> No
     if found is None:
         return
     review, approval = found
-    _html(handler, 200, pages.render_authorize(review, approval))
+    line = _run_line(handler.console_state, review_id)
+    page = pages.render_authorize(
+        review, approval, run_link=line.get("run_link"), run_note=line.get("run_note")
+    )
+    _html(handler, 200, page)
 
 
 def _post_approve(handler: ConsoleHandler, review_id: object, form: dict) -> None:
@@ -684,6 +725,27 @@ def _run_id_of(envelope: object) -> str | None:
     return run_id if type(run_id) is str else None
 
 
+def _redirect_run_id(envelope: object) -> str | None:
+    """The envelope's run id only when it full-matches the run id shape (D90-07, Disclosure 3)."""
+    run_id = _run_id_of(envelope)
+    return run_id if _is_run_id(run_id) else None
+
+
+def _run_line(state: ConsoleState, review_id: object) -> dict:
+    """The review's run from its store ledger entry, through the core (D90-06, R90-P2).
+
+    A well-formed run id is a link; no entry is the not-started text; a refusal is its code.
+    """
+    found = console.review_run_id(state.workspace, review_id, real_root=state.real_root)
+    if found.code != records.CONSOLE_OK:
+        return {"run_note": found.code}
+    if found.value is None:
+        return {"run_note": pages.RUN_NOT_STARTED_TEXT}
+    if _is_run_id(found.value):
+        return {"run_link": found.value}
+    return {"run_note": records.CONSOLE_RUN_UNKNOWN}
+
+
 def _post_start(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     state = handler.console_state
     if form != {}:
@@ -699,6 +761,11 @@ def _post_start(handler: ConsoleHandler, review_id: object, form: dict) -> None:
         state.results[review_id] = outcome
         while len(state.results) > RESULTS_LIMIT:
             del state.results[next(iter(state.results))]
+    # D90-07: a well-formed run id lands on Run Status; any other keeps the result page.
+    run_id = _redirect_run_id(result.value["envelope"])
+    if run_id is not None:
+        handler._redirect(route_path("run_status", run_id))
+        return
     handler._redirect(route_path("result", review_id))
 
 
@@ -709,7 +776,11 @@ def _get_result(handler: ConsoleHandler, review_id: object, form: dict) -> None:
         return
     with state.results_lock:
         outcome = state.results.get(review_id)
-    _html(handler, 200, pages.render_result(review_id, outcome))
+    line = _run_line(state, review_id)
+    page = pages.render_result(
+        review_id, outcome, run_link=line.get("run_link"), run_note=line.get("run_note")
+    )
+    _html(handler, 200, page)
 
 
 # Phase 90 plan 08: the inspection routes (D90-05, D90-08, D90-10). Each reads only through the
@@ -760,6 +831,45 @@ def _get_control_detail(handler: ConsoleHandler, subject: object, form: dict) ->
     _html(handler, 200, views.render_control_detail(run_id, detail.value))
 
 
+# Phase 90 plan 09: the Export page and its two downloads (D90-11, D90-12, D90-13). The bytes
+# are the core's, served unaltered; nothing is written and no filename comes from the request.
+def _download(handler: ConsoleHandler, body: bytes, content_type: str, filename: str) -> None:
+    """A 200 attachment of one of the two fixed filenames (Disclosure 5)."""
+    disposition = 'attachment; filename="' + filename + '"'
+    handler._respond(200, body, content_type, extra=(("Content-Disposition", disposition),))
+
+
+def _get_run_export(handler: ConsoleHandler, subject: object, form: dict) -> None:
+    state = handler.console_state
+    status = console.run_status(state.workspace, subject, real_root=state.real_root)
+    if status.code != records.CONSOLE_OK:
+        _refuse_view(handler, status.code, subject)
+        return
+    if status.value["sealed"] is not True:
+        _refuse_view(handler, records.CONSOLE_RUN_NOT_SEALED, subject)
+        return
+    _html(handler, 200, views.render_export(subject))
+
+
+def _get_report_download(handler: ConsoleHandler, subject: object, form: dict) -> None:
+    state = handler.console_state
+    found = console.report_download(state.workspace, subject, real_root=state.real_root)
+    if found.code != records.CONSOLE_OK:
+        count = found.value if found.code == records.CONSOLE_REPORT_MISMATCH else None
+        _refuse_view(handler, found.code, subject, count=count)
+        return
+    _download(handler, found.value.encode("utf-8"), _MARKDOWN, _REPORT_FILENAME)
+
+
+def _get_results_download(handler: ConsoleHandler, subject: object, form: dict) -> None:
+    state = handler.console_state
+    found = console.results_download(state.workspace, subject, real_root=state.real_root)
+    if found.code != records.CONSOLE_OK:
+        _refuse_view(handler, found.code, subject)
+        return
+    _download(handler, found.value, _JSON, _RESULTS_FILENAME)
+
+
 ROUTES: Final[dict[tuple[str, str], object]] = {
     ("GET", "new_review"): _get_new_review,
     ("GET", "stylesheet"): _get_stylesheet,
@@ -774,6 +884,9 @@ ROUTES: Final[dict[tuple[str, str], object]] = {
     ("GET", "run_status"): _get_run_status,
     ("GET", "run_results"): _get_run_results,
     ("GET", "control_detail"): _get_control_detail,
+    ("GET", "run_export"): _get_run_export,
+    ("GET", "report_download"): _get_report_download,
+    ("GET", "results_download"): _get_results_download,
 }
 
 

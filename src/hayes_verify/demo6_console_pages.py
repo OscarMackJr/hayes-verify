@@ -413,8 +413,14 @@ def render_authorize(
     *,
     approver_value: str = "",
     approver_error: str | None = None,
+    run_link: str | None = None,
+    run_note: str | None = None,
 ) -> str:
-    """The Authorization screen."""
+    """The Authorization screen.
+
+    Phase 90 plan 09 (D90-06): `run_link` is the run id of the review's ledger entry, already
+    full-matched by the server; `run_note` is the not-started text or a refusal code.
+    """
     review_id = review["review_id"]
     if approval is None:
         approve = (
@@ -445,8 +451,19 @@ def render_authorize(
         + '">\n<button type="submit">'
         + escape("Start fixture run")
         + "</button>\n</form>\n"
+        + _run_line(run_link, run_note)
     )
     return _page("Authorization", body)
+
+
+def _run_line(run_link: str | None, run_note: str | None) -> str:
+    """The review's run from the ledger (D90-06): a Run Status link, a note, or nothing."""
+    shown = ""
+    if run_link is not None:
+        shown += _link(RUNS_PATH + "/" + run_link, "Run Status")
+    if run_note is not None:
+        shown += _definitions((("Run", run_note),))
+    return shown
 
 
 def _explanation(code: object) -> str | None:
@@ -455,14 +472,26 @@ def _explanation(code: object) -> str | None:
     return EXPLANATIONS.get(code)
 
 
-def render_result(review_id: str, outcome: tuple[str, object, object] | None) -> str:
-    """The minimal start result page."""
+def render_result(
+    review_id: str,
+    outcome: tuple[str, object, object] | None,
+    *,
+    run_link: str | None = None,
+    run_note: str | None = None,
+) -> str:
+    """The minimal start result page.
+
+    Phase 90 plan 09 (D90-06, D90-07): the run line as on the Authorization screen, and a link
+    to the runs index wherever the run-listing sentence is shown.
+    """
     if outcome is None:
         body = (
             _heading("Start result")
             + _definitions((("Review id", review_id),))
             + _sentence(NO_RESULT_TEXT)
             + _sentence(RUN_LISTING_POINTER)
+            + _link(RUNS_PATH, "Runs")
+            + _run_line(run_link, run_note)
         )
         return _page("Start result", body)
     code, exit_code, run_id = outcome
@@ -480,7 +509,8 @@ def render_result(review_id: str, outcome: tuple[str, object, object] | None) ->
     if code != records.CONSOLE_RUN_ANSWERED and explanation is not None:
         body += _sentence(explanation)
     if code == records.CONSOLE_ENVELOPE_MALFORMED:
-        body += _sentence(RUN_LISTING_POINTER)
+        body += _sentence(RUN_LISTING_POINTER) + _link(RUNS_PATH, "Runs")
+    body += _run_line(run_link, run_note)
     return _page("Start result", body)
 
 

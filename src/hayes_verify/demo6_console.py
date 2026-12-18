@@ -101,8 +101,8 @@ _LAYOUT_DETAIL: Final[str] = "the workspace layout is not the one derived from i
 _MARKER_DETAIL: Final[str] = "the workspace marker is missing or altered"
 _APPROVAL_NOT_A_FILE_DETAIL: Final[str] = "the approval is not a plain file"
 _NOT_THIS_APPROVAL_DETAIL: Final[str] = "the approval is not this review's approval"
-_OUTPUT_LINK_DETAIL: Final[str] = "a review output file is a link"  # 90-04 skeleton
-_NOT_THIS_REVIEW_DETAIL: Final[str] = "the review record is not this review"  # 90-04 skeleton
+_OUTPUT_LINK_DETAIL: Final[str] = "a review output file is a link"
+_NOT_THIS_REVIEW_DETAIL: Final[str] = "the review record is not this review"
 
 
 class Workspace(NamedTuple):
@@ -464,6 +464,18 @@ def _review_directory(workspace: Workspace, review_id: object) -> Path | None:
     return directory
 
 
+def _review_problem_for(review: object, review_id: object) -> str | None:
+    """The review record's problem, or a fixed detail when it is stored under another id.
+
+    CR89-IN-10 (D90-04). Agent pick (Q8), not a ruling: used by `read_review`,
+    `approve_review` and the start alike.
+    """
+    problem = records.review_problem(review)
+    if problem is None and review["review_id"] != review_id:
+        return _NOT_THIS_REVIEW_DETAIL
+    return problem
+
+
 def create_review(
     workspace: Workspace,
     *,
@@ -499,7 +511,12 @@ def create_review(
             return _refused(records.CONSOLE_REVIEW_INVALID, problem)
         directory = workspace.reviews / review_id
         directory.mkdir()
-        (directory / REVIEW_FILE_NAME).write_bytes(records.record_bytes(review))
+        try:
+            _write_once(directory / REVIEW_FILE_NAME, records.record_bytes(review))
+        except Exception:  # CR89-IN-09: no partial review directory survives
+            with contextlib.suppress(OSError):
+                directory.rmdir()
+            raise
         return records.ConsoleResult(records.CONSOLE_OK, "", review)
     except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("review", error))
@@ -522,7 +539,7 @@ def approve_review(
         if directory is None:
             return _refused(records.CONSOLE_REVIEW_UNKNOWN)
         review = json.loads((directory / REVIEW_FILE_NAME).read_bytes())
-        problem = records.review_problem(review)
+        problem = _review_problem_for(review, review_id)
         if problem is not None:
             return _refused(records.CONSOLE_REVIEW_INVALID, problem)
         approver_code = records.approver_problem(approver)
@@ -540,7 +557,10 @@ def approve_review(
         problem = records.approval_problem(approval)
         if problem is not None:
             return _refused(records.CONSOLE_APPROVAL_INVALID, problem)
-        _write_once(path, records.record_bytes(approval))
+        try:
+            _write_once(path, records.record_bytes(approval))
+        except FileExistsError:  # CR89-IN-07: another writer's approval won the race
+            return _refused(records.CONSOLE_APPROVAL_EXISTS)
         return records.ConsoleResult(records.CONSOLE_OK, "", approval)
     except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("approval", error))
@@ -583,11 +603,14 @@ def _start_checked(
     if directory is None:
         return _refused(records.CONSOLE_REVIEW_UNKNOWN)
     review = json.loads((directory / REVIEW_FILE_NAME).read_bytes())
-    problem = records.review_problem(review)
+    problem = _review_problem_for(review, review_id)
     if problem is not None:
         return _refused(records.CONSOLE_REVIEW_INVALID, problem)
     approval_path = directory / APPROVAL_FILE_NAME
-    if not approval_path.is_file():
+    if approval_path.is_symlink() or approval_path.exists():
+        if _is_link(approval_path) or not approval_path.is_file():
+            return _refused(records.CONSOLE_APPROVAL_INVALID, _APPROVAL_NOT_A_FILE_DETAIL)
+    else:
         return _refused(records.CONSOLE_APPROVAL_MISSING)
     approval = json.loads(approval_path.read_bytes())
     problem = records.approval_problem(approval)
@@ -609,6 +632,8 @@ def _start_checked(
         return _refused(records.CONSOLE_COMMIT_UNREADABLE)
     request_path = directory / REQUEST_FILE_NAME
     authorization_path = directory / AUTHORIZATION_FILE_NAME
+    if _is_link(request_path) or _is_link(authorization_path):  # CR89-IN-08
+        return _refused(records.CONSOLE_REVIEW_INVALID, _OUTPUT_LINK_DETAIL)
     request_path.write_bytes(records.record_bytes(records.build_request(review)))
     authorization_path.write_bytes(
         records.record_bytes(records.build_authorization(review, approval))
@@ -714,7 +739,7 @@ def read_review(
         if directory is None:
             return _refused(records.CONSOLE_REVIEW_UNKNOWN)
         review = json.loads((directory / REVIEW_FILE_NAME).read_bytes())
-        problem = records.review_problem(review)
+        problem = _review_problem_for(review, review_id)
         if problem is not None:
             return _refused(records.CONSOLE_REVIEW_INVALID, problem)
         approval = None

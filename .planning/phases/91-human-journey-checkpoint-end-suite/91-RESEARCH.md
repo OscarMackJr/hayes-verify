@@ -843,14 +843,14 @@ point). The fix plan touches none of these controls.
 | A3 | Major browsers send `Origin` (or `Sec-Fetch-Site: same-origin`) on same-origin form POSTs, so steps 2/6/7 pass the D90-01 rule | Journey | A browser without either header gets 403 `CONSOLE_ORIGIN_REFUSED`; the walk would expose it as a Fail-fix |
 | A4 | A CHECK91 derived from CHECK86 needs only constants plus the baseline re-basing | End-suite | More logic change means more review rounds |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **CR90G-IN-01 disposition.** It cannot be fixed without changing `inspection.py:1040`. Ask (Fix by replacing the
+1. **CR90G-IN-01 disposition.** RESOLVED: routed to the 91-01 Task 1 developer ruling R91-F01. It cannot be fixed without changing `inspection.py:1040`. Ask (Fix by replacing the
    assertion, or carry) before the fix plan's CR90G-IN-01 task.
-2. **The `measure-record` route after the last pass.** Phase 86 needed ruling R86-P2-Q2A (A1 measured manifest)
+2. **The `measure-record` route after the last pass.** RESOLVED: routed to the 91-05 Task 1 developer ruling R91-P01. Phase 86 needed ruling R86-P2-Q2A (A1 measured manifest)
    because `measure-record`'s union check refuses on reds. Expect the same for Phase 91. Pre-ask it at the freeze, or
    cite R86-P2-Q2A as precedent only if the developer agrees that it carries.
-3. **Browser identity capture.** Use the Journey question's free text or a separate fourth question. The planner
+3. **Browser identity capture.** RESOLVED: agent pick in 91-02 (separate Browser fact prompt). Use the Journey question's free text or a separate fourth question. The planner
    picks; either way, the words must be the developer's.
 
 ## Sources

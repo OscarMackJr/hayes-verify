@@ -91,6 +91,8 @@ _RUN_SERVICE_FIRST_PARTY: Final[frozenset[str]] = frozenset(
         "hayes_verify.run_service_terminal",
     }
 )
+# Developer ruling R90-P1 (Phase 90): the core's approver check imports unicodedata; the four
+# pins below gain it and ADAPTER_EXTRA_TOPS is unchanged.
 CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
     "demo6_console": {
         "tops": frozenset(
@@ -114,6 +116,7 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
                 "tempfile",
                 "threading",
                 "typing",
+                "unicodedata",
             }
         ),
         "first_party": _RUN_SERVICE_FIRST_PARTY
@@ -122,7 +125,16 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
     },
     "demo6_console_records": {
         "tops": frozenset(
-            {"__future__", "datetime", "hashlib", "hayes_verify", "json", "re", "typing"}
+            {
+                "__future__",
+                "datetime",
+                "hashlib",
+                "hayes_verify",
+                "json",
+                "re",
+                "typing",
+                "unicodedata",
+            }
         ),
         "first_party": frozenset(
             {
@@ -151,6 +163,7 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
                 "referencing",
                 "tempfile",
                 "typing",
+                "unicodedata",
             }
         ),
         "first_party": frozenset(
@@ -200,6 +213,7 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
                 "tempfile",
                 "threading",
                 "typing",
+                "unicodedata",
                 "urllib",
             }
         ),

@@ -593,7 +593,7 @@ def _post_approve(handler: ConsoleHandler, review_id: str | None, form: dict) ->
     if approved.code == records.CONSOLE_OK:
         handler._redirect(route_path("authorize", review_id))
         return
-    if approved.code != records.CONSOLE_APPROVER_MISSING:
+    if approved.code not in (records.CONSOLE_APPROVER_MISSING, records.CONSOLE_APPROVER_INVALID):
         handler._refuse(approved.code)
         return
     read = console.read_review(state.workspace, review_id, real_root=state.real_root)
@@ -601,9 +601,12 @@ def _post_approve(handler: ConsoleHandler, review_id: str | None, form: dict) ->
         handler._refuse(read.code)
         return
     review, _approval = read.value
-    page = pages.render_authorize(
-        review, None, approver_value=value, approver_error=pages.APPROVER_FIELD_ERROR
-    )
+    if approved.code == records.CONSOLE_APPROVER_INVALID:
+        # D90-03, agent pick (Q8): the refused value is not echoed back into the field.
+        shown, error = "", pages.APPROVER_CHARACTER_ERROR
+    else:
+        shown, error = value, pages.APPROVER_FIELD_ERROR
+    page = pages.render_authorize(review, None, approver_value=shown, approver_error=error)
     _html(handler, 422, page)
 
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from datetime import UTC, datetime, timedelta
 from typing import Final, NamedTuple
 
@@ -228,9 +229,12 @@ def build_approval(*, approver, approved_at, review_id, authorization_id) -> dic
     }
 
 
+_REFUSED_CATEGORIES: Final[frozenset[str]] = frozenset({"Cc", "Cf"})
+
+
 def _has_control_or_format(text: str) -> bool:
     """True when any character's Unicode category is Cc or Cf (D90-03, R90-P1)."""
-    return False  # 90-03 skeleton
+    return any(unicodedata.category(character) in _REFUSED_CATEGORIES for character in text)
 
 
 def approver_problem(approver: object) -> str | None:

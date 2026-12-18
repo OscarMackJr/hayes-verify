@@ -509,7 +509,8 @@ def approve_review(
     """Record the write-once console approval of a review (D88-10, D88-11, D88-12).
 
     The approver is stored exactly as given. Agent pick (Q8): approving does not check spent
-    ids; the start does.
+    ids; the start does. An approver with a Cc or Cf character is refused
+    CONSOLE_APPROVER_INVALID (D90-03, R90-P1).
     """
     try:
         refusal = _workspace_problem(workspace, real_root)
@@ -522,8 +523,9 @@ def approve_review(
         problem = records.review_problem(review)
         if problem is not None:
             return _refused(records.CONSOLE_REVIEW_INVALID, problem)
-        if type(approver) is not str or re.search(r"\S", approver) is None:
-            return _refused(records.CONSOLE_APPROVER_MISSING)
+        approver_code = records.approver_problem(approver)
+        if approver_code is not None:
+            return _refused(approver_code)
         path = directory / APPROVAL_FILE_NAME
         if path.is_symlink() or path.exists():
             return _refused(records.CONSOLE_APPROVAL_EXISTS)

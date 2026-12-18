@@ -53,6 +53,13 @@ refusing only the report (D90-12). Agent picks (Q8), not rulings, Disclosures 1-
 90-09-PLAN.md: the run line on those two pages only; the run_link and run_note keywords;
 _redirect_run_id as the shape check; the runs-index link beside the run-listing sentence; the two
 fixed download headers; the export route shapes; and the tests' write spy.
+
+Phase 90 plan 10 (R90-C1): the Export page refuses with the results step's code whenever that
+code is not CONSOLE_OK, so it never offers a download that would refuse (CR90-WR-01, D90-11); Run
+Status of a run whose results step answers CONSOLE_RUN_NOT_FIXTURE is the coded-refusal view, with
+no manifest and no recorded events, while every other results code stays inline (CR90-WR-02,
+D90-08, D90-10). Agent picks (Q8), not rulings, Disclosures 1-2 of 90-10-PLAN.md: both fixes sit
+in this adapter, and the core's run_status answer is unchanged.
 """
 
 from __future__ import annotations
@@ -808,7 +815,11 @@ def _get_run_status(handler: ConsoleHandler, subject: object, form: dict) -> Non
     if status.code != records.CONSOLE_OK:
         _refuse_view(handler, status.code, subject)
         return
-    # Disclosure 6: a results-step refusal is shown inline on a 200 Run Status page.
+    if status.value["results_code"] == records.CONSOLE_RUN_NOT_FIXTURE:
+        _refuse_view(handler, records.CONSOLE_RUN_NOT_FIXTURE, subject)
+        return
+    # Disclosure 6, amended by CR90-WR-02: every results code other than the label code is shown
+    # inline on a 200 Run Status page.
     _html(handler, 200, views.render_run_status(status.value))
 
 
@@ -847,6 +858,10 @@ def _get_run_export(handler: ConsoleHandler, subject: object, form: dict) -> Non
         return
     if status.value["sealed"] is not True:
         _refuse_view(handler, records.CONSOLE_RUN_NOT_SEALED, subject)
+        return
+    # CR90-WR-01 (D90-11): no download is offered while the results step refuses.
+    if status.value["results_code"] != records.CONSOLE_OK:
+        _refuse_view(handler, status.value["results_code"], subject)
         return
     _html(handler, 200, views.render_export(subject))
 

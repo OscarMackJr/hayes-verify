@@ -563,7 +563,9 @@ def approve_review(
 
     The approver is stored exactly as given. Agent pick (Q8): approving does not check spent
     ids; the start does. An approver with a Cc or Cf character is refused
-    CONSOLE_APPROVER_INVALID (D90-03, R90-P1).
+    CONSOLE_APPROVER_INVALID (D90-03, R90-P1). A recorded approval is checked before the
+    approver, so a refused approver on an approved review answers CONSOLE_APPROVAL_EXISTS
+    (CR90-WR-03, R90-C1).
     """
     try:
         refusal = _workspace_problem(workspace, real_root)
@@ -576,12 +578,12 @@ def approve_review(
         problem = _review_problem_for(review, review_id)
         if problem is not None:
             return _refused(records.CONSOLE_REVIEW_INVALID, problem)
-        approver_code = records.approver_problem(approver)
-        if approver_code is not None:
-            return _refused(approver_code)
         path = directory / APPROVAL_FILE_NAME
         if path.is_symlink() or path.exists():
             return _refused(records.CONSOLE_APPROVAL_EXISTS)
+        approver_code = records.approver_problem(approver)
+        if approver_code is not None:
+            return _refused(approver_code)
         approval = records.build_approval(
             approver=approver,
             approved_at=records.instant_text(_utc_now()),

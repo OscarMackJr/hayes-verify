@@ -2,7 +2,7 @@
 phase: 90
 slug: inspection-screens
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-12-17
 ---
@@ -50,6 +50,30 @@ The planner fills in this map from the plans. Every task has an `<automated>` co
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
+| 90-01-T1 | 90-01 | 1 | RCVIEW-01 | T-90-01..08 | POST needs a same-origin signal (D90-01); cookie mutants killed (D90-02) | unit RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_server.py` | yes | ⬜ pending |
+| 90-01-T2 | 90-01 | 1 | RCVIEW-01 | T-90-01..08 | same-origin rule load-bearing (RED lines same_origin_*) | unit + set | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_server.py tests/test_demo6_console_pages.py` | yes | ⬜ pending |
+| 90-02-T1 | 90-02 | 2 | RCVIEW-01 | T-90-09..17 | HEAD no body, 405 Allow, port 80 refused, coded bind failure, Target links | unit RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_server.py tests/test_demo6_console_pages.py` | yes | ⬜ pending |
+| 90-02-T2 | 90-02 | 2 | RCVIEW-01 | T-90-09..17 | same, green | unit + set | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_server.py tests/test_demo6_console_pages.py` | yes | ⬜ pending |
+| 90-03-T1 | 90-03 | 3 | RCVIEW-01 | T-90-18..24 | approver Cc/Cf refused (D90-03, R90-P1) | unit RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_records.py tests/test_demo6_console_core.py tests/test_demo6_console_server.py` | yes | ⬜ pending |
+| 90-03-T2 | 90-03 | 3 | RCVIEW-01 | T-90-18..24 | unicodedata in core; four pins; adapter tops unchanged | unit + boundary | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_records.py tests/test_demo6_console_core.py tests/test_demo6_console_server.py tests/test_demo6_console_boundary.py` | yes | ⬜ pending |
+| 90-04-T1 | 90-04 | 4 | RCVIEW-01 | T-90-25..31 | CR89-IN-07..10 RED (linked files, concurrent approvals, review copies) | unit RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_core.py` | yes | ⬜ pending |
+| 90-04-T2 | 90-04 | 4 | RCVIEW-01 | T-90-25..31 | same, green | unit + set | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_core.py tests/test_demo6_console_boundary.py` | yes | ⬜ pending |
+| 90-05-T1 | 90-05 | 5 | RCVIEW-01, RCVIEW-02 | T-90-32..41 | guarded run reads; each demo5 class coded; claim check; fixture label | unit RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_core.py tests/test_demo6_console_boundary.py` | yes | ⬜ pending |
+| 90-05-T2 | 90-05 | 5 | RCVIEW-01, RCVIEW-02 | T-90-32..41 | same, green; core and server pins gain demo5 modules | unit + boundary | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_core.py tests/test_demo6_console_boundary.py tests/test_demo6_console_records.py tests/test_demo6_console_pages.py` | yes | ⬜ pending |
+| 90-06-T1 | 90-06 | 6 | RCVIEW-01 | T-90-42..49 | citations resolved per entry; ledger lookup; one exempt consumption reach (R90-P2) | unit RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_core.py tests/test_demo6_console_boundary.py` | yes | ⬜ pending |
+| 90-06-T2 | 90-06 | 6 | RCVIEW-01 | T-90-42..49 | same, green (RED line reach_exemption) | unit + boundary | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_core.py tests/test_demo6_console_boundary.py` | yes | ⬜ pending |
+| 90-07-T1 | 90-07 | 7 | RCVIEW-01, RCVIEW-02 | T-90-50..57 | views escape, label, explanations, cap; module pin 71 -> 72 | unit RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_views.py tests/test_demo6_console_boundary.py tests/test_demo1a_profile_boundaries.py` | created in task | ⬜ pending |
+| 90-07-T2 | 90-07 | 7 | RCVIEW-01, RCVIEW-02 | T-90-50..57 | same, green (RED line views_escape) | unit + boundary | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_views.py tests/test_demo6_console_boundary.py tests/test_demo6_console_pages.py` | yes | ⬜ pending |
+| 90-08-T1 | 90-08 | 8 | RCVIEW-01 | T-90-58..67 | four screens; ids checked before any read; SC2 plants per class | handler RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_inspection.py tests/test_demo6_console_server.py` | created in task | ⬜ pending |
+| 90-08-T2 | 90-08 | 8 | RCVIEW-01 | T-90-58..67 | same, green (RED lines route_shape, control_route_shape) | handler + boundary | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_inspection.py tests/test_demo6_console_server.py tests/test_demo6_console_boundary.py` | yes | ⬜ pending |
+| 90-09-T1 | 90-09 | 9 | RCVIEW-01, RCVIEW-02 | T-90-68..77 | ledger link, Start redirect, unaltered downloads, no write, REPORT class | handler RED | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_inspection.py tests/test_demo6_console_server.py` | yes | ⬜ pending |
+| 90-09-T2 | 90-09 | 9 | RCVIEW-01, RCVIEW-02 | T-90-68..77 | same, green (RED line redirect_shape) | handler + set | `./.venv/Scripts/python.exe -m pytest -q -rfEs --tb=short -p tests.aa4_suite_netblock tests/test_demo6_console_inspection.py tests/test_demo6_console_server.py tests/test_demo6_console_pages.py` | yes | ⬜ pending |
+
+Each plan's own `<verify><automated>` block is the authoritative check; the command above is its test core. Every plan's
+Task 2 also runs the plan's verify set, which includes the line-length gate, the demo0 discovery tests, the shard
+partition test and `tests/test_demo1b_consumption_record.py::test_no_test_writes_the_real_consumption_record`. Plans run in
+nine sequential waves (every plan edits `tests/suite_shards.json`). Shard-6 moves 1904 -> 1968 and the unsharded
+count 10308 -> 10372 across the phase; each plan pre-registers its own step.
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -72,11 +96,11 @@ helpers. New test files are created RED-first inside their own plans.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have an `<automated>` verify or a Wave 0 dependency
-- [ ] Sampling continuity: no 3 consecutive tasks without an automated verify
-- [ ] Wave 0 covers every MISSING reference
-- [ ] No watch-mode flags
+- [x] All tasks have an `<automated>` verify or a Wave 0 dependency
+- [x] Sampling continuity: no 3 consecutive tasks without an automated verify
+- [x] Wave 0 covers every MISSING reference
+- [x] No watch-mode flags
 - [ ] Feedback latency < 60s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] `nyquist_compliant: true` set in frontmatter
 
 **Approval:** pending

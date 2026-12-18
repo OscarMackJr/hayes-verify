@@ -426,6 +426,7 @@ def test_an_oversized_or_malformed_body_is_refused() -> None:
         cookie = f"Cookie: {COOKIE_PAIR_NAME}={TOKEN}"
         no_length = (
             "POST / HTTP/1.1\r\nHost: " + HOST + "\r\n" + cookie + "\r\n"
+            "Origin: http://" + HOST + "\r\n"
             "Content-Type: " + server.FORM_CONTENT_TYPE + "\r\n\r\n"
         ).encode("latin-1")
         cases = (

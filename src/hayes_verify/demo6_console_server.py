@@ -18,7 +18,9 @@ Agent picks (Q8), not rulings:
    share a cookie; token secrets.token_urlsafe(32); no Secure flag on loopback HTTP.
 3. Host match is exact and case-sensitive; a duplicate Host header is refused.
 4. The query token is honoured on GET only, as the single token parameter; a POST query is refused.
-5. A POST Origin, when present, must be this console's origin; Referrer-Policy no-referrer is sent.
+5. Every POST needs Origin equal to http://<its Host>, or, with no Origin, exactly one
+   Sec-Fetch-Site: same-origin (D90-01, closing CR89-IN-12 for browser requests); when Origin is
+   present it decides alone (agent pick). Referrer-Policy no-referrer is sent.
 6. Body limits before routing: no Transfer-Encoding, one numeric Content-Length up to 8192, a
    non-empty body must be application/x-www-form-urlencoded.
 7. Statuses: host 400, token 403, origin 403, route 404, method 405 or 501, form 400, body 413,
@@ -154,17 +156,23 @@ def post_origin_allowed(
     When an Origin header is present it decides alone (agent pick); otherwise exactly one
     Sec-Fetch-Site header equal to same-origin is required.
     """
-    return True  # 90-01 skeleton
+    if origins is not None:
+        return _origin_matches(origins, hosts)
+    return _fetch_site_same_origin(fetch_sites)
 
 
 def _origin_matches(origins: list[str], hosts: list[str] | None) -> bool:
     """Exactly one Origin, equal to http:// and the one Host value (D90-01, CR89G-WR-01)."""
-    return True  # 90-01 skeleton
+    if type(hosts) is not list or len(hosts) != 1 or type(hosts[0]) is not str:
+        return False
+    if type(origins) is not list or len(origins) != 1 or type(origins[0]) is not str:
+        return False
+    return origins[0] == "http://" + hosts[0]
 
 
 def _fetch_site_same_origin(values: list[str] | None) -> bool:
     """Exactly one Sec-Fetch-Site header, equal to same-origin (D90-01, CR89G-WR-01)."""
-    return True  # 90-01 skeleton
+    return values == ["same-origin"]
 
 
 def cookie_name(port: int) -> str:
@@ -178,6 +186,10 @@ def cookie_token(values: list[str] | None, name: str) -> str | None:
     Hand-written (CR89-WR-02): pieces split on ';', spaces and tabs stripped, a pair counts only
     when its name equals `name` exactly; a duplicate pair, a pair without '=' or an empty value
     yields None. Foreign pieces are never parsed, so they cannot hide the console's pair.
+
+    The empty-value refusal is defence in depth: an empty value can never match a token, so that
+    branch is an equivalent mutant (CR89G-IN-01). A quoted value keeps its quotes and fails to
+    match, which fails closed; the console never sets a quoted value (CR89G-IN-03).
     """
     if values is None or len(values) != 1:
         return None
@@ -373,15 +385,6 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             self._refuse(pages.CONSOLE_FORM_INVALID)
             return None
 
-    def _origin_allowed(self, port: object) -> bool:
-        origins = self.headers.get_all("Origin")
-        if origins is None:
-            return True
-        return len(origins) == 1 and origins[0] in (
-            f"http://127.0.0.1:{port}",
-            f"http://localhost:{port}",
-        )
-
     def _handle(self, method: str) -> None:
         if self.request_version == "HTTP/0.9":
             self.request_version = "HTTP/1.0"
@@ -421,7 +424,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
             if "?" in self.path:
                 self._refuse(pages.CONSOLE_REQUEST_MALFORMED)
                 return
-            if not self._origin_allowed(state.port):
+            if not post_origin_allowed(
+                self.headers.get_all("Origin"),
+                self.headers.get_all("Sec-Fetch-Site"),
+                self.headers.get_all("Host"),
+            ):
                 self._refuse(pages.CONSOLE_ORIGIN_REFUSED)
                 return
             read = self._read_form()

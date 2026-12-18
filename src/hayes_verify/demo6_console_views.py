@@ -22,6 +22,8 @@ Agent pick (Q8), not a ruling: a run listing row that is not a run directory is 
 fixed sentence, with no name and no link.
 Agent pick (Q8), not a ruling: each row's outcome and outcome display are shown verbatim; no
 outcome is spelled here.
+Agent pick (Q8), not a ruling: when the report step refuses, the Export page shows its code, and
+the mismatch count, in place of the report link and keeps the results link (CR90G-WR-01, R90-C6).
 
 The display cap is CAP_BYTES = 4096 bytes of a value's JSON text.
 """
@@ -52,6 +54,10 @@ EVENTS_TEXT: Final[str] = (
     "The recorded events are listed as the store holds them; the list is not a verified chain."
 )
 NOT_GIVEN_TEXT: Final[str] = "Not given"
+REPORT_WITHHELD_TEXT: Final[str] = (
+    "The results JSON of this run is offered as a download. The report is not offered; its "
+    "refusal code is shown below."
+)
 STORE_CODE_PATTERN: Final[str] = "STORE_[A-Z_]+"
 
 DEMO5_REFUSAL_MODULES: Final[tuple] = (citations, labels, read_model, report, semantics)
@@ -375,13 +381,31 @@ def render_control_detail(run_id: str, detail: dict) -> str:
     return pages._page("Control detail", body)
 
 
-def render_export(run_id: str) -> str:
-    """The Export screen (D90-11): the report and the results JSON as two downloads."""
-    body = (
-        pages._heading("Export")
-        + pages._sentence("The report and the results JSON of this run are offered as downloads.")
-        + pages._link(_inspection_path(run_id, "/export/report.md"), "Report (report.md)")
-        + pages._link(_inspection_path(run_id, "/export/results.json"), "Results (results.json)")
+def render_export(run_id: str, *, report_code: str | None = None, count: int | None = None) -> str:
+    """The Export screen (D90-11): the report and the results JSON as two downloads.
+
+    The report link is offered only when the report step answers OK (report_code None);
+    otherwise its code, and the optional mismatch count, never the lines, stand in its place,
+    and the results JSON stays offered (D90-12, CR90G-WR-01, R90-C6).
+    """
+    if report_code is None:
+        body = (
+            pages._heading("Export")
+            + pages._sentence(
+                "The report and the results JSON of this run are offered as downloads."
+            )
+            + pages._link(_inspection_path(run_id, "/export/report.md"), "Report (report.md)")
+        )
+    else:
+        body = (
+            pages._heading("Export")
+            + pages._sentence(REPORT_WITHHELD_TEXT)
+            + _code_block(report_code)
+        )
+        if count is not None:
+            body += pages._definitions((("Mismatched claims", count),))
+    body += (
+        pages._link(_inspection_path(run_id, "/export/results.json"), "Results (results.json)")
         + pages._link(_inspection_path(run_id), "Run status")
         + pages._link(pages.RUNS_PATH, "Runs")
     )

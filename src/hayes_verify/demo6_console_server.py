@@ -55,11 +55,19 @@ _redirect_run_id as the shape check; the runs-index link beside the run-listing 
 fixed download headers; the export route shapes; and the tests' write spy.
 
 Phase 90 plan 10 (R90-C1): the Export page refuses with the results step's code whenever that
-code is not CONSOLE_OK, so it never offers a download that would refuse (CR90-WR-01, D90-11); Run
-Status of a run whose results step answers CONSOLE_RUN_NOT_FIXTURE is the coded-refusal view, with
-no manifest and no recorded events, while every other results code stays inline (CR90-WR-02,
-D90-08, D90-10). Agent picks (Q8), not rulings, Disclosures 1-2 of 90-10-PLAN.md: both fixes sit
-in this adapter, and the core's run_status answer is unchanged.
+code is not CONSOLE_OK (CR90-WR-01, D90-11); Run Status of a run whose results step answers
+CONSOLE_RUN_NOT_FIXTURE is the coded-refusal view, with no manifest and no recorded events, while
+every other results code stays inline (CR90-WR-02, D90-08, D90-10). Agent picks (Q8), not
+rulings, Disclosures 1-2 of 90-10-PLAN.md: both fixes sit in this adapter, and the core's
+run_status answer is unchanged.
+
+Phase 90 plan 11 (R90-C2, R90-C6): the Export page offers no download that would refuse. A
+results-step refusal refuses the page; a report-step refusal replaces only the report link with
+its code, and the mismatch count for CONSOLE_REPORT_MISMATCH, never its lines, while results.json
+stays offered (CR90G-WR-01, D90-11, D90-12). Agent picks (Q8), not rulings, Disclosures 1-3 of
+90-11-PLAN.md: the adapter asks console.report_download after the results check; the withheld
+view's shape; and a race between the two reads shows whatever code the report step answers on a
+200 page, the results.json download re-checking on its own.
 """
 
 from __future__ import annotations
@@ -863,7 +871,15 @@ def _get_run_export(handler: ConsoleHandler, subject: object, form: dict) -> Non
     if status.value["results_code"] != records.CONSOLE_OK:
         _refuse_view(handler, status.value["results_code"], subject)
         return
-    _html(handler, 200, views.render_export(subject))
+    # CR90G-WR-01 (D90-12, R90-C6): a refusing report step replaces only the report link;
+    # results.json stays offered.
+    report_answer = console.report_download(state.workspace, subject, real_root=state.real_root)
+    if report_answer.code == records.CONSOLE_OK:
+        _html(handler, 200, views.render_export(subject))
+        return
+    count = report_answer.value if report_answer.code == records.CONSOLE_REPORT_MISMATCH else None
+    page = views.render_export(subject, report_code=report_answer.code, count=count)
+    _html(handler, 200, page)
 
 
 def _get_report_download(handler: ConsoleHandler, subject: object, form: dict) -> None:

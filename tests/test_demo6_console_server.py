@@ -1160,6 +1160,9 @@ CASE_KEYS: Final[tuple[tuple[str, str], ...]] = (
     ("GET", "run_status"),
     ("GET", "run_results"),
     ("GET", "control_detail"),
+    ("GET", "run_export"),
+    ("GET", "report_download"),
+    ("GET", "results_download"),
 )
 
 
@@ -1185,7 +1188,8 @@ def test_every_route_response_carries_the_security_headers(monkeypatch) -> None:
         new_review, stylesheet, reviews, target, plan, authorize, approve, start, result = (
             CASE_KEYS[:9]
         )
-        runs, run_status, run_results, control_detail = CASE_KEYS[9:]
+        runs, run_status, run_results, control_detail = CASE_KEYS[9:13]
+        run_export, report_download, results_download = CASE_KEYS[13:]
         check(new_review, request_bytes("GET", path(new_review)), 200)
         check(stylesheet, request_bytes("GET", path(stylesheet)), 200)
         headers = check(
@@ -1214,6 +1218,10 @@ def test_every_route_response_carries_the_security_headers(monkeypatch) -> None:
         check(run_results, request_bytes("GET", path(run_results, absent)), 404)
         detail = path(control_detail, (absent, "EMS-CTRL-001"))
         check(control_detail, request_bytes("GET", detail), 404)
+        # Phase 90 plan 09: the export page and its two downloads, over the same absent run id.
+        check(run_export, request_bytes("GET", path(run_export, absent)), 404)
+        check(report_download, request_bytes("GET", path(report_download, absent)), 404)
+        check(results_download, request_bytes("GET", path(results_download, absent)), 404)
         _corrupt_pinned_copy(ws)
         check(target, request_bytes("GET", path(target, review_id)), 500)
     assert set(driven) == set(CASE_KEYS)

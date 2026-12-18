@@ -17,7 +17,8 @@ Class-to-test map (90-08-PLAN.md): READ, ORIGIN, LABEL, SEMANTICS, STORE and CON
 `test_every_planted_refusal_renders_the_coded_view`; CITATION in
 `test_control_detail_resolves_each_citation_over_http`; STORE also in
 `test_the_runs_index_lists_every_run_and_refused_rows_by_code`; CONSOLE_RUN_NOT_SEALED in
-`test_an_unsealed_run_shows_status_and_refuses_the_rest`; REPORT in plan 90-09. Every in-memory
+`test_an_unsealed_run_shows_status_and_refuses_the_rest`; REPORT in plan 90-09
+(`test_a_report_refusal_renders_the_coded_view`). Every in-memory
 store plant is first proved to reach its code at the real demo5 function
 (`test_each_store_plant_reaches_its_intended_code`, `plant_and_assert`); every injection plant
 raises the real exception class built from the real constant.
@@ -27,6 +28,14 @@ real fixture run started through `console.start_run` in a `tempfile.TemporaryDir
 workspace, outside the repository; every store-byte plant is applied in memory by a pass-through
 wrapper on `store.read_sealed_files`; every disarm is in memory, through `monkeypatch`.
 
+Phase 90 plan 09 (RCVIEW-01, RCVIEW-02): the Authorization and Start result pages link to the
+review's run from the store ledger entry, across a restart (D90-06); a Start whose envelope carries
+a well-formed run id redirects to Run Status, any other keeps the result page with a `/runs` link
+(D90-07); the Export page offers two downloads served unaltered, with nothing written (D90-11),
+a claim mismatch refusing only the report (D90-12), and the results JSON byte-equal across two
+downloads (D90-13). Agent picks (Q8), not rulings: the nine test names, `_EnvelopeMain`, the write
+spy and the REPORT plant (a backtick in the package's fixture statement, digest recomputed).
+
 Reproduction (never a bare interpreter name, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo6_console_inspection.py
@@ -34,9 +43,13 @@ Reproduction (never a bare interpreter name, T-1-28):
 
 from __future__ import annotations
 
+import builtins
 import hashlib
+import io
 import json
+import os
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 from typing import Final
@@ -45,11 +58,14 @@ import pytest
 from test_demo6_console_server import (
     TOKEN,
     _core_approved,
+    _MalformedMain,
     _red,
     bound,
     drive,
     header_values,
+    location,
     parse_response,
+    post,
     request_bytes,
 )
 
@@ -64,6 +80,7 @@ from hayes_verify import demo6_console_records as records
 from hayes_verify import demo6_console_server as server
 from hayes_verify import demo6_console_views as views
 from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_entry as entry
 from hayes_verify import run_service_store as store
 
 HTML_TYPE: Final[str] = "text/html; charset=utf-8"
@@ -605,3 +622,309 @@ def test_a_token_redirect_to_an_inspection_path_keeps_the_path() -> None:
             status, headers, _body = parse_response(drive(handler, raw))
             assert status == 303, path
             assert header_values(headers, "Location") == [path], path
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 90 plan 09: the ledger run link (D90-06), the Start redirect (D90-07) and the export
+# downloads (D90-11, D90-12, D90-13)
+# ---------------------------------------------------------------------------------------------
+
+MARKDOWN_TYPE: Final[str] = "text/markdown; charset=utf-8"
+JSON_TYPE: Final[str] = "application/json"
+REPORT_DISPOSITION: Final[str] = 'attachment; filename="report.md"'
+RESULTS_DISPOSITION: Final[str] = 'attachment; filename="results.json"'
+DOT_RUN_ID: Final[str] = "../x"
+MISMATCH_LINES: Final[tuple[str, str]] = ("LINE-ONE-PLANT", "LINE-TWO-PLANT")
+WRITE_MODE_CHARACTERS: Final[str] = "wax+"
+WRITE_FLAGS: Final[int] = os.O_WRONLY | os.O_RDWR | os.O_CREAT
+BACKTICK: Final[str] = "`"
+
+
+class _EnvelopeMain:
+    """A stand-in for `entry.main` shaped like `_StubMain`: it records the argv, writes one
+    envelope line built from `entry.ENVELOPE_KEYS` carrying the chosen run id, and returns 0.
+    It executes nothing."""
+
+    def __init__(self, run_id: object) -> None:
+        self.run_id = run_id
+        self.calls: list[list[str]] = []
+
+    def __call__(self, argv):
+        self.calls.append(list(argv))
+        envelope = {key: None for key in entry.ENVELOPE_KEYS}
+        envelope["run_id"] = self.run_id
+        sys.stdout.write(json.dumps(envelope) + "\n")
+        return 0
+
+
+def _review_path(review_id: str, action: str) -> str:
+    return "/reviews/" + review_id + "/" + action
+
+
+def _export_path(run_id: str, leaf: str = "") -> str:
+    return "/runs/" + run_id + "/export" + leaf
+
+
+def _raw_get(handler, path: str) -> tuple[int, list[tuple[str, str]], bytes]:
+    return parse_response(drive(handler, request_bytes("GET", path)))
+
+
+def _ledger_run_id(ws: console.Workspace, review_id: str) -> str:
+    """The review's run id from the store ledger entry, through the core (D90-06)."""
+    found = console.review_run_id(ws, review_id)
+    assert found.code == records.CONSOLE_OK, found.code
+    assert type(found.value) is str
+    return found.value
+
+
+def _started(ws: console.Workspace) -> tuple[str, str]:
+    """An approved review started for real through the core; returns (review_id, run_id)."""
+    review_id = _core_approved(ws)
+    started = console.start_run(ws, review_id)
+    assert started.code == records.CONSOLE_RUN_ANSWERED, started.code
+    run_id = _ledger_run_id(ws, review_id)
+    assert run_id == started.value["envelope"]["run_id"]
+    return review_id, run_id
+
+
+def _headers_once(headers: list[tuple[str, str]]) -> None:
+    for name, value in server.SECURITY_HEADERS:
+        assert header_values(headers, name) == [value], name
+
+
+class _WriteSpy:
+    """Pass-through wrappers on `builtins.open`, `io.open`, `pathlib.Path.open` and `os.open` that
+    record every call opening a file for writing (Disclosure 7)."""
+
+    def __init__(self) -> None:
+        self.writes: list[str] = []
+
+    def _note_mode(self, file: object, mode: object) -> None:
+        if type(mode) is str and any(flag in mode for flag in WRITE_MODE_CHARACTERS):
+            self.writes.append(str(file) + " " + mode)
+
+    def install(self, monkeypatch) -> None:
+        real_open = builtins.open
+        real_path_open = Path.open
+        real_os_open = os.open
+        spy = self
+
+        def spied_open(file, mode="r", *arguments, **keywords):
+            spy._note_mode(file, mode)
+            return real_open(file, mode, *arguments, **keywords)
+
+        def spied_path_open(path, mode="r", *arguments, **keywords):
+            spy._note_mode(path, mode)
+            return real_path_open(path, mode, *arguments, **keywords)
+
+        def spied_os_open(path, flags, *arguments, **keywords):
+            if flags & WRITE_FLAGS:
+                spy.writes.append(str(path) + " flags " + str(flags))
+            return real_os_open(path, flags, *arguments, **keywords)
+
+        monkeypatch.setattr(builtins, "open", spied_open)
+        monkeypatch.setattr(io, "open", spied_open)
+        monkeypatch.setattr(Path, "open", spied_path_open)
+        monkeypatch.setattr(os, "open", spied_os_open)
+
+
+def _backtick_statement(document: dict) -> None:
+    document["fixture_statement"] = document["fixture_statement"] + BACKTICK
+
+
+def test_the_authorize_page_links_to_its_run_from_the_ledger() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        status, _headers, body = _get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        assert pages.escape(pages.RUN_NOT_STARTED_TEXT) in body
+        assert 'href="/runs/' not in body
+
+        started = console.start_run(ws, review_id)
+        assert started.code == records.CONSOLE_RUN_ANSWERED, started.code
+        run_id = _ledger_run_id(ws, review_id)
+        status, _headers, body = _get(handler, _review_path(review_id, "authorize"))
+        assert status == 200
+        assert 'href="/runs/' + run_id + '"' in body
+        assert pages.escape(pages.RUN_NOT_STARTED_TEXT) not in body
+
+
+def test_a_review_links_to_its_run_after_a_restart() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        _handler, ws, state = bound(base)
+        review_id, run_id = _started(ws)
+        restarted = server.ConsoleState(ws, TOKEN)
+        restarted.port = state.port
+        fresh = server.make_handler(restarted)
+        status, _headers, body = _get(fresh, _review_path(review_id, "authorize"))
+        assert status == 200
+        assert 'href="/runs/' + run_id + '"' in body
+        status, _headers, body = _get(fresh, _review_path(review_id, "result"))
+        assert status == 200
+        assert 'href="/runs/' + run_id + '"' in body
+        assert pages.escape(pages.NO_RESULT_TEXT) in body
+
+
+def test_a_start_with_a_run_id_redirects_to_run_status() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, state = bound(base)
+        review_id = _core_approved(ws)
+        status, headers, _body = post(handler, _review_path(review_id, "start"))
+        assert status == 303
+        run_id = _ledger_run_id(ws, review_id)
+        assert location(headers) == "/runs/" + run_id
+        assert state.results[review_id] == (records.CONSOLE_RUN_ANSWERED, 0, run_id)
+        status, _headers, _body = _get(handler, location(headers))
+        assert status == 200
+
+
+def test_a_start_without_a_run_id_keeps_the_result_page_with_a_runs_link(
+    monkeypatch, capsys
+) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+
+        monkeypatch.setattr(entry, "main", _MalformedMain())
+        review_id = _core_approved(ws)
+        status, headers, _body = post(handler, _review_path(review_id, "start"))
+        assert status == 303
+        assert location(headers) == _review_path(review_id, "result")
+        status, _headers, body = _get(handler, _review_path(review_id, "result"))
+        assert status == 200
+        assert records.CONSOLE_ENVELOPE_MALFORMED in body
+        assert ">7<" in body
+        assert pages.escape(pages.RUN_LISTING_POINTER) in body
+        assert 'href="/runs"' in body
+        monkeypatch.undo()
+
+        def dot_start_location() -> tuple[str, str]:
+            monkeypatch.setattr(entry, "main", _EnvelopeMain(DOT_RUN_ID))
+            dotted = _core_approved(ws)
+            status, headers, _body = post(handler, _review_path(dotted, "start"))
+            assert status == 303
+            return location(headers), _review_path(dotted, "result")
+
+        def armed() -> None:
+            shown, expected = dot_start_location()
+            assert shown == expected
+
+        armed()
+        monkeypatch.undo()
+
+        monkeypatch.setattr(server, "_redirect_run_id", server._run_id_of)
+        with pytest.raises(AssertionError):
+            armed()
+        _red(capsys, "redirect_shape")
+        monkeypatch.undo()
+
+        armed()
+
+
+def test_the_export_page_offers_two_downloads() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        status, _headers, body = _get(handler, _export_path(run_id))
+        assert status == 200
+        assert pages.escape(labels.RUN_LABEL_FIXTURE) in body
+        report_href = 'href="' + _export_path(run_id, "/report.md") + '"'
+        results_href = 'href="' + _export_path(run_id, "/results.json") + '"'
+        assert body.count(report_href) == 1
+        assert body.count(results_href) == 1
+        assert body.count('href="' + _export_path(run_id, "/")) == 2
+
+        _unseal(ws, run_id)
+        status, _headers, body = _get(handler, _export_path(run_id))
+        assert status == 409
+        _coded(body, records.CONSOLE_RUN_NOT_SEALED, run_id)
+
+
+def test_the_downloads_are_served_unaltered_with_attachment_headers() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, state, run_id = _sealed(base)
+        status, headers, body = _raw_get(handler, _export_path(run_id, "/report.md"))
+        assert status == 200
+        expected = console.report_download(ws, run_id, real_root=state.real_root)
+        assert expected.code == records.CONSOLE_OK
+        assert body == expected.value.encode("utf-8")
+        assert header_values(headers, "Content-Type") == [MARKDOWN_TYPE]
+        assert header_values(headers, "Content-Disposition") == [REPORT_DISPOSITION]
+        _headers_once(headers)
+
+        status, headers, body = _raw_get(handler, _export_path(run_id, "/results.json"))
+        assert status == 200
+        expected = console.results_download(ws, run_id, real_root=state.real_root)
+        assert expected.code == records.CONSOLE_OK
+        assert body == expected.value
+        assert header_values(headers, "Content-Type") == [JSON_TYPE]
+        assert header_values(headers, "Content-Disposition") == [RESULTS_DISPOSITION]
+        _headers_once(headers)
+
+        status, _headers, again = _raw_get(handler, _export_path(run_id, "/results.json"))
+        assert status == 200
+        assert again == body
+
+
+def test_no_file_is_written_during_a_download(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        before = _digest_listing(ws)
+        spy = _WriteSpy()
+        spy.install(monkeypatch)
+        Path(base, "control.txt").write_text("x", encoding="ascii")
+        assert spy.writes != []
+        spy.writes.clear()
+
+        for leaf in ("/report.md", "/results.json"):
+            status, _headers, _body = _raw_get(handler, _export_path(run_id, leaf))
+            assert status == 200, leaf
+        assert spy.writes == []
+        monkeypatch.undo()
+        assert _digest_listing(ws) == before
+
+
+def test_a_claim_mismatch_refuses_only_the_report_download(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state, run_id = _sealed(base)
+        monkeypatch.setattr(report, "claim_mismatches", lambda *_a, **_k: list(MISMATCH_LINES))
+        status, _headers, body = _get(handler, _export_path(run_id, "/report.md"))
+        assert status == 409
+        _coded(body, records.CONSOLE_REPORT_MISMATCH, run_id)
+        assert ">2<" in body
+        for line in MISMATCH_LINES:
+            assert line not in body, line
+        status, _headers, _body = _raw_get(handler, _export_path(run_id, "/results.json"))
+        assert status == 200
+
+
+def test_a_report_refusal_renders_the_coded_view(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        found = console.read_run_records(ws, run_id).value
+        mutate = _edited(_backtick_statement)
+        package, terminal = _planted_bytes(found, mutate)
+        built = read_model.build_results(
+            package=package,
+            manifest=found.manifest,
+            terminal=terminal,
+            events=found.events,
+            fixture_manifest=found.fixture,
+        )
+        assert type(built) is dict
+        with pytest.raises(report.ReportRefused) as raised:
+            report.render_report(
+                package=package,
+                manifest=found.manifest,
+                terminal=terminal,
+                events=found.events,
+                fixture_manifest=found.fixture,
+            )
+        assert raised.value.code == report.REPORT_VALUE_UNSAFE
+
+        _store_plant(monkeypatch, found, mutate)
+        status, _headers, body = _get(handler, _export_path(run_id, "/report.md"))
+        assert status == 409
+        _coded(body, report.REPORT_VALUE_UNSAFE, run_id)
+        assert BACKTICK not in body
+        status, _headers, _body = _raw_get(handler, _export_path(run_id, "/results.json"))
+        assert status == 200

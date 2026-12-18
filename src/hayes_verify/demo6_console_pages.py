@@ -78,6 +78,8 @@ RUN_LISTING_POINTER: Final[str] = (
     "The start may have run. Check this workspace's run listing before you start again."
 )
 NO_RESULT_TEXT: Final[str] = "No start result is held in this launch of the console."
+# Phase 90 plan 09 (D90-06), agent pick (Q8): a review with no store ledger entry.
+RUN_NOT_STARTED_TEXT: Final[str] = "Not started: no run is recorded for this review in the store."
 
 # D89-08: one fixed plain explanation per code; never a detail, path or traceback.
 EXPLANATIONS: Final[dict[str, str]] = {

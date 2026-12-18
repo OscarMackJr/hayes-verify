@@ -146,6 +146,27 @@ def token_matches(supplied: object, expected: object) -> bool:
     return secrets.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
 
 
+def post_origin_allowed(
+    origins: list[str] | None, fetch_sites: list[str] | None, hosts: list[str] | None
+) -> bool:
+    """Whether a POST carries a same-origin signal (D90-01, CR89G-WR-01).
+
+    When an Origin header is present it decides alone (agent pick); otherwise exactly one
+    Sec-Fetch-Site header equal to same-origin is required.
+    """
+    return True  # 90-01 skeleton
+
+
+def _origin_matches(origins: list[str], hosts: list[str] | None) -> bool:
+    """Exactly one Origin, equal to http:// and the one Host value (D90-01, CR89G-WR-01)."""
+    return True  # 90-01 skeleton
+
+
+def _fetch_site_same_origin(values: list[str] | None) -> bool:
+    """Exactly one Sec-Fetch-Site header, equal to same-origin (D90-01, CR89G-WR-01)."""
+    return True  # 90-01 skeleton
+
+
 def cookie_name(port: int) -> str:
     """The console cookie's name for one launch: the prefix and the bound port."""
     return COOKIE_NAME + "_" + str(port)

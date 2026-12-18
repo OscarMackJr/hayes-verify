@@ -137,9 +137,14 @@ def request_bytes(
     headers: tuple[tuple[str, str], ...] = (),
     body: bytes = b"",
     content_type: str | None = server.FORM_CONTENT_TYPE,
+    origin: str | None = "",
 ) -> bytes:
     """An HTTP/1.1 request. A POST gets Content-Type and, unless a Content-Length or
-    Transfer-Encoding header is given, a Content-Length of the body."""
+    Transfer-Encoding header is given, a Content-Length of the body.
+
+    Phase 90 plan 01 (D90-01): a POST also gets an Origin header. The default `origin=""` sends
+    `Origin: http://<host>` when `host` is not None and `headers` holds neither Origin nor
+    Sec-Fetch-Site; `origin=None` sends none; any other string is sent as the Origin value."""
     lines = [f"{method} {target} HTTP/1.1"]
     if host is not None:
         lines.append(f"Host: {host}")
@@ -151,6 +156,10 @@ def request_bytes(
             lines.append(f"Content-Type: {content_type}")
         if not given & {"content-length", "transfer-encoding"}:
             lines.append(f"Content-Length: {len(body)}")
+        if origin:
+            lines.append(f"Origin: {origin}")
+        elif origin == "" and host is not None and not given & {"origin", "sec-fetch-site"}:
+            lines.append(f"Origin: http://{host}")
     lines.extend(f"{name}: {value}" for name, value in headers)
     return ("\r\n".join(lines) + "\r\n\r\n").encode("latin-1") + body
 
@@ -1019,25 +1028,48 @@ def test_a_foreign_cookie_does_not_hide_the_console_cookie() -> None:
             assert _status(handler, _with_cookie("GET", "/", value)) == 200, value
 
 
+COOKIE_PAIR: Final[str] = COOKIE_PAIR_NAME + "=" + TOKEN
+# Phase 90 plan 01 (D90-02, CR89G-WR-02) adds the reviewer's three cases: two Cookie headers
+# with one console pair, the upper-cased name alone, and an upper-cased junk pair before the real
+# pair (accepted). Shared with `_cookie_case_problems`.
+COOKIE_REFUSED_CASES: Final[tuple[tuple[str, ...], ...]] = (
+    (COOKIE_PAIR + "; " + COOKIE_PAIR,),
+    (COOKIE_PAIR_NAME + "=",),
+    (COOKIE_PAIR_NAME,),
+    ("hv_console_token_80800=" + TOKEN,),
+    ("x" + COOKIE_PAIR,),
+    (COOKIE_PAIR, COOKIE_PAIR),
+    (COOKIE_PAIR, "theme=dark"),
+    (COOKIE_PAIR_NAME.upper() + "=" + TOKEN,),
+)
+COOKIE_ACCEPTED_CASES: Final[tuple[tuple[str, ...], ...]] = (
+    (COOKIE_PAIR,),
+    (COOKIE_PAIR_NAME.upper() + "=junk; " + COOKIE_PAIR,),
+)
+
+
+def _cookie_case_problems(handler) -> list[str]:
+    """One line per cookie case whose status differs: refused cases expect 403, accepted 200."""
+    problems: list[str] = []
+    for expected, cases in ((403, COOKIE_REFUSED_CASES), (200, COOKIE_ACCEPTED_CASES)):
+        for values in cases:
+            status = _status(handler, _with_cookie("GET", "/", *values))
+            if status != expected:
+                problems.append(f"{values!r}: {status} != {expected}")
+    return problems
+
+
 def test_exactly_one_exact_name_cookie_pair_counts() -> None:
-    pair = COOKIE_PAIR_NAME + "=" + TOKEN
     with tempfile.TemporaryDirectory() as base:
         handler, _ws, _state = bound(base)
-        refused = (
-            (pair + "; " + pair,),
-            (COOKIE_PAIR_NAME + "=",),
-            (COOKIE_PAIR_NAME,),
-            ("hv_console_token_80800=" + TOKEN,),
-            ("x" + pair,),
-            (pair, pair),
-        )
-        for values in refused:
+        for values in COOKIE_REFUSED_CASES:
             status, _headers, body = parse_response(
                 drive(handler, _with_cookie("GET", "/", *values))
             )
             assert status == 403, values
             assert pages.CONSOLE_TOKEN_REFUSED in body.decode("utf-8"), values
-        assert _status(handler, _with_cookie("GET", "/", pair)) == 200
+        for values in COOKIE_ACCEPTED_CASES:
+            assert _status(handler, _with_cookie("GET", "/", *values)) == 200, values
 
 
 def test_a_non_ascii_approver_round_trips_and_invalid_utf8_is_refused() -> None:
@@ -1145,3 +1177,203 @@ def test_every_route_response_carries_the_security_headers(monkeypatch) -> None:
         _corrupt_pinned_copy(ws)
         check(target, request_bytes("GET", path(target, review_id)), 500)
     assert set(driven) == set(CASE_KEYS)
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 90 plan 01: the same-origin rule on every POST (D90-01, CR89G-WR-01) and the cookie
+# parser's mutants (D90-02, CR89G-WR-02). Agent picks (Q8), not rulings: the five test names;
+# when an Origin header is present it decides alone (Origin wins over Sec-Fetch-Site).
+# ---------------------------------------------------------------------------------------------
+
+
+def _origin_refused(handler, raw: bytes) -> bool:
+    """Whether the request got the 403 origin refusal page."""
+    status, _headers, body = parse_response(drive(handler, raw))
+    return status == 403 and pages.CONSOLE_ORIGIN_REFUSED.encode("ascii") in body
+
+
+def test_a_post_without_a_same_origin_signal_is_refused() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        before = listing(ws)
+        raw = request_bytes("POST", "/reviews", body=form(**REVIEW_FORM), origin=None)
+        status, _headers, body = parse_response(drive(handler, raw))
+        assert status == 403
+        assert pages.CONSOLE_ORIGIN_REFUSED.encode("ascii") in body
+        assert listing(ws) == before
+        review_id = _core_review(ws)
+        raw = request_bytes(
+            "POST", _review_path(review_id, "approve"), body=form(approver=APPROVER), origin=None
+        )
+        status, _headers, body = parse_response(drive(handler, raw))
+        assert status == 403
+        assert pages.CONSOLE_ORIGIN_REFUSED.encode("ascii") in body
+        read = console.read_review(ws, review_id)
+        assert read.code == records.CONSOLE_OK
+        assert read.value[1] is None
+
+
+def test_a_post_with_the_console_origin_or_same_origin_fetch_site_is_accepted() -> None:
+    body = form(**REVIEW_FORM)
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        for raw in (
+            request_bytes("POST", "/reviews", body=body, origin="http://127.0.0.1:8080"),
+            request_bytes(
+                "POST",
+                "/reviews",
+                body=body,
+                host="localhost:8080",
+                origin="http://localhost:8080",
+            ),
+            request_bytes(
+                "POST",
+                "/reviews",
+                body=body,
+                origin=None,
+                headers=(("Sec-Fetch-Site", "same-origin"),),
+            ),
+        ):
+            assert _status(handler, raw) == 303, raw
+        assert len(list(ws.reviews.iterdir())) == 3
+
+
+def test_a_foreign_origin_or_a_cross_site_fetch_is_refused() -> None:
+    body = form(**REVIEW_FORM)
+    own = "http://127.0.0.1:8080"
+    cases: list[bytes] = [
+        request_bytes("POST", "/reviews", body=body, origin=value)
+        for value in (
+            "http://evil.example",
+            "null",
+            "http://localhost:8080",
+            "http://127.0.0.1:8081",
+            "http://127.0.0.1:8080/",
+        )
+    ]
+    cases.append(
+        request_bytes(
+            "POST", "/reviews", body=body, origin=None, headers=(("Origin", own), ("Origin", own))
+        )
+    )
+    for site in ("cross-site", "same-site", "none"):
+        cases.append(
+            request_bytes(
+                "POST", "/reviews", body=body, origin=None, headers=(("Sec-Fetch-Site", site),)
+            )
+        )
+    cases.append(
+        request_bytes(
+            "POST",
+            "/reviews",
+            body=body,
+            origin=None,
+            headers=(("Sec-Fetch-Site", "same-origin"), ("Sec-Fetch-Site", "same-origin")),
+        )
+    )
+    cases.append(
+        request_bytes(
+            "POST",
+            "/reviews",
+            body=body,
+            origin="http://evil.example",
+            headers=(("Sec-Fetch-Site", "same-origin"),),
+        )
+    )
+    assert len(cases) == 11
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        for raw in cases:
+            status, _headers, page = parse_response(drive(handler, raw))
+            assert status == 403, raw
+            assert pages.CONSOLE_ORIGIN_REFUSED.encode("ascii") in page, raw
+            assert list(ws.reviews.iterdir()) == [], raw
+
+
+def test_the_same_origin_rule_is_load_bearing(monkeypatch, capsys) -> None:
+    body = form(**REVIEW_FORM)
+    no_signal = request_bytes("POST", "/reviews", body=body, origin=None)
+    foreign = request_bytes("POST", "/reviews", body=body, origin="http://evil.example")
+    cross_site = request_bytes(
+        "POST", "/reviews", body=body, origin=None, headers=(("Sec-Fetch-Site", "cross-site"),)
+    )
+
+    def allow(*_args) -> bool:
+        return True
+
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+
+        def refused(raw: bytes) -> bool:
+            return _origin_refused(handler, raw)
+
+        assert refused(no_signal)
+        assert refused(foreign)
+        assert refused(cross_site)
+        monkeypatch.setattr(server, "post_origin_allowed", allow)
+        with pytest.raises(AssertionError):
+            assert refused(no_signal)
+        _red(capsys, "same_origin_rule")
+        monkeypatch.undo()
+        monkeypatch.setattr(server, "_origin_matches", allow)
+        with pytest.raises(AssertionError):
+            assert refused(foreign)
+        _red(capsys, "same_origin_origin")
+        monkeypatch.undo()
+        monkeypatch.setattr(server, "_fetch_site_same_origin", allow)
+        with pytest.raises(AssertionError):
+            assert refused(cross_site)
+        _red(capsys, "same_origin_fetch_site")
+        monkeypatch.undo()
+        assert refused(no_signal)
+        assert refused(foreign)
+        assert refused(cross_site)
+
+
+def test_the_cookie_parser_mutants_are_killed(monkeypatch, capsys) -> None:
+    def casefold(values: list[str] | None, name: str) -> str | None:
+        """cookie_token with a case-insensitive name match (the casefold mutant)."""
+        if values is None or len(values) != 1:
+            return None
+        found: list[tuple[str, str]] = []
+        for piece in values[0].split(";"):
+            key, equals, value = piece.strip(" \t").partition("=")
+            if key.casefold() == name.casefold():
+                found.append((equals, value))
+        if len(found) != 1:
+            return None
+        equals, value = found[0]
+        if equals != "=" or value == "":
+            return None
+        return value
+
+    def multi_header_join(values: list[str] | None, name: str) -> str | None:
+        """cookie_token that joins several Cookie headers into one (the join mutant)."""
+        if values is None or len(values) == 0:
+            return None
+        joined = "; ".join(values) if len(values) > 1 else values[0]
+        found: list[tuple[str, str]] = []
+        for piece in joined.split(";"):
+            key, equals, value = piece.strip(" \t").partition("=")
+            if key == name:
+                found.append((equals, value))
+        if len(found) != 1:
+            return None
+        equals, value = found[0]
+        if equals != "=" or value == "":
+            return None
+        return value
+
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+        assert _cookie_case_problems(handler) == []
+        for label, mutant in (
+            ("cookie_casefold", casefold),
+            ("cookie_multi_header_join", multi_header_join),
+        ):
+            monkeypatch.setattr(server, "cookie_token", mutant)
+            with pytest.raises(AssertionError):
+                assert _cookie_case_problems(handler) == []
+            _red(capsys, label)
+            monkeypatch.undo()
+        assert _cookie_case_problems(handler) == []

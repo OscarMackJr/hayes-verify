@@ -21,6 +21,15 @@ and the report are called with explicit keywords only: no replay set and no ledg
 The module split, the five codes, the sealed rule, the store refusal codes, the fixture manifest
 choice, the event states, the Run Status display, the records map, the two private checks and
 the refusal tuple are Disclosures 1-10 of 90-05-PLAN.md, each an agent pick (Q8), not a ruling.
+
+Phase 90 plan 06: `control_detail` gives the results row of one manifest control and, for each
+cited record, its citation, its origin and the value it resolves to, with a coded entry for a
+citation that fails to resolve (D90-09). `review_run_id` finds a review's run from the store's
+ledger entry for its authorization id, read through the store reader and never by a path
+(D90-06); that one read-only ledger call is the reach the RCBND-03 sweep exempts under developer
+ruling R90-P2. The citation of each cited record, the origin mapping that refuses the whole
+detail, and the ledger lookup after `read_review` are Disclosures 3-5 of 90-06-PLAN.md, each an
+agent pick (Q8), not a ruling.
 """
 
 from __future__ import annotations
@@ -1037,12 +1046,103 @@ def report_download(
 def control_detail(
     workspace: Workspace, run_id: str, control_id: str, *, real_root: Path = _REAL_ROOT
 ) -> records.ConsoleResult:
-    """Control Detail data: the results row and each cited record resolved (D90-09)."""
-    return _refused(records.CONSOLE_STAGE_ERROR, "90-06 skeleton")  # 90-06 skeleton
+    """Control Detail data: the results row and each cited record resolved (D90-09).
+
+    The control id must be one of the run manifest's controls (D90-05). Each cited record of the
+    control carries its citation, its origin and the value the citation resolves to inside this
+    run's own records; a citation that fails to resolve gets its own code and a None value while
+    the other entries still resolve. A refused origin mapping refuses the whole detail.
+    """
+    try:
+        read = _guarded_read(workspace, run_id, real_root)
+        if read.code != records.CONSOLE_OK:
+            return read
+        found = read.value
+        manifest = json.loads(found.manifest)
+        if type(control_id) is not str or control_id not in manifest["control_ids"]:
+            return _refused(records.CONSOLE_CONTROL_UNKNOWN)
+        built = _build_results(found)
+        if built.code != records.CONSOLE_OK:
+            return built
+        row = next(
+            control for control in built.value["controls"] if control["control_id"] == control_id
+        )
+        if found.package is None:
+            return records.ConsoleResult(records.CONSOLE_OK, "", {"row": row, "citations": ()})
+        return _cited_entries(found, manifest, control_id, row)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))
 
 
 def review_run_id(
     workspace: Workspace, review_id: str, *, real_root: Path = _REAL_ROOT
 ) -> records.ConsoleResult:
-    """The run id of a review's ledger entry, or None with no ledger entry (D90-06)."""
-    return _refused(records.CONSOLE_STAGE_ERROR, "90-06 skeleton")  # 90-06 skeleton
+    """The run id of a review's ledger entry, or None with no ledger entry (D90-06).
+
+    The review is read under the guard first; the ledger entry of its authorization id is then
+    read through the store reader, never by a path, and nothing is held in memory. A run id that
+    is not of the run-service shape answers CONSOLE_RUN_UNKNOWN; a store refusal answers its
+    code with no detail.
+    """
+    try:
+        found = read_review(workspace, review_id, real_root=real_root)
+        if found.code != records.CONSOLE_OK:
+            return found
+        review = found.value[0]
+        try:
+            ledger_entry = store.read_consumption(
+                authorization_id=review["authorization_id"],
+                store_root=workspace.store,
+                repository_root=workspace.sandbox,
+            )
+        except store.StoreRefusedError as refused:
+            return _refused(refused.code)
+        if ledger_entry is None:
+            return records.ConsoleResult(records.CONSOLE_OK, "", None)
+        entry_record = json.loads(ledger_entry)
+        run_id = entry_record.get("run_id") if type(entry_record) is dict else None
+        if _run_id_problem(run_id):
+            return _refused(records.CONSOLE_RUN_UNKNOWN)
+        return records.ConsoleResult(records.CONSOLE_OK, "", run_id)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))
+
+
+def _cited_entries(
+    found: RunRecords, manifest: dict, control_id: str, row: dict
+) -> records.ConsoleResult:
+    """The Control Detail value of a packaged run: the row and one entry per cited record.
+
+    Agent picks (Q8), not rulings: the control is found in the package by its id, never by its
+    manifest position; an origin refusal refuses the whole detail with its code.
+    """
+    package = json.loads(found.package)
+    position = next(
+        index
+        for index, control in enumerate(package["controls"])
+        if control["control_id"] == control_id
+    )
+    try:
+        origins = labels.cited_record_origins(
+            package=package, manifest=manifest, fixture_manifest=json.loads(found.fixture)
+        )
+    except labels.LabelRefused as refused:
+        return _refused(refused.code)
+    run_records = _records_map(found)
+    entries = []
+    for index in range(len(package["controls"][position]["cited_records"])):
+        citation = citations.store_citation(
+            found.run_id, "package.json", "controls", position, "cited_records", index
+        )
+        cited = {
+            "citation": citation,
+            "origin": origins[control_id][index],
+            "code": None,
+            "value": None,
+        }
+        try:
+            cited["value"] = citations.resolve_store_citation(citation, run_records)
+        except citations.CitationRefused as refused:
+            cited["code"] = refused.code
+        entries.append(cited)
+    return records.ConsoleResult(records.CONSOLE_OK, "", {"row": row, "citations": tuple(entries)})

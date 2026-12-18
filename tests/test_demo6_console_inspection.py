@@ -1,0 +1,607 @@
+"""Phase 90 plan 08: the console's inspection routes over a real fixture run (RCVIEW-01).
+
+* SC1 (D90-05, D90-08): the runs index, Run Status, Results and Control Detail are served over a
+  real clean fixture run, each 200 with the fixture-run label and the security headers once.
+* D90-05: run and control ids are shape-checked by the route pattern before any store read; a
+  control id outside the run manifest is refused without echo; a run the store refuses is listed
+  with its code; no inspection GET changes the workspace; a `?token=` redirect keeps the path.
+* D90-08: an unsealed run shows its manifest, its recorded event states and the coded notice;
+  Results and Control Detail refuse it with that code.
+* D90-09: Control Detail shows each citation, its origin and its resolved value; a citation that
+  fails to resolve gets its own coded row while the page still answers 200.
+* SC2 (D90-10): one planted refusal per class renders the coded-refusal view, with the code, its
+  fixed explanation, the fixture-run label and the Run Status and runs-index links, and echoes
+  nothing from the store.
+
+Class-to-test map (90-08-PLAN.md): READ, ORIGIN, LABEL, SEMANTICS, STORE and CONSOLE in
+`test_every_planted_refusal_renders_the_coded_view`; CITATION in
+`test_control_detail_resolves_each_citation_over_http`; STORE also in
+`test_the_runs_index_lists_every_run_and_refused_rows_by_code`; CONSOLE_RUN_NOT_SEALED in
+`test_an_unsealed_run_shows_status_and_refuses_the_rest`; REPORT in plan 90-09. Every in-memory
+store plant is first proved to reach its code at the real demo5 function
+(`test_each_store_plant_reaches_its_intended_code`, `plant_and_assert`); every injection plant
+raises the real exception class built from the real constant.
+
+Agent picks (Q8), not rulings: the 12 test names, the plants and the helpers below. Every run is a
+real fixture run started through `console.start_run` in a `tempfile.TemporaryDirectory()`
+workspace, outside the repository; every store-byte plant is applied in memory by a pass-through
+wrapper on `store.read_sealed_files`; every disarm is in memory, through `monkeypatch`.
+
+Reproduction (never a bare interpreter name, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo6_console_inspection.py
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import tempfile
+from pathlib import Path
+from typing import Final
+
+import pytest
+from test_demo6_console_server import (
+    TOKEN,
+    _core_approved,
+    _red,
+    bound,
+    drive,
+    header_values,
+    parse_response,
+    request_bytes,
+)
+
+from hayes_verify import demo5_citations as citations
+from hayes_verify import demo5_labels as labels
+from hayes_verify import demo5_read_model as read_model
+from hayes_verify import demo5_report as report
+from hayes_verify import demo5_semantics as semantics
+from hayes_verify import demo6_console as console
+from hayes_verify import demo6_console_pages as pages
+from hayes_verify import demo6_console_records as records
+from hayes_verify import demo6_console_server as server
+from hayes_verify import demo6_console_views as views
+from hayes_verify import run_service_chain as chain
+from hayes_verify import run_service_store as store
+
+HTML_TYPE: Final[str] = "text/html; charset=utf-8"
+ABSENT_RUN_ID: Final[str] = "SVC-" + "a" * 64
+EMPTY_RUN_ID: Final[str] = "SVC-" + "b" * 64
+COPIED_RUN_ID: Final[str] = "SVC-" + "c" * 64
+UNSEALED_STATES: Final[tuple[str, ...]] = (
+    "0001 RECEIVED",
+    "0002 VALIDATED",
+    "0003 AUTHORIZED",
+    "0004 CONSUMED",
+    "0005 ACQUIRING",
+    "0006 EVALUATING",
+)
+PLANT_DETAIL: Final[str] = "planted"
+UNREADABLE: Final[bytes] = b"not json"
+BOGUS_SOURCE: Final[str] = "BOGUS_SOURCE"
+UNMATCHED_CASE: Final[str] = "unmatched"
+# The five demo5 refusal classes, each carrying `.code`.
+REFUSALS: Final[tuple[type[Exception], ...]] = (
+    read_model.ReadModelRefused,
+    labels.LabelRefused,
+    citations.CitationRefused,
+    report.ReportRefused,
+    semantics.UnknownToken,
+)
+
+
+# ---------------------------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------------------------
+
+
+def _sealed(base: str):
+    """A bound handler over a workspace holding one sealed clean fixture run started through the
+    real core; returns (handler, ws, state, run_id)."""
+    handler, ws, state = bound(base)
+    review_id = _core_approved(ws)
+    started = console.start_run(ws, review_id)
+    assert started.code == records.CONSOLE_RUN_ANSWERED, started.code
+    run_id = started.value["envelope"]["run_id"]
+    assert type(run_id) is str
+    return handler, ws, state, run_id
+
+
+def _get(handler, path: str) -> tuple[int, list[tuple[str, str]], str]:
+    status, headers, body = parse_response(drive(handler, request_bytes("GET", path)))
+    return status, headers, body.decode("utf-8")
+
+
+def _digest_listing(ws: console.Workspace) -> list[tuple[str, str]]:
+    """The relative path and sha256 of every file under the workspace root, sorted."""
+    return sorted(
+        (path.relative_to(ws.root).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
+        for path in ws.root.rglob("*")
+        if path.is_file()
+    )
+
+
+def _run_directory(ws: console.Workspace, run_id: str) -> Path:
+    return ws.store / store.RUNS_DIRECTORY_NAME / run_id
+
+
+def _unseal(ws: console.Workspace, run_id: str) -> None:
+    """The run as a crash after EVALUATING leaves it: no terminal, no package, no SEALED event."""
+    directory = _run_directory(ws, run_id)
+    (directory / store.TERMINAL_FILE_NAME).unlink()
+    (directory / store.PACKAGE_FILE_NAME).unlink()
+    (directory / store.EVENTS_DIRECTORY_NAME / "0007-SEALED.json").unlink()
+
+
+def _manifest_controls(ws: console.Workspace, run_id: str) -> list[str]:
+    found = console.read_run_records(ws, run_id)
+    assert found.code == records.CONSOLE_OK
+    return list(json.loads(found.value.manifest)["control_ids"])
+
+
+def _edited(mutate):
+    """A bytes-to-bytes plant: parse, mutate the document in place, re-serialise canonically."""
+
+    def edit(raw: bytes) -> bytes:
+        document = json.loads(raw)
+        mutate(document)
+        return chain.record_bytes(document)
+
+    return edit
+
+
+def _planted_bytes(found, mutate_package=None, mutate_terminal=None) -> tuple[bytes, bytes]:
+    """The run's package and terminal with the plants applied; the terminal's package digest is
+    recomputed whenever the package changes, in the run service's canonical form."""
+    package = found.package
+    terminal = found.terminal
+    if mutate_package is not None:
+        package = mutate_package(package)
+        document = json.loads(terminal)
+        document["package_sha256"] = chain.sha256_hex(package)
+        terminal = chain.record_bytes(document)
+    if mutate_terminal is not None:
+        terminal = mutate_terminal(terminal)
+    return package, terminal
+
+
+def _store_plant(monkeypatch, found, mutate_package=None, mutate_terminal=None):
+    """Install an in-memory pass-through on `store.read_sealed_files` that returns the real
+    run's bytes with the plants applied (Disclosure 5); returns the planted (package, terminal)."""
+    package, terminal = _planted_bytes(found, mutate_package, mutate_terminal)
+    real = store.read_sealed_files
+
+    def planted(*arguments, **keywords):
+        real(*arguments, **keywords)
+        return package, terminal
+
+    monkeypatch.setattr(store, "read_sealed_files", planted)
+    return package, terminal
+
+
+def plant_and_assert(code: str, package, manifest, terminal, events, fixture) -> None:
+    """The real `read_model.build_results` refuses the planted bytes with exactly `code`."""
+    with pytest.raises(REFUSALS) as raised:
+        read_model.build_results(
+            package=package,
+            manifest=manifest,
+            terminal=terminal,
+            events=events,
+            fixture_manifest=fixture,
+        )
+    assert raised.value.code == code
+
+
+def _raiser(error: Exception):
+    def raise_it(*_arguments, **_keywords):
+        raise error
+
+    return raise_it
+
+
+def _coded(body: str, code: str, run_id: str | None) -> None:
+    """The coded-refusal view: the code, its fixed explanation, the label and the two links."""
+    assert code in body, code
+    assert pages.escape(views.explanation(code)) in body, code
+    assert pages.escape(labels.RUN_LABEL_FIXTURE) in body
+    if run_id is not None:
+        assert 'href="/runs/' + run_id + '"' in body
+    assert 'href="/runs"' in body
+
+
+def _drop_last_accounting(document: dict) -> None:
+    document["control_accounting"].pop()
+
+
+def _no_citation(document: dict) -> None:
+    document["controls"][0]["cited_records"] = []
+
+
+def _bogus_source(document: dict) -> None:
+    document["controls"][0]["evaluator_output"]["applicability_source"] = BOGUS_SOURCE
+
+
+def _unreadable(_raw: bytes) -> bytes:
+    return UNREADABLE
+
+
+# (code, package mutator, terminal mutator): the in-memory store plants of the map.
+STORE_PLANTS: Final[tuple[tuple[str, object, object], ...]] = (
+    (read_model.READ_RECORDS_UNREADABLE, None, _unreadable),
+    (read_model.READ_CONTROL_SET_DIFFERS, None, _edited(_drop_last_accounting)),
+    (labels.ORIGIN_NO_EVIDENCE_CITED, _edited(_no_citation), None),
+    (semantics.UNKNOWN_TOKEN_CODE, _edited(_bogus_source), None),
+)
+
+
+def _planted_answers(monkeypatch, handler, ws, run_id: str) -> list[tuple[str, str, int, str]]:
+    """Each non-CITATION, non-REPORT plant of the map driven through its route; returns
+    (code, run id linked, status, body). Each store plant is proved at build_results first."""
+    found = console.read_run_records(ws, run_id).value
+    first = json.loads(found.manifest)["control_ids"][0]
+    answers: list[tuple[str, str, int, str]] = []
+
+    for code, mutate_package, mutate_terminal in STORE_PLANTS:
+        package, terminal = _planted_bytes(found, mutate_package, mutate_terminal)
+        plant_and_assert(code, package, found.manifest, terminal, found.events, found.fixture)
+        _store_plant(monkeypatch, found, mutate_package, mutate_terminal)
+        status, _headers, body = _get(handler, "/runs/" + run_id + "/results")
+        answers.append((code, run_id, status, body))
+        monkeypatch.undo()
+
+    # Injection: the origin mapping refuses (ORIGIN_FIXTURE_NOT_BOUND), on Control Detail.
+    monkeypatch.setattr(
+        labels,
+        "cited_record_origins",
+        _raiser(labels.LabelRefused(labels.ORIGIN_FIXTURE_NOT_BOUND, PLANT_DETAIL)),
+    )
+    status, _headers, body = _get(handler, "/runs/" + run_id + "/controls/" + first)
+    answers.append((labels.ORIGIN_FIXTURE_NOT_BOUND, run_id, status, body))
+    monkeypatch.undo()
+
+    # Injection: the read model refuses with the LABEL class.
+    monkeypatch.setattr(
+        read_model,
+        "build_results",
+        _raiser(labels.LabelRefused(labels.LABEL_CONSUMPTION_TARGET_DIFFERS, PLANT_DETAIL)),
+    )
+    status, _headers, body = _get(handler, "/runs/" + run_id + "/results")
+    answers.append((labels.LABEL_CONSUMPTION_TARGET_DIFFERS, run_id, status, body))
+    monkeypatch.undo()
+
+    # Injection: the results carry a run label that is not the fixture-run label.
+    real_build = read_model.build_results
+
+    def unmatched(**keywords):
+        results = real_build(**keywords)
+        results["run"]["run_label"]["case"] = UNMATCHED_CASE
+        return results
+
+    monkeypatch.setattr(read_model, "build_results", unmatched)
+    status, _headers, body = _get(handler, "/runs/" + run_id + "/results")
+    answers.append((records.CONSOLE_RUN_NOT_FIXTURE, run_id, status, body))
+    monkeypatch.undo()
+
+    # On disk, in the tempfile store: the real run copied under another well-formed id.
+    shutil.copytree(_run_directory(ws, run_id), _run_directory(ws, COPIED_RUN_ID))
+    status, _headers, body = _get(handler, "/runs/" + COPIED_RUN_ID)
+    answers.append((store.STORE_LOG_NOT_INTACT, COPIED_RUN_ID, status, body))
+    return answers
+
+
+# ---------------------------------------------------------------------------------------------
+# SC1, D90-05, D90-08: the four screens over a real run
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_inspection_screen_shows_the_fixture_label() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        status_read = console.run_status(ws, run_id)
+        assert status_read.code == records.CONSOLE_OK
+        manifest = status_read.value["manifest"]
+        controls = _manifest_controls(ws, run_id)
+        assert len(controls) == 21
+        paths = (
+            "/runs",
+            "/runs/" + run_id,
+            "/runs/" + run_id + "/results",
+            "/runs/" + run_id + "/controls/" + controls[0],
+        )
+        bodies: dict[str, str] = {}
+        for path in paths:
+            status, headers, body = _get(handler, path)
+            assert status == 200, path
+            assert header_values(headers, "Content-Type") == [HTML_TYPE], path
+            assert pages.escape(labels.RUN_LABEL_FIXTURE) in body, path
+            for name, value in server.SECURITY_HEADERS:
+                assert header_values(headers, name) == [value], (path, name)
+            bodies[path] = body
+        results_page = bodies[paths[2]]
+        for control_id in controls:
+            assert 'href="/runs/' + run_id + "/controls/" + control_id + '"' in results_page
+        status_page = bodies[paths[1]]
+        assert pages.escape(manifest["target_repository"]) in status_page
+        assert pages.escape(manifest["commit_sha"]) in status_page
+        assert ">21<" in status_page
+        assert 'href="/runs/' + run_id + '"' in bodies[paths[0]]
+
+
+def test_the_runs_index_lists_every_run_and_refused_rows_by_code() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        runs = ws.store / store.RUNS_DIRECTORY_NAME
+        (runs / EMPTY_RUN_ID).mkdir()
+        shutil.copytree(runs / run_id, runs / COPIED_RUN_ID)
+        (runs / "junk-dir").mkdir()
+
+        status, _headers, body = _get(handler, "/runs")
+        assert status == 200
+        rows = body.split("<li>")[1:]
+
+        def row_of(listed: str) -> str:
+            found = [row for row in rows if 'href="/runs/' + listed + '"' in row]
+            assert len(found) == 1, listed
+            return found[0]
+
+        assert store.STORE_RUN_ABSENT not in row_of(run_id)
+        assert store.STORE_RUN_ABSENT in row_of(EMPTY_RUN_ID)
+        assert store.STORE_LOG_NOT_INTACT in row_of(COPIED_RUN_ID)
+        assert pages.escape(views.NOT_A_RUN_TEXT) in body
+        assert "junk-dir" not in body
+        assert len(rows) == 4
+
+        status, _headers, body = _get(handler, "/runs/" + EMPTY_RUN_ID)
+        assert status == 404
+        assert records.CONSOLE_RUN_UNKNOWN in body
+
+
+def test_a_malformed_run_or_control_id_never_reaches_the_store(monkeypatch) -> None:
+    calls: dict[str, list] = {"read_run": [], "read_sealed_files": []}
+
+    def through(target: str, real):
+        def record(*arguments, **keywords):
+            calls[target].append(keywords)
+            return real(*arguments, **keywords)
+
+        return record
+
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state, run_id = _sealed(base)
+        monkeypatch.setattr(store, "read_run", through("read_run", store.read_run))
+        monkeypatch.setattr(
+            store, "read_sealed_files", through("read_sealed_files", store.read_sealed_files)
+        )
+        status, _headers, body = _get(handler, "/runs/" + ABSENT_RUN_ID)
+        assert status == 404
+        assert records.CONSOLE_RUN_UNKNOWN in body
+        assert len(calls["read_run"]) >= 1
+        calls["read_run"].clear()
+        calls["read_sealed_files"].clear()
+        for path in (
+            "/runs/SVC-xyz",
+            "/runs/SVC-" + "A" * 64,
+            "/runs/..%2Fx",
+            "/runs/" + run_id + "/controls/EMS-CTRL-1",
+            "/runs/" + run_id + "/controls/x",
+            "/runs/" + run_id + "/results/extra",
+        ):
+            status, _headers, body = _get(handler, path)
+            assert status == 404, path
+            assert pages.CONSOLE_ROUTE_UNKNOWN in body, path
+            for echo in ("xyz", "EMS-CTRL-1", "extra"):
+                assert echo not in body, (path, echo)
+        assert calls == {"read_run": [], "read_sealed_files": []}
+
+
+def test_a_control_id_outside_the_manifest_is_refused_without_echo() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state, run_id = _sealed(base)
+        status, _headers, body = _get(handler, "/runs/" + run_id + "/controls/EMS-CTRL-999")
+        assert status == 404
+        assert records.CONSOLE_CONTROL_UNKNOWN in body
+        assert "EMS-CTRL-999" not in body
+        _coded(body, records.CONSOLE_CONTROL_UNKNOWN, run_id)
+
+
+def test_no_inspection_get_changes_state() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        first = _manifest_controls(ws, run_id)[0]
+        before = _digest_listing(ws)
+        for path, expected in (
+            ("/runs", 200),
+            ("/runs/" + run_id, 200),
+            ("/runs/" + run_id + "/results", 200),
+            ("/runs/" + run_id + "/controls/" + first, 200),
+            ("/runs/" + ABSENT_RUN_ID, 404),
+        ):
+            status, _headers, _body = _get(handler, path)
+            assert status == expected, path
+        assert _digest_listing(ws) == before
+
+
+def test_an_unsealed_run_shows_status_and_refuses_the_rest() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        first = _manifest_controls(ws, run_id)[0]
+        manifest = console.run_status(ws, run_id).value["manifest"]
+        _unseal(ws, run_id)
+
+        status, _headers, body = _get(handler, "/runs/" + run_id)
+        assert status == 200
+        for state in UNSEALED_STATES:
+            assert "<li>" + state + "</li>" in body, state
+        assert "0007 SEALED" not in body
+        assert records.CONSOLE_RUN_NOT_SEALED in body
+        assert pages.escape(manifest["target_repository"]) in body
+        assert pages.escape(manifest["commit_sha"]) in body
+        assert ">21<" in body
+        assert pages.escape(labels.RUN_LABEL_FIXTURE) in body
+
+        for path in ("/runs/" + run_id + "/results", "/runs/" + run_id + "/controls/" + first):
+            status, _headers, body = _get(handler, path)
+            assert status == 409, path
+            _coded(body, records.CONSOLE_RUN_NOT_SEALED, run_id)
+
+
+# ---------------------------------------------------------------------------------------------
+# SC2, D90-10: planted refusals and the coded-refusal view
+# ---------------------------------------------------------------------------------------------
+
+
+def test_each_store_plant_reaches_its_intended_code() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        _handler, ws, _state, run_id = _sealed(base)
+        found = console.read_run_records(ws, run_id).value
+        assert found.terminal is not None and found.package is not None
+        for code, mutate_package, mutate_terminal in STORE_PLANTS:
+            package, terminal = _planted_bytes(found, mutate_package, mutate_terminal)
+            plant_and_assert(code, package, found.manifest, terminal, found.events, found.fixture)
+
+        package_path = citations.store_citation(run_id, "package.json").split("#", 1)[0]
+        out_of_range = citations.store_citation(run_id, "package.json", "controls", 999)
+        cases = (
+            (out_of_range, {package_path: found.package}, citations.CITATION_POINTER_INVALID),
+            (out_of_range, {}, citations.CITATION_NOT_IN_RUN_RECORDS),
+            (out_of_range, {package_path: UNREADABLE}, citations.CITATION_RECORD_UNREADABLE),
+            (package_path, {package_path: found.package}, citations.CITATION_FORM_INVALID),
+        )
+        for citation, run_records, code in cases:
+            with pytest.raises(citations.CitationRefused) as raised:
+                citations.resolve_store_citation(citation, run_records)
+            assert raised.value.code == code
+
+
+def test_every_planted_refusal_renders_the_coded_view(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        answers = _planted_answers(monkeypatch, handler, ws, run_id)
+        assert [code for code, _run, _status, _body in answers] == [
+            read_model.READ_RECORDS_UNREADABLE,
+            read_model.READ_CONTROL_SET_DIFFERS,
+            labels.ORIGIN_NO_EVIDENCE_CITED,
+            semantics.UNKNOWN_TOKEN_CODE,
+            labels.ORIGIN_FIXTURE_NOT_BOUND,
+            labels.LABEL_CONSUMPTION_TARGET_DIFFERS,
+            records.CONSOLE_RUN_NOT_FIXTURE,
+            store.STORE_LOG_NOT_INTACT,
+        ]
+        for code, linked, status, body in answers:
+            assert status == 409, code
+            _coded(body, code, linked)
+
+
+def test_the_coded_view_echoes_nothing_from_the_store(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        answers = _planted_answers(monkeypatch, handler, ws, run_id)
+        assert len(answers) == 8
+        for code, _linked, status, body in answers:
+            assert status == 409, code
+            assert code in body, code
+            for needle in (
+                str(ws.root),
+                str(ws.store),
+                UNREADABLE.decode("ascii"),
+                BOGUS_SOURCE,
+                PLANT_DETAIL,
+                UNMATCHED_CASE,
+                "error ",
+                "Traceback",
+            ):
+                assert needle not in body, (code, needle)
+
+
+def test_control_detail_resolves_each_citation_over_http(monkeypatch) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        chosen = None
+        for control_id in _manifest_controls(ws, run_id):
+            detail = console.control_detail(ws, run_id, control_id)
+            assert detail.code == records.CONSOLE_OK
+            if len(detail.value["citations"]) >= 2:
+                chosen = (control_id, detail.value["citations"])
+                break
+        assert chosen is not None
+        control_id, entries = chosen
+        path = "/runs/" + run_id + "/controls/" + control_id
+
+        status, _headers, body = _get(handler, path)
+        assert status == 200
+        for entry in entries:
+            assert entry["code"] is None
+            assert pages.escape(entry["citation"]) in body
+            assert pages.escape(entry["origin"]) in body
+            assert pages.escape(entry["value"]["evidence_record_id"]) in body
+        assert citations.CITATION_POINTER_INVALID not in body
+
+        real = citations.resolve_store_citation
+        calls: list[str] = []
+
+        def first_refused(citation, run_records):
+            calls.append(citation)
+            if len(calls) == 1:
+                raise citations.CitationRefused(citations.CITATION_POINTER_INVALID, PLANT_DETAIL)
+            return real(citation, run_records)
+
+        monkeypatch.setattr(citations, "resolve_store_citation", first_refused)
+        status, _headers, body = _get(handler, path)
+        assert status == 200
+        assert citations.CITATION_POINTER_INVALID in body
+        assert pages.escape(views.explanation(citations.CITATION_POINTER_INVALID)) in body
+        assert PLANT_DETAIL not in body
+        for entry in entries:
+            assert pages.escape(entry["citation"]) in body
+        for entry in entries[1:]:
+            assert pages.escape(entry["value"]["evidence_record_id"]) in body
+        assert len(calls) == len(entries)
+
+
+def test_the_route_shape_check_is_load_bearing(monkeypatch, capsys) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state, run_id = _sealed(base)
+
+        def answers(path: str, code: str) -> None:
+            _status, _headers, body = _get(handler, path)
+            assert code in body, (path, code)
+
+        def armed() -> None:
+            answers("/runs/" + ABSENT_RUN_ID, records.CONSOLE_RUN_UNKNOWN)
+            answers("/runs/SVC-xyz", pages.CONSOLE_ROUTE_UNKNOWN)
+            answers("/runs/" + run_id + "/controls/EMS-CTRL-1", pages.CONSOLE_ROUTE_UNKNOWN)
+
+        armed()
+
+        monkeypatch.setattr(server, "_RUN_ROUTE_PATTERN", "/runs/([^/]+)(/results)?")
+        with pytest.raises(AssertionError):
+            answers("/runs/SVC-xyz", pages.CONSOLE_ROUTE_UNKNOWN)
+        _red(capsys, "route_shape")
+        monkeypatch.undo()
+
+        loose = "/runs/(" + citations.RUN_ID_PATTERN + ")" + "/controls/([^/]+)"
+        monkeypatch.setattr(server, "_CONTROL_ROUTE_PATTERN", loose)
+        with pytest.raises(AssertionError):
+            answers("/runs/" + run_id + "/controls/EMS-CTRL-1", pages.CONSOLE_ROUTE_UNKNOWN)
+        _red(capsys, "control_route_shape")
+        monkeypatch.undo()
+
+        armed()
+
+
+def test_a_token_redirect_to_an_inspection_path_keeps_the_path() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state, run_id = _sealed(base)
+        first = _manifest_controls(ws, run_id)[0]
+        for path in (
+            "/runs/" + run_id + "/results",
+            "/runs",
+            "/runs/" + run_id,
+            "/runs/" + run_id + "/controls/" + first,
+        ):
+            raw = request_bytes("GET", path + "?token=" + TOKEN, token=None)
+            status, headers, _body = parse_response(drive(handler, raw))
+            assert status == 303, path
+            assert header_values(headers, "Location") == [path], path

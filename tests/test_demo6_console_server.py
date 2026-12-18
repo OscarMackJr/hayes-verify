@@ -1156,6 +1156,10 @@ CASE_KEYS: Final[tuple[tuple[str, str], ...]] = (
     ("POST", "approve"),
     ("POST", "start"),
     ("GET", "result"),
+    ("GET", "runs"),
+    ("GET", "run_status"),
+    ("GET", "run_results"),
+    ("GET", "control_detail"),
 )
 
 
@@ -1175,10 +1179,13 @@ def test_every_route_response_carries_the_security_headers(monkeypatch) -> None:
             driven.append(key)
             return headers
 
-        def path(key: tuple[str, str], review_id: str | None = None) -> str:
+        def path(key: tuple[str, str], review_id: object = None) -> str:
             return server.route_path(key[1], review_id)
 
-        new_review, stylesheet, reviews, target, plan, authorize, approve, start, result = CASE_KEYS
+        new_review, stylesheet, reviews, target, plan, authorize, approve, start, result = (
+            CASE_KEYS[:9]
+        )
+        runs, run_status, run_results, control_detail = CASE_KEYS[9:]
         check(new_review, request_bytes("GET", path(new_review)), 200)
         check(stylesheet, request_bytes("GET", path(stylesheet)), 200)
         headers = check(
@@ -1200,6 +1207,13 @@ def test_every_route_response_carries_the_security_headers(monkeypatch) -> None:
         check(start, request_bytes("POST", path(start, review_id)), 303)
         check(result, request_bytes("GET", path(result, review_id)), 200)
         check(target, request_bytes("GET", path(target, UNKNOWN_REVIEW_ID)), 404)
+        # Phase 90 plan 08: the inspection routes, over an absent well-formed run id.
+        absent = "SVC-" + "a" * 64
+        check(runs, request_bytes("GET", path(runs)), 200)
+        check(run_status, request_bytes("GET", path(run_status, absent)), 404)
+        check(run_results, request_bytes("GET", path(run_results, absent)), 404)
+        detail = path(control_detail, (absent, "EMS-CTRL-001"))
+        check(control_detail, request_bytes("GET", detail), 404)
         _corrupt_pinned_copy(ws)
         check(target, request_bytes("GET", path(target, review_id)), 500)
     assert set(driven) == set(CASE_KEYS)

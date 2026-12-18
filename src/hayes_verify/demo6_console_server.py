@@ -45,9 +45,11 @@ from pathlib import Path
 from typing import Final
 from urllib.parse import parse_qs, urlsplit
 
+from hayes_verify import demo5_citations as citations
 from hayes_verify import demo6_console as console
 from hayes_verify import demo6_console_pages as pages
 from hayes_verify import demo6_console_records as records
+from hayes_verify import run_service_request as request_contract
 
 BIND_HOST: Final[str] = "127.0.0.1"
 COOKIE_NAME: Final[str] = "hv_console_token"
@@ -94,6 +96,16 @@ _PORT_PATTERN: Final[str] = "[0-9]{1,5}"
 _LENGTH_PATTERN: Final[str] = "[0-9]{1,16}"
 _REVIEW_ROUTE_PATTERN: Final[str] = (
     "/reviews/(" + records.REVIEW_ID_PATTERN + ")(/plan|/authorize|/approve|/start|/result)?"
+)
+_RUN_ROUTE_PATTERN: Final[str] = (  # 90-08 skeleton
+    "/runs/(" + citations.RUN_ID_PATTERN + ")(/results)?"
+)
+_CONTROL_ROUTE_PATTERN: Final[str] = (  # 90-08 skeleton
+    "/runs/("
+    + citations.RUN_ID_PATTERN
+    + ")/controls/("
+    + request_contract.CONTROL_ID_PATTERN
+    + ")"
 )
 _REVIEW_KEYS: Final[dict[str | None, str]] = {
     None: "target",

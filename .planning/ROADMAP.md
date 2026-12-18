@@ -4163,6 +4163,36 @@ traceback (Q3).
   3. Export returns the `render_report` Markdown with `claim_mismatches == []` and the results JSON, writing no file
      (RCVIEW-02).
 
+**Plans**: 9 plans (planned 2026-12-17; research 1c0058df4f, rulings R90-P1/P2 + validation 4d5ac62b42, patterns b9fec33332, plans cc2e57f13d; R90-P1 unicodedata in the core with adapter tops unchanged and R90-P2 the exact read_consumption exemption are developer rulings; plan-checker round 1 2 blockers + 2 warnings fixed, round 2 PASS; 77 threat rows audited every-row)
+
+Plans:
+**Wave 1**
+- [ ] 90-01-PLAN.md -- RCVIEW-01: carried CR89G-WR-01/02 (same-origin signal on every POST, T-89-81 superseded; cookie cases); CR89G-IN-01/03 documented; shard-6 1904->1909
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 90-02-PLAN.md -- RCVIEW-01: CR89-IN-01..04 (HEAD no body, 405 Allow, port 80 refused, coded bind failure); CR89G-IN-05 Target refusal links
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 90-03-PLAN.md -- RCVIEW-01: D90-03 approver refuses Cc/Cf (R90-P1, unicodedata in the core; result codes 23->24)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 90-04-PLAN.md -- RCVIEW-01: CR89-IN-07..10 core records (concurrent approvals, linked files, write-once review, stored id check)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 90-05-PLAN.md -- RCVIEW-01/02: guarded core inspection reads, each demo5 refusal class coded (result codes 24->29)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 90-06-PLAN.md -- RCVIEW-01: control_detail citations (D90-09), review_run_id from the ledger (D90-06), R90-P2 exemption
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 90-07-PLAN.md -- RCVIEW-01/02: new demo6_console_views (explanations, 4096-byte cap); pin 71->72
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 90-08-PLAN.md -- RCVIEW-01: /runs index, Run Status, Results, Control Detail routes; SC2 class-to-test map
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 90-09-PLAN.md -- RCVIEW-01/02: review run link, Start redirect, Export page + two downloads, report-only refusal; shard-6 ->1968
+
 ### Phase 91: Human Journey Checkpoint & End Suite
 **Goal**: The developer walks the full browser journey at a blocking `checkpoint:human-verify`; then one governed
 six-shard suite runs at a frozen commit against the v7.2 end-suite baseline (Q7, Q8).
@@ -4273,7 +4303,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 87. Read-Model Residue Keys | v8.0 | 2/2 | Complete | 2026-12-16 |
 | 88. Console Core & Fixture-Only Boundary | v8.0 | 6/6 | Complete | 2026-12-17 |
 | 89. Server & Preparation Screens | v8.0 | 6/6 | Complete | 2026-12-17 |
-| 90. Inspection Screens | v8.0 | 0/TBD | Not started | - |
+| 90. Inspection Screens | v8.0 | 0/9 | Planned | - |
 | 91. Human Journey Checkpoint & End Suite | v8.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

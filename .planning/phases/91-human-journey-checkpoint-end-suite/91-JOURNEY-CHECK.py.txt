@@ -64,7 +64,9 @@ PACKET_LINE_RE = re.compile(r"^\*\*Packet:\*\* " + re.escape(PACKET_PATH) + r" a
 REWALK_RE = re.compile(r"^\*\*Walked commit \(re-walk after (\d{2}-\d{2})\):\*\* (.*)$")
 SECTION_RE = re.compile(
     r"^## R91-W(\d{2}) -- (Browser|Journey|Accessibility|Usability)"
-    r"( \(re-ask after (\d{2}-\d{2})\))?$")
+    r"( \(re-ask after (\d{2}-\d{2})\)| \(follow-up to R91-W(\d{2})\))?$")
+# R91-C01: "(follow-up to R91-Wnn)" names the section straight before it, a free-text answer
+# to the same question.
 OPTION_RE = re.compile(r'^- "(.+)" -- "(.*)"$')
 SEL_RE = re.compile(r'^\*\*Selection \(verbatim\):\*\* "(.+)"$')
 NOTES_RE = re.compile(r"^\*\*Free-text notes \(verbatim\):\*\* (.+)$")
@@ -138,7 +140,7 @@ def _parse_record(text: str, probs: list[str]):
                 current = {"body": []}
                 continue
             current = {"id": int(m.group(1)), "q": m.group(2), "reask": m.group(4),
-                       "body": []}
+                       "followup": int(m.group(5)) if m.group(5) else None, "body": []}
             sections.append(current)
             continue
         m = REWALK_RE.match(line)
@@ -286,10 +288,19 @@ def judge_record_rules(text: str, packet_text: str, seam: dict, record_path: str
         seen.add(sec["id"])
         prev = max(prev, sec["id"])
         count = asked.get(sec["q"], 0)
+        followup = sec.get("followup")
         if count == 0 and sec["reask"]:
             probs.append(tag + " first " + sec["q"] + " section carries a re-ask suffix")
-        if count > 0 and not sec["reask"]:
+        if count == 0 and followup is not None:
+            probs.append(tag + " first " + sec["q"] + " section carries a follow-up suffix")
+        if count > 0 and not sec["reask"] and followup is None:
             probs.append(tag + " " + sec["q"] + " re-ask without a re-ask suffix")
+        if count > 0 and followup is not None:
+            before = sections[sections.index(sec) - 1]
+            if (before.get("id") != followup or before.get("q") != sec["q"]
+                    or before.get("selection") in LABELS):
+                probs.append(tag + " follow-up does not follow a free-text answer to the same "
+                             "question in the section straight before it")
         asked[sec["q"]] = count + 1
         _check_section(sec, probs)
     for q in ("Browser",) + QUESTIONS:
@@ -746,8 +757,11 @@ def fake_seam(*, differ=(), record_commits=(R1,), ns=None) -> dict:
 
 
 def _sec(n: int, q: str, sel: str, *, notes: str = "none", opts=None, reask: str | None = None,
-         browser: str = "Firefox 133.0", relay: str | None = RELAY) -> str:
+         browser: str = "Firefox 133.0", relay: str | None = RELAY,
+         followup: int | None = None) -> str:
     head = f"## R91-W{n:02d} -- {q}" + (f" (re-ask after {reask})" if reask else "")
+    if followup is not None:
+        head += f" (follow-up to R91-W{followup:02d})"
     if opts is None:
         opts = LABELS if q != "Browser" else ("I will type it", "Other")
     lines = [head, "", QUESTION_PREFIX + f"Phase 91 {q}: how did it go?", "", OPTS_HEAD]
@@ -826,6 +840,28 @@ def self_test() -> int:
         problems=("Accept-with-note without notes",))
     rec("free-text selection", _record(_all_pass(Usability="Mostly fine, see notes")),
         problems=(), closed=2, opens=("Usability",), rc=0)
+    # R91-C01: a follow-up section straight after a free-text answer to the same question.
+    def _fu(journey_first: str, *, to: int = 2, ff: str = "Fail-fix") -> list[str]:
+        return [_sec(1, "Browser", "I will type it"), _sec(2, "Journey", journey_first),
+                _sec(3, "Journey", ff, followup=to), _sec(4, "Accessibility", "Pass"),
+                _sec(5, "Usability", "Pass")]
+    rec("free-text then follow-up fail-fix", _record(_fu("We failed at S01")), problems=(),
+        closed=2, opens=("Journey",), rc=0)
+    rec("free-text then follow-up pass", _record(_fu("We failed at S01", ff="Pass")),
+        problems=(), closed=3, opens=(), rc=0)
+    rec("follow-up after a label answer", _record(_fu("Fail-fix")),
+        problems=("follow-up does not follow a free-text answer",))
+    rec("follow-up naming the wrong section", _record(_fu("We failed at S01", to=1)),
+        problems=("follow-up does not follow a free-text answer",))
+    fu_first = [_sec(1, "Browser", "I will type it"), _sec(2, "Journey", "Pass", followup=1),
+                _sec(3, "Accessibility", "Pass"), _sec(4, "Usability", "Pass")]
+    rec("first section a follow-up", _record(fu_first),
+        problems=("carries a follow-up suffix",))
+    fu_late = [_sec(1, "Browser", "I will type it"), _sec(2, "Journey", "We failed at S01"),
+               _sec(3, "Accessibility", "Pass"), _sec(4, "Journey", "Fail-fix", followup=2),
+               _sec(5, "Usability", "Pass")]
+    rec("follow-up not straight after", _record(fu_late),
+        problems=("follow-up does not follow a free-text answer",))
     no_relay = _all_pass()
     no_relay[2] = _sec(3, "Accessibility", "Pass", relay=None)
     rec("missing relay line", _record(no_relay), problems=("missing relay line",))

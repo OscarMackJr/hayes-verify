@@ -292,6 +292,8 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
                 "hayes_verify.demo6_console_pages",
                 "hayes_verify.demo6_console_records",
                 "hayes_verify.demo6_console_server",
+                # Phase 90 plan 08: the adapter renders the inspection views
+                "hayes_verify.demo6_console_views",
             }
         ),
         "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),

@@ -32,6 +32,17 @@ Agent picks (Q8), not rulings:
     A bind failure is the one line "console refused: CONSOLE_BIND_FAILED" (D90-04).
 11. --port 80 is refused in any spelling: browsers omit :80 from Host, so the Host check could
     never pass (D90-04, CR89-IN-03).
+
+Phase 90 plan 08: the inspection routes GET /runs, /runs/<run_id>, /runs/<run_id>/results and
+/runs/<run_id>/controls/<control_id> serve the runs index, Run Status, Results and Control Detail
+through the core reads and the views module (D90-05, D90-08). Each id is full-matched by its route
+pattern before any store read, and every non-OK code renders the coded-refusal view (D90-10).
+Agent picks (Q8), not rulings, Disclosures 1-6 of 90-08-PLAN.md: the route shapes held in
+_RUN_ROUTE_PATTERN and _CONTROL_ROUTE_PATTERN; the route subjects (None, a review id, a run id or
+a run and control pair) rebuilt by route_path only from full-matched ids; run or control unknown
+404, a stage error 500, every other inspection code 409; _refuse_view for the inspection routes
+while the review routes keep _refuse; the plants of the inspection tests; and a results-step
+refusal shown inline on a 200 Run Status page.
 """
 
 from __future__ import annotations
@@ -49,6 +60,7 @@ from hayes_verify import demo5_citations as citations
 from hayes_verify import demo6_console as console
 from hayes_verify import demo6_console_pages as pages
 from hayes_verify import demo6_console_records as records
+from hayes_verify import demo6_console_views as views
 from hayes_verify import run_service_request as request_contract
 
 BIND_HOST: Final[str] = "127.0.0.1"
@@ -97,10 +109,8 @@ _LENGTH_PATTERN: Final[str] = "[0-9]{1,16}"
 _REVIEW_ROUTE_PATTERN: Final[str] = (
     "/reviews/(" + records.REVIEW_ID_PATTERN + ")(/plan|/authorize|/approve|/start|/result)?"
 )
-_RUN_ROUTE_PATTERN: Final[str] = (  # 90-08 skeleton
-    "/runs/(" + citations.RUN_ID_PATTERN + ")(/results)?"
-)
-_CONTROL_ROUTE_PATTERN: Final[str] = (  # 90-08 skeleton
+_RUN_ROUTE_PATTERN: Final[str] = "/runs/(" + citations.RUN_ID_PATTERN + ")(/results)?"
+_CONTROL_ROUTE_PATTERN: Final[str] = (
     "/runs/("
     + citations.RUN_ID_PATTERN
     + ")/controls/("
@@ -115,6 +125,7 @@ _REVIEW_KEYS: Final[dict[str | None, str]] = {
     "/start": "start",
     "/result": "result",
 }
+_INSPECTION_KEYS: Final[tuple[str, ...]] = ("runs", "run_status", "run_results", "control_detail")
 _REVIEW_SUFFIXES: Final[dict[str, str]] = {
     "target": "",
     "plan": "/plan",
@@ -135,6 +146,8 @@ STATUS_OF: Final[dict[str, int]] = {
     pages.CONSOLE_BODY_TOO_LARGE: 413,
     pages.CONSOLE_REQUEST_MALFORMED: 400,
     records.CONSOLE_REVIEW_UNKNOWN: 404,
+    records.CONSOLE_RUN_UNKNOWN: 404,
+    records.CONSOLE_CONTROL_UNKNOWN: 404,
     records.CONSOLE_STAGE_ERROR: 500,
 }
 _OTHER_STATUS: Final[int] = 409
@@ -266,28 +279,69 @@ def new_token() -> str:
     return secrets.token_urlsafe(TOKEN_BYTES)
 
 
-def match_route(path: str) -> tuple[str, str | None] | None:
-    """The route key and the validated review id of a path, or None."""
+def match_route(path: str) -> tuple[str, object] | None:
+    """The route key and the validated subject of a path, or None.
+
+    The subject is None, a review id, a run id, or a (run id, control id) pair for
+    control_detail; both run patterns are read as module globals at call time (D90-05).
+    """
     if path == "/":
         return ("new_review", None)
     if path == STYLESHEET_PATH:
         return ("stylesheet", None)
     if path == "/reviews":
         return ("reviews", None)
+    if path == pages.RUNS_PATH:
+        return ("runs", None)
+    control = re.fullmatch(_CONTROL_ROUTE_PATTERN, path)
+    if control is not None:
+        return ("control_detail", (control.group(1), control.group(2)))
+    run = re.fullmatch(_RUN_ROUTE_PATTERN, path)
+    if run is not None:
+        return ("run_status" if run.group(2) is None else "run_results", run.group(1))
     found = re.fullmatch(_REVIEW_ROUTE_PATTERN, path)
     if found is None:
         return None
     return (_REVIEW_KEYS[found.group(2)], found.group(1))
 
 
-def route_path(key: str, review_id: str | None) -> str:
-    """The canonical path of a route, rebuilt from its key and validated id only."""
+def _is_run_id(value: object) -> bool:
+    return type(value) is str and re.fullmatch(citations.RUN_ID_PATTERN, value) is not None
+
+
+def _is_control_id(value: object) -> bool:
+    return (
+        type(value) is str and re.fullmatch(request_contract.CONTROL_ID_PATTERN, value) is not None
+    )
+
+
+def _inspection_path(key: str, subject: object) -> str:
+    """The path of an inspection route, rebuilt only from full-matched ids, else "/"."""
+    if key == "runs":
+        return pages.RUNS_PATH
+    if key in ("run_status", "run_results") and _is_run_id(subject):
+        return "/runs/" + subject + ("/results" if key == "run_results" else "")
+    if (
+        key == "control_detail"
+        and type(subject) is tuple
+        and len(subject) == 2
+        and _is_run_id(subject[0])
+        and _is_control_id(subject[1])
+    ):
+        return "/runs/" + subject[0] + "/controls/" + subject[1]
+    return "/"
+
+
+def route_path(key: str, review_id: object) -> str:
+    """The canonical path of a route, rebuilt from its key and validated subject only."""
     if key == "new_review":
         return "/"
     if key == "stylesheet":
         return STYLESHEET_PATH
     if key == "reviews":
         return "/reviews"
+    if key in _INSPECTION_KEYS:
+        return _inspection_path(key, review_id)
     suffix = _REVIEW_SUFFIXES.get(key)
     if (
         suffix is None
@@ -465,10 +519,10 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         if matched is None:
             self._refuse(pages.CONSOLE_ROUTE_UNKNOWN)
             return
-        key, review_id = matched
+        key, subject = matched
         route = ROUTES.get((method, key))
         if route is not None:
-            route(self, review_id, form)
+            route(self, subject, form)
             return
         allowed = ", ".join(sorted(m for m, known in ROUTES if known == key))
         if allowed:
@@ -477,11 +531,11 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self._refuse(pages.CONSOLE_ROUTE_UNKNOWN)
 
 
-def _get_new_review(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _get_new_review(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     handler._respond(200, pages.render_new_review().encode("utf-8"), _HTML)
 
 
-def _get_stylesheet(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _get_stylesheet(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     handler._respond(200, pages.STYLESHEET, _CSS)
 
 
@@ -528,7 +582,7 @@ def _review_or_refuse(handler: ConsoleHandler, review_id: str | None) -> tuple |
     return read.value
 
 
-def _post_reviews(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _post_reviews(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     state = handler.console_state
     fields = _single_fields(form, _REVIEW_FIELDS)
     if fields is None:
@@ -555,7 +609,7 @@ def _post_reviews(handler: ConsoleHandler, review_id: str | None, form: dict) ->
     handler._redirect(route_path("target", created.value["review_id"]))
 
 
-def _get_target(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _get_target(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     state = handler.console_state
     found = _review_or_refuse(handler, review_id)
     if found is None:
@@ -576,7 +630,7 @@ def _get_target(handler: ConsoleHandler, review_id: str | None, form: dict) -> N
     _html(handler, 200, pages.render_target(review, kind.value))
 
 
-def _get_plan(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _get_plan(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     found = _review_or_refuse(handler, review_id)
     if found is None:
         return
@@ -584,7 +638,7 @@ def _get_plan(handler: ConsoleHandler, review_id: str | None, form: dict) -> Non
     _html(handler, 200, pages.render_plan(review))
 
 
-def _get_authorize(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _get_authorize(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     found = _review_or_refuse(handler, review_id)
     if found is None:
         return
@@ -592,7 +646,7 @@ def _get_authorize(handler: ConsoleHandler, review_id: str | None, form: dict) -
     _html(handler, 200, pages.render_authorize(review, approval))
 
 
-def _post_approve(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _post_approve(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     state = handler.console_state
     fields = _single_fields(form, _APPROVER_FIELDS)
     if fields is None:
@@ -630,7 +684,7 @@ def _run_id_of(envelope: object) -> str | None:
     return run_id if type(run_id) is str else None
 
 
-def _post_start(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _post_start(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     state = handler.console_state
     if form != {}:
         handler._refuse(pages.CONSOLE_FORM_INVALID)
@@ -648,7 +702,7 @@ def _post_start(handler: ConsoleHandler, review_id: str | None, form: dict) -> N
     handler._redirect(route_path("result", review_id))
 
 
-def _get_result(handler: ConsoleHandler, review_id: str | None, form: dict) -> None:
+def _get_result(handler: ConsoleHandler, review_id: object, form: dict) -> None:
     state = handler.console_state
     found = _review_or_refuse(handler, review_id)
     if found is None:
@@ -656,6 +710,54 @@ def _get_result(handler: ConsoleHandler, review_id: str | None, form: dict) -> N
     with state.results_lock:
         outcome = state.results.get(review_id)
     _html(handler, 200, pages.render_result(review_id, outcome))
+
+
+# Phase 90 plan 08: the inspection routes (D90-05, D90-08, D90-10). Each reads only through the
+# core with the launch's workspace; a non-OK code renders the coded-refusal view.
+def _refuse_view(
+    handler: ConsoleHandler, code: str, run_id: object, *, count: int | None = None
+) -> None:
+    """The coded-refusal view of an inspection code, at its status (Disclosures 3, 4)."""
+    shown = STATUS_OF.get(code, _OTHER_STATUS)
+    _html(handler, shown, views.render_coded_refusal(code, run_id, count=count))
+
+
+def _get_runs(handler: ConsoleHandler, subject: object, form: dict) -> None:
+    state = handler.console_state
+    listed = console.list_runs(state.workspace, real_root=state.real_root)
+    if listed.code != records.CONSOLE_OK:
+        _refuse_view(handler, listed.code, None)
+        return
+    _html(handler, 200, views.render_runs_index(listed.value))
+
+
+def _get_run_status(handler: ConsoleHandler, subject: object, form: dict) -> None:
+    state = handler.console_state
+    status = console.run_status(state.workspace, subject, real_root=state.real_root)
+    if status.code != records.CONSOLE_OK:
+        _refuse_view(handler, status.code, subject)
+        return
+    # Disclosure 6: a results-step refusal is shown inline on a 200 Run Status page.
+    _html(handler, 200, views.render_run_status(status.value))
+
+
+def _get_run_results(handler: ConsoleHandler, subject: object, form: dict) -> None:
+    state = handler.console_state
+    results = console.run_results(state.workspace, subject, real_root=state.real_root)
+    if results.code != records.CONSOLE_OK:
+        _refuse_view(handler, results.code, subject)
+        return
+    _html(handler, 200, views.render_results(subject, results.value))
+
+
+def _get_control_detail(handler: ConsoleHandler, subject: object, form: dict) -> None:
+    state = handler.console_state
+    run_id, control_id = subject
+    detail = console.control_detail(state.workspace, run_id, control_id, real_root=state.real_root)
+    if detail.code != records.CONSOLE_OK:
+        _refuse_view(handler, detail.code, run_id)
+        return
+    _html(handler, 200, views.render_control_detail(run_id, detail.value))
 
 
 ROUTES: Final[dict[tuple[str, str], object]] = {
@@ -668,6 +770,10 @@ ROUTES: Final[dict[tuple[str, str], object]] = {
     ("POST", "approve"): _post_approve,
     ("POST", "start"): _post_start,
     ("GET", "result"): _get_result,
+    ("GET", "runs"): _get_runs,
+    ("GET", "run_status"): _get_run_status,
+    ("GET", "run_results"): _get_run_results,
+    ("GET", "control_detail"): _get_control_detail,
 }
 
 

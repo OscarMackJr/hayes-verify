@@ -40,6 +40,7 @@ from hayes_verify import demo5_read_model as read_model
 from hayes_verify import demo5_report as report
 from hayes_verify import demo5_semantics as semantics
 from hayes_verify import demo6_console_pages as pages
+from hayes_verify import demo6_console_records as records
 from hayes_verify import run_service_store as store
 
 CAP_BYTES: Final[int] = 4096
@@ -229,15 +230,27 @@ def _manifest_rows(manifest: object) -> str:
     )
 
 
-def render_coded_refusal(code: str, run_id: object, *, count: int | None = None) -> str:
+def render_coded_refusal(
+    code: str,
+    run_id: object,
+    *,
+    count: int | None = None,
+    links: tuple[tuple[str, str], ...] = (),
+    self_link: bool = True,
+) -> str:
     """The coded-refusal view (D90-10): the code, its fixed explanation, the optional mismatch
-    count, a Run Status link for a well-formed run id and the runs-index link; nothing else."""
+    count, a Run Status link for a well-formed run id and the runs-index link; nothing else.
+
+    D91-11: `links` are extra (path, label) links rendered before "Runs" (CR90-IN-09); with
+    `self_link` False the Run Status link is omitted (CR90G-IN-01, ruling R91-F01)."""
     body = pages._heading("Refused") + _code_block(code)
     if count is not None:
         body += pages._definitions((("Mismatched claims", count),))
-    path = _run_path(run_id)
+    path = _run_path(run_id) if self_link else None
     if path is not None:
         body += pages._link(path, "Run status")
+    for link_path, label in links:
+        body += pages._link(link_path, label)
     body += pages._link(pages.RUNS_PATH, "Runs")
     return pages._page("Refused", body)
 
@@ -271,9 +284,12 @@ def render_runs_index(rows) -> str:
     return pages._page("Runs", body)
 
 
-def render_run_status(status: dict) -> str:
+def render_run_status(status: dict, *, result_path: str | None = None) -> str:
     """Run Status (D90-08): the manifest, each recorded event's sequence and state in order, then
-    the run label and the Results and Export links, or the results step's code as a notice."""
+    the run label and the Results and Export links, or the results step's code as a notice.
+
+    D91-11 (CR90-IN-09): `result_path`, when given, links to the start result this launch holds
+    for the run."""
     run_id = status["run_id"]
     events = "".join(
         "<li>" + pages.escape(str(sequence) + " " + str(state)) + "</li>\n"
@@ -299,6 +315,8 @@ def render_run_status(status: dict) -> str:
         )
     else:
         body += _code_block(status["results_code"])
+    if result_path is not None:
+        body += pages._link(result_path, "Start result")
     body += pages._link(pages.RUNS_PATH, "Runs")
     return pages._page("Run status", body)
 
@@ -386,9 +404,10 @@ def render_export(run_id: str, *, report_code: str | None = None, count: int | N
 
     The report link is offered only when the report step answers OK (report_code None);
     otherwise its code, and the optional mismatch count, never the lines, stand in its place,
-    and the results JSON stays offered (D90-12, CR90G-WR-01, R90-C6).
+    and the results JSON stays offered (D90-12, CR90G-WR-01, R90-C6). A report code of
+    CONSOLE_OK is the OK answer, not a refusal (CR90G2-IN-01, D91-11).
     """
-    if report_code is None:
+    if report_code is None or report_code == records.CONSOLE_OK:
         body = (
             pages._heading("Export")
             + pages._sentence(

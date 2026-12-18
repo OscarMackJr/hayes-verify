@@ -275,7 +275,9 @@ def _approval_keys_problem(record: object) -> bool:
 
 def approval_problem(record: object) -> str | None:
     """The first defect of an approval record as a fixed detail, or None (D88-12). It checks
-    by hand what `schemas/console_approval.schema.json` states."""
+    by hand what `schemas/console_approval.schema.json` states. The hand check is stricter than
+    the schema on the approver, because the schema's `\\S` pattern cannot express Cc/Cf
+    (CR90-IN-05, D91-11)."""
     if type(record) is not dict:
         return "the approval is not an object"
     if _approval_keys_problem(record):
@@ -285,6 +287,8 @@ def approval_problem(record: object) -> str | None:
     approver = record["approver"]
     if type(approver) is not str or re.search(r"\S", approver) is None:
         return "the approver is missing"
+    if _has_control_or_format(approver):
+        return "the approver holds a control or format character"
     if not request_contract.is_utc_instant(record["approved_at"]):
         return "the approval instant is malformed"
     if not _matches(REVIEW_ID_PATTERN, record["review_id"]):

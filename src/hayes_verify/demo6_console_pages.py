@@ -415,11 +415,14 @@ def render_authorize(
     approver_error: str | None = None,
     run_link: str | None = None,
     run_note: str | None = None,
+    run_explanation: str | None = None,
 ) -> str:
     """The Authorization screen.
 
     Phase 90 plan 09 (D90-06): `run_link` is the run id of the review's ledger entry, already
     full-matched by the server; `run_note` is the not-started text or a refusal code.
+    `run_explanation` is the refusal code's fixed explanation, given by the server only with a
+    code (CR90-IN-06, D91-11).
     """
     review_id = review["review_id"]
     if approval is None:
@@ -451,18 +454,23 @@ def render_authorize(
         + '">\n<button type="submit">'
         + escape("Start fixture run")
         + "</button>\n</form>\n"
-        + _run_line(run_link, run_note)
+        + _run_line(run_link, run_note, run_explanation)
     )
     return _page("Authorization", body)
 
 
-def _run_line(run_link: str | None, run_note: str | None) -> str:
-    """The review's run from the ledger (D90-06): a Run Status link, a note, or nothing."""
+def _run_line(
+    run_link: str | None, run_note: str | None, run_explanation: str | None = None
+) -> str:
+    """The review's run from the ledger (D90-06): a Run Status link, a note, or nothing; a
+    refusal code's explanation follows the Run definition when given (CR90-IN-06)."""
     shown = ""
     if run_link is not None:
         shown += _link(RUNS_PATH + "/" + run_link, "Run Status")
     if run_note is not None:
         shown += _definitions((("Run", run_note),))
+    if run_explanation is not None:
+        shown += _sentence(run_explanation)
     return shown
 
 
@@ -478,6 +486,7 @@ def render_result(
     *,
     run_link: str | None = None,
     run_note: str | None = None,
+    run_explanation: str | None = None,
 ) -> str:
     """The minimal start result page.
 
@@ -491,7 +500,7 @@ def render_result(
             + _sentence(NO_RESULT_TEXT)
             + _sentence(RUN_LISTING_POINTER)
             + _link(RUNS_PATH, "Runs")
-            + _run_line(run_link, run_note)
+            + _run_line(run_link, run_note, run_explanation)
         )
         return _page("Start result", body)
     code, exit_code, run_id = outcome
@@ -510,7 +519,7 @@ def render_result(
         body += _sentence(explanation)
     if code == records.CONSOLE_ENVELOPE_MALFORMED:
         body += _sentence(RUN_LISTING_POINTER) + _link(RUNS_PATH, "Runs")
-    body += _run_line(run_link, run_note)
+    body += _run_line(run_link, run_note, run_explanation)
     return _page("Start result", body)
 
 

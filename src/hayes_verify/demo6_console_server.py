@@ -697,9 +697,22 @@ def _get_authorize(handler: ConsoleHandler, review_id: object, form: dict) -> No
     review, approval = found
     line = _run_line(handler.console_state, review_id)
     page = pages.render_authorize(
-        review, approval, run_link=line.get("run_link"), run_note=line.get("run_note")
+        review,
+        approval,
+        run_link=line.get("run_link"),
+        run_note=line.get("run_note"),
+        run_explanation=line.get("run_explanation"),
     )
     _html(handler, 200, page)
+
+
+def _refuse_approval_exists(handler: ConsoleHandler, review_id: object) -> None:
+    """The 409 CONSOLE_APPROVAL_EXISTS page with a way back to the review's Authorization page
+    (CR90G-IN-02, CR90G-IN-03, D91-11); `route_path` re-validates the review id."""
+    handler._refuse(
+        records.CONSOLE_APPROVAL_EXISTS,
+        links=((route_path("authorize", review_id), "Authorization"),),
+    )
 
 
 def _post_approve(handler: ConsoleHandler, review_id: object, form: dict) -> None:
@@ -715,6 +728,9 @@ def _post_approve(handler: ConsoleHandler, review_id: object, form: dict) -> Non
     if approved.code == records.CONSOLE_OK:
         handler._redirect(route_path("authorize", review_id))
         return
+    if approved.code == records.CONSOLE_APPROVAL_EXISTS:
+        _refuse_approval_exists(handler, review_id)
+        return
     if approved.code not in (records.CONSOLE_APPROVER_MISSING, records.CONSOLE_APPROVER_INVALID):
         handler._refuse(approved.code)
         return
@@ -723,6 +739,10 @@ def _post_approve(handler: ConsoleHandler, review_id: object, form: dict) -> Non
         handler._refuse(read.code)
         return
     review, _approval = read.value
+    if _approval is not None:
+        # CR90G-IN-03: an approval stored since the refusal is shown, not an empty form.
+        _refuse_approval_exists(handler, review_id)
+        return
     if approved.code == records.CONSOLE_APPROVER_INVALID:
         # D90-03, agent pick (Q8): the refused value is not echoed back into the field.
         shown, error = "", pages.APPROVER_CHARACTER_ERROR
@@ -749,16 +769,21 @@ def _redirect_run_id(envelope: object) -> str | None:
 def _run_line(state: ConsoleState, review_id: object) -> dict:
     """The review's run from its store ledger entry, through the core (D90-06, R90-P2).
 
-    A well-formed run id is a link; no entry is the not-started text; a refusal is its code.
+    A well-formed run id is a link; no entry is the not-started text; a refusal is its code,
+    with the code's fixed explanation (CR90-IN-06, D91-11); the not-started text is never
+    explained.
     """
     found = console.review_run_id(state.workspace, review_id, real_root=state.real_root)
     if found.code != records.CONSOLE_OK:
-        return {"run_note": found.code}
+        return {"run_note": found.code, "run_explanation": views.explanation(found.code)}
     if found.value is None:
         return {"run_note": pages.RUN_NOT_STARTED_TEXT}
     if _is_run_id(found.value):
         return {"run_link": found.value}
-    return {"run_note": records.CONSOLE_RUN_UNKNOWN}
+    return {
+        "run_note": records.CONSOLE_RUN_UNKNOWN,
+        "run_explanation": views.explanation(records.CONSOLE_RUN_UNKNOWN),
+    }
 
 
 def _post_start(handler: ConsoleHandler, review_id: object, form: dict) -> None:
@@ -793,7 +818,11 @@ def _get_result(handler: ConsoleHandler, review_id: object, form: dict) -> None:
         outcome = state.results.get(review_id)
     line = _run_line(state, review_id)
     page = pages.render_result(
-        review_id, outcome, run_link=line.get("run_link"), run_note=line.get("run_note")
+        review_id,
+        outcome,
+        run_link=line.get("run_link"),
+        run_note=line.get("run_note"),
+        run_explanation=line.get("run_explanation"),
     )
     _html(handler, 200, page)
 
@@ -801,11 +830,35 @@ def _get_result(handler: ConsoleHandler, review_id: object, form: dict) -> None:
 # Phase 90 plan 08: the inspection routes (D90-05, D90-08, D90-10). Each reads only through the
 # core with the launch's workspace; a non-OK code renders the coded-refusal view.
 def _refuse_view(
-    handler: ConsoleHandler, code: str, run_id: object, *, count: int | None = None
+    handler: ConsoleHandler,
+    code: str,
+    run_id: object,
+    *,
+    count: int | None = None,
+    links: tuple[tuple[str, str], ...] = (),
+    self_link: bool = True,
 ) -> None:
     """The coded-refusal view of an inspection code, at its status (Disclosures 3, 4)."""
     shown = STATUS_OF.get(code, _OTHER_STATUS)
-    _html(handler, shown, views.render_coded_refusal(code, run_id, count=count))
+    page = views.render_coded_refusal(
+        code, run_id, count=count, links=links, self_link=self_link
+    )
+    _html(handler, shown, page)
+
+
+def _held_result_path(state: ConsoleState, run_id: object) -> str | None:
+    """The Start result path of the review whose start result this launch holds for `run_id`,
+    or None (CR90-IN-09, D91-11). It reads launch memory only, never the store or the ledger
+    (R90-P2); the most recently held match wins (agent pick)."""
+    with state.results_lock:
+        held = [
+            review_id
+            for review_id, outcome in state.results.items()
+            if type(outcome) is tuple and len(outcome) == 3 and outcome[2] == run_id
+        ]
+    if not held:
+        return None
+    return route_path("result", held[-1])
 
 
 def _get_runs(handler: ConsoleHandler, subject: object, form: dict) -> None:
@@ -820,15 +873,20 @@ def _get_runs(handler: ConsoleHandler, subject: object, form: dict) -> None:
 def _get_run_status(handler: ConsoleHandler, subject: object, form: dict) -> None:
     state = handler.console_state
     status = console.run_status(state.workspace, subject, real_root=state.real_root)
+    result_path = _held_result_path(state, subject)
+    links = ((result_path, "Start result"),) if result_path is not None else ()
     if status.code != records.CONSOLE_OK:
-        _refuse_view(handler, status.code, subject)
+        _refuse_view(handler, status.code, subject, links=links)
         return
     if status.value["results_code"] == records.CONSOLE_RUN_NOT_FIXTURE:
-        _refuse_view(handler, records.CONSOLE_RUN_NOT_FIXTURE, subject)
+        # CR90G-IN-01 (ruling R91-F01 option a): this refusal does not link to its own page.
+        _refuse_view(
+            handler, records.CONSOLE_RUN_NOT_FIXTURE, subject, links=links, self_link=False
+        )
         return
     # Disclosure 6, amended by CR90-WR-02: every results code other than the label code is shown
     # inline on a 200 Run Status page.
-    _html(handler, 200, views.render_run_status(status.value))
+    _html(handler, 200, views.render_run_status(status.value, result_path=result_path))
 
 
 def _get_run_results(handler: ConsoleHandler, subject: object, form: dict) -> None:

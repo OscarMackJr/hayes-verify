@@ -583,8 +583,13 @@ def test_the_launch_arguments_line_and_token() -> None:
         ["--workspace", "a", "--port", "-1"],
         ["--workspace", "a", "--port", "65536"],
         ["--workspace", "a", "--host", "0.0.0.0"],
+        ["--workspace", "a", "--port", "80"],
+        ["--workspace", "a", "--port", "00080"],
     ):
         assert server.parse_arguments(argv) is None, argv
+    # D90-04 / CR89-IN-03: only port 80 (any spelling) is refused; browsers omit :80 from Host.
+    assert server.parse_arguments(["--workspace", "a", "--port", "08080"]) == ("a", 8080)
+    assert server.parse_arguments(["--workspace", "a", "--port", "0"]) == ("a", 0)
     assert server.launch_line(54321, "abc") == "http://127.0.0.1:54321/?token=abc"
     first = server.new_token()
     second = server.new_token()
@@ -1378,3 +1383,72 @@ def test_the_cookie_parser_mutants_are_killed(monkeypatch, capsys) -> None:
             _red(capsys, label)
             monkeypatch.undo()
         assert _cookie_case_problems(handler) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 90 plan 02: D90-04 server edges (CR89-IN-01..04) and CR89G-IN-05 (agent picks (Q8))
+# ---------------------------------------------------------------------------------------------
+
+
+def test_head_gets_no_body() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state = bound(base)
+        status, headers, body = parse_response(drive(handler, request_bytes("HEAD", "/")))
+        assert status == 501
+        assert body == b""
+        for name, value in server.SECURITY_HEADERS:
+            assert header_values(headers, name) == [value], name
+        assert len(header_values(headers, "Content-Length")) == 1
+
+
+def test_a_405_carries_an_allow_header() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        for method, path, allowed in (
+            ("GET", "/reviews", ["POST"]),
+            ("POST", _review_path(review_id, "plan"), ["GET"]),
+            ("POST", "/", ["GET"]),
+        ):
+            if method == "GET":
+                status, headers, body = get(handler, path)
+            else:
+                status, headers, body = post(handler, path)
+            assert status == 405, path
+            assert header_values(headers, "Allow") == allowed, path
+            assert pages.CONSOLE_METHOD_REFUSED in body.decode("utf-8"), path
+
+
+def test_a_bind_failure_is_coded_and_non_zero(monkeypatch) -> None:
+    def raiser(*arguments, **keywords):
+        raise OSError("planted bind failure")
+
+    monkeypatch.setattr(server, "ThreadingHTTPServer", raiser)
+    with tempfile.TemporaryDirectory() as base:
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = server.main(["--workspace", str(Path(base) / "ws"), "--port", "0"])
+            except OSError:
+                code = None
+    assert code == 2
+    assert err.getvalue() == "console refused: CONSOLE_BIND_FAILED\n"
+    assert out.getvalue() == ""
+    assert "planted bind failure" not in err.getvalue()
+
+
+def test_the_target_refusal_page_links_onward() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_review(ws)
+        _corrupt_pinned_copy(ws)
+        status, _headers, body = get(handler, _review_path(review_id))
+        assert status == 500
+        text = body.decode("utf-8")
+        assert records.CONSOLE_STAGE_ERROR in text
+        assert 'href="' + _review_path(review_id, "plan") + '"' in text
+        assert 'href="' + _review_path(review_id, "authorize") + '"' in text
+        assert 'href="/runs"' in text
+        for needle in ("fixture package kind", "JSONDecodeError", "not json"):
+            assert needle not in text, needle

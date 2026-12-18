@@ -29,6 +29,7 @@ from hayes_verify import run_service_request as request_contract
 
 FIXTURE_LABEL: Final[str] = labels.RUN_LABEL_FIXTURE
 PACKAGE_KIND: Final[str] = demo3_fixture_run.PACKAGE_KIND
+RUNS_PATH: Final[str] = "/runs"
 
 FIXTURE_CORPUS_NOTICE: Final[str] = (
     "The fixture corpus is evaluated whatever target is typed. The target repository and commit "
@@ -462,7 +463,10 @@ def render_result(review_id: str, outcome: tuple[str, object, object] | None) ->
     return _page("Start result", body)
 
 
-def render_refusal(code: str, *, exit_code: object = None) -> str:
+def render_refusal(
+    code: str, *, exit_code: object = None, links: tuple[tuple[str, str], ...] = ()
+) -> str:
+    # 90-02 skeleton
     """A coded refusal page: the code and its fixed explanation only."""
     explanation = _explanation(code)
     if explanation is None:

@@ -276,6 +276,19 @@ def test_every_console_code_renders_a_fixed_explanation() -> None:
         assert "error " not in page, code
 
 
+def test_a_refusal_page_can_carry_fixed_links() -> None:
+    # Phase 90 plan 02 (D90-04, CR89G-IN-05): each link is rendered escaped.
+    page = pages.render_refusal(
+        records.CONSOLE_STAGE_ERROR,
+        links=(("/reviews/R/plan", "Review plan"), (pages.RUNS_PATH, PLANT)),
+    )
+    assert 'href="/reviews/R/plan"' in page
+    assert 'href="/runs"' in page
+    assert pages.escape(PLANT) in page
+    assert "<script>" not in page
+    assert 'href="/runs"' not in pages.render_refusal(records.CONSOLE_STAGE_ERROR)
+
+
 def test_the_malformed_envelope_page_shows_the_exit_code_and_points_to_the_run_listing() -> None:
     for page in (
         pages.render_refusal(records.CONSOLE_ENVELOPE_MALFORMED, exit_code=7),

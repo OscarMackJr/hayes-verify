@@ -65,6 +65,7 @@ SECURITY_HEADERS: Final[tuple[tuple[str, str], ...]] = (
     ("Referrer-Policy", "no-referrer"),
 )
 RESULTS_LIMIT: Final[int] = 64
+BIND_FAILED_CODE: Final[str] = "CONSOLE_BIND_FAILED"  # 90-02 skeleton
 USAGE: Final[str] = (
     "usage: python -m hayes_verify.demo6_console_server --workspace <absolute path> [--port N]"
 )
@@ -329,8 +330,16 @@ class ConsoleHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _refuse(self, code: str, status: int | None = None, *, exit_code: object = None) -> None:
-        shown = STATUS_OF.get(code, _OTHER_STATUS) if status is None else status
+    def _refuse(
+        self,
+        code: str,
+        status: int | None = None,
+        *,
+        exit_code: object = None,
+        links: tuple[tuple[str, str], ...] = (),
+        extra: tuple[tuple[str, str], ...] = (),
+    ) -> None:
+        shown = STATUS_OF.get(code, _OTHER_STATUS) if status is None else status  # 90-02 skeleton
         body = pages.render_refusal(code, exit_code=exit_code).encode("utf-8")
         self._respond(shown, body, _HTML)
 

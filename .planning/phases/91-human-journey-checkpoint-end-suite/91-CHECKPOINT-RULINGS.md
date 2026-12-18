@@ -81,3 +81,35 @@ Every prompt below was asked by the orchestrator, in the main session, through i
 **Free-text notes (verbatim):** none
 
 **Relay path:** orchestrator AskUserQuestion, main session, no subagent
+
+**Walked commit (re-walk after 91-08):** d3507359ea97dc1441c6746238a17a4e227398c3
+
+## R91-W06 -- Journey (re-ask after 91-08)
+
+**Question as asked:** Journey (re-ask after 91-08): Did all eight screens work end to end (S00-S13, both downloads), and did each refusal RF1-RF4 show the coded-refusal page, never a traceback? Re-walk facts: walked at d3507359ea in Edge with the 91-08 fix; you reported S00-S13 reached with both downloads working, and all four refusals working.
+
+**Options offered, in order:**
+- "Pass" -- "This part closes."
+- "Fail-fix" -- "A gap plan fixes what failed; only this part is re-walked and re-asked afterwards (D91-09)."
+- "Accept-with-note" -- "A known issue is recorded as disclosed debt, in your own words (please type the note)."
+
+**Selection (verbatim):** "Pass"
+
+**Free-text notes (verbatim):** none
+
+**Relay path:** orchestrator AskUserQuestion, main session, no subagent
+
+## R91-W07 -- Accessibility (re-ask after 91-08)
+
+**Question as asked:** Accessibility (re-ask after 91-08): Keyboard flow (Tab order, Enter/Space activation), focus visibility and contrast, as the packet's Keyboard and Contrast prompts describe. Re-walk facts: the full S00-S13 and RF1-RF4 re-walk in Edge at d3507359ea; you reported no keyboard, focus or contrast problems during the walk, but that judgement is yours to give here.
+
+**Options offered, in order:**
+- "Pass" -- "This part closes."
+- "Fail-fix" -- "A gap plan fixes what failed; only this part is re-walked and re-asked afterwards (D91-09)."
+- "Accept-with-note" -- "A known issue is recorded as disclosed debt, in your own words (please type the note)."
+
+**Selection (verbatim):** "Pass"
+
+**Free-text notes (verbatim):** none
+
+**Relay path:** orchestrator AskUserQuestion, main session, no subagent

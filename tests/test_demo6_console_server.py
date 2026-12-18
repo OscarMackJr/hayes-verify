@@ -1378,6 +1378,81 @@ def test_the_same_origin_rule_is_load_bearing(monkeypatch, capsys) -> None:
         assert refused(cross_site)
 
 
+# Phase 91 plan 08 (R91-W03/W04 Fail-fix): under Referrer-Policy no-referrer a browser sends
+# Origin: null on a form POST, beside Sec-Fetch-Site: same-origin.
+BROWSER_POST_HEADERS: Final[tuple[tuple[str, str], ...]] = (
+    ("Origin", "null"),
+    ("Sec-Fetch-Site", "same-origin"),
+)
+
+
+def test_a_browser_post_with_a_null_origin_and_a_same_origin_fetch_site_is_accepted(
+    monkeypatch,
+) -> None:
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        raw = request_bytes(
+            "POST",
+            "/reviews",
+            body=form(**REVIEW_FORM),
+            origin=None,
+            headers=BROWSER_POST_HEADERS,
+        )
+        assert raw.count(b"\r\nOrigin: null\r\n") == 1
+        assert raw.count(b"\r\nOrigin:") == 1
+        assert raw.count(b"\r\nSec-Fetch-Site: same-origin\r\n") == 1
+        assert raw.count(b"\r\nSec-Fetch-Site:") == 1
+        status, headers, _body = parse_response(drive(handler, raw))
+        assert status == 303
+        assert location(headers).startswith("/reviews/REVIEW-")
+        reviews = list(ws.reviews.iterdir())
+        assert len(reviews) == 1
+        review_id = location(headers).split("/")[2]
+        raw = request_bytes(
+            "POST",
+            _review_path(review_id, "approve"),
+            body=form(approver=APPROVER),
+            origin=None,
+            headers=BROWSER_POST_HEADERS,
+        )
+        status, headers, _body = parse_response(drive(handler, raw))
+        assert status == 303
+        assert location(headers) == _review_path(review_id, "authorize")
+        assert stub.calls == []
+        raw = request_bytes(
+            "POST", _review_path(review_id, "start"), origin=None, headers=BROWSER_POST_HEADERS
+        )
+        status, headers, _body = parse_response(drive(handler, raw))
+        assert status == 303
+        assert location(headers) == _review_path(review_id, "result")
+        assert len(stub.calls) == 1
+
+
+def test_a_null_origin_without_one_same_origin_fetch_site_is_refused() -> None:
+    body = form(**REVIEW_FORM)
+    null = ("Origin", "null")
+    same = ("Sec-Fetch-Site", "same-origin")
+    cases: list[tuple[tuple[str, str], ...]] = [
+        (null,),
+        (null, ("Sec-Fetch-Site", "cross-site")),
+        (null, ("Sec-Fetch-Site", "same-site")),
+        (null, ("Sec-Fetch-Site", "none")),
+        (null, same, same),
+        (null, null),
+        (null, null, same),
+    ]
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        for extra in cases:
+            raw = request_bytes("POST", "/reviews", body=body, origin=None, headers=extra)
+            status, _headers, page = parse_response(drive(handler, raw))
+            assert status == 403, raw
+            assert pages.CONSOLE_ORIGIN_REFUSED.encode("ascii") in page, raw
+            assert list(ws.reviews.iterdir()) == [], raw
+
+
 def test_the_cookie_parser_mutants_are_killed(monkeypatch, capsys) -> None:
     def casefold(values: list[str] | None, name: str) -> str | None:
         """cookie_token with a case-insensitive name match (the casefold mutant)."""

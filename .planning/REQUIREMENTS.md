@@ -84,10 +84,10 @@ research; the plan may rename it, and must record the rename.
 
 ### Inspection screens (Q3)
 
-- [ ] **RCVIEW-01**: Run Status, Results and Control Detail render from the store, `build_results` and the label and
+- [x] **RCVIEW-01**: Run Status, Results and Control Detail render from the store, `build_results` and the label and
   citation helpers, show the fixture-run label on every screen, and show a coded-refusal view for every read-model
   and report refusal instead of a traceback. Enforced by named socketless handler tests in the plan.
-- [ ] **RCVIEW-02**: Export serves the `render_report` Markdown (with `claim_mismatches == []`) and the results JSON
+- [x] **RCVIEW-02**: Export serves the `render_report` Markdown (with `claim_mismatches == []`) and the results JSON
   as downloads, writing no file. Enforced by a named test in the plan.
 
 ### Close (Q7)
@@ -124,7 +124,7 @@ research; the plan may rename it, and must record the rename.
 | RCSRV-03 | 89 | Complete |
 | RCPREP-01 | 89 | Complete |
 | RCPREP-02 | 89 | Complete |
-| RCVIEW-01 | 90 | Pending |
-| RCVIEW-02 | 90 | Pending |
+| RCVIEW-01 | 90 | Complete |
+| RCVIEW-02 | 90 | Complete |
 | RCEND-01 | 91 | Pending |
 | RCEND-02 | 91 | Pending |

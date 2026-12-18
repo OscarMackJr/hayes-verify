@@ -669,7 +669,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v8
 - [x] **Phase 89: Server & Preparation Screens** - The stdlib adapter (loopback, Host and token checks, escaping) and
   New Review, Target/Classification, Review Plan and Authorization, tested without sockets (RCSRV-01..03,
   RCPREP-01, RCPREP-02)
-- [ ] **Phase 90: Inspection Screens** - Run Status, Results, Control Detail and Export, with coded-refusal views
+- [x] **Phase 90: Inspection Screens** - Run Status, Results, Control Detail and Export, with coded-refusal views
   (RCVIEW-01, RCVIEW-02)
 - [ ] **Phase 91: Human Journey Checkpoint & End Suite** - The developer performs the browser-journey checkpoint;
   then one governed six-shard suite against the v7.2 baseline (RCEND-01, RCEND-02)
@@ -4167,31 +4167,36 @@ traceback (Q3).
 
 Plans:
 **Wave 1**
-- [ ] 90-01-PLAN.md -- RCVIEW-01: carried CR89G-WR-01/02 (same-origin signal on every POST, T-89-81 superseded; cookie cases); CR89G-IN-01/03 documented; shard-6 1904->1909
+- [x] 90-01-PLAN.md -- RCVIEW-01: carried CR89G-WR-01/02 (same-origin signal on every POST, T-89-81 superseded; cookie cases); CR89G-IN-01/03 documented; shard-6 1904->1909
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 90-02-PLAN.md -- RCVIEW-01: CR89-IN-01..04 (HEAD no body, 405 Allow, port 80 refused, coded bind failure); CR89G-IN-05 Target refusal links
+- [x] 90-02-PLAN.md -- RCVIEW-01: CR89-IN-01..04 (HEAD no body, 405 Allow, port 80 refused, coded bind failure); CR89G-IN-05 Target refusal links
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 90-03-PLAN.md -- RCVIEW-01: D90-03 approver refuses Cc/Cf (R90-P1, unicodedata in the core; result codes 23->24)
+- [x] 90-03-PLAN.md -- RCVIEW-01: D90-03 approver refuses Cc/Cf (R90-P1, unicodedata in the core; result codes 23->24)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 90-04-PLAN.md -- RCVIEW-01: CR89-IN-07..10 core records (concurrent approvals, linked files, write-once review, stored id check)
+- [x] 90-04-PLAN.md -- RCVIEW-01: CR89-IN-07..10 core records (concurrent approvals, linked files, write-once review, stored id check)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 90-05-PLAN.md -- RCVIEW-01/02: guarded core inspection reads, each demo5 refusal class coded (result codes 24->29)
+- [x] 90-05-PLAN.md -- RCVIEW-01/02: guarded core inspection reads, each demo5 refusal class coded (result codes 24->29)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 90-06-PLAN.md -- RCVIEW-01: control_detail citations (D90-09), review_run_id from the ledger (D90-06), R90-P2 exemption
+- [x] 90-06-PLAN.md -- RCVIEW-01: control_detail citations (D90-09), review_run_id from the ledger (D90-06), R90-P2 exemption
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 90-07-PLAN.md -- RCVIEW-01/02: new demo6_console_views (explanations, 4096-byte cap); pin 71->72
+- [x] 90-07-PLAN.md -- RCVIEW-01/02: new demo6_console_views (explanations, 4096-byte cap); pin 71->72
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 90-08-PLAN.md -- RCVIEW-01: /runs index, Run Status, Results, Control Detail routes; SC2 class-to-test map
+- [x] 90-08-PLAN.md -- RCVIEW-01: /runs index, Run Status, Results, Control Detail routes; SC2 class-to-test map
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 90-09-PLAN.md -- RCVIEW-01/02: review run link, Start redirect, Export page + two downloads, report-only refusal; shard-6 ->1968
+- [x] 90-09-PLAN.md -- RCVIEW-01/02: review run link, Start redirect, Export page + two downloads, report-only refusal; shard-6 ->1968
+
+**Gap closure** *(R90-C1, CR90-WR-01..03; R90-C2 read through R90-C6, CR90G-WR-01)*
+- [x] 90-10-PLAN.md -- RCVIEW-01/02: Export refuses a refusing results step, Run Status refuses a non-fixture run, a recorded approval wins (CR90-WR-01..03; plan 872f168785)
+- [x] 90-11-PLAN.md -- RCVIEW-02: Export page withholds a refused report link and shows its code, results.json still offered, adapter only (CR90G-WR-01; plan 57927244f1)
+Closed by hand 2026-12-18: 11 plans executed (90-01..09; gap plans 90-10 for CR90-WR-01..03 per R90-C1 and 90-11 for CR90G-WR-01 per R90-C2/R90-C6). 90-VERIFICATION.md human_needed 3/3 SC, 87/87 (ed081831a0), re-verified passed 3/3 SC, 103/103 after the gaps (c5290312fb); reviews e1d915d453, 9dee4fbbbd (90-REVIEW-GAPS.md), 5d07fdd748 (90-REVIEW-GAPS2.md, 0C/0W/2I); close rulings R90-C1..C6 (90-CHECKPOINT-CLOSE-RULINGS.md). Accepted and disclosed (R90-C3): CR90G-WR-02, including the runs-index residue of CR90-WR-02. Carried to Phase 91: CR90-IN-01..09 and CR90G-IN-01..03 (R90-C5), CR90G2-IN-01/02 (R90-C4), the browser journey (D89-09), the governed suite (Q7) and the shard-6 seconds re-measure. Shard-6 1974, unsharded 10378.
 
 ### Phase 91: Human Journey Checkpoint & End Suite
 **Goal**: The developer walks the full browser journey at a blocking `checkpoint:human-verify`; then one governed
@@ -4303,7 +4308,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 87. Read-Model Residue Keys | v8.0 | 2/2 | Complete | 2026-12-16 |
 | 88. Console Core & Fixture-Only Boundary | v8.0 | 6/6 | Complete | 2026-12-17 |
 | 89. Server & Preparation Screens | v8.0 | 6/6 | Complete | 2026-12-17 |
-| 90. Inspection Screens | v8.0 | 0/9 | Planned | - |
+| 90. Inspection Screens | v8.0 | 11/11 | Complete | 2026-12-18 |
 | 91. Human Journey Checkpoint & End Suite | v8.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

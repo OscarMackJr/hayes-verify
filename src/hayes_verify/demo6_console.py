@@ -11,6 +11,16 @@ unmarked and is refused, never reopened.
 Phase 89 (D89-01): every core entry re-checks its workspace first through one guard, the approval
 and the marker are each written once through one exclusive handle, and the core offers the
 guarded reads `read_review` and `pinned_package_kind` (agent picks (Q8), not rulings).
+
+Phase 90 plan 05: the inspection reads `read_run_records`, `run_status`, `run_results`,
+`results_download` and `report_download`. Each runs the workspace guard, shape-checks the run id
+before any store read (D90-05), shows an unsealed run on Run Status only (D90-08), returns each
+demo5 refusal class as its own code with no detail (D90-10), refuses only the report when a claim
+does not re-resolve (D90-12) and serves the results as canonical bytes (D90-13). The read model
+and the report are called with explicit keywords only: no replay set and no ledger entry value.
+The module split, the five codes, the sealed rule, the store refusal codes, the fixture manifest
+choice, the event states, the Run Status display, the records map, the two private checks and
+the refusal tuple are Disclosures 1-10 of 90-05-PLAN.md, each an agent pick (Q8), not a ruling.
 """
 
 from __future__ import annotations
@@ -26,6 +36,11 @@ from pathlib import Path
 from typing import Final, NamedTuple
 
 from hayes_verify import demo3_fixture_run as fixture_run
+from hayes_verify import demo5_citations as citations
+from hayes_verify import demo5_labels as labels
+from hayes_verify import demo5_read_model as read_model
+from hayes_verify import demo5_report as report
+from hayes_verify import demo5_semantics as semantics
 from hayes_verify import demo6_console_records as records
 from hayes_verify import run_service_entry as entry
 from hayes_verify import run_service_store as store
@@ -103,6 +118,16 @@ _APPROVAL_NOT_A_FILE_DETAIL: Final[str] = "the approval is not a plain file"
 _NOT_THIS_APPROVAL_DETAIL: Final[str] = "the approval is not this review's approval"
 _OUTPUT_LINK_DETAIL: Final[str] = "a review output file is a link"
 _NOT_THIS_REVIEW_DETAIL: Final[str] = "the review record is not this review"
+
+# Phase 90 plan 05 (D90-10), agent pick (Q8): the demo5 refusal classes, each returned as its code.
+_REFUSALS: Final[tuple[type[Exception], ...]] = (
+    read_model.ReadModelRefused,
+    labels.LabelRefused,
+    citations.CitationRefused,
+    report.ReportRefused,
+    semantics.UnknownToken,
+)
+_EVENT_NAME_PATTERN: Final[str] = "([0-9]{4})-([A-Z_]+)\\.json"
 
 
 class Workspace(NamedTuple):
@@ -780,14 +805,125 @@ def pinned_package_kind(
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("workspace", error))
 
 
+class RunRecords(NamedTuple):
+    """One run's bytes as the store gives them, with the fixture manifest the run binds."""
+
+    run_id: str
+    manifest: bytes
+    events: tuple[tuple[str, bytes], ...]
+    package: bytes | None
+    terminal: bytes | None
+    fixture: bytes
+
+
+def _run_id_problem(run_id: object) -> bool:
+    """True unless `run_id` is a str of the run-service run id shape (D90-05)."""
+    return not (type(run_id) is str and re.fullmatch(citations.RUN_ID_PATTERN, run_id))
+
+
+def _fixture_for(manifest: dict, real_root: Path) -> bytes:
+    """The bytes of the corpus manifest the run binds by digest, else the first corpus's.
+
+    Agent pick (Q8), not a ruling: an unbound first corpus is passed on so that the read model
+    itself refuses it READ_RECORDS_NOT_BOUND.
+    """
+    candidates = [
+        real_root.joinpath("tests", "demo3_run_fixtures", name, "manifest.json").read_bytes()
+        for name in records.CORPUS_NAMES
+    ]
+    for data in candidates:
+        if labels.fixture_manifest_bound(manifest, json.loads(data)):
+            return data
+    return candidates[0]
+
+
+def _read_run(workspace: Workspace, run_id: object, real_root: Path) -> records.ConsoleResult:
+    """A run's records read through the store; callers run the workspace guard first."""
+    if _run_id_problem(run_id):
+        return _refused(records.CONSOLE_RUN_UNKNOWN)
+    try:
+        manifest, events = store.read_run(
+            run_id=run_id, store_root=workspace.store, repository_root=workspace.sandbox
+        )
+        package, terminal = store.read_sealed_files(
+            run_id=run_id, store_root=workspace.store, repository_root=workspace.sandbox
+        )
+    except store.StoreRefusedError as refused:
+        if refused.code == store.STORE_RUN_ABSENT:
+            return _refused(records.CONSOLE_RUN_UNKNOWN)
+        return _refused(refused.code)
+    except ValueError:
+        return _refused(records.CONSOLE_RUN_UNKNOWN)
+    fixture = _fixture_for(json.loads(manifest), real_root)
+    found = RunRecords(run_id, manifest, tuple(events), package, terminal, fixture)
+    return records.ConsoleResult(records.CONSOLE_OK, "", found)
+
+
+def _records_map(found: RunRecords) -> dict[str, bytes]:
+    """The store-relative records map of one run, for the report's claim check."""
+
+    def path(file_name: str) -> str:
+        return citations.store_citation(found.run_id, file_name).split("#", 1)[0]
+
+    run_records: dict[str, bytes] = {path("manifest.json"): found.manifest}
+    if found.terminal is not None:
+        run_records[path("terminal.json")] = found.terminal
+    if found.package is not None:
+        run_records[path("package.json")] = found.package
+    for name, data in found.events:
+        run_records[path("events/" + name)] = data
+    return run_records
+
+
+def _event_states(found: RunRecords) -> tuple[tuple[str, str], ...]:
+    """The (sequence, state) pair of each event file name; an unknown name is never shown."""
+    states = []
+    for name, _data in found.events:
+        match = re.fullmatch(_EVENT_NAME_PATTERN, name)
+        if match is None:
+            states.append(("----", "UNRECOGNISED"))
+        else:
+            states.append((match.group(1), match.group(2)))
+    return tuple(states)
+
+
 def _claim_problem(mismatches: list) -> int | None:
     """The mismatch count when the report's claims do not all re-resolve, else None (D90-12)."""
-    return None  # 90-05 skeleton
+    if mismatches:
+        return len(mismatches)
+    return None
 
 
 def _label_problem(results: dict) -> bool:
     """True when the results' run label is not the fixture-run label (SC1)."""
-    return False  # 90-05 skeleton
+    return results["run"]["run_label"]["case"] != labels.RUN_CASE_FIXTURE
+
+
+def _build_results(found: RunRecords) -> records.ConsoleResult:
+    """The read model's results of a sealed fixture run, each refusal returned as its code."""
+    if found.terminal is None:
+        return _refused(records.CONSOLE_RUN_NOT_SEALED)
+    try:
+        results = read_model.build_results(
+            package=found.package,
+            manifest=found.manifest,
+            terminal=found.terminal,
+            events=found.events,
+            fixture_manifest=found.fixture,
+        )
+    except _REFUSALS as refused:
+        return _refused(refused.code)
+    if _label_problem(results):
+        return _refused(records.CONSOLE_RUN_NOT_FIXTURE)
+    return records.ConsoleResult(records.CONSOLE_OK, "", results)
+
+
+def _guarded_read(workspace: object, run_id: object, real_root: Path) -> records.ConsoleResult:
+    """The workspace guard, then the store read of the run."""
+    refusal = _workspace_problem(workspace, real_root)
+    if refusal is not None:
+        return _refused(*refusal)
+    return _read_run(workspace, run_id, real_root)
 
 
 def read_run_records(
@@ -797,7 +933,10 @@ def read_run_records(
 
     D90-05: the run id is shape-checked before any store read, under the workspace guard.
     """
-    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+    try:
+        return _guarded_read(workspace, run_id, real_root)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))
 
 
 def run_status(
@@ -805,27 +944,91 @@ def run_status(
 ) -> records.ConsoleResult:
     """Run Status data: the manifest, the recorded event states and the results step's code.
 
-    D90-05, D90-08: an unsealed run is shown with its recorded events and a coded notice.
+    D90-05, D90-08: an unsealed run is shown with its recorded events and a coded notice; the
+    event list is the store's, not a verified chain.
     """
-    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+    try:
+        read = _guarded_read(workspace, run_id, real_root)
+        if read.code != records.CONSOLE_OK:
+            return read
+        found = read.value
+        built = _build_results(found)
+        label = None
+        if built.code == records.CONSOLE_OK:
+            label = built.value["run"]["run_label"]
+        status = {
+            "run_id": found.run_id,
+            "manifest": json.loads(found.manifest),
+            "event_states": _event_states(found),
+            "sealed": found.terminal is not None,
+            "results_code": built.code,
+            "run_label": label,
+        }
+        return records.ConsoleResult(records.CONSOLE_OK, "", status)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))
 
 
 def run_results(
     workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
 ) -> records.ConsoleResult:
     """The read model's results of a sealed run, each refusal returned as its code (D90-10)."""
-    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+    try:
+        read = _guarded_read(workspace, run_id, real_root)
+        if read.code != records.CONSOLE_OK:
+            return read
+        return _build_results(read.value)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))
 
 
 def results_download(
     workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
 ) -> records.ConsoleResult:
     """The canonical results JSON bytes of a sealed run (D90-13)."""
-    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+    try:
+        read = _guarded_read(workspace, run_id, real_root)
+        if read.code != records.CONSOLE_OK:
+            return read
+        built = _build_results(read.value)
+        if built.code != records.CONSOLE_OK:
+            return built
+        return records.ConsoleResult(records.CONSOLE_OK, "", records.record_bytes(built.value))
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))
 
 
 def report_download(
     workspace: Workspace, run_id: str, *, real_root: Path = _REAL_ROOT
 ) -> records.ConsoleResult:
-    """The report text of a sealed run, refused when a claim does not re-resolve (D90-12)."""
-    return _refused(records.CONSOLE_STAGE_ERROR, "90-05 skeleton")  # 90-05 skeleton
+    """The report text of a sealed run, refused when a claim does not re-resolve (D90-12).
+
+    The report is rendered once and checked once; a mismatch answers its count, never its lines.
+    """
+    try:
+        read = _guarded_read(workspace, run_id, real_root)
+        if read.code != records.CONSOLE_OK:
+            return read
+        found = read.value
+        built = _build_results(found)
+        if built.code != records.CONSOLE_OK:
+            return built
+        try:
+            text = report.render_report(
+                package=found.package,
+                manifest=found.manifest,
+                terminal=found.terminal,
+                events=found.events,
+                fixture_manifest=found.fixture,
+            )
+            mismatches = report.claim_mismatches(
+                text, records=_records_map(found), fixture_manifest=found.fixture
+            )
+        except _REFUSALS as refused:
+            return _refused(refused.code)
+        count = _claim_problem(mismatches)
+        if count is not None:
+            return records.ConsoleResult(records.CONSOLE_REPORT_MISMATCH, "", count)
+        return records.ConsoleResult(records.CONSOLE_OK, "", text)
+    except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
+        return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))

@@ -119,8 +119,19 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
                 "unicodedata",
             }
         ),
+        # Phase 90 plan 05: the inspection reads import the demo5 modules (no new top).
         "first_party": _RUN_SERVICE_FIRST_PARTY
-        | frozenset({"hayes_verify.demo6_console", "hayes_verify.demo6_console_records"}),
+        | frozenset(
+            {
+                "hayes_verify.demo5_citations",
+                "hayes_verify.demo5_labels",
+                "hayes_verify.demo5_read_model",
+                "hayes_verify.demo5_report",
+                "hayes_verify.demo5_semantics",
+                "hayes_verify.demo6_console",
+                "hayes_verify.demo6_console_records",
+            }
+        ),
         "dynamic": frozenset({"hayes_verify.aa4_run_record_sink:open"}),
     },
     "demo6_console_records": {
@@ -220,7 +231,11 @@ CLOSURE_PINS: Final[dict[str, dict[str, frozenset[str]]]] = {
         "first_party": _RUN_SERVICE_FIRST_PARTY
         | frozenset(
             {
+                "hayes_verify.demo5_citations",
                 "hayes_verify.demo5_labels",
+                "hayes_verify.demo5_read_model",
+                "hayes_verify.demo5_report",
+                "hayes_verify.demo5_semantics",
                 "hayes_verify.demo6_console",
                 "hayes_verify.demo6_console_pages",
                 "hayes_verify.demo6_console_records",

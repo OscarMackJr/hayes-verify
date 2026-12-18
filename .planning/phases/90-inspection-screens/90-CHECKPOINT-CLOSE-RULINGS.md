@@ -101,3 +101,24 @@ disposed of?"
 
 **Scope.** This ruling carries CR90-IN-01..09 and CR90G-IN-01..03 to Phase 91. None of them is fixed in Phase 90,
 and none is in 90-11.
+
+## R90-C6 — reading of R90-C2 for plan 90-11 (2026-12-18)
+
+**Context.** Read literally, R90-C2's option text ("the Export page also refuses when the report step refuses") would
+make the whole Export page answer 409. That would conflict with D90-12, which keeps the results JSON offered and
+refuses per download. The orchestrator asked before planning.
+
+**Question asked.** "Ruling R90-C2 says 90-11 makes 'the Export page also refuse when the report step refuses'. Read
+literally, the whole Export page would answer 409. That would stop offering results.json, and D90-12 says the results
+JSON is still offered and refusal is per download. Which behaviour should 90-11 plan?"
+
+**Options offered.**
+- Per-download (Recommended): "The Export page stays 200. When the report step refuses, the report.md link is
+  replaced by its refusal code (and the mismatch count for CONSOLE_REPORT_MISMATCH), and results.json is still
+  offered. This matches D90-12 and the reviewer's fix option 1. It is adapter only, and the docstring at
+  server.py:57-58 is corrected."
+- Whole page 409: "The Export page answers 409 with the report step's code whenever report_download refuses.
+  results.json is no longer linked from the page in that case. This departs from D90-12's 'results JSON is still
+  offered'."
+
+**Ruling.** "Per-download (Recommended)".

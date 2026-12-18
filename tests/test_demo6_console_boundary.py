@@ -283,6 +283,11 @@ FORBIDDEN_REACH_NEEDLES: Final[tuple[str, ...]] = (
     "publish_v67",
     "install_network_block",
 )
+# Developer ruling R90-P2 (Phase 90): exactly the read-only ledger call read_consumption is exempt
+# from the consumption needle; test_the_only_consumption_reach_is_the_read_only_ledger_call pins it.
+FORBIDDEN_REACH_EXEMPT: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("consumption", "read_consumption")}
+)
 # CR88-IN-01 (D89-01), agent pick (Q8): the environment identifiers, built from fragments so no
 # sweep reads them whole.
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
@@ -405,15 +410,18 @@ def _flagged_names(tree: ast.AST):
             yield line, node.value
 
 
-def forbidden_reach_problems(source: str, name: str, needles=FORBIDDEN_REACH_NEEDLES) -> list[str]:
+def forbidden_reach_problems(
+    source: str, name: str, needles=FORBIDDEN_REACH_NEEDLES, *, exempt=FORBIDDEN_REACH_EXEMPT
+) -> list[str]:
     """One problem per needle per name, attribute, keyword, argument, alias, definition or string
-    constant that contains it. Each problem starts with its needle."""
+    constant that contains it. Each problem starts with its needle. A hit is skipped only when
+    the pair (needle, whole flagged text) is in `exempt`: exact equality, never a substring."""
     tree = ast.parse(source)
     return [
         f"{needle} {name} line {line}"
         for line, text in _flagged_names(tree)
         for needle in needles
-        if needle in text
+        if needle in text and (needle, text) not in exempt
     ]
 
 
@@ -992,6 +1000,63 @@ def test_the_forbidden_reach_sweep_is_load_bearing(capsys) -> None:
         with pytest.raises(AssertionError):
             assert dropped, needle
         _red(capsys, label)
+
+
+def test_the_only_consumption_reach_is_the_read_only_ledger_call(capsys) -> None:
+    """R90-P2: the one exempt reach is one read-only call `store.read_consumption(...)` with
+    exactly the three keywords; every other consumption hit stays refused (T-90-42, T-90-43)."""
+    needle = "consumption"
+    hits = {}
+    sources = {}
+    for stem in EXPECTED_MODULES:
+        sources[stem] = (SRC / f"{stem}.py").read_text(encoding="utf-8")
+        tree = ast.parse(sources[stem])
+        hits[stem] = [text for _line, text in _flagged_names(tree) if needle in text]
+    assert hits["demo6_console"] == ["read_consumption"]
+    for stem in EXPECTED_MODULES:
+        if stem != "demo6_console":
+            assert hits[stem] == [], stem
+
+    tree = ast.parse(sources["demo6_console"])
+    attributes = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Attribute) and node.attr == "read_consumption"
+    ]
+    assert len(attributes) == 1
+    calls = [
+        node for node in ast.walk(tree) if isinstance(node, ast.Call) and node.func is attributes[0]
+    ]
+    assert len(calls) == 1
+    assert isinstance(attributes[0].value, ast.Name)
+    assert attributes[0].value.id == "store"
+    call = calls[0]
+    assert call.args == []
+    assert all(keyword.arg is not None for keyword in call.keywords)
+    assert sorted(keyword.arg for keyword in call.keywords) == [
+        "authorization_id",
+        "repository_root",
+        "store_root",
+    ]
+
+    keyword_plant = (
+        "store.read_consumption(authorization_id=a, store_root=b, repository_root=c,"
+        " consumption=d)\n"
+    )
+    assert len(_needle_problems(forbidden_reach_problems(keyword_plant, "planted"), needle)) >= 1
+    widened = "x.read_consumption_all\n"
+    assert len(_needle_problems(forbidden_reach_problems(widened, "planted"), needle)) == 1
+    publish = "s." + "publish_v67_" + "consumption_record\n"
+    assert len(_needle_problems(forbidden_reach_problems(publish, "planted"), needle)) == 1
+    exact = "store.read_consumption\n"
+    assert _needle_problems(forbidden_reach_problems(exact, "planted"), needle) == []
+
+    unexempt = forbidden_reach_problems(
+        sources["demo6_console"], "demo6_console", exempt=frozenset()
+    )
+    with pytest.raises(AssertionError):
+        assert _needle_problems(unexempt, needle) == []
+    _red(capsys, "reach_exemption")
 
 
 # ---------------------------------------------------------------------------------------------

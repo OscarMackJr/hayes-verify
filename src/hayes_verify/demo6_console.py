@@ -1032,3 +1032,17 @@ def report_download(
         return records.ConsoleResult(records.CONSOLE_OK, "", text)
     except Exception as error:  # noqa: BLE001 -- D88-07: every exception is the C7 form
         return _refused(records.CONSOLE_STAGE_ERROR, records.stage_error("inspection", error))
+
+
+def control_detail(
+    workspace: Workspace, run_id: str, control_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """Control Detail data: the results row and each cited record resolved (D90-09)."""
+    return _refused(records.CONSOLE_STAGE_ERROR, "90-06 skeleton")  # 90-06 skeleton
+
+
+def review_run_id(
+    workspace: Workspace, review_id: str, *, real_root: Path = _REAL_ROOT
+) -> records.ConsoleResult:
+    """The run id of a review's ledger entry, or None with no ledger entry (D90-06)."""
+    return _refused(records.CONSOLE_STAGE_ERROR, "90-06 skeleton")  # 90-06 skeleton

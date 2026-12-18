@@ -1287,3 +1287,132 @@ def test_a_non_fixture_run_label_is_refused(monkeypatch, capsys):
         monkeypatch.setattr(read_model, "build_results", _relabelled(real_build))
         again = console.run_results(ws, run_id)
         assert again.code == records.CONSOLE_RUN_NOT_FIXTURE
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 90 plan 06: Control Detail (D90-09) and the review's ledger entry (D90-06)
+# ---------------------------------------------------------------------------------------------
+
+_ORIGIN_LABELS: Final[frozenset[str]] = frozenset(
+    {labels.ORIGIN_TARGET, labels.ORIGIN_SYNTHETIC, labels.ORIGIN_PLACEHOLDER, labels.ORIGIN_MIXED}
+)
+_LEDGER_KEYWORDS: Final[frozenset[str]] = frozenset(
+    {"authorization_id", "store_root", "repository_root"}
+)
+
+
+def _control_ids(ws: console.Workspace, run_id: str) -> list[str]:
+    status = console.run_status(ws, run_id)
+    assert status.code == records.CONSOLE_OK
+    return list(status.value["manifest"]["control_ids"])
+
+
+def _fail_first_resolve(real):
+    calls: list[int] = []
+
+    def resolve(citation, run_records):
+        calls.append(1)
+        if len(calls) == 1:
+            raise citations.CitationRefused(citations.CITATION_POINTER_INVALID, "planted")
+        return real(citation, run_records)
+
+    return resolve
+
+
+def _recording_reader(real, calls: list[dict]):
+    def read(**keywords):
+        calls.append(keywords)
+        return real(**keywords)
+
+    return read
+
+
+def test_control_detail_resolves_each_cited_record():
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        control_ids = _control_ids(ws, run_id)
+        assert len(control_ids) == 21
+        total = 0
+        for control_id in control_ids:
+            detail = console.control_detail(ws, run_id, control_id)
+            assert detail.code == records.CONSOLE_OK, control_id
+            assert detail.value["row"]["control_id"] == control_id
+            for cited in detail.value["citations"]:
+                assert cited["code"] is None, control_id
+                assert cited["citation"].startswith("runs/" + run_id + "/package.json#")
+                assert cited["origin"] in _ORIGIN_LABELS
+                assert type(cited["value"]) is dict
+                assert set(cited["value"]) == {"content_sha256", "evidence_record_id"}
+                total += 1
+        assert total == 24
+        unknown = console.control_detail(ws, run_id, "EMS-CTRL-999")
+        assert unknown.code == records.CONSOLE_CONTROL_UNKNOWN
+        assert console.control_detail(ws, "SVC-xyz", control_ids[0]).code == (
+            records.CONSOLE_RUN_UNKNOWN
+        )
+
+
+def test_a_citation_that_fails_to_resolve_gets_its_own_code(monkeypatch):
+    with tempfile.TemporaryDirectory() as base:
+        ws, run_id = _sealed_run(base)
+        counts = {}
+        for control_id in _control_ids(ws, run_id):
+            detail = console.control_detail(ws, run_id, control_id)
+            assert detail.code == records.CONSOLE_OK, control_id
+            counts[control_id] = len(detail.value["citations"])
+        chosen = [control_id for control_id, count in counts.items() if count >= 2]
+        if not chosen:
+            chosen = [control_id for control_id, count in counts.items() if count >= 1]
+        assert chosen
+        control_id = chosen[0]
+
+        real_resolve = citations.resolve_store_citation
+        monkeypatch.setattr(citations, "resolve_store_citation", _fail_first_resolve(real_resolve))
+        detail = console.control_detail(ws, run_id, control_id)
+        assert detail.code == records.CONSOLE_OK
+        entries = detail.value["citations"]
+        assert len(entries) == counts[control_id]
+        assert entries[0]["code"] == citations.CITATION_POINTER_INVALID
+        assert entries[0]["value"] is None
+        for cited in entries[1:]:
+            assert cited["code"] is None
+            assert set(cited["value"]) == {"content_sha256", "evidence_record_id"}
+        monkeypatch.undo()
+
+        refusal = labels.LabelRefused(labels.ORIGIN_FIXTURE_NOT_BOUND, "planted")
+        monkeypatch.setattr(labels, "cited_record_origins", _raiser(refusal))
+        refused = console.control_detail(ws, run_id, control_id)
+        assert refused.code == labels.ORIGIN_FIXTURE_NOT_BOUND
+        assert refused.detail == ""
+        assert refused.value is None
+
+
+def test_review_run_id_reads_the_ledger_entry(monkeypatch):
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        calls: list[dict] = []
+        real_read = store.read_consumption
+        monkeypatch.setattr(store, "read_consumption", _recording_reader(real_read, calls))
+        review = _approved(ws)
+        before = console.review_run_id(ws, review["review_id"])
+        assert before.code == records.CONSOLE_OK
+        assert before.value is None
+
+        started = console.start_run(ws, review["review_id"])
+        assert _sealed(started)
+        run_id = started.value["envelope"]["run_id"]
+        after = console.review_run_id(ws, review["review_id"])
+        assert after.code == records.CONSOLE_OK
+        assert after.value == run_id
+
+        other = _approved(ws)
+        unstarted = console.review_run_id(ws, other["review_id"])
+        assert unstarted.code == records.CONSOLE_OK
+        assert unstarted.value is None
+
+        assert calls
+        for keywords in calls:
+            assert set(keywords) == _LEDGER_KEYWORDS
+        assert calls[0]["authorization_id"] == review["authorization_id"]
+        unknown = console.review_run_id(ws, "REV-" + "0" * 32)
+        assert unknown.code == records.CONSOLE_REVIEW_UNKNOWN

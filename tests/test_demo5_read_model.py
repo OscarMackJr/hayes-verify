@@ -49,8 +49,10 @@ from test_demo5_semantics_table import banned_word_problems
 from test_run_service_entry import _drive
 
 import hayes_verify.demo3_fixture_run as fixture_run
+from hayes_verify import demo5_citations as citations
 from hayes_verify import demo5_labels as labels
 from hayes_verify import demo5_read_model as read_model
+from hayes_verify import demo5_report as report
 from hayes_verify import demo5_semantics as semantics
 from hayes_verify import run_service_retained as retained
 from hayes_verify import run_service_terminal
@@ -2052,3 +2054,284 @@ def test_the_condition_code_shape_rule_refuses_before_any_lookup_on_each_branch(
         seen.clear()
         assert _code_of(_build, records) == "READ_RECORDS_UNREADABLE"
         assert not _lookup_saw_the_codes(seen, codes), (codes, seen)
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 92 plan 03 (D92-09, AUD80-6): the RCKEY-02 Carried list is pinned, not fixed. The rows
+# are 87-01-SUMMARY.md section Carried (the eight uncoded read-model KeyError sites) plus the
+# D87-06 wrong-typed values. Row 9 is pinned as measured (92-03 probe): only a wrong-typed
+# `evaluator_output` or `cited_records` escapes uncoded; the other nine residue keys wrong-typed
+# are coded. Row 8's key text carries the run id, filled in from the plain run's manifest. A
+# fixed row returns a value or a coded refusal and turns the parametrised test red; the list must
+# then be updated deliberately. demo5_read_model.py, demo5_labels.py and demo5_report.py are not
+# changed for this item (D92-09).
+# ---------------------------------------------------------------------------------------------
+
+RCKEY02_CARRIED: Final[tuple[tuple[str, str, str], ...]] = (
+    ("evaluator_output_no_control_result", "KeyError", "control_result"),
+    ("evaluator_output_no_unresolved_condition", "KeyError", "unresolved_condition"),
+    ("evaluator_output_no_mismatch_detail", "KeyError", "mismatch_detail"),
+    ("evaluator_output_no_input_problem", "KeyError", "input_problem"),
+    ("evaluator_output_no_applicability_source", "KeyError", "applicability_source"),
+    ("first_event_no_entered_state", "KeyError", "entered_state"),
+    ("cited_record_no_evidence_record_id", "KeyError", "evidence_record_id"),
+    ("run_inputs_no_manifest", "KeyError", "runs/{run_id}/manifest.json"),
+    ("run_inputs_no_terminal", "KeyError", "runs/{run_id}/terminal.json"),
+    ("evaluator_output_is_a_number", "TypeError", ""),
+    ("evaluator_output_is_a_list", "TypeError", ""),
+    ("evaluator_output_is_an_object_without_its_keys", "KeyError", "control_result"),
+    ("cited_records_is_a_number", "TypeError", ""),
+    ("cited_records_is_a_list_of_numbers", "TypeError", ""),
+    ("cited_records_is_an_object", "TypeError", ""),
+)
+RCKEY02_WRONG_TYPED: Final[dict[str, tuple[str, object]]] = {
+    "evaluator_output_is_a_number": ("evaluator_output", 5),
+    "evaluator_output_is_a_list": ("evaluator_output", [1]),
+    "evaluator_output_is_an_object_without_its_keys": ("evaluator_output", {"a": 1}),
+    "cited_records_is_a_number": ("cited_records", 5),
+    "cited_records_is_a_list_of_numbers": ("cited_records", [1]),
+    "cited_records_is_an_object": ("cited_records", {"a": 1}),
+}
+# The deletion sweep's raw outcomes as (record kind, key), measured by the 92-03 probe over the
+# plain run: 417 single-key deletions, 135 raw KeyError (21 controls x 5 evaluator_output keys,
+# 24 cited records, 6 non-last events), 64 unread keys (a value), the rest coded. A new uncoded
+# read grows the set or the count; a fix shrinks them; both fail.
+RCKEY02_SWEEP_RAW: Final[frozenset[tuple[str, str]]] = frozenset(
+    {
+        ("evaluator_output", "control_result"),
+        ("evaluator_output", "unresolved_condition"),
+        ("evaluator_output", "mismatch_detail"),
+        ("evaluator_output", "input_problem"),
+        ("evaluator_output", "applicability_source"),
+        ("cited_record", "evidence_record_id"),
+        ("event", "entered_state"),
+    }
+)
+RCKEY02_SWEEP_RAW_DELETIONS: Final[int] = 135
+_RCKEY02_CODED: Final[tuple[type[Exception], ...]] = (
+    read_model.ReadModelRefused,
+    labels.LabelRefused,
+    citations.CitationRefused,
+    report.ReportRefused,
+    semantics.UnknownToken,
+)
+
+
+def _with_package_change(records: runs.RunRecords, change) -> runs.RunRecords:
+    package = _package(records)
+    planted = copy.deepcopy(package)
+    change(planted)
+    assert planted != package
+    return _rebound(records, package=planted)
+
+
+def _without_event_key(records: runs.RunRecords, index: int, key: str) -> runs.RunRecords:
+    events = sorted(records.events)
+    name, data = events[index]
+    event = json.loads(data)
+    del event[key]
+    events[index] = (name, _dumps(event))
+    return records._replace(events=tuple(events))
+
+
+def _run_store_map(records: runs.RunRecords, *, omit: str) -> dict[str, bytes]:
+    run_id = json.loads(records.manifest)["run_id"]
+    by_name = {
+        "manifest.json": records.manifest,
+        "terminal.json": records.terminal,
+        "package.json": records.package,
+    }
+    return {
+        citations.store_citation(run_id, name).split("#", 1)[0]: data
+        for name, data in by_name.items()
+        if name != omit and data is not None
+    }
+
+
+def _rckey02_plant(records: runs.RunRecords, label: str):
+    """The call and its argument for the plant of `label` (D92-09)."""
+    if label.startswith("run_inputs_no_"):
+        omitted = label[len("run_inputs_no_") :] + ".json"
+        return report.run_inputs, _run_store_map(records, omit=omitted)
+    if label == "first_event_no_entered_state":
+        return _build, _without_event_key(records, 0, "entered_state")
+    if label.startswith("evaluator_output_no_"):
+        key = label[len("evaluator_output_no_") :]
+        return _build, _with_package_change(
+            records, lambda package: package["controls"][0]["evaluator_output"].pop(key)
+        )
+    if label == "cited_record_no_evidence_record_id":
+        return _build, _with_package_change(
+            records,
+            lambda package: package["controls"][0]["cited_records"][0].pop("evidence_record_id"),
+        )
+    key, value = RCKEY02_WRONG_TYPED[label]
+    return _build, _with_package_change(
+        records, lambda package: package["controls"][0].__setitem__(key, value)
+    )
+
+
+def _rckey02_outcome(records: runs.RunRecords, label: str):
+    """The plant of `label` called through `_outcome`: a value or the raised class name."""
+    call, argument = _rckey02_plant(records, label)
+    return _outcome(call, argument)
+
+
+def _assert_rckey02_carried(records: runs.RunRecords, label: str) -> None:
+    """Row `label` of RCKEY02_CARRIED still escapes with its pinned class and key."""
+    _label, expected_class, expected_key = next(row for row in RCKEY02_CARRIED if row[0] == label)
+    outcome = _rckey02_outcome(records, label)
+    assert outcome == expected_class, (label, outcome)
+    if expected_class == "KeyError":
+        run_id = json.loads(records.manifest)["run_id"]
+        call, argument = _rckey02_plant(records, label)
+        raised = _raised_by(call, argument)
+        assert type(raised) is KeyError, (label, repr(raised))
+        assert raised.args == (expected_key.format(run_id=run_id),), (label, raised.args)
+
+
+def _sweep_deletions(records: runs.RunRecords):
+    """Each single-key deletion of the plain run's records: (record kind, key, planted records)."""
+    terminal = json.loads(records.terminal)
+    package = _package(records)
+    manifest = json.loads(records.manifest)
+
+    def terminal_without(change) -> runs.RunRecords:
+        planted = copy.deepcopy(terminal)
+        change(planted)
+        return records._replace(terminal=_dumps(planted))
+
+    for key in list(terminal):
+        yield "terminal", key, terminal_without(lambda planted, k=key: planted.pop(k))
+    for index, row in enumerate(terminal["control_accounting"]):
+        for key in list(row):
+            yield "accounting_row", key, terminal_without(
+                lambda planted, i=index, k=key: planted["control_accounting"][i].pop(k)
+            )
+    for key in list(package):
+        yield "package", key, _with_package_change(records, lambda p, k=key: p.pop(k))
+    for index, control in enumerate(package["controls"]):
+        for key in list(control):
+            yield "package_control", key, _with_package_change(
+                records, lambda p, i=index, k=key: p["controls"][i].pop(k)
+            )
+        for key in list(control["evaluator_output"]):
+            yield "evaluator_output", key, _with_package_change(
+                records, lambda p, i=index, k=key: p["controls"][i]["evaluator_output"].pop(k)
+            )
+        for cited_index, cited in enumerate(control["cited_records"]):
+            for key in list(cited):
+                yield "cited_record", key, _with_package_change(
+                    records,
+                    lambda p, i=index, c=cited_index, k=key: (
+                        p["controls"][i]["cited_records"][c].pop(k)
+                    ),
+                )
+    for key in list(manifest):
+        planted_manifest = copy.deepcopy(manifest)
+        del planted_manifest[key]
+        yield "manifest", key, _rebound(records, manifest=planted_manifest)
+    for index, (_name, data) in enumerate(sorted(records.events)):
+        for key in list(json.loads(data)):
+            yield "event", key, _without_event_key(records, index, key)
+
+
+def _rckey02_sweep_raw(records: runs.RunRecords) -> tuple[frozenset[tuple[str, str]], int]:
+    """The (record kind, key) pairs whose deletion escapes uncoded, and the raw deletion count."""
+    raw: set[tuple[str, str]] = set()
+    count = 0
+    for kind, key, planted in _sweep_deletions(records):
+        try:
+            _build(planted)
+        except _RCKEY02_CODED:
+            continue
+        except Exception:  # noqa: BLE001 -- any uncoded class is a raw outcome
+            raw.add((kind, key))
+            count += 1
+    return frozenset(raw), count
+
+
+def _assert_rckey02_sweep(records: runs.RunRecords) -> None:
+    raw, count = _rckey02_sweep_raw(records)
+    assert raw == RCKEY02_SWEEP_RAW, sorted(raw ^ RCKEY02_SWEEP_RAW)
+    assert count == RCKEY02_SWEEP_RAW_DELETIONS, count
+
+
+@pytest.mark.parametrize("label", [row[0] for row in RCKEY02_CARRIED])
+def test_the_rckey02_carried_sites_still_escape_uncoded(
+    plain: runs.RunRecords, label: str
+) -> None:
+    assert isinstance(_build(plain), dict)
+    _assert_rckey02_carried(plain, label)
+
+
+def test_the_rckey02_wrong_typed_keys_beyond_the_two_are_coded(plain: runs.RunRecords) -> None:
+    """Row 9 as measured: the other nine residue keys wrong-typed give a coded refusal."""
+    terminal_keys = ("reason_code", "stopped_at", "cause_code", "known_limitations")
+    row_keys = ("accounting_state", "outcome", "unresolved_condition", "reason_code")
+    for value in (5, [1], {"a": 1}):
+        plants = []
+        for key in terminal_keys:
+            terminal = json.loads(plain.terminal)
+            terminal[key] = value
+            plants.append((f"terminal {key}", plain._replace(terminal=_dumps(terminal))))
+        for key in row_keys:
+            terminal = json.loads(plain.terminal)
+            terminal["control_accounting"][0][key] = value
+            plants.append((f"accounting row {key}", plain._replace(terminal=_dumps(terminal))))
+        plants.append(
+            (
+                "package fixture_statement",
+                _with_package_change(
+                    plain, lambda package, v=value: package.__setitem__("fixture_statement", v)
+                ),
+            )
+        )
+        for name, planted in plants:
+            raised = _raised_by(_build, planted)
+            assert isinstance(raised, _RCKEY02_CODED), (name, value, repr(raised))
+
+
+def test_every_unguarded_key_deletion_is_coded_or_pinned(plain: runs.RunRecords) -> None:
+    assert isinstance(_build(plain), dict)
+    _assert_rckey02_sweep(plain)
+
+
+def test_the_rckey02_pins_are_load_bearing(
+    plain: runs.RunRecords, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    row_one = RCKEY02_CARRIED[0][0]
+    original_outcome = read_model._package_outcome
+
+    def fixed_package_outcome(output: dict) -> object:
+        try:
+            return original_outcome(output)
+        except KeyError:
+            raise read_model.ReadModelRefused(
+                read_model.READ_RECORDS_UNREADABLE, "fixed in memory"
+            ) from None
+
+    monkeypatch.setattr(read_model, "_package_outcome", fixed_package_outcome)
+    assert _rckey02_outcome(plain, row_one) == "ReadModelRefused"
+    with pytest.raises(AssertionError):
+        _assert_rckey02_carried(plain, row_one)
+    monkeypatch.undo()
+    _assert_rckey02_carried(plain, row_one)
+
+    original_build = read_model.build_results
+
+    def new_raw_site(**arguments: object) -> dict:
+        terminal = arguments["terminal"]
+        assert isinstance(terminal, bytes)
+        if "sealed_at_utc" not in json.loads(terminal):
+            raise KeyError("sealed_at_utc")
+        return original_build(**arguments)
+
+    assert ("terminal", "sealed_at_utc") not in RCKEY02_SWEEP_RAW
+    monkeypatch.setattr(read_model, "build_results", new_raw_site)
+    raw, _count = _rckey02_sweep_raw(plain)
+    assert ("terminal", "sealed_at_utc") in raw
+    with pytest.raises(AssertionError):
+        _assert_rckey02_sweep(plain)
+    monkeypatch.undo()
+    _assert_rckey02_sweep(plain)

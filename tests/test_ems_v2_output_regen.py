@@ -188,6 +188,12 @@ ADMISSION_CHAIN: Final[tuple[tuple[str, str, str], ...]] = (
     # R67-03 (SC3, D67-04): 67-07's hand edit of the entry-sources seam module (C67-T).
     (ENTRY_SOURCES, "2df4ee02fc04ecf97077fd3e32cb17fee1e8fe35", "R67-03"),
 )
+# R92-S2 / D92-02: ruled edits of a candidate path made after the Phase 69 step, one row per
+# ruled commit. A row is (path, full commit hash, ruling id); the tree holding the row commit's
+# bytes is read as the row's parent bytes, so it must equal the Phase 69 tree.
+POST_69_CHAIN: Final[tuple[tuple[str, str, str], ...]] = (
+    (CRASH, "7b85162a2df4adaf3763783783099498caa80c93", "R92-02"),
+)
 # CR651-W1: the rulings file in which each ADMISSION_CHAIN ruling id must be a `##`/`###`
 # heading (read at HEAD); a new row adds its ruling here.
 RULING_FILES: Final[dict[str, str]] = {
@@ -199,6 +205,9 @@ RULING_FILES: Final[dict[str, str]] = {
         ".planning/phases/65.1-close-gap-regen-pin-and-cr65-w1-w2-inserted/65.1-RULINGS-EXECUTE.md"
     ),
     "R67-03": PH67 + "/67-PLAN-RULINGS.md",
+    "R92-02": (
+        ".planning/phases/92-address-tech-debt-v8-0-carried-findings" "/92-RULINGS.md"
+    ),
 }
 
 # The 22 question ids in the 64-01 § Common order, their kinds, closed label sets, admitting label.
@@ -1489,6 +1498,40 @@ def admission_chain(
     return chained, problems
 
 
+def post_69_tree(tree: dict, rows: tuple) -> tuple[dict, list[str]]:
+    """R92-S2 (D92-02): a new `tree` in which each valid ruled row whose path holds the row
+    commit's bytes is read as the row commit's parent bytes, and one problem per row that has no
+    full commit hash or ruling id, whose commit is not an ancestor of HEAD, whose ruling id is not
+    a heading of its RULING_FILES file, names a path not in `tree`, or is not bound to its ruling
+    (`row_binding_problems`), with `admission_chain`'s problem texts. A path whose bytes are not
+    the row commit's keeps them, so the output comparison names it. `tree` is not mutated."""
+    read = dict(tree)
+    problems: list[str] = []
+    ancestors = set(_git("rev-list", "HEAD").stdout.decode().split())
+    for path, commit, ruling in rows:
+        hashed = re.fullmatch(r"[0-9a-f]{40}", commit) is not None
+        if not hashed or re.fullmatch(r"R[0-9]+(?:\.[0-9]+)?-E?[0-9]+", ruling) is None:
+            problems.append(f"{path}: row {ruling} has no full commit hash or no ruling id")
+            continue
+        if commit not in ancestors:
+            problems.append(f"{path}: row {ruling} commit is not an ancestor of HEAD")
+            continue
+        if not _is_ruling_heading(ruling):
+            named = RULING_FILES.get(ruling, "any file of RULING_FILES")
+            problems.append(f"{path}: row {ruling} is not a heading of {named}")
+            continue
+        if path not in tree:
+            problems.append(f"{path}: row {ruling} names a path that is not a candidate")
+            continue
+        bound = row_binding_problems(path, commit, ruling)
+        if bound:
+            problems.extend(bound)
+            continue
+        if tree[path] == _blob(commit, path):
+            read[path] = _blob(f"{commit}~1", path)
+    return read, problems
+
+
 def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
     """D65.1-01: the chain's row problems, the Phase 67 step's problems (R67-06), then every
     candidate path whose tree bytes are not the frozen Phase 64 tree carried through the ruled
@@ -1498,7 +1541,9 @@ def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
     committed Phase 69 record fails the gate as a halting Phase 67 record does. R69-05: the frozen
     Phase 67 step reads START_COMMIT_69 bytes, so the tree is compared only here, by the final
     output comparison: a Phase 67 path no admitted Phase 69 id moves must hold its START_COMMIT_69
-    bytes (its ruled Phase 67 after), and a moved path its Phase 69 after."""
+    bytes (its ruled Phase 67 after), and a moved path its Phase 69 after. R92-S2: the tree is
+    read through `post_69_tree(tree, POST_69_CHAIN)` first, so a ruled post-Phase-69 edit is read
+    as its parent bytes and any other drift is still named."""
     admitted, table = committed_admission()
     expected = expected_tree(admitted, fresh, table)
     chained, problems = admission_chain(expected, rows)
@@ -1510,7 +1555,8 @@ def admitted_tree_problems(fresh: dict, rows: tuple) -> list[str]:
     halts = [f"the committed Phase 67 record halts (D67-03): {h}" for h in committed_halts_67()]
     halts += [f"the committed Phase 69 record halts: {h}" for h in committed_halts_69()]
     problems = problems + halts
-    return problems + output_problems({path: _tree_bytes(path) for path in final}, final)
+    tree, step = post_69_tree({path: _tree_bytes(path) for path in final}, POST_69_CHAIN)
+    return problems + step + output_problems(tree, final)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -3595,6 +3641,63 @@ def test_the_admission_chain_is_load_bearing(fresh: dict, pre_label: dict) -> No
     assert admission_chain(expected, ((CRASH, edc, "R65-98"),))[1] == [
         f"{CRASH}: row R65-98 is not a heading of any file of RULING_FILES"
     ]
+
+
+def test_the_post_69_chain_admits_exactly_the_r92_02_edit() -> None:
+    """R92-S2 (D92-02): POST_69_CHAIN is the one R92-02 row for the crash matrix; it is bound to
+    its ruling, its commit changes only the crash matrix, its parent bytes are the Phase 69
+    (f3eb710b1d) crash matrix, and `post_69_tree` reads the row's bytes as that parent."""
+    phase_69 = "f3eb710b1d0825b3cbb2faac315f3ace14244224"
+    assert len(POST_69_CHAIN) == 1
+    row = POST_69_CHAIN[0]
+    path, commit, ruling = row
+    assert (path, ruling) == (CRASH, "R92-02")
+    assert row_binding_problems(*row) == []
+    assert _is_ruling_heading("R92-02")
+    listed = _git("diff-tree", "--no-commit-id", "--name-only", "-r", commit)
+    assert listed.stdout.decode("utf-8").splitlines() == [CRASH]
+    assert _blob(commit + "~1", CRASH) == _blob(phase_69, CRASH)
+    assert post_69_tree({CRASH: _blob(commit, CRASH)}, POST_69_CHAIN) == (
+        {CRASH: _blob(commit + "~1", CRASH)},
+        [],
+    )
+
+
+def test_the_post_69_chain_is_load_bearing(fresh: dict, monkeypatch: pytest.MonkeyPatch) -> None:
+    """R92-S2 (D92-02), in memory: with POST_69_CHAIN emptied the gate names only the crash
+    matrix, and restored it is clean; drift beyond the row commit's bytes is still named; and
+    `post_69_tree` refuses a short hash, a non-ancestor, an unruled id and a path not in the
+    tree, each by its named problem, keeping the tree."""
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "POST_69_CHAIN", ())
+    disarmed = admitted_tree_problems(fresh, ADMISSION_CHAIN)
+    assert disarmed and all(problem.startswith(f"{CRASH}: ") for problem in disarmed), disarmed
+    monkeypatch.undo()
+    assert admitted_tree_problems(fresh, ADMISSION_CHAIN) == []
+    commit = POST_69_CHAIN[0][1]
+    real = _tree_bytes
+    drifted = _blob(commit, CRASH) + b"\n# drift\n"
+    monkeypatch.setattr(
+        module, "_tree_bytes", lambda path: drifted if path == CRASH else real(path)
+    )
+    problems = admitted_tree_problems(fresh, ADMISSION_CHAIN)
+    assert any(problem.startswith(f"{CRASH}: ") for problem in problems), problems
+    monkeypatch.undo()
+    tree = {CRASH: _blob(commit, CRASH)}
+    planted = (
+        (
+            (CRASH, commit[:10], "R92-02"),
+            f"{CRASH}: row R92-02 has no full commit hash or no ruling id",
+        ),
+        ((CRASH, "a" * 40, "R92-02"), f"{CRASH}: row R92-02 commit is not an ancestor of HEAD"),
+        (
+            (CRASH, commit, "R92-98"),
+            f"{CRASH}: row R92-98 is not a heading of any file of RULING_FILES",
+        ),
+        ((LEDGER, commit, "R92-02"), f"{LEDGER}: row R92-02 names a path that is not a candidate"),
+    )
+    for row, problem in planted:
+        assert post_69_tree(tree, (row,)) == (tree, [problem]), row
 
 
 def _assert_unrelated_ruling_refused(expected: dict, **binding: object) -> None:

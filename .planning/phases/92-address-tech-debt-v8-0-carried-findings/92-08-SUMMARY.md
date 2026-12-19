@@ -70,6 +70,13 @@ These are notes, not rulings (D92-11):
 - No forbidden command was attempted. No src or test file was edited. STATE.md, ROADMAP.md and REQUIREMENTS.md were
   not touched.
 
+## Record-rule re-check
+
+`tests/test_planning_record_frontmatter.py` after the SUMMARY commit gave `EXIT=1`, `1 failed, 14 passed`.
+The one failure is `test_new_summaries_carry_a_requirements_completed_list`, with exactly 2 problems. Both are the
+92-05-SUMMARY.md frontmatter lines already ruled "Accept" under R92-E01. Neither names 92-08 or 92-DISPOSITION.
+92-05-SUMMARY.md is left unedited, because the ruling chose Accept over Fix. No other record needed a fix.
+
 ## Self-Check: PASSED
 
 92-DISPOSITION.md exists at bd08838619, and the check exits 0.

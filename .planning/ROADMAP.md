@@ -20,7 +20,7 @@
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
 - ✅ **v7.1 — Post-Demo Cleanup** — Phases 79–83 (shipped 2026-12-12)
 - ✅ **v7.2 — Carried-Debt Cleanup** — Phases 84–86 (shipped 2026-12-16)
-- 🚧 **v8.0 — DEMO-6 Review Console** — Phases 87–91 (in progress)
+- 🚧 **v8.0 — DEMO-6 Review Console** — Phases 87–92 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -644,7 +644,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
   the freeze. The governed suite runs once with no unregistered red and shard-3 handled under the Re-sharding rule. A
   32-row disposition table maps each item to its fix or its ruling (CDEND-01, CDEND-02, CDEND-03)
 
-### 🚧 v8.0 — DEMO-6 Review Console (Phases 87–91, in progress)
+### 🚧 v8.0 — DEMO-6 Review Console (Phases 87–92, in progress)
 
 **Milestone Goal:** A non-developer can prepare, run and inspect an assessment in a local browser console, without
 PowerShell or raw JSON, over fixture stores only (Q1, Q3).
@@ -673,6 +673,8 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v8
   (RCVIEW-01, RCVIEW-02)
 - [x] **Phase 91: Human Journey Checkpoint & End Suite** - The developer performs the browser-journey checkpoint;
   then one governed six-shard suite against the v7.2 baseline (RCEND-01, RCEND-02)
+- [ ] **Phase 92: Address Tech Debt: v8.0 Carried Findings** - Fix, carry or accept the items the v8.0 milestone
+  audit raised (AUD80-1..6, `.planning/v8.0-MILESTONE-AUDIT.md`); scope set at discuss-phase (no requirement ids)
 
 ## Phase Details
 
@@ -4225,6 +4227,16 @@ Plans:
 - [x] 91-09-PLAN.md -- RCEND-02: CHECK91's reason_changed branch honours a single Accept run ruling (C91C c8816794d7, 163/163)
 Closed by hand 2026-12-18: 9 plans executed (91-01..07; gap plans 91-08 per R91-W03/W04 and 91-09 per R91-E04). Checkpoint CLOSED 3/3 at walked commit d3507359ea (Journey and Accessibility Pass on the re-walk after 91-08, Usability Pass R91-W05). One pass at FROZEN1 641da05b57, every shard under 3600 s (shard-6 1954.26 s), no pass 2; run rulings R91-E01..E03 Accept, R91-E04 extend CHECK91; classification FINDINGS 0 (RULED 3, nodes 10408). 91-VERIFICATION.md passed 9/9 (3ca8ac93a6). Reviews 7a8cf31575 (91-REVIEW.md), 13b8f7b1cd (91-REVIEW-CHECK91.md), 0b7dd3130e (91-REVIEW-CHECK91-R2.md), Critical 0 each. Carried to the v8.0 close: CR91-WR-01/02, CR91-IN-01..05, CR91C-WR-01..03, CR91C-IN-01..05, CR91R-WR-01/02, CR91R-IN-01..05, CR90-IN-01..04, CR90-IN-07, CR90G2-IN-02, and the verifier's advisories (R91-E03 accepts a real crash-matrix regression; the 91-08 fix had no code review).
 
+### Phase 92: Address Tech Debt: v8.0 Carried Findings
+**Goal**: Each item the v8.0 milestone audit raised for a developer ruling (AUD80-1..6,
+`.planning/v8.0-MILESTONE-AUDIT.md`) is fixed with a named test, carried, or accepted by a recorded developer
+ruling, before the v8.0 close. Which items are fixed in this phase is set at `/gsd-discuss-phase 92`.
+**Depends on**: Phase 91
+**Requirements**: none mapped (tech debt; REQUIREMENTS.md unchanged)
+**Success Criteria** (checkable by fixture test, code inspection, or written record): TBD at discuss-phase
+
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -4326,6 +4338,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 89. Server & Preparation Screens | v8.0 | 6/6 | Complete | 2026-12-17 |
 | 90. Inspection Screens | v8.0 | 11/11 | Complete | 2026-12-18 |
 | 91. Human Journey Checkpoint & End Suite | v8.0 | 9/9 | Complete | 2026-12-18 |
+| 92. Address Tech Debt: v8.0 Carried Findings | v8.0 | 0/0 | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

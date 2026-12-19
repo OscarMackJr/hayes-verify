@@ -10,11 +10,11 @@ last_activity: 2026-12-18
 last_activity_desc: Phase 91 complete (2026-12-18) -- 9/9, verified passed 9/9 3ca8ac93a6, FINDINGS 0, RCEND-01/02 ticked; all five v8.0 phases complete; next /gsd-audit-milestone (developer decision). Before that: Phase 90 complete (2026-12-18) -- 11/11, re-verified passed 3/3 SC c5290312fb.
 state_head: 3adfb1548385b8cb6d29f23ac8e0e44d9653d890
 progress:
-  total_phases: 5
+  total_phases: 6
   completed_phases: 5
   total_plans: 34
   completed_plans: 34
-  percent: 100
+  percent: 83
 # v8.0 opened 2026-12-16: progress derived by hand -- roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
 # 2026-12-16: v8.0 roadmap approved, phases 87-91 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-12-16: Phase 87 planned, 1 plan (87-01) -> plans 0/1; percent unchanged (phases).
@@ -24,6 +24,7 @@ progress:
 # 2026-12-17: Phase 90 planned, 9 plans (90-01..09) -> plans 14/23; percent unchanged (phases).
 # 2026-12-18: 90-01..09 executed, gap plans 90-10 (R90-C1) and 90-11 (R90-C2/R90-C6) added and executed; Phase 90 Complete (11/11, ROADMAP Progress row; 90-VERIFICATION.md re-verified passed 3/3 SC, c5290312fb) -> completed_phases 4 of 5, plans 25/25, percent 4/5 = 80.
 # 2026-12-18: Phase 91 planned 7 plans, gap plans 91-08 (R91-W03/W04) and 91-09 (R91-E04) added; all 9 executed; Phase 91 Complete (9/9, ROADMAP Progress row; 91-VERIFICATION.md passed 9/9, 3ca8ac93a6) -> completed_phases 5 of 5, plans 34/34, percent 100. Milestone not closed.
+# 2026-12-19: v8.0 milestone audit tech_debt (.planning/v8.0-MILESTONE-AUDIT.md, AUD80-1..6); Phase 92 added by hand (Address tech debt: v8.0 carried findings), plans TBD -> total_phases 6, completed_phases 5, plans 34/34, percent 5/6 = 83.
 # v6.7 opened 2026-12-04: progress derived by hand -- phase count not ruled, roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
 # 2026-12-04: v6.7 roadmap approved (Q8), phases 70-74 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-12-04: Phase 70 planned, 4 plans (70-01..04) -> plans 0/4; percent unchanged (phases).

@@ -57,7 +57,7 @@ CONSOLE_STAGE_ERROR: Final[str] = "CONSOLE_STAGE_ERROR"
 CONSOLE_RUN_ANSWERED: Final[str] = "CONSOLE_RUN_ANSWERED"
 # G2I-02 (D89-01), agent pick (Q8): an invalid or over-long final workspace name.
 CONSOLE_WORKSPACE_NAME_INVALID: Final[str] = "CONSOLE_WORKSPACE_NAME_INVALID"
-# D90-03 (CR89G-IN-02), agent pick (Q8): an approver holding a Cc or Cf character.
+# D90-03 (CR89G-IN-02), agent pick (Q8): an approver holding a Cc, Cf or Cs character (D92-01).
 CONSOLE_APPROVER_INVALID: Final[str] = "CONSOLE_APPROVER_INVALID"
 # Phase 90 plan 05 (D90-05, D90-08, D90-12, SC1), agent pick (Q8): the inspection reads' codes.
 CONSOLE_RUN_UNKNOWN: Final[str] = "CONSOLE_RUN_UNKNOWN"
@@ -247,11 +247,14 @@ def build_approval(*, approver, approved_at, review_id, authorization_id) -> dic
     }
 
 
-_REFUSED_CATEGORIES: Final[frozenset[str]] = frozenset({"Cc", "Cf"})
+# D92-01 (CR91-WR-01) adds Cs: a lone surrogate reaches a stored approval only through a planted
+# file (json.loads decodes `\ud800`), and it cannot be UTF-8 encoded on a page. Co and Cn are not
+# added (the declined option).
+_REFUSED_CATEGORIES: Final[frozenset[str]] = frozenset({"Cc", "Cf", "Cs"})
 
 
 def _has_control_or_format(text: str) -> bool:
-    """True when any character's Unicode category is Cc or Cf (D90-03, R90-P1)."""
+    """True when any character's Unicode category is Cc, Cf or Cs (D90-03, R90-P1, D92-01)."""
     return any(unicodedata.category(character) in _REFUSED_CATEGORIES for character in text)
 
 
@@ -259,8 +262,8 @@ def approver_problem(approver: object) -> str | None:
     """The result code for an approver a reviewer typed, or None when it is acceptable.
 
     A missing or blank approver is CONSOLE_APPROVER_MISSING; one holding any character whose
-    Unicode category is Cc or Cf is CONSOLE_APPROVER_INVALID (D90-03, CR89G-IN-02; developer
-    ruling R90-P1 puts this check in the core).
+    Unicode category is Cc, Cf or Cs is CONSOLE_APPROVER_INVALID (D90-03, CR89G-IN-02, D92-01;
+    developer ruling R90-P1 puts this check in the core).
     """
     if type(approver) is not str or re.search(r"\S", approver) is None:
         return CONSOLE_APPROVER_MISSING
@@ -276,8 +279,8 @@ def _approval_keys_problem(record: object) -> bool:
 def approval_problem(record: object) -> str | None:
     """The first defect of an approval record as a fixed detail, or None (D88-12). It checks
     by hand what `schemas/console_approval.schema.json` states. The hand check is stricter than
-    the schema on the approver, because the schema's `\\S` pattern cannot express Cc/Cf
-    (CR90-IN-05, D91-11)."""
+    the schema on the approver, because the schema's `\\S` pattern cannot express Cc/Cf/Cs
+    (CR90-IN-05, D91-11, D92-01)."""
     if type(record) is not dict:
         return "the approval is not an object"
     if _approval_keys_problem(record):
@@ -288,7 +291,7 @@ def approval_problem(record: object) -> str | None:
     if type(approver) is not str or re.search(r"\S", approver) is None:
         return "the approver is missing"
     if _has_control_or_format(approver):
-        return "the approver holds a control or format character"
+        return "the approver holds a control, format or surrogate character"
     if not request_contract.is_utc_instant(record["approved_at"]):
         return "the approval instant is malformed"
     if not _matches(REVIEW_ID_PATTERN, record["review_id"]):

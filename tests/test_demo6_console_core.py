@@ -1023,6 +1023,23 @@ def test_a_planted_approval_with_a_lone_surrogate_is_refused_by_the_start_and_th
         assert stub.calls == []
 
 
+def test_the_stored_surrogate_check_is_load_bearing(monkeypatch, capsys):
+    """CR91-WR-01 (D92-01): with `Cs` taken out of `records._REFUSED_CATEGORIES` in memory, the
+    planted lone-surrogate approval passes the read and the start, so the Cs entry is what
+    refuses it."""
+    monkeypatch.setattr(records, "_REFUSED_CATEGORIES", frozenset({"Cc", "Cf"}))
+    with pytest.raises(AssertionError):
+        test_a_planted_approval_with_a_lone_surrogate_is_refused_by_the_start_and_the_read(
+            monkeypatch
+        )
+    _red(capsys, "stored_surrogate_check")
+    monkeypatch.undo()
+    test_a_planted_approval_with_a_lone_surrogate_is_refused_by_the_start_and_the_read(
+        monkeypatch
+    )
+    monkeypatch.undo()
+
+
 def _core_review_id(ws: console.Workspace) -> str:
     """A fresh created review's id."""
     created = console.create_review(

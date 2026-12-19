@@ -562,8 +562,8 @@ def approve_review(
     """Record the write-once console approval of a review (D88-10, D88-11, D88-12).
 
     The approver is stored exactly as given. Agent pick (Q8): approving does not check spent
-    ids; the start does. An approver with a Cc or Cf character is refused
-    CONSOLE_APPROVER_INVALID (D90-03, R90-P1). A recorded approval is checked before the
+    ids; the start does. An approver with a Cc, Cf or Cs character is refused
+    CONSOLE_APPROVER_INVALID (D90-03, R90-P1, D92-01). A recorded approval is checked before the
     approver, so a refused approver on an approved review answers CONSOLE_APPROVAL_EXISTS
     (CR90-WR-03, R90-C1).
     """

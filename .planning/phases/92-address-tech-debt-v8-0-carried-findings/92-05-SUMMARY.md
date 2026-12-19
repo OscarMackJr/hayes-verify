@@ -7,7 +7,7 @@ requires: ["92-04"]
 provides:
   - "comment-only fixes for CR91-IN-03, CR91-IN-04, CR90-IN-02, CR90-IN-04, CR89-IN-11, proven by 92-astequal.py"
   - "TRUNCATED_NOTE built from CAP_BYTES (CR90-IN-03) with a named, load-bearing test"
-  - "_ConsoleServer (allow_reuse_address False, daemon_threads False) for CR89-IN-05 and CR89-IN-06 (partial, R92-S4)"
+  - "_ConsoleServer (allow_reuse_address False, daemon_threads False) for CR89-IN-05 and CR89-IN-06 (exit code unchanged, R92-S4)"
 affects:
   - src/hayes_verify/demo6_console_server.py
   - src/hayes_verify/demo6_console_pages.py
@@ -28,7 +28,7 @@ key-files:
     - tests/test_demo6_console_views.py
     - tests/test_demo6_console_server.py
 decisions:
-  - "R92-S4 applied as ruled (Fix, keep exit 0): one _ConsoleServer subclass; exit code after Ctrl-C stays 0, disclosed as a partial fix of CR89-IN-06"
+  - "R92-S4 applied as ruled (Fix, keep exit 0): one _ConsoleServer subclass; exit code after Ctrl-C stays 0, disclosed as fixing CR89-IN-06 only in part"
 requirements-completed: []
 metrics:
   completed: 2026-12-19

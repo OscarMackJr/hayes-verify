@@ -45,7 +45,7 @@ from hayes_verify import run_service_store as store
 
 CAP_BYTES: Final[int] = 4096
 TRUNCATED_NOTE: Final[str] = (
-    "Value truncated at 4096 bytes; the full value is in the results JSON export."
+    f"Value truncated at {CAP_BYTES} bytes; the full value is in the results JSON export."
 )
 FIXTURE_LABEL: Final[str] = pages.FIXTURE_LABEL
 FALLBACK_TEXT: Final[str] = "The console refused this request."

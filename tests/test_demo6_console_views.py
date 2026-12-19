@@ -348,6 +348,65 @@ def test_a_value_over_the_cap_is_truncated_with_a_note() -> None:
     assert pages.escape(views.TRUNCATED_NOTE) not in small_page
 
 
+def _truncated_note_value(tree: ast.Module) -> ast.expr:
+    """The value of the module-level TRUNCATED_NOTE assignment (CR90-IN-03)."""
+    for node in tree.body:
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "TRUNCATED_NOTE"
+        ):
+            return node.value
+    raise AssertionError("no TRUNCATED_NOTE assignment")
+
+
+def _assert_note_follows_the_cap(value: ast.expr) -> None:
+    """The note is an f-string with one formatted part, the name CAP_BYTES."""
+    assert isinstance(value, ast.JoinedStr)
+    formatted = [part for part in value.values if isinstance(part, ast.FormattedValue)]
+    assert len(formatted) == 1
+    assert isinstance(formatted[0].value, ast.Name)
+    assert formatted[0].value.id == "CAP_BYTES"
+
+
+def _note_for_cap(value: ast.JoinedStr, cap: int) -> str:
+    """The note text rebuilt from its parts with another cap, in memory (no eval)."""
+    parts = []
+    for part in value.values:
+        if isinstance(part, ast.Constant):
+            parts.append(part.value)
+        else:
+            parts.append(str(cap))
+    return "".join(parts)
+
+
+def test_the_truncation_note_names_the_cap() -> None:
+    """CR90-IN-03 (D92-06): the note is built from CAP_BYTES, so it names the cap in force."""
+    assert str(views.CAP_BYTES) in views.TRUNCATED_NOTE
+    tree = ast.parse(VIEWS_PATH.read_text(encoding="utf-8"))
+    _assert_note_follows_the_cap(_truncated_note_value(tree))
+    value = _truncated_note_value(tree)
+    assert _note_for_cap(value, views.CAP_BYTES) == views.TRUNCATED_NOTE
+
+
+def test_the_truncation_note_is_load_bearing(capsys) -> None:
+    """CR90-IN-03: another cap changes the note; the old literal form fails the shape check."""
+    value = _truncated_note_value(ast.parse(VIEWS_PATH.read_text(encoding="utf-8")))
+    assert isinstance(value, ast.JoinedStr)
+    rebuilt = _note_for_cap(value, 5)
+    assert "5 bytes" in rebuilt
+    assert "4096" not in rebuilt
+    planted = ast.parse(
+        'TRUNCATED_NOTE: Final[str] = (\n'
+        '    "Value truncated at 4096 bytes; the full value is in the results JSON export."\n'
+        ')\n'
+    )
+    with pytest.raises(AssertionError):
+        _assert_note_follows_the_cap(_truncated_note_value(planted))
+    with capsys.disabled():
+        print("\nRED truncation_note_literal AssertionError")
+
+
 # ---------------------------------------------------------------------------------------------
 # D90-10: the coded-refusal view
 # ---------------------------------------------------------------------------------------------

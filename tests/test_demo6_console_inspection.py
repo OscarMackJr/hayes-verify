@@ -840,6 +840,70 @@ def test_run_status_links_back_to_the_held_start_result(monkeypatch) -> None:
         monkeypatch.undo()
 
 
+def test_run_status_does_not_link_another_runs_held_start_result(monkeypatch) -> None:
+    """CR91-WR-02 (D92-04): after review A's start is held, Run Status of a second run B links
+    no start result, on its 200 answer and on its 409 coded view, while Run Status of A still
+    links A's held result."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_a = _core_approved(ws)
+        status, headers, _body = post(handler, _review_path(review_a, "start"))
+        assert status == 303
+        run_a_path = location(headers)
+        _review_b, run_b = _started(ws)
+        run_b_path = server.route_path("run_status", run_b)
+        assert run_b_path != run_a_path
+
+        status, _headers, body = _get(handler, run_b_path)
+        assert status == 200
+        assert '/result"' not in body
+        status, _headers, body = _get(handler, run_a_path)
+        assert status == 200
+        assert 'href="' + _review_path(review_a, "result") + '"' in body
+
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                store, "read_run", _raiser(store.StoreRefusedError(store.STORE_LOG_NOT_INTACT))
+            )
+            status, _headers, body = _get(handler, run_b_path)
+            assert status == 409
+            assert store.STORE_LOG_NOT_INTACT in body
+            assert '/result"' not in body
+
+
+def _first_held_result_path(state, run_id):
+    """Mutant of `server._held_result_path`: the first held result, whatever its run id."""
+    return server.route_path("result", next(iter(state.results)))
+
+
+def _unfiltered_held_result_path(state, run_id):
+    """Mutant of `server._held_result_path`: its filter without the run-id equality."""
+    with state.results_lock:
+        held = [
+            review_id
+            for review_id, outcome in state.results.items()
+            if type(outcome) is tuple and len(outcome) == 3
+        ]
+    if not held:
+        return None
+    return server.route_path("result", held[-1])
+
+
+def test_the_held_result_run_filter_is_load_bearing(monkeypatch, capsys) -> None:
+    """CR91-WR-02 (D92-04): either in-memory mutant of `server._held_result_path` links A's held
+    result on Run Status of B, so the Run Status negative test turns red."""
+    for label, mutant in (
+        ("held_result_run_status_first_held", _first_held_result_path),
+        ("held_result_run_status_unfiltered", _unfiltered_held_result_path),
+    ):
+        monkeypatch.setattr(server, "_held_result_path", mutant)
+        with pytest.raises(AssertionError):
+            test_run_status_does_not_link_another_runs_held_start_result(monkeypatch)
+        _red(capsys, label)
+        monkeypatch.undo()
+    test_run_status_does_not_link_another_runs_held_start_result(monkeypatch)
+
+
 def test_a_start_without_a_run_id_keeps_the_result_page_with_a_runs_link(
     monkeypatch, capsys
 ) -> None:

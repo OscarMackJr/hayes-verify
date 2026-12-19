@@ -729,6 +729,53 @@ def test_a_planted_lone_surrogate_approval_is_refused_not_a_dropped_connection()
         assert chr(0xD800).encode("utf-8", "surrogatepass") not in body
 
 
+def test_a_held_result_for_another_run_id_is_not_shown(capsys) -> None:
+    """CR91-WR-02 (D92-04): `_held_result_path` names only a held start result whose run id is
+    the one asked for, the latest such review winning; a run id no held result names gives None,
+    and an entry that is not a 3-tuple is ignored. Two in-memory mutants (first held regardless
+    of run id; the filter without its run-id equality) fail the unheld expectation."""
+    run_a = "SVC-" + "a" * 64
+    run_b = "SVC-" + "b" * 64
+    run_c = "SVC-" + "c" * 64
+    unheld = "SVC-" + "d" * 64
+    review = "REVIEW-20261219T100000-0000000"
+    answered = records.CONSOLE_RUN_ANSWERED
+    with tempfile.TemporaryDirectory() as base:
+        _handler, _ws, state = bound(base)
+        state.results = {
+            review + "A": (answered, 0, run_a),
+            review + "B": (answered, 0, run_b),
+            review + "C": (answered, 0, run_a),
+            review + "D": (answered, 0),
+            review + "E": [answered, 0, run_c],
+            review + "F": (answered, 0, run_c, "extra"),
+        }
+        assert server._held_result_path(state, run_b) == server.route_path("result", review + "B")
+        assert server._held_result_path(state, run_a) == server.route_path("result", review + "C")
+        assert server._held_result_path(state, unheld) is None
+        assert server._held_result_path(state, run_c) is None
+
+        def unfiltered(state, run_id):
+            with state.results_lock:
+                held = [
+                    review_id
+                    for review_id, outcome in state.results.items()
+                    if type(outcome) is tuple and len(outcome) == 3
+                ]
+            if not held:
+                return None
+            return server.route_path("result", held[-1])
+
+        def first_held(state, run_id):
+            return server.route_path("result", next(iter(state.results)))
+
+        mutants = (("held_result_first_held", first_held), ("held_result_unfiltered", unfiltered))
+        for label, mutant in mutants:
+            with pytest.raises(AssertionError):
+                assert mutant(state, unheld) is None
+            _red(capsys, label)
+
+
 def test_a_review_is_created_by_post_and_shown_on_the_target_screen() -> None:
     with tempfile.TemporaryDirectory() as base:
         handler, ws, _state = bound(base)

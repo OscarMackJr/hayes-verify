@@ -4233,9 +4233,19 @@ Closed by hand 2026-12-18: 9 plans executed (91-01..07; gap plans 91-08 per R91-
 ruling, before the v8.0 close. Which items are fixed in this phase is set at `/gsd-discuss-phase 92`.
 **Depends on**: Phase 91
 **Requirements**: none mapped (tech debt; REQUIREMENTS.md unchanged)
-**Success Criteria** (checkable by fixture test, code inspection, or written record): TBD at discuss-phase
+**Success Criteria** (checkable by fixture test, code inspection, or written record): set at discuss-phase (92-CONTEXT.md D92-01..13) and the D92-06 sitting (92-SITTING-D92-06.md R92-S1..S4)
 
-**Plans**: TBD
+**Plans**: 8 plans (92-01..08), one per wave
+
+Plans:
+- [ ] 92-01-PLAN.md -- D92-13 ruling record committed alone; D92-02 crash-matrix pin (R92-02) and regen POST_69_CHAIN admission (R92-S2)
+- [ ] 92-02-PLAN.md -- D92-01 refuse Cs (surrogate tests RED first); D92-04 held-result run-id test
+- [ ] 92-03-PLAN.md -- D92-09 RCKEY-02 Carried list pinned by test (read model unchanged)
+- [ ] 92-04-PLAN.md -- D92-06 test-only FIX items (CR91-IN-01/02, CR90G2-IN-02, CR90-IN-01 per R92-S3, CR90-IN-07, CR89G-IN-04)
+- [ ] 92-05-PLAN.md -- D92-06 src FIX items (5 comment-only, CR90-IN-03, CR89-IN-05/06 _ConsoleServer per R92-S4)
+- [ ] 92-06-PLAN.md -- D92-03 one scoped code-review round (orchestrator); a Critical gets a gap plan
+- [ ] 92-07-PLAN.md -- D92-12 touched shards at FROZEN92 vs FROZEN1 classification (orchestrator-only)
+- [ ] 92-08-PLAN.md -- D92-10/11 disposition table and named check (IDS 45 MISSING 0 EXTRA 0)
 
 ## Progress
 

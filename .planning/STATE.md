@@ -2,17 +2,17 @@
 gsd_state_version: "1.0"
 milestone: v8.0
 milestone_name: DEMO-6 Review Console
-status: planning
-stopped_at: Phase 92 context gathered 2026-12-19 (e5b81cc328): D92-01..13, every pick Recommended. Fix CR91-WR-01 (refuse Cs), update TRACKED_SRC_ENTRY_REACH (AUD80-2), add the CR91-WR-02 test, pin the RCKEY-02 list by test; one code review incl. 15f80457d7 (AUD80-3); 18 CHECK91 findings and R7-IN/section-E accepted (D92-05/08, ruling record to commit alone); 15 console IN triaged, ACCEPTs to one blocking sitting (D92-06); touched shards only (D86-06); disposition table plus a command check. Next /gsd-plan-phase 92.
+status: planned
+stopped_at: Phase 92 planned 2026-12-19: 8 plans (92-01..08), one per wave; research 987d2c8e3d (D92-06 triage 14 FIX / 1 ACCEPT proposed); D92-06 sitting held during planning, R92-S1..S4 all Recommended (d310123be8): CR91-IN-05 accepted, D92-02 regen POST_69_CHAIN edit authorised, CR90-IN-01 fixed with six exemptions (R90-P2 widening disclosed), CR89-IN-05/06 one _ConsoleServer subclass with exit 0 kept (partial fix disclosed); plan-checker VERIFICATION PASSED (0 blockers; warning folded into 92-08). 92-06 review and 92-07 touched shards are orchestrator-run. Next /gsd-execute-phase 92.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 92 context gathered (2026-12-19, e5b81cc328) -- D92-01..13; next /gsd-plan-phase 92. Before that: v8.0 milestone audit tech_debt AUD80-1..6, Phase 92 added by hand (15331968b0).
+last_activity_desc: Phase 92 planned (2026-12-19) -- 8 plans, sitting R92-S1..S4 d310123be8, checker passed; next /gsd-execute-phase 92. Before that: Phase 92 context gathered (e5b81cc328).
 state_head: 3adfb1548385b8cb6d29f23ac8e0e44d9653d890
 progress:
   total_phases: 6
   completed_phases: 5
-  total_plans: 34
+  total_plans: 42
   completed_plans: 34
   percent: 83
 # v8.0 opened 2026-12-16: progress derived by hand -- roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
@@ -25,6 +25,7 @@ progress:
 # 2026-12-18: 90-01..09 executed, gap plans 90-10 (R90-C1) and 90-11 (R90-C2/R90-C6) added and executed; Phase 90 Complete (11/11, ROADMAP Progress row; 90-VERIFICATION.md re-verified passed 3/3 SC, c5290312fb) -> completed_phases 4 of 5, plans 25/25, percent 4/5 = 80.
 # 2026-12-18: Phase 91 planned 7 plans, gap plans 91-08 (R91-W03/W04) and 91-09 (R91-E04) added; all 9 executed; Phase 91 Complete (9/9, ROADMAP Progress row; 91-VERIFICATION.md passed 9/9, 3ca8ac93a6) -> completed_phases 5 of 5, plans 34/34, percent 100. Milestone not closed.
 # 2026-12-19: v8.0 milestone audit tech_debt (.planning/v8.0-MILESTONE-AUDIT.md, AUD80-1..6); Phase 92 added by hand (Address tech debt: v8.0 carried findings), plans TBD -> total_phases 6, completed_phases 5, plans 34/34, percent 5/6 = 83.
+# 2026-12-19: Phase 92 planned, 8 plans (92-01..08) -> plans 34/42; percent unchanged (phases).
 # v6.7 opened 2026-12-04: progress derived by hand -- phase count not ruled, roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
 # 2026-12-04: v6.7 roadmap approved (Q8), phases 70-74 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-12-04: Phase 70 planned, 4 plans (70-01..04) -> plans 0/4; percent unchanged (phases).
@@ -448,6 +449,13 @@ phase first fits the full suite inside the 2-hour in-session limit. Rulings: `.p
 START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 shipped (tag v4.1).
 
 ## Current Position
+Phase: 92 of 87-92 (Address Tech Debt: v8.0 Carried Findings) -- planned (8 plans, 92-01..08)
+Plan: 0 of 8 executed
+Status: Phase 92 planned 2026-12-19; D92-06 sitting held (R92-S1..S4, d310123be8); next /gsd-execute-phase 92
+Last activity: 2026-12-19 — Phase 92 researched, sitting held, planned; plan-checker passed
+
+*Prior position at Phase 91 close, retained as written:*
+
 Phase: 91 of 87-91 (Human Journey Checkpoint & End Suite) -- complete (9/9; 91-VERIFICATION.md passed 9/9, 3ca8ac93a6)
 Plan: 9 of 9 executed (91-08/91-09 gap closure for the null-Origin POST and the CHECK91 reason_changed branch)
 Status: Phase 91 complete 2026-12-18; every v8.0 phase complete; milestone NOT closed -- STOP before /gsd-audit-milestone

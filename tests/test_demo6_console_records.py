@@ -168,6 +168,15 @@ def test_an_approval_with_a_control_or_format_approver_is_a_problem() -> None:
         )
 
 
+def test_an_approval_with_a_lone_surrogate_approver_is_a_problem() -> None:
+    """CR91-WR-01 (D92-01): a lone surrogate (category Cs) in the approver is refused by both the
+    typing check and the stored-approval hand check; it is kept out of AGREEMENT_CASES, because
+    the schema's \\S pattern cannot express Cs, as for Cc/Cf."""
+    approver = "Ada" + chr(0xD800)
+    assert records.approver_problem(approver) == records.CONSOLE_APPROVER_INVALID
+    assert records.approval_problem({**VALID_APPROVAL, "approver": approver}) is not None
+
+
 def test_the_approval_closed_key_check_is_load_bearing(monkeypatch, capsys) -> None:
     extra = {**VALID_APPROVAL, "note": "x"}
     assert records.approval_problem(extra) is not None

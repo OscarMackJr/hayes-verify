@@ -986,6 +986,43 @@ def test_the_stored_approval_character_check_is_load_bearing(monkeypatch, capsys
         monkeypatch.undo()
 
 
+def _planted_surrogate_approval(ws: console.Workspace) -> str:
+    """CR91-WR-01 (D92-01): a created review with an approval file planted by hand whose
+    approver holds a lone surrogate (U+D800, category Cs); `records.record_bytes` writes it as
+    the ASCII escape `\\ud800`, which `json.loads` decodes back to the lone surrogate."""
+    created = console.create_review(
+        ws, target_repository=TARGET, commit_sha=TARGET_COMMIT, corpus="clean"
+    )
+    assert created.code == records.CONSOLE_OK
+    review = created.value
+    approval = records.build_approval(
+        approver="Ada" + chr(0xD800),
+        approved_at=records.instant_text(datetime.now(UTC)),
+        review_id=review["review_id"],
+        authorization_id=review["authorization_id"],
+    )
+    path = ws.reviews / review["review_id"] / console.APPROVAL_FILE_NAME
+    path.write_bytes(records.record_bytes(approval))
+    return review["review_id"]
+
+
+def test_a_planted_approval_with_a_lone_surrogate_is_refused_by_the_start_and_the_read(
+    monkeypatch,
+):
+    """CR91-WR-01 (D92-01): the read and the start both refuse a stored approval whose approver
+    holds a lone surrogate, and the start refuses it before `main` is called."""
+    stub = _StubMain()
+    monkeypatch.setattr(entry, "main", stub)
+    with tempfile.TemporaryDirectory() as base:
+        ws = _workspace(base)
+        review_id = _planted_surrogate_approval(ws)
+        read = console.read_review(ws, review_id)
+        assert read.code == records.CONSOLE_APPROVAL_INVALID
+        result = console.start_run(ws, review_id)
+        assert result.code == records.CONSOLE_APPROVAL_INVALID
+        assert stub.calls == []
+
+
 def _core_review_id(ws: console.Workspace) -> str:
     """A fresh created review's id."""
     created = console.create_review(

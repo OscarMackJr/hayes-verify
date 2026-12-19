@@ -41,6 +41,7 @@ import re
 import secrets
 import sys
 import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 from urllib.parse import quote, urlencode
@@ -682,6 +683,50 @@ def _core_approved(ws: console.Workspace, approver: str = APPROVER) -> str:
     approved = console.approve_review(ws, review_id, approver=approver)
     assert approved.code == records.CONSOLE_OK
     return review_id
+
+
+def _planted_surrogate_review(ws: console.Workspace) -> str:
+    """CR91-WR-01 (D92-01): a created review whose approval file is planted by hand with an
+    approver holding a lone surrogate (U+D800); `records.record_bytes` writes `\\ud800`."""
+    created = console.create_review(
+        ws, target_repository=TARGET, commit_sha=TARGET_COMMIT, corpus="clean"
+    )
+    assert created.code == records.CONSOLE_OK
+    review = created.value
+    approval = records.build_approval(
+        approver="Ada" + chr(0xD800),
+        approved_at=records.instant_text(datetime.now(UTC)),
+        review_id=review["review_id"],
+        authorization_id=review["authorization_id"],
+    )
+    path = ws.reviews / review["review_id"] / console.APPROVAL_FILE_NAME
+    path.write_bytes(records.record_bytes(approval))
+    return review["review_id"]
+
+
+def _get_outcome(handler, path: str):
+    """The parsed response of a GET, or the raised exception's type name, so a crash of the
+    handler is a value a test compares, never an error of the test itself."""
+    try:
+        return get(handler, path)
+    except Exception as error:  # noqa: BLE001 -- the crash is the compared outcome
+        return type(error).__name__
+
+
+def test_a_planted_lone_surrogate_approval_is_refused_not_a_dropped_connection() -> None:
+    """CR91-WR-01 (D92-01): the Authorization page of a review whose stored approval holds a
+    lone surrogate answers a coded 409 CONSOLE_APPROVAL_INVALID page; before the fix `_html`
+    raised UnicodeEncodeError and the connection was dropped."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _planted_surrogate_review(ws)
+        outcome = _get_outcome(handler, _review_path(review_id, "authorize"))
+        assert type(outcome) is tuple, outcome
+        status, _headers, body = outcome
+        assert status == 409
+        assert records.CONSOLE_APPROVAL_INVALID.encode("ascii") in body
+        assert b"\\ud800" not in body
+        assert chr(0xD800).encode("utf-8", "surrogatepass") not in body
 
 
 def test_a_review_is_created_by_post_and_shown_on_the_target_screen() -> None:

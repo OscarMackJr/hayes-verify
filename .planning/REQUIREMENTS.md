@@ -92,9 +92,9 @@ research; the plan may rename it, and must record the rename.
 
 ### Close (Q7)
 
-- [ ] **RCEND-01**: A `checkpoint:human-verify` for the full browser journey, accessibility and basic usability,
+- [x] **RCEND-01**: A `checkpoint:human-verify` for the full browser journey, accessibility and basic usability,
   performed by the developer. Never auto-approved; an agent may prepare the packet but may not rule.
-- [ ] **RCEND-02**: One governed six-shard suite at a frozen commit, against the v7.2 end-suite baseline
+- [x] **RCEND-02**: One governed six-shard suite at a frozen commit, against the v7.2 end-suite baseline
   (`FINDINGS 0`, FROZEN_R 3186ef00ca), with no unregistered red. Enforced by the pre-registration and classification
   records the plan names.
 
@@ -126,5 +126,5 @@ research; the plan may rename it, and must record the rename.
 | RCPREP-02 | 89 | Complete |
 | RCVIEW-01 | 90 | Complete |
 | RCVIEW-02 | 90 | Complete |
-| RCEND-01 | 91 | Pending |
-| RCEND-02 | 91 | Pending |
+| RCEND-01 | 91 | Complete |
+| RCEND-02 | 91 | Complete |

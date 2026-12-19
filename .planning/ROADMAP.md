@@ -671,7 +671,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v8
   RCPREP-01, RCPREP-02)
 - [x] **Phase 90: Inspection Screens** - Run Status, Results, Control Detail and Export, with coded-refusal views
   (RCVIEW-01, RCVIEW-02)
-- [ ] **Phase 91: Human Journey Checkpoint & End Suite** - The developer performs the browser-journey checkpoint;
+- [x] **Phase 91: Human Journey Checkpoint & End Suite** - The developer performs the browser-journey checkpoint;
   then one governed six-shard suite against the v7.2 baseline (RCEND-01, RCEND-02)
 
 ## Phase Details
@@ -4209,6 +4209,22 @@ six-shard suite runs at a frozen commit against the v7.2 end-suite baseline (Q7,
   2. Pre-registration is committed alone before the suite runs; classification shows no unregistered red against
      `FINDINGS 0`, FROZEN_R 3186ef00ca (RCEND-02).
 
+**Plans**: 9 plans (91-01..07; gap plans 91-08, 91-09), one per wave
+
+Plans:
+- [x] 91-01-PLAN.md -- D91-11: seven carried Info fixes, R91-F01 (CR90G-IN-01 by negating the :1040 assertion)
+- [x] 91-02-PLAN.md -- RCEND-01: journey packet and JCHECK with socketless rehearsal, committed alone (C91-K)
+- [x] 91-03-PLAN.md -- RCEND-01: the developer's walk and three-question sitting (orchestrator-only); CLOSED 3/3
+- [x] 91-04-PLAN.md -- RCEND-02: CHECK91 from CHECK86 bytes, re-pointed at the v7.2 baseline (C91C e1689213c8)
+- [x] 91-05-PLAN.md -- RCEND-02: R91-P01, pre-registration committed alone as FROZEN1 641da05b57 (R91-P02 manifest fix)
+- [x] 91-06-PLAN.md -- RCEND-02: the governed six-shard suite at FROZEN1 (orchestrator-only), run rulings R91-E01..E04, run record
+- [x] 91-07-PLAN.md -- RCEND-02: node record 91-WREG-END.txt and committed classification FINDINGS 0 (C91-R 704ea25314)
+
+**Gap closure** *(R91-W03/W04 Fail-fix; R91-E04)*
+- [x] 91-08-PLAN.md -- RCEND-01: a browser form POST with `Origin: null` is decided by Sec-Fetch-Site (NULL_ORIGIN); re-walk Passed
+- [x] 91-09-PLAN.md -- RCEND-02: CHECK91's reason_changed branch honours a single Accept run ruling (C91C c8816794d7, 163/163)
+Closed by hand 2026-12-18: 9 plans executed (91-01..07; gap plans 91-08 per R91-W03/W04 and 91-09 per R91-E04). Checkpoint CLOSED 3/3 at walked commit d3507359ea (Journey and Accessibility Pass on the re-walk after 91-08, Usability Pass R91-W05). One pass at FROZEN1 641da05b57, every shard under 3600 s (shard-6 1954.26 s), no pass 2; run rulings R91-E01..E03 Accept, R91-E04 extend CHECK91; classification FINDINGS 0 (RULED 3, nodes 10408). 91-VERIFICATION.md passed 9/9 (3ca8ac93a6). Reviews 7a8cf31575 (91-REVIEW.md), 13b8f7b1cd (91-REVIEW-CHECK91.md), 0b7dd3130e (91-REVIEW-CHECK91-R2.md), Critical 0 each. Carried to the v8.0 close: CR91-WR-01/02, CR91-IN-01..05, CR91C-WR-01..03, CR91C-IN-01..05, CR91R-WR-01/02, CR91R-IN-01..05, CR90-IN-01..04, CR90-IN-07, CR90G2-IN-02, and the verifier's advisories (R91-E03 accepts a real crash-matrix regression; the 91-08 fix had no code review).
+
 ## Progress
 
 **Execution Order:**
@@ -4309,7 +4325,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 88. Console Core & Fixture-Only Boundary | v8.0 | 6/6 | Complete | 2026-12-17 |
 | 89. Server & Preparation Screens | v8.0 | 6/6 | Complete | 2026-12-17 |
 | 90. Inspection Screens | v8.0 | 11/11 | Complete | 2026-12-18 |
-| 91. Human Journey Checkpoint & End Suite | v8.0 | 0/TBD | Not started | - |
+| 91. Human Journey Checkpoint & End Suite | v8.0 | 9/9 | Complete | 2026-12-18 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

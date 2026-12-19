@@ -1314,6 +1314,24 @@ def test_every_route_response_carries_the_security_headers(monkeypatch) -> None:
         check(run_export, request_bytes("GET", path(run_export, absent)), 404)
         check(report_download, request_bytes("GET", path(report_download, absent)), 404)
         check(results_download, request_bytes("GET", path(results_download, absent)), 404)
+        # CR89G-IN-04 (D92-06): a start 500, a result page after a malformed-envelope start,
+        # and an approve 400 carry the headers too.
+
+        def raising_main(argv):
+            raise RuntimeError("planted start failure")
+
+        monkeypatch.setattr(entry, "main", raising_main)
+        failing = _core_approved(ws)
+        check(start, request_bytes("POST", path(start, failing)), 500)
+        monkeypatch.setattr(entry, "main", _MalformedMain())
+        malformed = _core_approved(ws)
+        headers = check(start, request_bytes("POST", path(start, malformed)), 303)
+        assert location(headers) == path(result, malformed)
+        check(result, request_bytes("GET", path(result, malformed)), 200)
+        monkeypatch.setattr(entry, "main", _StubMain())
+        unapproved = _core_review(ws)
+        surplus = form(approver=APPROVER, extra="1")
+        check(approve, request_bytes("POST", path(approve, unapproved), body=surplus), 400)
         _corrupt_pinned_copy(ws)
         check(target, request_bytes("GET", path(target, review_id)), 500)
     assert set(driven) == set(CASE_KEYS)

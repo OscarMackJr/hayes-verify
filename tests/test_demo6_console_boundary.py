@@ -336,12 +336,32 @@ FORBIDDEN_REACH_NEEDLES: Final[tuple[str, ...]] = (
     "consumption",
     "publish_v67",
     "install_network_block",
+    "consumed",
 )
 # Developer ruling R90-P2 (Phase 90): exactly the read-only ledger call read_consumption is exempt
 # from the consumption needle; test_the_only_consumption_reach_is_the_read_only_ledger_call pins it.
+# Developer ruling R92-S3 (Phase 92, "Fix with exemptions (Recommended)", CR90-IN-01) adds six
+# exact pairs for the case-insensitive match and the consumed needle. This widens the set R90-P2
+# ruled to be exactly read_consumption: read_consumed_ids is the D88-09 spent-id ledger read in
+# demo6_console; the five constants are coded-refusal names in demo6_console_views.
+# test_the_forbidden_reach_exemptions_are_exactly_the_ruled_pairs pins the seven pairs.
 FORBIDDEN_REACH_EXEMPT: Final[frozenset[tuple[str, str]]] = frozenset(
-    {("consumption", "read_consumption")}
+    {
+        ("consumption", "read_consumption"),
+        ("retained", "ORIGIN_RETAINED_WITHOUT_DIGEST"),
+        ("retained", "ORIGIN_RETAINED_NOT_BOUND"),
+        ("retained", "ORIGIN_RETAINED_DISAGREES"),
+        ("consumption", "LABEL_CONSUMPTION_TARGET_DIFFERS"),
+        ("retained", "REPORT_RETAINED_DIGEST_DIFFERS"),
+        ("consumed", "read_consumed_ids"),
+    }
 )
+# CR90-IN-07 (D92-06): the positional count of each inspection call the console makes.
+INSPECTION_POSITIONALS: Final[dict[str, int]] = {
+    "build_results": 0,
+    "render_report": 0,
+    "claim_mismatches": 1,
+}
 # CR88-IN-01 (D89-01), agent pick (Q8): the environment identifiers, built from fragments so no
 # sweep reads them whole.
 ENVIRONMENT_NAMES: Final[frozenset[str]] = frozenset(
@@ -468,14 +488,15 @@ def forbidden_reach_problems(
     source: str, name: str, needles=FORBIDDEN_REACH_NEEDLES, *, exempt=FORBIDDEN_REACH_EXEMPT
 ) -> list[str]:
     """One problem per needle per name, attribute, keyword, argument, alias, definition or string
-    constant that contains it. Each problem starts with its needle. A hit is skipped only when
+    constant that contains it, in any case (CR90-IN-01, R92-S3). Each problem starts with its
+    needle. A hit is skipped only when
     the pair (needle, whole flagged text) is in `exempt`: exact equality, never a substring."""
     tree = ast.parse(source)
     return [
         f"{needle} {name} line {line}"
         for line, text in _flagged_names(tree)
         for needle in needles
-        if needle in text and (needle, text) not in exempt
+        if needle in text.lower() and (needle, text) not in exempt
     ]
 
 
@@ -908,8 +929,41 @@ def test_console_inspection_passes_no_retained_set_and_no_consumption(monkeypatc
             for _arguments, keywords in reached[target]:
                 for forbidden in ("retained_set", "retained_set_directory", "consumption"):
                     assert keywords.get(forbidden) is None, (target, forbidden)
+        # CR90-IN-07 (D92-06): no value rides in positionally; the one claim_mismatches
+        # positional is the report text.
+        for target, count in INSPECTION_POSITIONALS.items():
+            for arguments, _keywords in reached[target]:
+                assert len(arguments) == count, (target, len(arguments))
+        for arguments, _keywords in reached["claim_mismatches"]:
+            assert type(arguments[0]) is str
         assert reached["publish"] == []
         assert store.v67_consumption_record_exists(repository_root=ws.sandbox) is False
+
+
+def _keyword_moved_recorder(calls: dict[str, list], target: str, real):
+    """Mutant of `_passing_recorder`: the render_report call is recorded as if its `package`
+    keyword were passed positionally; the real call is unchanged."""
+
+    def record(*arguments, **keywords):
+        if target == "render_report" and "package" in keywords:
+            moved = dict(keywords)
+            calls[target].append(((moved.pop("package"), *arguments), moved))
+        else:
+            calls[target].append((arguments, keywords))
+        return real(*arguments, **keywords)
+
+    return record
+
+
+def test_the_inspection_argument_shape_check_is_load_bearing(monkeypatch, capsys) -> None:
+    """CR90-IN-07 (D92-06): a recorder that moves a keyword into a positional turns the
+    inspection no-replay-set test red."""
+    monkeypatch.setitem(globals(), "_passing_recorder", _keyword_moved_recorder)
+    with pytest.raises(AssertionError):
+        test_console_inspection_passes_no_retained_set_and_no_consumption(monkeypatch)
+    _red(capsys, "inspection_argument_shape")
+    monkeypatch.undo()
+    test_console_inspection_passes_no_retained_set_and_no_consumption(monkeypatch)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1043,6 +1097,7 @@ def test_the_forbidden_reach_sweep_is_load_bearing(capsys) -> None:
         ("consumption", "reach_consumption", "x.consumption\n"),
         ("publish_v67", "reach_publish_v67", "s." + "publish_v67_" + "consumption_record\n"),
         ("install_network_block", "reach_install_network_block", "install_network_block\n"),
+        ("consumed", "reach_consumed", "x.consumed_ids\n"),
     )
     assert tuple(needle for needle, _label, _text in plants) == FORBIDDEN_REACH_NEEDLES
     assert forbidden_reach_problems("x = 1\n", "clean") == []
@@ -1054,6 +1109,49 @@ def test_the_forbidden_reach_sweep_is_load_bearing(capsys) -> None:
         with pytest.raises(AssertionError):
             assert dropped, needle
         _red(capsys, label)
+
+    # CR90-IN-01 (D92-06, R92-S3): another case spelling is caught; an in-memory case-sensitive
+    # copy of the match misses it.
+    spelled = "x.RETAINED_SET\n"
+    assert _needle_problems(forbidden_reach_problems(spelled, "planted"), "retained")
+    case_sensitive = [
+        f"{needle} planted line {line}"
+        for line, text in _flagged_names(ast.parse(spelled))
+        for needle in FORBIDDEN_REACH_NEEDLES
+        if needle in text and (needle, text) not in FORBIDDEN_REACH_EXEMPT
+    ]
+    with pytest.raises(AssertionError):
+        assert _needle_problems(case_sensitive, "retained"), "retained"
+    _red(capsys, "reach_case_spelling")
+
+
+def test_the_forbidden_reach_exemptions_are_exactly_the_ruled_pairs() -> None:
+    """CR90-IN-01 (D92-06): the exempt set is exactly R90-P2's pair plus R92-S3's six, and each
+    exempt text is a flagged name of exactly the module the ruling names."""
+    ruled = {
+        ("consumption", "read_consumption"): "demo6_console",
+        ("retained", "ORIGIN_RETAINED_WITHOUT_DIGEST"): "demo6_console_views",
+        ("retained", "ORIGIN_RETAINED_NOT_BOUND"): "demo6_console_views",
+        ("retained", "ORIGIN_RETAINED_DISAGREES"): "demo6_console_views",
+        ("consumption", "LABEL_CONSUMPTION_TARGET_DIFFERS"): "demo6_console_views",
+        ("retained", "REPORT_RETAINED_DIGEST_DIFFERS"): "demo6_console_views",
+        ("consumed", "read_consumed_ids"): "demo6_console",
+    }
+    assert len(ruled) == 7
+    assert FORBIDDEN_REACH_EXEMPT == frozenset(ruled)
+    names = {
+        stem: {
+            text
+            for _line, text in _flagged_names(
+                ast.parse((SRC / f"{stem}.py").read_text(encoding="utf-8"))
+            )
+        }
+        for stem in EXPECTED_MODULES
+    }
+    for (needle, text), module in ruled.items():
+        assert needle in FORBIDDEN_REACH_NEEDLES, needle
+        assert needle in text.lower(), text
+        assert [stem for stem in EXPECTED_MODULES if text in names[stem]] == [module], text
 
 
 def test_the_only_consumption_reach_is_the_read_only_ledger_call(capsys) -> None:

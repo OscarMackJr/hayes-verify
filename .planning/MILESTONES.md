@@ -1,5 +1,33 @@
 # Milestones
 
+## v8.0 DEMO-6 Review Console (Shipped: 2026-12-19)
+
+**Phases completed:** 6 phases (87, 88, 89, 90, 91, 92), 42 plans
+**Requirements:** 15/15 ticked (RCKEY-01, RCKEY-02, RCBND-01, RCBND-02, RCBND-03, RCBND-04, RCSRV-01, RCSRV-02, RCSRV-03, RCPREP-01, RCPREP-02, RCVIEW-01, RCVIEW-02, RCEND-01, RCEND-02)
+**Timeline:** 2026-12-16 → 2026-12-19, 235 commits from `v7.2` to d25f9273de (the close commit not counted; the first v8.0 commit is 310fc6bf5d of 2026-12-16); close commit: this close, tag v8.0 (local, annotated, not pushed)
+**Audit:** two rounds — `v8.0-MILESTONE-AUDIT.md` (e87971f05b, committed 15331968b0; AUD80-1..6, disposed by Phase 92) and `v8.0-MILESTONE-AUDIT-R2.md` (aa21b3720c, committed d25f9273de) — status `tech_debt`, no gaps; phases 6/6 passed; requirements 15/15; integration 12/12 + 1 WIRED; flow 1/1; Nyquist compliant
+
+**Delivered:** a local browser review console, `python -m hayes_verify.demo6_console_server`, on stdlib `http.server`
+bound to loopback, with all eight DEMO-6 screens (New Review, Target/Classification, Review Plan, Authorization, Run
+Status, Results, Control Detail, Export) over fixture stores only. Runs start only in a console-built sandbox root;
+approvals are a separate console record; every request passes one Host, token and Origin gate; every rendered value is
+escaped. The 11 v7.2 read-model residue keys now refuse with a code. The developer walked the journey (CLOSED 3/3,
+d3507359ea). One governed suite at FROZEN1 641da05b57 `FINDINGS 0`; Phase 92 disposed all 45 round-1 audit ids and
+re-ran shards 3/4/6 at FROZEN92 305ad58be9 `FINDINGS 0`. Source: five `demo6_console*.py` modules added,
+`demo5_read_model.py` modified; `cli.py`, `pyproject.toml`, `.gitignore` and CLAUDE.md unchanged. No run against a
+target, fetch, network access, push, merge, dispatch, activation or promotion.
+
+**Rulings:** start Q1-Q9 (310fc6bf5d); research OQ-1/4/9 (a5c9668af4); roadmap approved as drafted (3c6512c815);
+phase rulings in each phase's records. Close rulings (08c45dae2d): C1 "Carry all to next (Recommended)"; C2 "Close
+note, no backfill (Recommended)"; C3 "Note, no re-walk (Recommended)"; C4 "Accept touched-shard run (Recommended)"; C5
+"Close note, records unedited (Recommended)"; C6 "By hand, local tag v8.0 (Recommended)".
+
+**Known gaps at close** (to the next milestone; none is open): CR92-WR-01 (an idle connection blocks Ctrl-C shutdown
+of the console), CR92-WR-02 and CR92-IN-01..05 (C1). Close notes, not carried (C2-C5): AUD80-4 and AUD80-5; the shipped
+console src differs from the walked commit; shards 1/2/5 not re-run after Phase 92; CHECK91 15-not-18, RCKEY-02 row 9
+covers 2 of 11 keys, four Phase 92 records superseded by aa21b3720c. The full list is in the archive
+`milestones/v8.0-ROADMAP.md`.
+
 ## v7.2 Carried-Debt Cleanup (Shipped: 2026-12-16)
 
 **Phases completed:** 3 phases (84, 85, 86), 36 plans

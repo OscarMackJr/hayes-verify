@@ -20,7 +20,7 @@
 - ✅ **v7.0 — DEMO-5 Report Contract** — Phases 75–78 (shipped 2026-12-08)
 - ✅ **v7.1 — Post-Demo Cleanup** — Phases 79–83 (shipped 2026-12-12)
 - ✅ **v7.2 — Carried-Debt Cleanup** — Phases 84–86 (shipped 2026-12-16)
-- 🚧 **v8.0 — DEMO-6 Review Console** — Phases 87–92 (in progress)
+- ✅ **v8.0 — DEMO-6 Review Console** — Phases 87–92 (shipped 2026-12-19)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -644,7 +644,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v7
   the freeze. The governed suite runs once with no unregistered red and shard-3 handled under the Re-sharding rule. A
   32-row disposition table maps each item to its fix or its ruling (CDEND-01, CDEND-02, CDEND-03)
 
-### 🚧 v8.0 — DEMO-6 Review Console (Phases 87–92, in progress)
+### ✅ v8.0 — DEMO-6 Review Console (Phases 87–92, shipped 2026-12-19)
 
 **Milestone Goal:** A non-developer can prepare, run and inspect an assessment in a local browser console, without
 PowerShell or raw JSON, over fixture stores only (Q1, Q3).

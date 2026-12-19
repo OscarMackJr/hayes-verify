@@ -673,7 +673,7 @@ Requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md); rulings at `.planning/v8
   (RCVIEW-01, RCVIEW-02)
 - [x] **Phase 91: Human Journey Checkpoint & End Suite** - The developer performs the browser-journey checkpoint;
   then one governed six-shard suite against the v7.2 baseline (RCEND-01, RCEND-02)
-- [ ] **Phase 92: Address Tech Debt: v8.0 Carried Findings** - Fix, carry or accept the items the v8.0 milestone
+- [x] **Phase 92: Address Tech Debt: v8.0 Carried Findings** - Fix, carry or accept the items the v8.0 milestone
   audit raised (AUD80-1..6, `.planning/v8.0-MILESTONE-AUDIT.md`); scope set at discuss-phase (no requirement ids)
 
 ## Phase Details
@@ -4238,14 +4238,15 @@ ruling, before the v8.0 close. Which items are fixed in this phase is set at `/g
 **Plans**: 8 plans (92-01..08), one per wave
 
 Plans:
-- [ ] 92-01-PLAN.md -- D92-13 ruling record committed alone; D92-02 crash-matrix pin (R92-02) and regen POST_69_CHAIN admission (R92-S2)
-- [ ] 92-02-PLAN.md -- D92-01 refuse Cs (surrogate tests RED first); D92-04 held-result run-id test
-- [ ] 92-03-PLAN.md -- D92-09 RCKEY-02 Carried list pinned by test (read model unchanged)
-- [ ] 92-04-PLAN.md -- D92-06 test-only FIX items (CR91-IN-01/02, CR90G2-IN-02, CR90-IN-01 per R92-S3, CR90-IN-07, CR89G-IN-04)
-- [ ] 92-05-PLAN.md -- D92-06 src FIX items (5 comment-only, CR90-IN-03, CR89-IN-05/06 _ConsoleServer per R92-S4)
-- [ ] 92-06-PLAN.md -- D92-03 one scoped code-review round (orchestrator); a Critical gets a gap plan
-- [ ] 92-07-PLAN.md -- D92-12 touched shards at FROZEN92 vs FROZEN1 classification (orchestrator-only)
-- [ ] 92-08-PLAN.md -- D92-10/11 disposition table and named check (IDS 45 MISSING 0 EXTRA 0)
+- [x] 92-01-PLAN.md -- D92-13 ruling record committed alone; D92-02 crash-matrix pin (R92-02) and regen POST_69_CHAIN admission (R92-S2)
+- [x] 92-02-PLAN.md -- D92-01 refuse Cs (surrogate tests RED first); D92-04 held-result run-id test
+- [x] 92-03-PLAN.md -- D92-09 RCKEY-02 Carried list pinned by test (read model unchanged)
+- [x] 92-04-PLAN.md -- D92-06 test-only FIX items (CR91-IN-01/02, CR90G2-IN-02, CR90-IN-01 per R92-S3, CR90-IN-07, CR89G-IN-04)
+- [x] 92-05-PLAN.md -- D92-06 src FIX items (5 comment-only, CR90-IN-03, CR89-IN-05/06 _ConsoleServer per R92-S4)
+- [x] 92-06-PLAN.md -- D92-03 one scoped code-review round (orchestrator); a Critical gets a gap plan
+- [x] 92-07-PLAN.md -- D92-12 touched shards at FROZEN92 vs FROZEN1 classification (orchestrator-only)
+- [x] 92-08-PLAN.md -- D92-10/11 disposition table and named check (IDS 45 MISSING 0 EXTRA 0)
+Closed by hand 2026-12-19: 8/8 plans, verified passed 12/12 (35c02781ff). Review 9238a9b46b Critical 0 (CR92-WR/IN carried under R86-STOP-01); touched shards 3/4/6 at FROZEN92 305ad58be9 FINDINGS 0 with run ruling R92-E01 "Accept" (c7aee2f5d1); disposition IDS 45 MISSING 0 EXTRA 0 (bd08838619).
 
 ## Progress
 
@@ -4348,7 +4349,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 89. Server & Preparation Screens | v8.0 | 6/6 | Complete | 2026-12-17 |
 | 90. Inspection Screens | v8.0 | 11/11 | Complete | 2026-12-18 |
 | 91. Human Journey Checkpoint & End Suite | v8.0 | 9/9 | Complete | 2026-12-18 |
-| 92. Address Tech Debt: v8.0 Carried Findings | v8.0 | 0/0 | Not started | - |
+| 92. Address Tech Debt: v8.0 Carried Findings | v8.0 | 8/8 | Complete | 2026-12-19 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

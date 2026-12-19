@@ -2,19 +2,19 @@
 gsd_state_version: "1.0"
 milestone: v8.0
 milestone_name: DEMO-6 Review Console
-status: planned
-stopped_at: Phase 92 planned 2026-12-19: 8 plans (92-01..08), one per wave; research 987d2c8e3d (D92-06 triage 14 FIX / 1 ACCEPT proposed); D92-06 sitting held during planning, R92-S1..S4 all Recommended (d310123be8): CR91-IN-05 accepted, D92-02 regen POST_69_CHAIN edit authorised, CR90-IN-01 fixed with six exemptions (R90-P2 widening disclosed), CR89-IN-05/06 one _ConsoleServer subclass with exit 0 kept (partial fix disclosed); plan-checker VERIFICATION PASSED (0 blockers; warning folded into 92-08). 92-06 review and 92-07 touched shards are orchestrator-run. Next /gsd-execute-phase 92.
+status: complete
+stopped_at: Phase 92 COMPLETE 2026-12-19, closed by hand: 8/8 plans, verified passed 12/12 (35c02781ff); run ruling R92-E01 Accept; disposition IDS 45 MISSING 0 EXTRA 0. STOP before /gsd-audit-milestone.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
 last_activity: 2026-12-19
-last_activity_desc: Phase 92 planned (2026-12-19) -- 8 plans, sitting R92-S1..S4 d310123be8, checker passed; next /gsd-execute-phase 92. Before that: Phase 92 context gathered (e5b81cc328).
+last_activity_desc: Phase 92 complete (2026-12-19) -- 8/8, verified 12/12 35c02781ff, shards 3/4/6 FINDINGS 0 (R92-E01 Accept), disposition 45/45; every v8.0 phase complete; next /gsd-audit-milestone (developer decision). Before that: Phase 92 planned (2026-12-19) -- 8 plans, sitting R92-S1..S4 d310123be8, checker passed; next /gsd-execute-phase 92. Before that: Phase 92 context gathered (e5b81cc328).
 state_head: 3adfb1548385b8cb6d29f23ac8e0e44d9653d890
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 42
-  completed_plans: 34
-  percent: 83
+  completed_plans: 42
+  percent: 100
 # v8.0 opened 2026-12-16: progress derived by hand -- roadmap not yet created, plans TBD -> total_phases 0, plans 0/0, percent 0.
 # 2026-12-16: v8.0 roadmap approved, phases 87-91 (5), plans TBD -> total_phases 5, plans 0/0, percent 0.
 # 2026-12-16: Phase 87 planned, 1 plan (87-01) -> plans 0/1; percent unchanged (phases).
@@ -449,6 +449,12 @@ phase first fits the full suite inside the 2-hour in-session limit. Rulings: `.p
 START-RULINGS.md`. CLAUDE.md § Scope unamended. Phases continue from 33. v4.1 shipped (tag v4.1).
 
 ## Current Position
+Phase: 92 of 87-92 (Address Tech Debt: v8.0 Carried Findings) -- complete (8/8; 92-VERIFICATION.md passed 12/12, 35c02781ff)
+Plan: 8 of 8 executed
+Status: Phase 92 complete 2026-12-19; every v8.0 phase complete; milestone NOT closed -- STOP before /gsd-audit-milestone
+Last activity: 2026-12-19 — Phase 92 executed, verified 12/12 and closed by hand
+
+*Prior position at Phase 92 plan, retained as written:*
 Phase: 92 of 87-92 (Address Tech Debt: v8.0 Carried Findings) -- planned (8 plans, 92-01..08)
 Plan: 0 of 8 executed
 Status: Phase 92 planned 2026-12-19; D92-06 sitting held (R92-S1..S4, d310123be8); next /gsd-execute-phase 92

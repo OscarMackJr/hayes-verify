@@ -8856,14 +8856,25 @@ def test_the_head_blob_allowlist_is_load_bearing(tmp_path: Path) -> None:
 # binding form, this sweep makes every reach of the module object a site (any import naming
 # `run_service_entry`, any attribute or name `run_service_entry`), and every attribute store,
 # delete, `setattr` or `delattr` of any entry global (the names the entry module binds at top
-# level, pinned equal to its live globals) on any base a site. The allowlist is empty. Strings
+# level, pinned equal to its live globals) on any base a site. The allowlist names only the
+# console-core import of the entry (D92-02, R92-02). Strings
 # naming the module stay `_entry_rebinding`'s; `vars(...)`/`__dict__` access and computed
 # `setattr` names stay 44-18's; `sys.modules` and the R44-82 class are unchanged. SC5 is still
 # not met for rows 84-85 (R44-56). Nothing here rules on T-44-53c, T-44-55c, T-44-59c or T-44-66.
 
-# NR44-01: the entry module's leaf name, and the (empty) allowlist of reach and global stores.
+# NR44-01: the entry module's leaf name, and the allowlist of reach and global stores, which
+# names the one console-core import (D92-02).
 ENTRY_MODULE_LEAF: Final[str] = "run_service_entry"
-TRACKED_SRC_ENTRY_REACH: Final[tuple[tuple[str, str, str, str], ...]] = ()
+# D92-02, R92-02: 88-02 (8a233fc8b7) made the console core import the entry to call
+# `entry.main`; this is the one allowed reach. Any other reach still fails the sweep.
+TRACKED_SRC_ENTRY_REACH: Final[tuple[tuple[str, str, str, str], ...]] = (
+    (
+        "hayes_verify/demo6_console.py",
+        "<module>",
+        "import",
+        "from hayes_verify import run_service_entry as entry",
+    ),
+)
 
 
 def _entry_global_names(source: str) -> set[str]:
@@ -8942,7 +8953,8 @@ def test_the_entry_global_names_are_its_source_bindings() -> None:
 def test_no_other_tracked_src_module_reaches_entry_or_stores_its_globals() -> None:
     """NR44-01, R44-85: "Fix in 44-21". No tracked src file other than the entry module imports
     it, names it as an attribute or a name, star-imports `hayes_verify`, or stores, deletes,
-    `setattr`s or `delattr`s any entry global on any base (the allowlist is empty). So an
+    `setattr`s or `delattr`s any entry global on any base (the allowlist names only the
+    console-core import, D92-02). So an
     annotated alias, a parameter, a loop target, a walrus or a package attribute chain cannot
     rebind an entry global unseen. It reads only what `git ls-files` lists."""
     entry_path = Path(entry.__file__).resolve()
@@ -8961,6 +8973,48 @@ def test_no_other_tracked_src_module_reaches_entry_or_stores_its_globals() -> No
         "update TRACKED_SRC_ENTRY_REACH deliberately",
         found,
     )
+
+
+def test_the_entry_reach_allowlist_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D92-02, R92-02: in memory only. Emptied, or extended by a phantom row, the allowlist fails
+    the sweep; restored, it passes. A reach planted in another module, or another kind or text
+    in the console core, is not allowlisted: only the exact console-core import row is."""
+    sweep = test_no_other_tracked_src_module_reaches_entry_or_stores_its_globals
+    real = TRACKED_SRC_ENTRY_REACH
+    assert len(real) == 1
+    monkeypatch.setitem(sweep.__globals__, "TRACKED_SRC_ENTRY_REACH", ())
+    with pytest.raises(AssertionError):
+        sweep()
+    monkeypatch.undo()
+    sweep()
+    phantom = (
+        "hayes_verify/other.py",
+        "<module>",
+        "import",
+        "import hayes_verify.run_service_entry",
+    )
+    monkeypatch.setitem(sweep.__globals__, "TRACKED_SRC_ENTRY_REACH", (*real, phantom))
+    with pytest.raises(AssertionError):
+        sweep()
+    monkeypatch.undo()
+    sweep()
+    names = _entry_global_names(Path(entry.__file__).read_text(encoding="utf-8"))
+    plants = (
+        "from hayes_verify import run_service_entry\n",
+        "import hayes_verify.run_service_entry as e\n",
+        "from hayes_verify import run_service_entry as entry\nentry.main = 1\n",
+    )
+    allowed_hits: list[tuple[str, str]] = []
+    for source in plants:
+        for rel in ("hayes_verify/other.py", "hayes_verify/demo6_console.py"):
+            sites = [(rel, *site) for site in _entry_reach(ast.parse(source), names)]
+            assert sites, (rel, source)
+            for row in sites:
+                if row == real[0]:
+                    allowed_hits.append((rel, source))
+                    continue
+                assert row not in TRACKED_SRC_ENTRY_REACH, row
+    assert allowed_hits == [("hayes_verify/demo6_console.py", plants[2])], allowed_hits
 
 
 # ---------------------------------------------------------------------------------------------

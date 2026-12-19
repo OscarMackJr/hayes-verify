@@ -72,6 +72,7 @@ from test_demo6_console_server import (
     _core_approved,
     _MalformedMain,
     _red,
+    _StubMain,
     bound,
     drive,
     header_values,
@@ -647,6 +648,9 @@ REPORT_DISPOSITION: Final[str] = 'attachment; filename="report.md"'
 RESULTS_DISPOSITION: Final[str] = 'attachment; filename="results.json"'
 DOT_RUN_ID: Final[str] = "../x"
 MISMATCH_LINES: Final[tuple[str, str]] = ("LINE-ONE-PLANT", "LINE-TWO-PLANT")
+# CR90G2-IN-02 (D92-06): the exact adjacent pair `pages._definitions` renders for the count.
+MISMATCH_PAIR: Final[str] = "<dt>Mismatched claims</dt>\n<dd>2</dd>"
+PLANTED_REPORT_FAILURE: Final[str] = "planted report failure"
 WRITE_MODE_CHARACTERS: Final[str] = "wax+"
 WRITE_FLAGS: Final[int] = os.O_WRONLY | os.O_RDWR | os.O_CREAT
 BACKTICK: Final[str] = "`"
@@ -1259,6 +1263,7 @@ def test_the_export_page_shows_the_mismatch_count_in_place_of_the_report_link(
         _coded(body, records.CONSOLE_REPORT_MISMATCH, run_id)
         assert "<dt>Mismatched claims</dt>" in body
         assert ">2<" in body
+        assert MISMATCH_PAIR in body  # CR90G2-IN-02 (D92-06): the count beside its term
         for line in MISMATCH_LINES:
             assert line not in body, line
 
@@ -1266,12 +1271,126 @@ def test_the_export_page_shows_the_mismatch_count_in_place_of_the_report_link(
         assert status == 409
         assert records.CONSOLE_REPORT_MISMATCH in body
         assert ">2<" in body
+        assert MISMATCH_PAIR in body  # CR90G2-IN-02 (D92-06)
         for line in MISMATCH_LINES:
             assert line not in body, line
         status, _headers, _raw = _raw_get(handler, _export_path(run_id, "/results.json"))
         assert status == 200
 
         monkeypatch.undo()
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert body.count(report_href) == 1
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 92 plan 04 (D92-06): CR91-IN-01, CR91-IN-02, CR90G2-IN-02
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_non_fixture_run_status_keeps_the_held_start_result_link(monkeypatch) -> None:
+    """CR91-IN-01 (D92-06): after a Start redirect, the non-fixture Run Status refusal (409)
+    still links to the start result this launch holds, and never to its own page (R91-F01 a)."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        review_id = _core_approved(ws)
+        status, headers, _body = post(handler, _review_path(review_id, "start"))
+        assert status == 303
+        run_path = location(headers)
+        assert run_path == "/runs/" + _ledger_run_id(ws, review_id)
+        result_link = 'href="' + _review_path(review_id, "result") + '"'
+
+        with monkeypatch.context() as patch:
+            _install_unmatched_label(patch)
+            status, _headers, body = _get(handler, run_path)
+            assert status == 409
+            assert records.CONSOLE_RUN_NOT_FIXTURE in body
+            assert result_link in body
+            assert 'href="' + run_path + '"' not in body
+
+
+def test_the_non_fixture_refusal_links_are_load_bearing(monkeypatch, capsys) -> None:
+    """CR91-IN-01 (D92-06): an in-memory `server._refuse_view` that drops its `links` keyword
+    turns the non-fixture Run Status test red."""
+    real_refuse_view = server._refuse_view
+
+    def linkless(handler, code, run_id, *, links=(), **keywords):
+        return real_refuse_view(handler, code, run_id, **keywords)
+
+    monkeypatch.setattr(server, "_refuse_view", linkless)
+    with pytest.raises(AssertionError):
+        test_a_non_fixture_run_status_keeps_the_held_start_result_link(monkeypatch)
+    _red(capsys, "non_fixture_refusal_links")
+    monkeypatch.undo()
+    test_a_non_fixture_run_status_keeps_the_held_start_result_link(monkeypatch)
+
+
+def test_the_start_result_page_explains_a_refused_ledger_read_after_a_start(monkeypatch) -> None:
+    """CR91-IN-02 (D92-06): with a start result held, a refused ledger read on the Start result
+    page shows its code's fixed explanation beside the Run line."""
+    code = store.STORE_LEDGER_NOT_INTACT
+    explanation = views.explanation(code)
+    assert type(explanation) is str
+    explained = pages.escape(explanation)
+    with tempfile.TemporaryDirectory() as base:
+        handler, ws, _state = bound(base)
+        with monkeypatch.context() as patch:
+            patch.setattr(entry, "main", _StubMain())
+            review_id = _core_approved(ws)
+            status, headers, _body = post(handler, _review_path(review_id, "start"))
+            assert status == 303
+            assert location(headers) == _review_path(review_id, "result")
+            status, _headers, body = _get(handler, location(headers))
+            assert status == 200
+            assert "<dt>Result code</dt>" in body
+            assert explained not in body
+
+            patch.setattr(store, "read_consumption", _raiser(store.StoreRefusedError(code)))
+            status, _headers, body = _get(handler, _review_path(review_id, "result"))
+            assert status == 200
+            assert "<dt>Result code</dt>" in body
+            assert code in body
+            assert explained in body
+
+
+def test_the_start_result_explanation_is_load_bearing(monkeypatch, capsys) -> None:
+    """CR91-IN-02 (D92-06): an in-memory `pages._run_line` that drops the explanation argument
+    turns the Start result explanation test red."""
+    real_run_line = pages._run_line
+
+    def unexplained(run_link, run_note, run_explanation=None):
+        return real_run_line(run_link, run_note)
+
+    monkeypatch.setattr(pages, "_run_line", unexplained)
+    with pytest.raises(AssertionError):
+        test_the_start_result_page_explains_a_refused_ledger_read_after_a_start(monkeypatch)
+    _red(capsys, "start_result_explanation")
+    monkeypatch.undo()
+    test_the_start_result_page_explains_a_refused_ledger_read_after_a_start(monkeypatch)
+
+
+def test_the_export_page_withholds_the_report_on_a_generic_report_step_error(monkeypatch) -> None:
+    """CR90G2-IN-02 (D92-06): a generic exception in the report step keeps the Export page 200,
+    shows CONSOLE_STAGE_ERROR in place of the report link, never the exception text, and still
+    offers results.json."""
+    with tempfile.TemporaryDirectory() as base:
+        handler, _ws, _state, run_id = _sealed(base)
+        export = _export_path(run_id)
+        report_href = 'href="' + _export_path(run_id, "/report.md") + '"'
+        results_href = 'href="' + _export_path(run_id, "/results.json") + '"'
+        status, _headers, body = _get(handler, export)
+        assert status == 200
+        assert body.count(report_href) == 1
+
+        with monkeypatch.context() as patch:
+            patch.setattr(report, "render_report", _raiser(RuntimeError(PLANTED_REPORT_FAILURE)))
+            status, _headers, body = _get(handler, export)
+            assert status == 200
+            assert records.CONSOLE_STAGE_ERROR in body
+            assert PLANTED_REPORT_FAILURE not in body
+            assert report_href not in body, "report link offered"
+            assert body.count(results_href) == 1
+
         status, _headers, body = _get(handler, export)
         assert status == 200
         assert body.count(report_href) == 1

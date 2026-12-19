@@ -536,12 +536,13 @@ def test_the_server_module_defines_main_and_a_main_guard() -> None:
         "open_workspace",
         "new_token",
         "make_handler",
-        "ThreadingHTTPServer",
+        "_ConsoleServer",
         "launch_line",
         "serve_forever",
         "server_close",
     ):
         assert name in called_in_main, name
+    assert issubclass(server._ConsoleServer, server.ThreadingHTTPServer)
 
     all_writes = [
         node for node in ast.walk(tree) if isinstance(node, ast.Call) and _is_stdout_write(node)
@@ -1650,7 +1651,7 @@ def test_a_bind_failure_is_coded_and_non_zero(monkeypatch) -> None:
     def raiser(*arguments, **keywords):
         raise OSError("planted bind failure")
 
-    monkeypatch.setattr(server, "ThreadingHTTPServer", raiser)
+    monkeypatch.setattr(server, "_ConsoleServer", raiser)
     with tempfile.TemporaryDirectory() as base:
         out = io.StringIO()
         err = io.StringIO()
@@ -1663,6 +1664,70 @@ def test_a_bind_failure_is_coded_and_non_zero(monkeypatch) -> None:
     assert err.getvalue() == "console refused: CONSOLE_BIND_FAILED\n"
     assert out.getvalue() == ""
     assert "planted bind failure" not in err.getvalue()
+
+
+def test_the_console_server_class_refuses_address_reuse_and_waits_for_request_threads() -> None:
+    """CR89-IN-05, CR89-IN-06 (R92-S4): no SO_REUSEADDR, and server_close joins request threads."""
+    console_server = server._ConsoleServer
+    assert issubclass(console_server, server.ThreadingHTTPServer)
+    assert console_server.allow_reuse_address is False
+    assert console_server.daemon_threads is False
+    assert console_server.block_on_close is True
+    tree = ast.parse(SERVER_SOURCE.read_text(encoding="utf-8"))
+    main = next(
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "main"
+    )
+    called = [_called_name(node) for node in ast.walk(main) if isinstance(node, ast.Call)]
+    assert called.count("_ConsoleServer") == 1
+    assert "ThreadingHTTPServer" not in called
+
+
+def test_a_ctrl_c_closes_the_server_once_and_exits_zero(monkeypatch) -> None:
+    """R92-S4: a Ctrl-C prints the stop line, closes the server once and still returns 0."""
+    closes = []
+
+    class _InterruptedServer:
+        server_address = ("127.0.0.1", 0)
+
+        def __init__(self, address, handler_class) -> None:
+            self.handler_class = handler_class
+
+        def serve_forever(self) -> None:
+            raise KeyboardInterrupt
+
+        def server_close(self) -> None:
+            closes.append(1)
+
+    monkeypatch.setattr(server, "_ConsoleServer", _InterruptedServer)
+    with tempfile.TemporaryDirectory() as base:
+        out = io.StringIO()
+        err = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = server.main(["--workspace", str(Path(base) / "ws"), "--port", "0"])
+    assert code == 0
+    assert err.getvalue() == "console stopped\n"
+    assert closes == [1]
+    lines = out.getvalue().splitlines()
+    assert len(lines) == 1
+    assert out.getvalue() == lines[0] + "\n"
+    assert lines[0].startswith(server.launch_line(0, ""))
+    assert len(lines[0]) > len(server.launch_line(0, ""))
+
+
+def test_the_console_server_class_is_load_bearing(monkeypatch, capsys) -> None:
+    """In memory: either class attribute set back to the stdlib value fails the class test."""
+    test_the_console_server_class_refuses_address_reuse_and_waits_for_request_threads()
+    monkeypatch.setattr(server._ConsoleServer, "daemon_threads", True)
+    with pytest.raises(AssertionError):
+        test_the_console_server_class_refuses_address_reuse_and_waits_for_request_threads()
+    _red(capsys, "console_server_daemon_threads")
+    monkeypatch.undo()
+    monkeypatch.setattr(server._ConsoleServer, "allow_reuse_address", True)
+    with pytest.raises(AssertionError):
+        test_the_console_server_class_refuses_address_reuse_and_waits_for_request_threads()
+    _red(capsys, "console_server_allow_reuse_address")
+    monkeypatch.undo()
+    test_the_console_server_class_refuses_address_reuse_and_waits_for_request_threads()
 
 
 def test_the_target_refusal_page_links_onward() -> None:

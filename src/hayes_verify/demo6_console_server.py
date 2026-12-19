@@ -13,7 +13,8 @@ Developer ruling R89-P2: tokens are compared with secrets.compare_digest, the sa
 as the hmac module's compare_digest; hmac is not imported.
 
 Agent picks (Q8), not rulings:
-1. Module name demo6_console_server.py and ThreadingHTTPServer, so a busy start is reachable.
+1. Module name demo6_console_server.py and _ConsoleServer, a ThreadingHTTPServer subclass, so a
+   busy start is reachable.
 2. Cookie hv_console_token_<port> (cookie_name), so launches on different ports never
    share a cookie; token secrets.token_urlsafe(32); no Secure flag on loopback HTTP.
 3. Host match is exact and case-sensitive; a duplicate Host header is refused.
@@ -27,10 +28,12 @@ Agent picks (Q8), not rulings:
 7. Statuses: host 400, token 403, origin 403, route 404, method 405 or 501, form 400, body 413,
    malformed 400. A 405 carries Allow; HEAD gets headers and no body (D90-04).
 8. The access log writes only a status number to stderr; nothing from the request is logged.
-9. main is called in one test only, with ThreadingHTTPServer replaced in memory by a raiser, so
-   nothing binds (amends the Phase 89 pick); its composition is checked by AST.
+9. main is called in two tests, each with _ConsoleServer replaced in memory (by a raiser, and by
+   a fake whose serve_forever raises KeyboardInterrupt), so nothing binds (amends the Phase 89
+   pick); its composition is checked by AST.
 10. A launch refusal writes one line to stderr and returns 2; there is no module exit constant.
-    A bind failure is the one line "console refused: CONSOLE_BIND_FAILED" (D90-04).
+    A bind failure is the one line "console refused: CONSOLE_BIND_FAILED" (D90-04). A Ctrl-C
+    writes "console stopped" and returns 0 (R92-S4).
 11. --port 80 is refused in any spelling: browsers omit :80 from Host, so the Host check could
     never pass (D90-04, CR89-IN-03).
 
@@ -999,6 +1002,19 @@ def make_handler(state: ConsoleState) -> type[BaseHTTPRequestHandler]:
     return _Bound
 
 
+class _ConsoleServer(ThreadingHTTPServer):
+    """The console's HTTP server (CR89-IN-05, CR89-IN-06, developer ruling R92-S4).
+
+    allow_reuse_address is False, so no SO_REUSEADDR is set: on Windows it would let another
+    process bind the same port. daemon_threads is False and block_on_close stays True, so
+    server_close joins an in-flight request thread and a Ctrl-C no longer kills a start mid-way.
+    The exit code after a Ctrl-C stays 0 (R92-S4); that part of CR89-IN-06 is not changed.
+    """
+
+    allow_reuse_address = False
+    daemon_threads = False
+
+
 def main(argv: list[str]) -> int:
     """Parse, bind 127.0.0.1, open the workspace, print the launch line once, serve."""
     parsed = parse_arguments(argv)
@@ -1013,7 +1029,7 @@ def main(argv: list[str]) -> int:
         return 2
     state = ConsoleState(opened.value, new_token())
     try:
-        httpd = ThreadingHTTPServer(address, make_handler(state))
+        httpd = _ConsoleServer(address, make_handler(state))
     except OSError:
         sys.stderr.write("console refused: " + BIND_FAILED_CODE + "\n")
         return 2

@@ -2,12 +2,12 @@
 gsd_state_version: "1.0"
 milestone: v8.0
 milestone_name: DEMO-6 Review Console
-status: phase_complete
-stopped_at: Phase 91 COMPLETE 2026-12-18, closed by hand: 9 plans (91-01..07; gap plans 91-08 per R91-W03/W04, 91-09 per R91-E04). Checkpoint CLOSED 3/3 (walked d3507359ea). Suite one pass at FROZEN1 641da05b57, no pass 2; run rulings R91-E01..E04; CHECK91 C91C c8816794d7 163/163; classification FINDINGS 0 (C91-R 704ea25314); run record a93abb7b5c; 91-VERIFICATION.md passed 9/9 (3ca8ac93a6); RCEND-01/02 ticked. STOP before /gsd-audit-milestone and the v8.0 close rulings (D91-14 step 9).
+status: planning
+stopped_at: Phase 92 context gathered 2026-12-19 (e5b81cc328): D92-01..13, every pick Recommended. Fix CR91-WR-01 (refuse Cs), update TRACKED_SRC_ENTRY_REACH (AUD80-2), add the CR91-WR-02 test, pin the RCKEY-02 list by test; one code review incl. 15f80457d7 (AUD80-3); 18 CHECK91 findings and R7-IN/section-E accepted (D92-05/08, ruling record to commit alone); 15 console IN triaged, ACCEPTs to one blocking sitting (D92-06); touched shards only (D86-06); disposition table plus a command check. Next /gsd-plan-phase 92.
 # 40-08 DISPATCH GATE (40-09 T-40-93), run and dispatch 40-08 only on exit 0: ./.venv/Scripts/python.exe -c "import sys; raw=open(sys.argv[1],'rb').read(); L=raw.decode('utf-8').split('\n'); S='**Selection (verbatim):** '; Q=[('Q1','Ids edit'),('Q2','Plan text'),('Q3','Signed list'),('Q4','Bound test'),('Q5','Pass dir'),('Q6','Measured')]; H=['## '+q+', header \"'+h+'\" (verbatim)' for q,h in Q]; idx=[i for i,l in enumerate(L) if l.startswith('## ')]+[len(L)]; sec={L[a]:[l[len(S):] for l in L[a+1:b] if l.startswith(S)] for a,b in zip(idx,idx[1:])}; n=[L.count(h) for h in H]; got=[sec.get(h) for h in H]; A=['\"Approve\"']; lo,hi,want={'edits':(0,4,[A]*4),'pass':(4,5,[['\"Rename pass-1 aside\"']]),'measured':(5,6,[A])}[sys.argv[2]]; ok=raw.count(b'\r')==0 and n==[1]*6 and got[lo:hi]==want; print('RULED', sys.argv[2], got, n, raw.count(b'\r')); raise SystemExit(0 if ok else 1)" .planning/phases/40-six-shard-governed-suite/40-RULINGS-EXPECTED-IDS.md measured
 last_updated: "2026-10-04T00:00:00.000Z"
-last_activity: 2026-12-18
-last_activity_desc: Phase 91 complete (2026-12-18) -- 9/9, verified passed 9/9 3ca8ac93a6, FINDINGS 0, RCEND-01/02 ticked; all five v8.0 phases complete; next /gsd-audit-milestone (developer decision). Before that: Phase 90 complete (2026-12-18) -- 11/11, re-verified passed 3/3 SC c5290312fb.
+last_activity: 2026-12-19
+last_activity_desc: Phase 92 context gathered (2026-12-19, e5b81cc328) -- D92-01..13; next /gsd-plan-phase 92. Before that: v8.0 milestone audit tech_debt AUD80-1..6, Phase 92 added by hand (15331968b0).
 state_head: 3adfb1548385b8cb6d29f23ac8e0e44d9653d890
 progress:
   total_phases: 6

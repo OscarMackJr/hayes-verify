@@ -336,6 +336,9 @@ def render_target(review: dict, package_kind: object) -> str:
         commit_sha=review["commit_sha"],
         corpus=review["corpus"],
     )
+    # CR89-IN-11: defensive. The server stores a review only after `field_problems` passes, so
+    # its routes never reach this branch; `test_every_renderer_escapes_its_values` in
+    # tests/test_demo6_console_pages.py exercises it with planted field values.
     if problems:
         shape = "".join(_sentence(problem) for problem in problems.values())
     else:
@@ -538,6 +541,11 @@ def render_refusal(
     )
     for href, text in links:
         body += _link(href, text)
+    # CR90-IN-02, CR89-IN-11: defensive. No server route calls `_refuse` with an exit code, so
+    # this branch is unreachable from the server's routes; it has no Runs link because no route
+    # reaches it to need one, and it points to the run listing in text instead.
+    # `test_the_malformed_envelope_page_shows_the_exit_code_and_points_to_the_run_listing` in
+    # tests/test_demo6_console_pages.py exercises it.
     if code == records.CONSOLE_ENVELOPE_MALFORMED:
         shown_exit_code = exit_code if exit_code is not None else "No exit code was given."
         body += _definitions((("Exit code", shown_exit_code),)) + _sentence(RUN_LISTING_POINTER)

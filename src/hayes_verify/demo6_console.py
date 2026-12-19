@@ -1117,6 +1117,11 @@ def _cited_entries(
 
     Agent picks (Q8), not rulings: the control is found in the package by its id, never by its
     manifest position; an origin refusal refuses the whole detail with its code.
+
+    CR90-IN-04: each citation is resolved against a records map holding the same package bytes
+    it was built from, so the per-citation coded row is reachable only by monkeypatching
+    `citations.resolve_store_citation`; the value shown is the package's cited-record
+    descriptor, not the evidence record itself.
     """
     package = json.loads(found.package)
     position = next(

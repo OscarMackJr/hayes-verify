@@ -747,7 +747,8 @@ def _post_approve(handler: ConsoleHandler, review_id: object, form: dict) -> Non
         return
     review, _approval = read.value
     if _approval is not None:
-        # CR90G-IN-03: an approval stored since the refusal is shown, not an empty form.
+        # CR90G-IN-03, CR91-IN-04: an approval stored since the refusal is answered by a 409
+        # CONSOLE_APPROVAL_EXISTS page with the Authorization link, never the empty form.
         _refuse_approval_exists(handler, review_id)
         return
     if approved.code == records.CONSOLE_APPROVER_INVALID:
@@ -787,6 +788,9 @@ def _run_line(state: ConsoleState, review_id: object) -> dict:
         return {"run_note": pages.RUN_NOT_STARTED_TEXT}
     if _is_run_id(found.value):
         return {"run_link": found.value}
+    # CR91-IN-03: unreachable while the core's `_run_id_problem` and this module's `_is_run_id`
+    # use the same `citations.RUN_ID_PATTERN` (the core refuses a bad id as CONSOLE_RUN_UNKNOWN
+    # first); kept as a defensive answer, so its wording is the generic code explanation.
     return {
         "run_note": records.CONSOLE_RUN_UNKNOWN,
         "run_explanation": views.explanation(records.CONSOLE_RUN_UNKNOWN),

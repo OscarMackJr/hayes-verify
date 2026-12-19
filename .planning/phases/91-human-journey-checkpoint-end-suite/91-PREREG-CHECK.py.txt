@@ -5,6 +5,9 @@
 # 91-04 changes (constants only): PH91; PHASE "91"; BASELINE_REL/BASELINE_SHA256 (86-WREG-END.txt);
 # RECORD_KIND; RUN_RULINGS; RECORD_FILES (the record alone); P2_REL; PASS2_ALLOWED; the re-run
 # registration path; RUN_HEAD_RE also accepts R91; the sub-id prefix P86 -> P91; six p91 cases.
+# Plan 91-09 (R91-E04 "Extend CHECK91, RED first"): the reason_changed branch of classify83 goes
+# through red_case, so one Accept run ruling naming the node clears it as RULED; a Fix keeps it a
+# finding (P91.ruled_fix_still_red); six cases, four seen RED first.
 #
 # Plan 86-03 (classify side, each built RED first against the 7a31b0fd21 bytes):
 #   CR83-CR-03  --classify refuses a prereg that is not the committed record's bytes at HEAD, a
@@ -839,7 +842,7 @@ def classify83(rec: dict, texts: dict, c72: dict, actual: dict, cls72_sha: str,
             if why is None:
                 line("PRE", n, o, e["id"])
             else:
-                finds.append((f"{n} {e['id']} {o}, {why}", "P91.reason_changed"))
+                red_case(n, o, f"{n} {e['id']} {o}, {why}", "P91.reason_changed")
         elif o == "PASSED":
             finds.append((f"{n} {e['id']} expected red, PASSED", "P91.prior_green"))
         elif o == "ABSENT":
@@ -1723,6 +1726,38 @@ def self_test() -> int:
     case("classify: registered red failing with a new exception class",
          judge(base_rows(), eover={red[1]: "ValueError: evidence/demo1a_runs"}),
          ["P91.reason_changed"])
+    # ---- plan 91-09 cases (R91-E04 "Extend CHECK91, RED first"): a registered red whose first
+    # E line changed is judged through the run rulings, as red_case judges an unregistered red.
+    rce = {red[1]: "AssertionError: evidence/elsewhere"}
+    g91, _ = parse_run_rulings(ruling_md("R91-E91", red[1], "Accept"))
+    case("reason_changed: an Accept run ruling on the node is RULED",
+         judge(base_rows(), eover=rce, rulings=g91), [])
+    g91r, _ = parse_run_rulings(ruling_md("R91-E91", red[1], "Accept (Recommended)"))
+    case("reason_changed: an Accept (Recommended) run ruling on the node is RULED",
+         judge(base_rows(), eover=rce, rulings=g91r), [])
+    g91f, _ = parse_run_rulings(ruling_md("R91-E91", red[1], "Fix it"))
+    case("reason_changed: a Fix run ruling keeps it a finding",
+         judge(base_rows(), eover=rce, rulings=g91f), ["P91.ruled_fix_still_red"])
+    g92, _ = parse_run_rulings(ruling_md("R91-E92", red[0], "Accept"))
+    case("reason_changed: an Accept on another node does not clear it",
+         judge(base_rows(), eover=rce, rulings=g92), ["P91.reason_changed"])
+    g93, p93 = parse_run_rulings(ruling_md("R91-E93", red[1], "Accept")
+                                 + ruling_md("R91-E94", red[1], "Fix it"))
+    case("reason_changed: a node ruled twice is ruled by neither",
+         judge(base_rows(), eover=rce, rulings=g93, rprobs=p93),
+         ["P91.reason_changed", "P91.ruling_malformed"])
+    # case 6 calls classify83 directly, the way judge does, to read its output lines
+    r6 = base_rows()
+    rec6 = copy.deepcopy(rec)
+    rec6["predictions"]["new79"] = len(new_set)
+    rec6["predictions"]["gone79"] = 0
+    base6 = {n: ("FAILED" if n in red else "PASSED")
+             for m in r6.values() for n in m if n not in new_set}
+    out6, _, _ = classify83(rec6, build(r6, eover=rce), c72, pins, CLASS72_SHA256, base6, g91,
+                            ())
+    hit6 = [x for x in out6 if x.startswith(f"CLASS83 RULED {red[1]} FAILED ## R91-E91")]
+    case("reason_changed: the Accept is tallied RULED with the ruling id",
+         ["ruled-line"] if len(hit6) == 1 else [f"ruled-lines {len(hit6)}"], ["ruled-line"])
     cargv = ["--classify", "--prereg", "x", "--pass-dir", "y", "--run-rulings", "z"]
     got = ["USAGE"] if classify_opts(cargv) is None else ["accepted"]
     if classify_opts(cargv + ["--baseline", "b"]) is None:
